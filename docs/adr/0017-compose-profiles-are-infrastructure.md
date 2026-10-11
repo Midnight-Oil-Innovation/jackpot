@@ -28,7 +28,7 @@ unless the infrastructure differs.
 | Install scenario | What infrastructure is this? | A, B, C, D | ADR-0002, `architecture.md` §3, `ScenarioCode` |
 | Compose profile | Which `docker-compose.yml` services start? | `laptop`, `ci`, or none | `docker-compose.yml`, `ComposeProfile` |
 | Operator identity | Who is running it? | state, tribal, local, territorial | `docs/deploy/stlt/` — docs only, zero code |
-| Policy posture | What governance does it enforce? | the `care` preset, or defaults | ADR-0006, `architecture.md` §22 |
+| Policy posture | What governance does it enforce? | a policy preset (`care` is proposed, not yet approved — `B-SOVEREIGNTY-POLICY-PRESET`), or defaults | ADR-0006, `architecture.md` §22 |
 
 A compose profile is added **when a service set differs** — never because a
 category of operator differs.
@@ -69,12 +69,15 @@ Architecture), it is already expanded in `docs/governance_alignment.md`, and
 `docs/deploy/stlt/` already carries five operator guides under it.
 
 That is the point: the operator axis already has a home, and it is a
-documentation axis. A `stlt` compose profile would start postgres, api and ui
-— byte-identical to what a `laptop` profile starts — so it would encode an
-audience in a mechanism that cannot act on one. A Tribal Nation health
-department and a university lab run the same containers; what differs is
-which policy preset is applied and which guide they followed, and both of
-those are the other two axes.
+documentation axis. Ask what services an `stlt` profile would start and there
+is no answer that depends on STLT: a Tribal epidemiology center on a single
+server starts what `laptop` starts, the same center on GKE starts nothing
+through compose at all. The service set is decided by the install scenario,
+one axis over. A profile named for an audience would have to pick one of
+those sets and be wrong for the other half of its own audience. What actually
+differs between a Tribal Nation health department and a university lab on the
+same infrastructure is which policy preset is applied and which guide they
+followed — the other two axes.
 
 The same argument retires Scenario T. Its nine field deltas against the
 cloud baseline were three CARE policy flags and six "self-hosted, not cloud"

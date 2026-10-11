@@ -4402,6 +4402,29 @@ sessions:
            exists reads as enforcement.
         3. ScenarioCode members == SCENARIO_REGISTRY keys == {A,B,C,D}.
 
+        Guard 2 and the CARE preset pull against each other, and that is
+        deliberate. If CARE_SOVEREIGNTY_PRESET keeps care_principles_enforced,
+        consent_workflow_enabled and auto_publish_to_insdc on
+        ScenarioDefaults, then applying the preset WRITES those fields and
+        guard 2 still has nothing reading them - so the guard deletes the
+        three fields the preset was built to set. Resolution, and it is a
+        gate on the preset's Go rather than an exception to the guard: the
+        preset ships only once each of its three fields names the module
+        that reads it (the no-auto-publish check in the submission path, the
+        consent check at ingest, the CARE flag wherever architecture.md 22
+        says deletion-on-request is enforced). A preset applying fields
+        nothing reads is Scenario T again with a different name.
+
+        Guard 3 and B: the guard asserts a four-key registry, so THIS entry
+        creates B - it cannot wait for B-SCENARIO-B-HPC, which is blocked on
+        it. B's defaults here come from architecture.md 3.1/3.3 and the
+        container table at 496 (Apptainer required, institutional
+        Lustre/GPFS, no compose), which is what "do not seed B by copying
+        another scenario" means: read the documented HPC values, do not
+        clone A and edit. B-SCENARIO-B-HPC then adds what no defaults table
+        can express - the slurm member on PipelineExecutor, the
+        container_engine field, systemd units, HPC JupyterHub.
+
       Plus check_docs denylist entries for the retired letters' live
       claims, each with a canary asserted THROUGH check_docs' real entry
       point, not against the regex object.
