@@ -226,12 +226,20 @@ Scenario D doesn't have an interactive `jackpot init` flow. Configuration is gen
 Several deployment patterns that operators might consider "their scenario" are runtime configurations of A, B, or C rather than separate scenarios:
 
 - **Hosted SaaS / multi-org tenancy.** A operator running JACKPOT to serve multiple customer organizations. This is Scenario A (or C) with multi-org tenancy enabled in the multi-tenancy middleware. Same install path; different runtime configuration.
-- **Federation member.** A deployment that participates in cross-deployment federation. Federation services are present in every install (see §20). Activation happens when peers are added post-install via `jackpot peers add ...`. Same install path; different post-install configuration.
+- **Federation member.** A deployment that participates in cross-deployment federation. Federation services are present in every install (see §20) and `main.py` mounts the federation router unconditionally. Activation is **per peer, not per install**: a `federated_instances` row with `federation_enabled = TRUE` is what makes a peer live, and that column is what `routers/federation.py` and `auth/guards.py` read. Same install path; different post-install data. The `jackpot peers add` CLI that §20.2 and §22.7 use to write that row **does not exist yet** — `B-FEDERATION-PEERS-CLI`; the row is written directly today.
 - **Indigenous data sovereignty / CARE-aligned governance.** A deployment that enforces CARE-Principle data governance, sovereignty over sensitive datasets, residency requirements, and revocable consent. This is a runtime policy configuration applicable to any scenario. See §22.
 
 A tribal college running JACKPOT for genomics coursework picks Scenario A. A Tribal Nation health department running JACKPOT with CARE enforcement also picks Scenario A and configures sovereignty policies post-install. A state public health lab running JACKPOT to host data for multiple municipal labs picks Scenario A with multi-tenancy at the lab level. A consortium of state labs sharing data via federation picks Scenario A (or whichever infrastructure matches them) and configures peers post-install.
 
 The architectural commitment is: **scenarios describe install-time infrastructure configurations; everything else is runtime policy.**
+
+Compose profiles are a **separate axis** from scenarios and are not a fifth
+way to say "operator type": they name which `docker-compose.yml` services
+start, which is why there are two of them (`laptop`, `ci`) and why a cloud
+deployment has none. See ADR-0017. Who the operator is — state, tribal,
+local, territorial — is a documentation axis, served by
+`docs/deploy/stlt/`, and what governance they enforce is the policy axis of
+§22.
 
 ### 3.7 Bulletproof vs production-hardened vs future
 
@@ -439,7 +447,7 @@ Detected available memory: <X> GB
 
 [Federation services]
   Federation services are installed by default in every deployment.
-  Activate by adding peers later via `jackpot peers add`.
+  Activate per peer later, by enabling a peer record (see §20.2).
 
 [Confirmation]
 Configuration saved to ~/.jackpot/config.yaml
@@ -1302,7 +1310,7 @@ Federation in v1 uses bilateral mesh, not named federation groups:
 
 - A `federated_instances` table holds peer records (URL, role, API key reference, policy fields)
 - Trust is established out-of-band: operators exchange URLs and credentials by email/Signal/in-person
-- Each operator runs `jackpot peers add --base-url X --api-key Y` to write a peer record
+- Each operator writes a peer record (the `jackpot peers add --base-url X --api-key Y` CLI for this is not built — `B-FEDERATION-PEERS-CLI`)
 - Federation membership is emergent from peer relationships, not declared via a "federation" object
 - `federation_tags` (multivalued) allow soft grouping: "all peers tagged `pnw_wastewater_consortium`" can be addressed as a logical federation without requiring a `federations` table
 
@@ -1477,6 +1485,7 @@ The delay-tolerant and file-based federation transports named in §2.3 (Google D
 **Configuration mechanism.** Transport is set when a peer is registered or updated:
 
 ```bash
+# Planned CLI surface — not built; B-FEDERATION-PEERS-CLI.
 jackpot peers add --base-url <url> --api-key <ref> --transport https
 jackpot peers add --bundle-store <path> --transport sneakernet
 jackpot peers set-transport --peer <peer_id> --transport dtn --config <json>
