@@ -28,7 +28,7 @@ unless the infrastructure differs.
 | Install scenario | What infrastructure is this? | A, B, C, D | ADR-0002, `architecture.md` §3, `ScenarioCode` |
 | Compose profile | Which `docker-compose.yml` services start? | `laptop`, `ci`, or none | `docker-compose.yml`, `ComposeProfile` |
 | Operator identity | Who is running it? | state, tribal, local, territorial | `docs/deploy/stlt/` — docs only, zero code |
-| Policy posture | What governance does it enforce? | a policy preset (`care` is proposed, not yet approved — `B-SOVEREIGNTY-POLICY-PRESET`), or defaults | ADR-0006, `architecture.md` §22 |
+| Policy posture | What governance does it enforce? | a policy preset (`care` was approved 2026-10-11 and then re-gated on measurement — `B-SOVEREIGNTY-POLICY-PRESET`), or defaults | ADR-0006, `architecture.md` §22 |
 
 A compose profile is added **when a service set differs** — never because a
 category of operator differs.
@@ -116,13 +116,32 @@ table and nowhere in code.
 - `detector.py::_infer_code` loses its `operator_type == "t"` branch. Operator
   type still drives which STLT guide and which policy preset `jackpot init`
   recommends — it stops choosing a scenario.
-- The sovereignty preset (`B-SOVEREIGNTY-POLICY-PRESET`) is what the CARE
-  fields move into. It is sequenced first for that reason: T cannot be deleted
-  while it is the only home for three policy defaults.
+- The CARE fields are **deleted with T**, not moved into the preset. That
+  reverses this ADR's original sequencing, on the 2026-10-11 Go: measured
+  against the preset's own gate, none of the four fields names a module that
+  reads it, and two of them — `auto_publish_to_insdc` and
+  `consent_workflow_enabled` — have no feature to read them at all. T is not
+  the only home for the policy defaults either, since
+  `B-CARE-CLAIMS-RECONCILE` re-keyed the governance defaults table off
+  scenario letters onto policy toggles. So T is deletable now;
+  `B-SOVEREIGNTY-POLICY-PRESET` carries the per-field measurement and waits
+  on a primitive with real enforcement (`B-CARE-NO-AUTO-PUBLISH`).
 
-The second guard is the one worth keeping. `ScenarioDefaults` declares four
-CARE fields, and `auto_publish_to_insdc`, `care_principles_enforced` and
+The second guard is the one worth keeping, and running it by hand on
+2026-10-11 is what reversed the sequencing above. `ScenarioDefaults` declares
+four CARE fields, and `auto_publish_to_insdc`, `care_principles_enforced` and
 `consent_workflow_enabled` have no reader anywhere outside the test that
 asserts T sets them. A field whose only consumer is an assertion that it
 exists is a claim that something enforces it, and that is how Scenario T
 survived its own retirement by five months.
+
+Two details decide whether that guard can fire at all. It flags **seven**
+fields, not three — `database_engine`, `database_pitr_enabled`,
+`database_backup_retention_days` and `federation_peers` are unread too, being
+cloud infrastructure Terraform provisions rather than enforcement claims, so
+their disposition is per field: into `values.local.yaml`, or deleted. And it
+must match attribute access rather than a bare substring, because a substring
+grep passes `federation_enabled` on the unrelated
+`federated_instances.federation_enabled` column and passes
+`deletion_on_request` on a docstring example — reporting clean on the exact
+fields it exists to catch.
