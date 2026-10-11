@@ -4116,8 +4116,8 @@ sessions:
       SCENARIO_T's defaults and its tests. Scenario T is a policy preset
       wearing a scenario's clothes.
     phase: p0_series
-    status: open
-    depends_on: ["B-CARE-CLAIMS-RECONCILE"]
+    status: blocked
+    depends_on: ["B-CARE-CLAIMS-RECONCILE", "B-CARE-NO-AUTO-PUBLISH"]
     blocked_by_external:
     parallel_safe: false
     parallel_safe_reason: >
@@ -4176,28 +4176,134 @@ sessions:
       matches them - usually A - and applies the policy, exactly as
       architecture.md 3.6 describes.
 
-      DESIGN PROPOSED 2026-10-11, awaiting maintainer Go (PR #268; the
-      sovereignty-preset entry in docs/learnings.md has the full plan).
-      Answers to the three questions above:
+      GO GIVEN 2026-10-11 by the maintainer, on the design below. The Go's
+      own gate - written into B-SCENARIO-TAXONOMY-SPLIT beside guard 2 -
+      was that the preset ships only once each of its fields names the
+      module that reads it. Measured on the Go, that gate fails for all
+      four fields, and for two of them it cannot be satisfied by adding a
+      check:
+
+        deletion_on_request      SHIPPED and UNCONDITIONAL.
+                                 backend/backend/deletion.py (B-CARE-3a..3g),
+                                 migration c871b28bbdab, audit actions
+                                 REQUEST / APPROVE / DENY / COMPLETE_DELETION.
+                                 No settings flag gates any of it. A preset
+                                 setting this True changes nothing, and a
+                                 flag that could set it False would be a
+                                 downgrade in a protection every install
+                                 already has. Its one grep hit outside the
+                                 tests is a docstring example at
+                                 cli/jackpot/cli/init.py:186.
+        auto_publish_to_insdc    No auto-publish path exists. Zero hits for
+                                 auto_publish / auto_submit / autopublish
+                                 across backend/backend/ and frontend/. The
+                                 False default guards a feature nobody
+                                 wrote.
+        care_principles_enforced The deletion audit events fire
+                                 unconditionally. There is no conditional
+                                 CARE audit tier for a flag to select.
+        consent_workflow_enabled No consent workflow, and no consent_status
+                                 field anywhere - the LinkML schema
+                                 included. Samples carry data_use_terms,
+                                 which no policy reads.
+
+      None of the four reaches the backend at all: render_env_local in
+      cli/jackpot/init/writers.py emits no policy env var, so the values
+      live only in jackpot.toml's [defaults] block, which `jackpot init
+      reconfigure` diffs and nothing else reads.
+
+      That is B-CARE-CLAIMS-RECONCILE's measurement (shipped 7d0bbea,
+      2026-09-03) arriving at its conclusion. Of ADR-0006's six primitives
+      one is built, and that one needs no toggle - so a preset written as a
+      transcription of what exists has one member and no switch.
+
+      DECISION TAKEN ON THE GO, reversible in one word: the preset is
+      re-gated, not built. An install-time field nothing reads is exactly
+      what Scenario T was, so building this would recreate it under a
+      better name - the gate's own words. Instead
+      B-SCENARIO-TAXONOMY-SPLIT deletes registry T and the four dead
+      fields together, which loses nothing: B-CARE-CLAIMS-RECONCILE already
+      re-keyed the governance defaults table off scenario letters onto
+      policy toggles, so no document now points at Scenario T as the home
+      of the CARE defaults. This entry becomes worth building when a
+      primitive with real enforcement exists for it to set, and so now
+      depends on B-CARE-NO-AUTO-PUBLISH, the nearest one.
+
+      If the preset should ship with inert fields anyway - as a written
+      record of intent rather than as configuration - say so and it is half
+      a session. The recommendation is against it.
+
+      The design itself is unchanged and still correct once there is
+      something to set:
 
         1. Where it lives: a standalone CARE_SOVEREIGNTY_PRESET in
-           scenarios.py - plain data, the four CARE fields and nothing
-           else, applied via ScenarioDefaults.model_copy(update=...).
-           Decoupled from any scenario code, so it works identically on
-           A, B and C.
+           schema/jackpot_scenarios/scenarios.py - plain data, decoupled
+           from any scenario code so it applies identically to A, B and C,
+           via ScenarioDefaults.model_copy(update=...).
         2. How it is applied: init-time, `jackpot init --scenario A
            --sovereignty-preset care`. The post-install verb
-           architecture.md 3.6 implies (`jackpot policy enable`) is out
-           of this item's 2-session scope, and the primitives it would
-           toggle do not exist yet (B-CARE-3/4/5). Say so in 22.4 rather
-           than let the doc diverge again.
-        3. One preset (`care`). Not per-primitive toggles, not
-           EHDS/HIPAA variants: three of the four fields have no reader,
-           so finer granularity has nothing to attach to.
+           architecture.md 3.6 implies (`jackpot policy enable`) stays out
+           of scope.
+        3. One preset (`care`). Not per-primitive toggles, not EHDS/HIPAA
+           variants.
 
-      Sequencing, unchanged: this gates B-SCENARIO-TAXONOMY-SPLIT,
-      because T cannot be deleted while it is the only home for three
-      CARE policy defaults. ADR-0017 records the taxonomy side.
+  - id: B-CARE-NO-AUTO-PUBLISH
+    title: No-auto-publish - per-org gate on promotion to PUBLIC
+    short_description: |
+      The one of ADR-0006's six sovereignty primitives closest to existing
+      code, and the one B-SOVEREIGNTY-POLICY-PRESET needs before it has
+      anything to set: per-org configuration requiring explicit per-sample
+      approval before a sample's sharing_level can advance to PUBLIC.
+    phase: p0_series
+    status: tracked_not_scheduled
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: false
+    parallel_safe_reason: >
+      Adds a permission check on the sharing_level promotion path, plus a
+      migration. The authorization-serialization hard rule applies: one
+      session at a time across these files, and a full
+      `uv run pytest tests/authz/` before merge.
+    effort_sessions: 1.5
+    primary_files:
+      - backend/backend/routers/samples.py
+      - backend/backend/authz/policy.py
+      - backend/db/migrations/versions/
+    test_files:
+      - tests/authz/
+    source_of_truth_views:
+      - docs/architecture.md
+      - docs/adr/0006-sovereignty-as-runtime-policy.md
+    pr_title_template: "feat: no-auto-publish org policy gates promotion to PUBLIC"
+    branch_name_template: "feat/care-no-auto-publish"
+    role_framing:
+    notes: >
+      architecture.md 22.2: "Per-org configuration to require explicit
+      per-sample approval before any sample's sharing_level can advance to
+      PUBLIC. Combined with the requires_pi_approval_for_public_promotion
+      org policy field." Two claims in that sentence do not hold, measured
+      2026-10-11 per Critical Rule 70:
+
+        - requires_pi_approval_for_public_promotion exists nowhere. Zero
+          hits across backend/, schema/ and the migration chain.
+        - 22.5's "Per-org policy fields in schema: shipped" is false. The
+          organizations table has exactly one policy-ish column,
+          default_approve_analytical_dataset_requests, and that one is
+          about dataset access requests, not publication.
+
+      So this is build-from-nothing rather than wire-up: a new org policy
+      column, a check on the promotion path, the audit event. Both halves
+      sit in CLAUDE.md's stop-and-ask set - a migration, and a route that
+      adds a permission check - so the attach point is confirmed with the
+      maintainer before any code is written.
+
+      First thing to establish: sharing_level is read in
+      routers/ingest.py, routers/samples.py, routers/sample_access.py and
+      routers/federation.py. Which of those can advance a sample TO PUBLIC
+      is what decides where the gate goes, because it belongs at the
+      transition and not on every reader. Correct 22.2 and 22.5 in the
+      same PR - per Rule 70 a documented field that does not exist is the
+      finding, not a detail.
 
   - id: B-SCENARIO-TAXONOMY-SPLIT
     title: The install-scenario taxonomy is four in the ADR and seven in the code
@@ -4211,7 +4317,7 @@ sessions:
       and CI is F. Consolidate the code to match the documents.
     phase: p0_series
     status: open
-    depends_on: ["B-SOVEREIGNTY-POLICY-PRESET"]
+    depends_on: []
     blocked_by_external:
     parallel_safe: false
     parallel_safe_reason: >
@@ -4402,18 +4508,42 @@ sessions:
            exists reads as enforcement.
         3. ScenarioCode members == SCENARIO_REGISTRY keys == {A,B,C,D}.
 
-        Guard 2 and the CARE preset pull against each other, and that is
-        deliberate. If CARE_SOVEREIGNTY_PRESET keeps care_principles_enforced,
-        consent_workflow_enabled and auto_publish_to_insdc on
-        ScenarioDefaults, then applying the preset WRITES those fields and
-        guard 2 still has nothing reading them - so the guard deletes the
-        three fields the preset was built to set. Resolution, and it is a
-        gate on the preset's Go rather than an exception to the guard: the
-        preset ships only once each of its three fields names the module
-        that reads it (the no-auto-publish check in the submission path, the
-        consent check at ingest, the CARE flag wherever architecture.md 22
-        says deletion-on-request is enforced). A preset applying fields
-        nothing reads is Scenario T again with a different name.
+        Guard 2 and the CARE preset pulled against each other, and the
+        Go resolved it by measurement rather than by code (2026-10-11).
+        The gate was that each preset field name the module that reads
+        it; measured, none of the four can, and two have no feature to
+        read them at all - there is no auto-publish path and no consent
+        workflow. So guard 2 is enforced as written and the four fields
+        go with registry T in THIS entry: deletion_on_request,
+        auto_publish_to_insdc, care_principles_enforced,
+        consent_workflow_enabled. Nothing is lost.
+        B-CARE-CLAIMS-RECONCILE (7d0bbea) already re-keyed the
+        governance defaults table off scenario letters onto policy
+        toggles, deletion-on-request ships unconditional in deletion.py,
+        and none of the four ever reached the backend -
+        render_env_local emits no policy env var.
+        B-SOVEREIGNTY-POLICY-PRESET carries the per-field measurement
+        and is re-gated on B-CARE-NO-AUTO-PUBLISH.
+
+        Guard 2 flags SEVEN fields, not three, and two details decide
+        whether it can fire at all (measured 2026-10-11):
+
+          - Also unread: database_engine, database_pitr_enabled,
+            database_backup_retention_days, federation_peers. These
+            describe cloud infrastructure Terraform provisions, and
+            unlike the CARE four they are not false claims about
+            enforcement - but they are write-only to jackpot.toml all
+            the same, since render_values_local_yaml does not emit them
+            either. Disposition is per field, not one sweep: move into
+            values.local.yaml, or delete.
+          - Match attribute access - `defaults.<name>`, a
+            ScenarioDefaults field reference, a rendered config key -
+            and NOT a bare substring. A substring grep passes
+            federation_enabled on the unrelated
+            federated_instances.federation_enabled column, and passes
+            deletion_on_request on a docstring example. A guard fooled
+            by a name collision is guard 2 reporting clean on the exact
+            fields it exists to catch.
 
         Guard 3 and B: the guard asserts a four-key registry, so THIS entry
         creates B - it cannot wait for B-SCENARIO-B-HPC, which is blocked on
