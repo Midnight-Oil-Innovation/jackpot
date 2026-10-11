@@ -317,9 +317,14 @@ no need to read them proactively otherwise.
   migration `5adf11b77c19` seeds operator-agnostic Example Org/Lab/
   admin/Sequencing Lab/Reference Lab directly (P0e A.3); the 3 rename
   migrations after it are historical-no-op on fresh installs.
-- The `jackpot init` CLI (P0e) bootstraps any of the 7 install
-  scenarios from a fresh clone in under 10 minutes — see
-  `docs/install/quickstart.md` and `docs/architecture/jackpot-init-cli.md`.
+- The `jackpot init` CLI (P0e) bootstraps an instance from a fresh clone
+  in under 10 minutes — see `docs/architecture/jackpot-init-cli.md`
+  (`docs/install/quickstart.md` never existed; the pointer was dead).
+  **The taxonomy is four scenarios** (ADR-0002: A self-hosted commodity,
+  B HPC, C single-org cloud, D CI test). `jackpot_scenarios` still ships
+  seven letters and the CLI still offers them;
+  `B-SCENARIO-TAXONOMY-SPLIT` reconciles that, and ADR-0017 carries the
+  retirement mapping plus the compose-profile axis.
 - **Branching workflow (formally adopted, May 2026):** long-lived
   `development` integration branch.
   - **Feature branches** are cut from `development` and PR back into
@@ -965,7 +970,7 @@ in CI, tests in sandboxes, backend-only docker builds) must work.
 
 **55. Production code is operator-agnostic — no operator-specific values in source.**
 
-JACKPOT is multi-deployment-target (scenarios A–F). Production code MUST NOT
+JACKPOT is multi-deployment-target (four install scenarios — ADR-0002). Production code MUST NOT
 hardcode any of these:
 
 - Organization names ("Linux Prophet", "Midnight-Oil-Innovation", any specific lab name)
@@ -985,7 +990,7 @@ If you find yourself about to write `if org_name == "Linux Prophet" or `BUCKET =
 
 The `jackpot init` CLI (P0e) is the only place where operator-specific values are *learned* — the CLI prompts for them and writes them into env vars, the database, and operator config. Production code reads from those three sources and stays clean.
 
-**56. `instances/ci/` is the only committed instance directory; it MUST contain zero secrets, zero PII, and zero real operator-specific values.** All other `instances/*/` paths are gitignored. The `instances/ci/` directory exists as the committed Scenario F (CI test) artifact set: pinned-forever values that produce reproducible green CI runs. It uses synthetic operator names (`CI Test Organization`, `ci@example.org`), `auth_method = "mock"` in jackpot.toml (no real OAuth client), filesystem storage as its *intent* — though see the caveat below — and a randomly-generated-but-fixed JWT signing key (committed; CI is the only scenario where a known-fixed key is acceptable because there's no real auth to compromise). No GCS, no GISAID, no NCBI submission, no federation. The `jackpot init` CLI REFUSES to overwrite `instances/ci/` files; developers reproducing CI locally use `jackpot init --scenario F --instance-name ci-local` (or any name other than `ci`) and `instances/ci-local/` is gitignored.
+**56. `instances/ci/` is the only committed instance directory; it MUST contain zero secrets, zero PII, and zero real operator-specific values.** All other `instances/*/` paths are gitignored. The `instances/ci/` directory exists as the committed CI-test artifact set (registry letter F, which ADR-0002 calls Scenario D — ADR-0017 has the mapping): pinned-forever values that produce reproducible green CI runs. It uses synthetic operator names (`CI Test Organization`, `ci@example.org`), `auth_method = "mock"` in jackpot.toml (no real OAuth client), filesystem storage as its *intent* — though see the caveat below — and a randomly-generated-but-fixed JWT signing key (committed; CI is the only scenario where a known-fixed key is acceptable because there's no real auth to compromise). No GCS, no GISAID, no NCBI submission, no federation. The `jackpot init` CLI REFUSES to overwrite `instances/ci/` files; developers reproducing CI locally use `jackpot init --scenario F --instance-name ci-local` (or any name other than `ci`) and `instances/ci-local/` is gitignored.
 
 **Storage caveat (2026-09-03).** This rule used to say the CI instance got filesystem storage via "`STORAGE_ENDPOINT` empty in `.env.local`". That was never true: an empty endpoint selected GCS, because `factory.py` inferred the backend from endpoint emptiness rather than reading a named choice (B-STORAGE-LOCAL-FALLTHROUGH). Selecting local storage now requires `STORAGE_BACKEND=local` plus `LOCAL_STORAGE_ROOT`, and — since the credential predicate was flipped — a presign secret. `instances/ci/.env.local` still carries only the empty `STORAGE_ENDPOINT`, so it continues to resolve through the legacy inference path. Nothing in `.github/workflows/` consumes that file today (only `cli/tests/` reference `instances/ci`), which is why the discrepancy never surfaced as a failure. Making the CI instance genuinely filesystem-backed is tracked, not done here.
 
