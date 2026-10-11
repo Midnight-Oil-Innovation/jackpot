@@ -3991,3 +3991,70 @@ Registered as a blocked LoopX todo (`todo_dd1711f8c51b`) rather than picking
 an answer unilaterally and shipping it, since `B-SCENARIO-TAXONOMY-SPLIT`
 (and by extension `B-STORAGE-CI-LOCAL`) is gated on whichever shape this
 takes, and getting the seam wrong here compounds downstream per Rule 70.
+
+## Two enumerations, both mechanized, asserting opposite answers — 2026-10-11
+
+**What was built:** ADR-0017 plus the doc corrections around it. No code.
+
+The question that started it was "how many install scenarios are there, and
+why did Scenario T reappear after five quiet months?" The answer is that the
+repo has carried two taxonomies since May 2026 and each has a guard enforcing
+its own:
+
+| Source | Says | Enforced by |
+|---|---|---|
+| ADR-0002, `architecture.md` §3, `CLAUDE.md` line 15 | four — A, B, C, D | `scripts/check_docs.py` denylists "seven install scenarios" |
+| `schema/jackpot_scenarios/scenarios.py` | seven — A–F, T | `test_seven_scenarios_present` asserts `len(ALL_SCENARIOS) == 7` |
+
+Neither guard could ever fail, because each watches its own side. The
+`D` letter means CI test in one and hosted multi-tenant SaaS in the other.
+T reappeared because `B-SOVEREIGNTY-POLICY-PRESET` is the only unblocked open
+backlog item and its whole subject is extracting the CARE defaults out of T.
+
+**Key decisions:**
+
+- **Four axes, not one.** Install scenario (infrastructure), compose profile
+  (which services start), operator identity (STLT — a docs axis), policy
+  posture (the `care` preset). The registry had collapsed the last three into
+  the first, which is how `tribal` ended up as a `docker-compose.yml` profile
+  name. ADR-0017 has the table.
+- **Two compose profiles, not five.** Measured: five names resolve to three
+  service sets, and every holder of the third set (`single-org`,
+  `multi-tenant`, `tribal`) is a cloud deployment or a retired registry entry.
+  Cloud deploys through Helm/Terraform, which read no `COMPOSE_PROFILES`.
+  `compose_profile` becomes `| None` rather than naming a profile nobody
+  activates.
+- **`tribal` is deleted, not renamed to `stlt`.** STLT is the correct acronym
+  (CDC/OSTLTS usage) and already owns `docs/deploy/stlt/` with five operator
+  guides. A `stlt` profile would start byte-identical services to `laptop`:
+  an audience encoded in a mechanism that cannot act on one.
+- **No alias shim** for retired letters, per `access_model.md` §10 —
+  pre-production, no installed base, and a shim is a second taxonomy to read.
+- **C absorbs registry B *and* C**, which corrects the mapping previously in
+  `B-SCENARIO-TAXONOMY-SPLIT`'s notes. Registry C ("multi-lab agency") reads
+  as self-hosted from its name, but its fields are `storage_backend: gcs`,
+  `database_engine: cloud-sql`, `pipeline_executor: gcp_batch` — it differs
+  from registry B in exactly two fields, `replica_count` and backup retention.
+  Agency scale is a setting, not a scenario, and not a *self-hosted* one.
+
+**Watch out for:**
+
+- Rule 70 caught me mid-session: `architecture.md` §3.6 justified "federation
+  is not a scenario" with "peers are added post-install via `jackpot peers
+  add`", and I repeated it before grepping. That CLI does not exist in
+  `cli/jackpot/cli/` at all — four doc sites described it. The underlying
+  claim survives (activation is per-peer, via
+  `federated_instances.federation_enabled`, which the routers and guards do
+  read), so the fix was to state the real mechanism and label the CLI as
+  unbuilt — `B-FEDERATION-PEERS-CLI`.
+- Scenario B (HPC) is in ADR-0002 and in no code: `PipelineExecutor` has no
+  `slurm` member and `ScenarioDefaults` has no `container_engine` field, even
+  though `execution_profiles` (Critical Rule 59) carries both concepts
+  per-run. Retiring four letters does not create B — `B-SCENARIO-B-HPC` does.
+- Three `ScenarioDefaults` fields (`auto_publish_to_insdc`,
+  `care_principles_enforced`, `consent_workflow_enabled`) have no reader
+  outside the test asserting T sets them, and `ScenarioDefaults.
+  federation_enabled` has only two, both in that same test file. A field whose
+  only consumer is an assertion that it exists reads as enforcement. That is
+  the Rule 74 shape, and the anti-rot guard for it lands with the refactor:
+  every field needs a reader outside `schema/tests/`.

@@ -4176,6 +4176,29 @@ sessions:
       matches them - usually A - and applies the policy, exactly as
       architecture.md 3.6 describes.
 
+      DESIGN PROPOSED 2026-10-11, awaiting maintainer Go (PR #268; the
+      sovereignty-preset entry in docs/learnings.md has the full plan).
+      Answers to the three questions above:
+
+        1. Where it lives: a standalone CARE_SOVEREIGNTY_PRESET in
+           scenarios.py - plain data, the four CARE fields and nothing
+           else, applied via ScenarioDefaults.model_copy(update=...).
+           Decoupled from any scenario code, so it works identically on
+           A, B and C.
+        2. How it is applied: init-time, `jackpot init --scenario A
+           --sovereignty-preset care`. The post-install verb
+           architecture.md 3.6 implies (`jackpot policy enable`) is out
+           of this item's 2-session scope, and the primitives it would
+           toggle do not exist yet (B-CARE-3/4/5). Say so in 22.4 rather
+           than let the doc diverge again.
+        3. One preset (`care`). Not per-primitive toggles, not
+           EHDS/HIPAA variants: three of the four fields have no reader,
+           so finer granularity has nothing to attach to.
+
+      Sequencing, unchanged: this gates B-SCENARIO-TAXONOMY-SPLIT,
+      because T cannot be deleted while it is the only home for three
+      CARE policy defaults. ADR-0017 records the taxonomy side.
+
   - id: B-SCENARIO-TAXONOMY-SPLIT
     title: The install-scenario taxonomy is four in the ADR and seven in the code
     short_description: |
@@ -4242,13 +4265,14 @@ sessions:
       fails silently - the install succeeds, it is simply not the one
       asked for.
 
-      docs/STATUS.md's `scenario_count: 4` is not measured. It is the
-      literal "scenario_count: 4" at scripts/gen_status.py:53. The one
-      generated artifact that could have caught the split instead asserts
-      the ADR's number as a constant, which is the defect the Current
-      Baseline section of CLAUDE.md warns about for the test count. Derive
-      it from SCENARIO_REGISTRY as part of this work, whichever way the
-      decision goes, so the number cannot disagree with the code again.
+      docs/STATUS.md's scenario_count was a literal "4" in
+      scripts/gen_status.py when this was found: the one generated
+      artifact that could have caught the split instead asserted the
+      ADR's number as a constant, which is the defect CLAUDE.md's Current
+      Baseline section warns about for the test count. Since fixed - it is
+      derived (`len(SCENARIO_REGISTRY)`, gen_status.py:59) and reads 7
+      today, so STATUS.md tracks the code and follows this refactor with
+      no edit. Regenerate it in the same commit as the registry change.
 
       NOT A DECISION - corrected 2026-09-03. The entry originally offered
       "amend ADR-0002 to describe seven" as a legitimate option. It is not.
@@ -4290,7 +4314,26 @@ sessions:
       running it across several Linux servers", so agency scale is a
       setting on A, not a scenario.
 
-      TARGET MAPPING:
+      TARGET MAPPING - corrected 2026-10-11, ADR-0017:
+
+        A self-hosted commodity   <- registry A (scaling a self-hosted
+                                     install up is replica_count)
+        B HPC                     <- MISSING, must be built:
+                                     B-SCENARIO-B-HPC
+        C single-org cloud        <- registry B AND registry C. They
+                                     differ in two fields, replica_count
+                                     and backup retention; agency scale
+                                     is a setting
+        D CI test                 <- registry F
+        deleted                   <- registry D, E, T (runtime config
+                                     per ADR-0002)
+
+      The earlier version of this mapping put registry C ("Multi-lab
+      agency") under A. That reads right from its name and is wrong from
+      its fields: storage_backend gcs, database_engine cloud-sql,
+      pipeline_executor gcp_batch. It is a cloud install, so it merges
+      into C. Agency scale being a setting is still true - it just makes
+      it a setting on C.
 
         A self-hosted commodity   <- registry A (agency scale becomes a
                                      replica setting, absorbing registry C)
@@ -4315,12 +4358,199 @@ sessions:
       and its README declare code "F"; Critical Rule 56 says "Scenario F";
       docker-compose.yml's header says the file "serves all 7 install
       scenarios" and its `profiles:` keys include multi-tenant and tribal.
-      ComposeProfile needs an hpc member and loses multi-tenant/tribal.
+      ComposeProfile is NOT scenario-keyed - see the profile axis below.
+      B gets no `hpc` profile: it deploys through systemd units, not
+      compose.
 
       No compatibility shim for retired codes, per access_model.md 10 (no
       installed base). But `jackpot init --scenario F` should say what F
       became rather than "Unknown scenario", since the retired letters are
       in committed docs and in instances/ci/README.md.
+      DECIDED 2026-10-11 (ADR-0017), the second axis this entry has to
+      carry: compose profiles name infrastructure, not operators.
+
+        - ComposeProfile keeps two members, `laptop` and `ci`, which are
+          the only two of the five names that resolve to distinct
+          docker-compose.yml service sets. The third set (postgres, api,
+          ui - no MinIO) is claimed by `single-org`, `multi-tenant` and
+          `tribal`, and every scenario holding it is a cloud install or a
+          retired registry entry. Cloud deploys through Helm/Terraform,
+          which read no COMPOSE_PROFILES; activating that profile would
+          start a Postgres container the app is configured not to use.
+        - compose_profile becomes `ComposeProfile | None`. B and C carry
+          None. Saying so in the type beats naming a profile nobody
+          activates.
+        - `tribal` is deleted, not renamed to `stlt`. STLT (state,
+          tribal, local, territorial - CDC/OSTLTS usage) is the operator
+          axis and already owns docs/deploy/stlt/ with five guides. A
+          `stlt` profile would start byte-identical services to `laptop`.
+        - detector.py::_infer_code loses its `operator_type == "t"`
+          branch. Operator type still picks which STLT guide and which
+          policy preset init recommends; it stops picking a scenario.
+
+      THREE GUARDS, landing with the refactor they protect (Rule 74 -
+      every claim above is one a later edit can silently falsify):
+
+        1. ComposeProfile members == the profile keys docker-compose.yml
+           actually uses.
+        2. Every ScenarioDefaults field has a reader outside
+           schema/tests/. This is the one that matters: today
+           auto_publish_to_insdc, care_principles_enforced and
+           consent_workflow_enabled have no reader anywhere else, and
+           ScenarioDefaults.federation_enabled has only two, both in
+           test_scenarios.py. A field whose only consumer asserts it
+           exists reads as enforcement.
+        3. ScenarioCode members == SCENARIO_REGISTRY keys == {A,B,C,D}.
+
+        Guard 2 and the CARE preset pull against each other, and that is
+        deliberate. If CARE_SOVEREIGNTY_PRESET keeps care_principles_enforced,
+        consent_workflow_enabled and auto_publish_to_insdc on
+        ScenarioDefaults, then applying the preset WRITES those fields and
+        guard 2 still has nothing reading them - so the guard deletes the
+        three fields the preset was built to set. Resolution, and it is a
+        gate on the preset's Go rather than an exception to the guard: the
+        preset ships only once each of its three fields names the module
+        that reads it (the no-auto-publish check in the submission path, the
+        consent check at ingest, the CARE flag wherever architecture.md 22
+        says deletion-on-request is enforced). A preset applying fields
+        nothing reads is Scenario T again with a different name.
+
+        Guard 3 and B: the guard asserts a four-key registry, so THIS entry
+        creates B - it cannot wait for B-SCENARIO-B-HPC, which is blocked on
+        it. B's defaults here come from architecture.md 3.1/3.3 and the
+        container table at 496 (Apptainer required, institutional
+        Lustre/GPFS, no compose), which is what "do not seed B by copying
+        another scenario" means: read the documented HPC values, do not
+        clone A and edit. B-SCENARIO-B-HPC then adds what no defaults table
+        can express - the slurm member on PipelineExecutor, the
+        container_engine field, systemd units, HPC JupyterHub.
+
+      Plus check_docs denylist entries for the retired letters' live
+      claims, each with a canary asserted THROUGH check_docs' real entry
+      point, not against the regex object.
+
+      DOC SWEEP (the prose half, mostly done 2026-10-11 in the ADR-0017
+      commit; what is left is what only becomes true when the code
+      changes): docker-compose.yml's "all 7 install scenarios" header and
+      its multi-tenant/tribal profile keys; cli/jackpot/cli/init.py's
+      "7 install scenarios" docstring and _DEFAULT_INSTANCE_NAME;
+      instances/ci/jackpot.toml + README declaring code "F"; Critical
+      Rule 56's "registry letter F"; README's `scenario-info F|T`
+      examples; the ~eight cli/tests files with literal "E"/"F"/"T".
+
+      get_scenario()'s KeyError already lists the valid codes. Add the
+      retirement mapping to that message and to --scenario's help, so a
+      stale `--scenario T` says what T became. That is the whole
+      migration surface - no alias shim, per access_model.md 10.
+
+  - id: B-SCENARIO-B-HPC
+    title: Scenario B (HPC) is in the ADR and in no code
+    short_description: |
+      ADR-0002 and architecture.md 3.1 name B as HPC with Apptainer,
+      Slurm and institutional storage, and the container table at 496
+      marks Apptainer "required" there. The scenario registry has no way
+      to express any of it: PipelineExecutor has no `slurm` member and
+      ScenarioDefaults has no container_engine field at all. Retiring the
+      four surplus letters does not create B - this does.
+    phase: p0_series
+    status: blocked
+    depends_on: ["B-SCENARIO-TAXONOMY-SPLIT"]
+    blocked_by_external:
+    parallel_safe: false
+    parallel_safe_reason: >
+      Same registry file and same tests as the taxonomy split.
+    effort_sessions: 2
+    primary_files:
+      - schema/jackpot_scenarios/scenarios.py
+      - cli/jackpot/cli/init.py
+      - docs/architecture.md
+    test_files:
+      - schema/tests/test_scenarios.py
+      - cli/tests/test_init_writers.py
+    source_of_truth_views:
+      - docs/adr/0002-four-install-scenarios.md
+      - docs/adr/0017-compose-profiles-are-infrastructure.md
+      - docs/slurm_executor.md
+    pr_title_template:
+    branch_name_template: "feat/scenario-b-hpc"
+    role_framing:
+    notes: >
+      Found 2026-10-11 while writing ADR-0017. Nothing is missing at
+      RUN time: Critical Rule 59 makes executor selection per-run through
+      execution_profiles, which already carries executor_type SLURM and
+      container_engine APTAINER/SINGULARITY, and P0g/P0h shipped the
+      Slurm executor, the log poller and the reachability gate. What is
+      missing is B's INSTALL-time identity - the thing a scenario is
+      supposed to be: Apptainer rather than Docker, institutional
+      Lustre/GPFS rather than MinIO or GCS, systemd units rather than
+      docker compose, JupyterHub on institutional HPC.
+
+      So the registry needs a `slurm` member on PipelineExecutor, a
+      container_engine field on ScenarioDefaults (values mirroring
+      execution_profiles.container_engine, not a second vocabulary), and
+      a storage backend that is a mounted path rather than an object
+      store. compose_profile is None for B - per ADR-0017 there is no
+      `hpc` compose profile, because B does not deploy through compose.
+
+      Do not seed B's defaults by copying another scenario and editing
+      fields. The one scenario that was built that way (registry T, nine
+      deltas of which six only said "self-hosted, not cloud") is what
+      ADR-0017 is retiring.
+
+  - id: B-FEDERATION-PEERS-CLI
+    title: "`jackpot peers add` is documented in four places and does not exist"
+    short_description: |
+      architecture.md used `jackpot peers add` as the mechanism in four
+      places, including the 3.6 justification for why federation is not
+      an install scenario and the 22.7 transport configuration block.
+      There is no `peers` command in cli/jackpot/cli/ - grep finds the
+      string only in docs. Either build the CLI or keep writing peer rows
+      by hand; what is not acceptable is a doc that reads as shipped.
+    phase: federation_stage_1
+    status: tracked_not_scheduled
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: >
+      New CLI command group; touches no authorization path. The peer
+      record it writes is read by federation guards, so the WRITE side is
+      additive and the read side is untouched.
+    effort_sessions: 1
+    primary_files:
+      - cli/jackpot/cli/
+      - docs/architecture.md
+    test_files:
+      - cli/tests/
+    source_of_truth_views:
+      - docs/architecture.md
+      - docs/federation.md
+    pr_title_template:
+    branch_name_template: "feat/federation-peers-cli"
+    role_framing:
+    notes: >
+      Found 2026-10-11, and found the way Critical Rule 70 says these are
+      found: I repeated architecture.md 3.6's "peers are added
+      post-install via `jackpot peers add`" in a design discussion before
+      grepping for it. The docs were corrected in the ADR-0017 commit -
+      3.6 now states the real mechanism and 20.2 and 22.7 label the CLI
+      as planned.
+
+      The real mechanism, verified: activation is per peer, not per
+      install. federated_instances.federation_enabled is what
+      routers/federation.py and auth/guards.py select on, and
+      federation/client.py refuses a peer without it; main.py mounts the
+      federation router unconditionally. So the architectural claim that
+      federation is not an install scenario survives intact - only its
+      stated interface was fiction.
+
+      Scope if built: `peers add` (base-url / api-key ref / transport),
+      `peers list`, `peers set-transport`, `peers disable`. Writing an
+      api-key reference means going through CredentialFacade per Critical
+      Rule 62, never an env read. ScenarioDefaults.federation_enabled is
+      a separate thing and has no reader outside test_scenarios.py - it
+      is deleted by B-SCENARIO-TAXONOMY-SPLIT's second guard, not
+      consumed here.
+
   - id: B-STORAGE-CI-LOCAL
     title: Nothing can actually produce a filesystem-backed install yet
     short_description: |

@@ -1,0 +1,128 @@
+> **Status:** Canonical — architectural decision record.
+
+# Compose profiles name infrastructure, not operators
+
+ADR-0002 settled how many install scenarios exist: four (A self-hosted
+commodity, B HPC, C single-org cloud, D CI test), with federation,
+multi-tenancy and Indigenous data sovereignty as runtime configurations
+applied to one of them. `schema/jackpot_scenarios/scenarios.py` was never
+changed to match, and still ships seven (A–F plus T). Both sides are
+mechanized and each enforces the opposite answer: `scripts/check_docs.py`
+denylists the phrase "seven install scenarios" <!-- drift-ok -->, and
+`schema/tests/test_scenarios.py::test_seven_scenarios_present` asserts
+`len(ALL_SCENARIOS) == 7`.
+
+Resolving that is `B-SCENARIO-TAXONOMY-SPLIT`. This ADR settles the question
+the split cannot answer by itself: the registry carries a second enumeration,
+`ComposeProfile`, whose five names are not install scenarios, were never
+decided anywhere, and include one — `tribal` — that names a category of
+operator.
+
+## Decision
+
+Four axes, orthogonal. Each has exactly one home, and nothing is a scenario
+unless the infrastructure differs.
+
+| Axis | Answers | Values | Lives in |
+|---|---|---|---|
+| Install scenario | What infrastructure is this? | A, B, C, D | ADR-0002, `architecture.md` §3, `ScenarioCode` |
+| Compose profile | Which `docker-compose.yml` services start? | `laptop`, `ci`, or none | `docker-compose.yml`, `ComposeProfile` |
+| Operator identity | Who is running it? | state, tribal, local, territorial | `docs/deploy/stlt/` — docs only, zero code |
+| Policy posture | What governance does it enforce? | a policy preset (`care` is proposed, not yet approved — `B-SOVEREIGNTY-POLICY-PRESET`), or defaults | ADR-0006, `architecture.md` §22 |
+
+A compose profile is added **when a service set differs** — never because a
+category of operator differs.
+
+## Why two profiles
+
+`docker-compose.yml` gates five services on five profile names. The names
+resolve to three distinct service sets:
+
+| Services started | Profile names claiming it |
+|---|---|
+| postgres, api, ui, minio, minio_init | `laptop` |
+| postgres, api, ui | `single-org`, `multi-tenant`, `tribal` |
+| postgres, api, minio, minio_init | `ci` |
+
+So three sets, five names, and the three names sharing the middle row are held
+by exactly these registry entries: B and C and E (`single-org`), D
+(`multi-tenant`), T (`tribal`). Every one of them is a cloud deployment —
+`storage_backend: gcs`, `database_engine: cloud-sql`, `pipeline_executor:
+gcp_batch` — or an entry this taxonomy retires. A cloud install deploys
+through Helm and Terraform, which read no `COMPOSE_PROFILES` variable. The
+middle row's whole purpose was to describe a stack whose Postgres and object
+storage are managed services, which is the same thing as not running compose
+at all; activating it would start a Postgres container the application is
+configured not to use.
+
+Two profiles survive, and they are the two that measurably differ: `laptop`
+(everything, including container-local MinIO) and `ci` (same, minus the UI).
+`compose_profile` becomes `ComposeProfile | None`, and B and C carry `None` —
+their deploy path is not compose, and saying so in the type is better than
+naming a profile nobody activates.
+
+## Why `tribal` is deleted rather than renamed to `stlt`
+
+STLT — state, tribal, local, territorial — is the right acronym for the
+operator axis. It is CDC-standard usage (OSTLTS, the North Star
+Architecture), it is already expanded in `docs/governance_alignment.md`, and
+`docs/deploy/stlt/` already carries five operator guides under it.
+
+That is the point: the operator axis already has a home, and it is a
+documentation axis. Ask what services an `stlt` profile would start and there
+is no answer that depends on STLT: a Tribal epidemiology center on a single
+server starts what `laptop` starts, the same center on GKE starts nothing
+through compose at all. The service set is decided by the install scenario,
+one axis over. A profile named for an audience would have to pick one of
+those sets and be wrong for the other half of its own audience. What actually
+differs between a Tribal Nation health department and a university lab on the
+same infrastructure is which policy preset is applied and which guide they
+followed — the other two axes.
+
+The same argument retires Scenario T. Its nine field deltas against the
+cloud baseline were three CARE policy flags and six "self-hosted, not cloud"
+values — a policy posture plus Scenario A, which is exactly what ADR-0006
+concluded when it superseded T, four months after T was written.
+
+## Letters
+
+The `D` letter collides: ADR-0002's D is the CI test scenario, the registry's
+D is hosted multi-tenant SaaS. Retirement mapping, by measured field delta:
+
+| ADR scenario | From registry | Note |
+|---|---|---|
+| A self-hosted commodity | A | Scaling up a self-hosted install is `replica_count`, not a new scenario |
+| B HPC | — | Does not exist yet: `PipelineExecutor` has no `slurm` member and `ScenarioDefaults` has no `container_engine` field. `B-SCENARIO-B-HPC` |
+| C single-org cloud | B, C | They differ in two fields — `replica_count` and backup retention. Agency scale is a setting |
+| D CI test | F | |
+| deleted | D, E, T | Hosted SaaS, multi-agency federation, and sovereignty are runtime configuration per ADR-0002 |
+
+No alias shim maps a retired letter to a surviving one. Per
+`access_model.md` §10 JACKPOT is pre-production with no installed base, so a
+shim would exist only to keep a stale `jackpot init --scenario T` working, and
+the cost of that is a second taxonomy to read. `get_scenario()` raises
+`KeyError` listing the valid codes; the retired letters are named in this
+table and nowhere in code.
+
+## Consequences
+
+- `ScenarioCode` becomes `Literal["A", "B", "C", "D"]` and the registry holds
+  four entries. `test_seven_scenarios_present` is replaced, not amended.
+- Three guards land with the refactor, because every claim in this ADR is one
+  a future edit can silently falsify (Critical Rule 74): `ComposeProfile`
+  members must equal the profile keys `docker-compose.yml` actually uses;
+  every `ScenarioDefaults` field must have a reader outside `schema/tests/`;
+  `ScenarioCode` members must equal `SCENARIO_REGISTRY` keys.
+- `detector.py::_infer_code` loses its `operator_type == "t"` branch. Operator
+  type still drives which STLT guide and which policy preset `jackpot init`
+  recommends — it stops choosing a scenario.
+- The sovereignty preset (`B-SOVEREIGNTY-POLICY-PRESET`) is what the CARE
+  fields move into. It is sequenced first for that reason: T cannot be deleted
+  while it is the only home for three policy defaults.
+
+The second guard is the one worth keeping. `ScenarioDefaults` declares four
+CARE fields, and `auto_publish_to_insdc`, `care_principles_enforced` and
+`consent_workflow_enabled` have no reader anywhere outside the test that
+asserts T sets them. A field whose only consumer is an assertion that it
+exists is a claim that something enforces it, and that is how Scenario T
+survived its own retirement by five months.

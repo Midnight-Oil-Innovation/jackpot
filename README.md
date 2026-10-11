@@ -132,8 +132,13 @@ uv run pytest
 
 For other scenarios:
 
+`F` and `T` below are **pre-consolidation registry letters**, not scenarios
+of the four-scenario taxonomy — `jackpot init` still accepts them until
+`B-SCENARIO-TAXONOMY-SPLIT` lands. [ADR-0017](./docs/adr/0017-compose-profiles-are-infrastructure.md)
+carries the retirement mapping and the separate compose-profile axis.
+
 ```bash
-# Show what jackpot init knows about each scenario
+# Show what jackpot init knows about each registry entry
 uv run jackpot init scenario-info F --json     # CI defaults
 uv run jackpot init scenario-info T --json     # Tribal-sovereignty defaults
 
