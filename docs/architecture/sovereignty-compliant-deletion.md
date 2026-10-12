@@ -193,9 +193,16 @@ The 24-hour sovereignty-runtime-policy default is conservative. Future Tribal-au
 
 When a sample is tombstoned or vacuumed, what happens to derivative analyses (clusterings, phylogenies, cluster-distance reports, outbreak investigations) it was part of?
 
-JACKPOT supports three policies, selected at install time:
+Three policies are designed. **None of the three is selectable today**, and
+the selector described at the end of this section does not exist: there is no
+`operator.yaml` key and no `jackpot init` prompt for it. What ships is §13's
+sealing — `_seal_derivatives` in `backend/backend/deletion.py` marks every
+`pipeline_results` row for the sample `tombstoned = TRUE` and cancels its
+in-flight runs, which is closest to cluster recompute minus the recompute. The
+three below are the design for the choice, not a description of a shipped
+setting:
 
-### Cluster recompute (sovereignty-runtime-policy default)
+### Cluster recompute
 
 Downstream analyses are **immediately re-run without the deleted sample** at the moment of tombstone. This is the strictest interpretation of consent withdrawal: for analytical purposes, the tombstoned sample never existed. A cluster computed from N samples that included the withdrawn one is recomputed from N-1 samples, and the old cluster is replaced.
 
@@ -203,19 +210,25 @@ This policy aligns with the strongest reading of CARE Principle "Authority to Co
 
 The policy also surfaces a privacy concern of its own: recomputed clusters can sometimes re-derive deleted information from neighbors (a phylogeny missing a leaf still encodes its position via topological constraints). Operators choose this policy with eyes open, and the doc explicitly flags it for collaborator review (§14).
 
-### Cluster-with-asterisk (default)
+### Cluster-with-asterisk
 
 Downstream analyses retain the historical result with a metadata flag noting "this analysis included data that has since been withdrawn; results may not represent current authorized data." UI surfaces the asterisk on every report, dashboard widget, and exported file that includes the affected analysis.
 
 This is honest about historical state: the cluster was computed when the sample was authorized, the result reflects that state, and viewers know that the underlying data has since changed. It does not retroactively rewrite history — which is itself an audit-friendly property.
 
-### Mark-stale-and-recompute-on-schedule (Scenarios A and C default)
+### Mark-stale-and-recompute-on-schedule
 
 Downstream analyses are flagged as `stale = true`; the next regularly-scheduled pipeline run for the dataset re-computes them naturally. Between deletion and the next scheduled run, the dashboard surfaces a "stale" indicator on the analysis.
 
 This is the lightest-weight policy: no immediate recompute, no permanent asterisk. It assumes the operator runs pipelines on a regular cadence and that stale-window exposure is acceptable. It is the wrong choice for any deployment with a strict consent-withdrawal SLA; it is the right choice for academic-lab deployments where compute is constrained and the cadence is naturally regular.
 
-The policy is per-instance, settable in `operator.yaml` and surfaced in `jackpot init` prompts. Sovereignty runtime policy defaults to cluster recompute; everything else defaults per the table above; the operator can override.
+When the selector is built, the policy is per-instance and the intended
+defaults are: cluster recompute wherever the sovereignty runtime policy is
+enabled, because that is the only one of the three that satisfies a strict
+consent-withdrawal reading, and cluster-with-asterisk everywhere else.
+Mark-stale-and-recompute-on-schedule is an opt-in rather than any scenario's
+default — it is a statement about how regularly the operator runs pipelines,
+which no install scenario implies.
 
 ---
 

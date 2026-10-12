@@ -400,7 +400,7 @@ class TestWriteInstance:
 
 @pytest.mark.parametrize("code", ["A", "B", "C", "D"])
 def test_every_scenario_writes_cleanly(tmp_path: Path, code: str):
-    """Each of the 7 scenarios produces a complete instance directory
+    """Every scenario produces a complete instance directory
     with no exceptions and parseable TOML/YAML output."""
     scenario = get_scenario(code)
     instance_dir = tmp_path / code.lower()

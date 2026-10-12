@@ -182,9 +182,11 @@ def _runtime_config_notes(answers: DetectorAnswers) -> list[str]:
     an install scenario. Diagnostics, not conflicts: these answer sets are
     correct, so they must not raise under `strict=True`."""
     notes: list[str] = []
-    for key in ("d", "e", "t"):
-        if answers.operator_type == key:
-            notes.append(f"operator={key}: {_RUNTIME_CONFIG_NOTES[f'operator={key}']}")
+    # The dict keys are the list of retired operator answers; a loop over a
+    # second copy of that list could disagree with it.
+    operator_key = f"operator={answers.operator_type}"
+    if operator_key in _RUNTIME_CONFIG_NOTES:
+        notes.append(f"{operator_key}: {_RUNTIME_CONFIG_NOTES[operator_key]}")
     if answers.federation in {"m", "h"}:
         notes.append(f"federation={answers.federation}: {_RUNTIME_CONFIG_NOTES['federation=on']}")
     return notes
