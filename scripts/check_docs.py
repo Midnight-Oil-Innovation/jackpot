@@ -96,10 +96,35 @@ TRACKED_FACTS = (
 #: Asserted in tests/test_check_docs.py.
 DENYLIST = (
     {
-        "regex": re.compile(r"\b(?:seven|7)\s+install\s+scenarios\b", re.IGNORECASE),
+        "regex": re.compile(r"\b(?:seven|7)\s+(?:install\s+)?scenarios\b", re.IGNORECASE),
         "example": "JACKPOT ships seven install scenarios",
         "message": (
             "superseded: the scenario taxonomy is four (A/B/C/D); runtime configs are not scenarios"
+        ),
+    },
+    {
+        # The actionable form of the retired taxonomy: a command a reader
+        # can paste. `get_scenario()` answers it with a hint naming what
+        # the letter became, so a stale doc produces a confused operator
+        # rather than a traceback — which is exactly why no test catches
+        # it. Historical prose naming E/F/T is fine and deliberately not
+        # matched; only the flag is.
+        "regex": re.compile(r"--scenario[=\s]+[EFT]\b"),
+        "example": "run `jackpot init --scenario F --instance-name ci-local`",
+        "message": (
+            "superseded scenario letter: E, F and T were retired by "
+            "B-SCENARIO-TAXONOMY-SPLIT — F became D, E and T became runtime policy (ADR-0017)"
+        ),
+    },
+    {
+        # Profile names the compose file no longer defines. Setting one
+        # starts nothing: `docker compose up` with an unknown profile is
+        # silent, so this fails as an empty stack rather than an error.
+        "regex": re.compile(r"COMPOSE_PROFILES\s*=\s*[\"\']?(?:single-org|multi-tenant|tribal)\b"),
+        "example": "COMPOSE_PROFILES=single-org docker compose up -d",
+        "message": (
+            "retired compose profile: docker-compose.yml defines `laptop` and `ci` only; "
+            "HPC and cloud installs set no profile at all (ADR-0017)"
         ),
     },
     {

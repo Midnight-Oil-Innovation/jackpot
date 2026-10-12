@@ -1,25 +1,25 @@
 # JACKPOT local-dev / CI compose stack.
 #
 # Per design Decision 2 (docs/architecture/jackpot-init-cli.md): each
-# service is gated by `profiles:` keys so the same compose file serves
-# all 7 install scenarios. Activate profiles via the COMPOSE_PROFILES
-# env var, which `jackpot init configure` writes to
-# `instances/<name>/.env.local`.
+# service is gated by `profiles:` keys. Two profiles, because two service
+# sets differ (ADR-0017). Activate via the COMPOSE_PROFILES env var, which
+# `jackpot init configure` writes to `instances/<name>/.env.local`.
 #
-# Service ↔ scenario matrix:
+# Service ↔ profile matrix:
 #
-#     Service     │ A laptop  │ B/C/E single-org │ D multi-tenant │ T tribal │ F ci
-#     ────────────┼───────────┼──────────────────┼────────────────┼──────────┼──────
-#     postgres    │   ✓       │       ✓          │       ✓        │    ✓     │  ✓
-#     api         │   ✓       │       ✓          │       ✓        │    ✓     │  ✓
-#     ui          │   ✓       │       ✓          │       ✓        │    ✓     │  –
-#     minio       │   ✓       │       –          │       –        │    –     │  ✓
-#     minio_init  │   ✓       │       –          │       –        │    –     │  ✓
+#     Service     │ laptop │ ci
+#     ────────────┼────────┼────
+#     postgres    │   ✓    │  ✓
+#     api         │   ✓    │  ✓
+#     minio       │   ✓    │  ✓
+#     minio_init  │   ✓    │  ✓
+#     ui          │   ✓    │  –
 #
-# Cloud scenarios (B/C/D/E/T) connect to managed Postgres + GCS, not
-# the local containers — the postgres + api services here are the
-# local-development counterparts. For real cloud deploys, use the
-# Helm chart at deploy/helm/jackpot-api/ instead.
+# `laptop` is Scenario A, `ci` is Scenario D. B (HPC) and C (cloud) carry
+# no profile at all: B installs systemd units, C deploys through the Helm
+# chart at deploy/helm/jackpot-api/, and neither reads COMPOSE_PROFILES.
+# A profile for them would start a Postgres container the application is
+# configured not to use.
 #
 # Activation:
 #   docker compose --env-file instances/local/.env.local up
@@ -34,7 +34,7 @@ services:
     image: postgres:16
     platform: linux/arm64
     container_name: jackpot_postgres
-    profiles: ["laptop", "single-org", "multi-tenant", "tribal", "ci"]
+    profiles: ["laptop", "ci"]
     environment:
       POSTGRES_USER:     jackpot
       POSTGRES_PASSWORD: jackpot
@@ -95,7 +95,7 @@ services:
       context: .
       dockerfile: Dockerfile.api
     container_name: jackpot_api
-    profiles: ["laptop", "single-org", "multi-tenant", "tribal", "ci"]
+    profiles: ["laptop", "ci"]
     environment:
       ENV:                        local
       DATABASE_URL:               postgresql://jackpot:jackpot@postgres:5432/jackpot_db
@@ -146,7 +146,7 @@ services:
     container_name: jackpot_ui
     # No CI profile: the integration tests don't need Streamlit; the
     # ui service is opt-in for any scenario where humans look at it.
-    profiles: ["laptop", "single-org", "multi-tenant", "tribal"]
+    profiles: ["laptop"]
     environment:
       API_BASE_URL:    http://api:8000
       ENV:             local

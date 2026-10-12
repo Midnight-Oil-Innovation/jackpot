@@ -11,15 +11,23 @@ codes):
 
     operator_type        a / b / c / d / e / f / t   (see Question 1 in
                          docs/architecture/jackpot-init-cli.md §2)
-    deployment_target    1 / 2 / 3                    (laptop / cloud-single / cloud-multi)
+    deployment_target    s / h / c                    (self-hosted / hpc / cloud)
     federation           n / m / h                    (off / member / hub)
     pii_handling         d / s / o                    (dlp / scrub / off)
     auth_method          g / s / m                    (google-oauth / sso / mock)
 
-The detector is deterministic: same answer dict → same scenario. When
-answers are inconsistent (e.g. operator=t + target=3 + auth=sso), it
-prefers the operator_type signal — Tribal sovereignty trumps deployment
-shape. Set `strict=True` to raise instead of inferring under conflict.
+**Only deployment_target decides the scenario** (plus operator_type=f,
+which selects the CI harness). That is the whole content of ADR-0002: a
+scenario is an install-time infrastructure shape, and the other four
+questions ask about runtime policy — who you are, whether you federate,
+how you handle PII, which IdP you use. They produce diagnostics and
+pointers, never a different install. `deployment_target` used to be
+`1 / 2 / 3` (laptop / cloud-single / cloud-multi); the digits were
+retired rather than reinterpreted, so a stale answer set fails
+validation instead of silently installing something else.
+
+The detector is deterministic: same answer dict → same scenario. Set
+`strict=True` to raise instead of inferring under conflict.
 """
 
 from __future__ import annotations
@@ -66,7 +74,7 @@ class DetectionResult:
 
 
 _OPERATOR_VALID = {"a", "b", "c", "d", "e", "f", "t"}
-_TARGET_VALID = {"1", "2", "3"}
+_TARGET_VALID = {"s", "h", "c"}
 _FEDERATION_VALID = {"n", "m", "h"}
 _PII_VALID = {"d", "s", "o"}
 _AUTH_VALID = {"g", "s", "m"}
@@ -94,36 +102,18 @@ def _validate(answers: DetectorAnswers) -> None:
 
 def _infer_code(answers: DetectorAnswers) -> tuple[ScenarioCode, list[str]]:
     """Map the answer set to a scenario code; collect any conflicts as
-    diagnostic strings. operator_type is the dominant signal for T;
-    federation is the dominant signal for E; otherwise (operator_type,
-    deployment_target) determines the choice."""
+    diagnostic strings.
+
+    Two signals, in order: operator_type=f selects the CI harness (D),
+    because a test harness is not an infrastructure choice; otherwise
+    deployment_target names the infrastructure directly. Nothing else
+    moves the answer — see the module docstring."""
 
     conflicts: list[str] = []
 
-    # 1. Tribal-sovereignty wins regardless of the other answers — CARE
-    #    Principles requirements (deletion-on-request, no auto-publish)
-    #    cannot be retrofitted onto another scenario without retrofit.
-    if answers.operator_type == "t":
-        if answers.deployment_target == "3":
-            conflicts.append(
-                "operator=tribal + target=cloud-multi-tenant: T usually "
-                "runs as A or E variant; SaaS posture conflicts with "
-                "sovereignty."
-            )
-        if answers.auth_method == "s":
-            conflicts.append(
-                "operator=tribal + auth=sso: T defaults to OAuth; SSO "
-                "is supported but uncommon outside enterprise IT."
-            )
-        return "T", conflicts
-
-    # 2. Federation membership wins next — Scenario E is "primary
-    #    purpose is federating with peers." If federation=member or hub
-    #    and operator isn't F (CI), it's E.
-    if answers.federation in {"m", "h"} and answers.operator_type != "f":
-        return "E", conflicts
-
-    # 3. CI test scenario.
+    # 1. CI test harness. Not operator-facing (architecture.md §3.5):
+    #    the harness generates its own config, so its answers to the
+    #    policy questions should be the synthetic ones.
     if answers.operator_type == "f":
         if answers.auth_method != "m":
             conflicts.append(
@@ -137,25 +127,61 @@ def _infer_code(answers: DetectorAnswers) -> tuple[ScenarioCode, list[str]]:
                 "scenarios opt out of PII handling; the test data is "
                 "synthetic."
             )
-        return "F", conflicts
-
-    # 4. SaaS multi-tenant.
-    if answers.operator_type == "d" or answers.deployment_target == "3":
         return "D", conflicts
 
-    # 5. Single-org cloud (B) vs multi-lab agency (C) vs laptop (A).
-    if answers.deployment_target == "1":
-        if answers.operator_type not in {"a"}:
-            conflicts.append(
-                f"operator={answers.operator_type!r} + target=laptop: "
-                "non-academic operators usually want a cloud target."
-            )
-        return "A", conflicts
+    # 2. Infrastructure. Scale is not a scenario — one self-hosted
+    #    server and an agency datacenter running several are both A,
+    #    separated by `replica_count` (architecture.md §3.2).
+    if answers.deployment_target == "h":
+        return "B", conflicts
 
-    if answers.operator_type == "c":
+    if answers.deployment_target == "c":
+        if answers.auth_method == "m":
+            conflicts.append(
+                "target=cloud + auth=mock: mock auth has a single hardcoded "
+                "user and no identity provider. Fine on a laptop, not on a "
+                "cloud deployment anyone else can reach."
+            )
         return "C", conflicts
 
-    return "B", conflicts
+    return "A", conflicts
+
+
+#: Answers that used to select their own scenario and are now runtime
+#: configuration of whichever one the infrastructure picked. Each maps to
+#: what the operator should do instead; the text lands in the rationale
+#: the CLI shows at the confirm prompt. Retired as scenarios D, E and T —
+#: see ADR-0017.
+_RUNTIME_CONFIG_NOTES: dict[str, str] = {
+    "operator=d": (
+        "serving multiple organisations is multi-org tenancy, a runtime "
+        "configuration of this scenario rather than a separate install "
+        "(architecture.md §3.6)"
+    ),
+    "operator=e": (
+        "federation services ship in every install; add peers post-install with `jackpot peers add`"
+    ),
+    "operator=t": (
+        "Indigenous data sovereignty is runtime policy on any scenario "
+        "(architecture.md §22); see docs/deploy/stlt/ for the operator guide"
+    ),
+    "federation=on": (
+        "federation is off until peers are added, on any scenario — `jackpot peers add`"
+    ),
+}
+
+
+def _runtime_config_notes(answers: DetectorAnswers) -> list[str]:
+    """Pointers for answers that name a runtime configuration rather than
+    an install scenario. Diagnostics, not conflicts: these answer sets are
+    correct, so they must not raise under `strict=True`."""
+    notes: list[str] = []
+    for key in ("d", "e", "t"):
+        if answers.operator_type == key:
+            notes.append(f"operator={key}: {_RUNTIME_CONFIG_NOTES[f'operator={key}']}")
+    if answers.federation in {"m", "h"}:
+        notes.append(f"federation={answers.federation}: {_RUNTIME_CONFIG_NOTES['federation=on']}")
+    return notes
 
 
 def infer_scenario(
@@ -177,6 +203,7 @@ def infer_scenario(
 
     code, conflicts = _infer_code(normalised)
     scenario = SCENARIO_REGISTRY[code]
+    notes = _runtime_config_notes(normalised)
 
     rationale_parts = [
         f"operator_type={normalised.operator_type!r}",
@@ -186,6 +213,8 @@ def infer_scenario(
         f"auth_method={normalised.auth_method!r}",
     ]
     rationale = f"Inferred scenario {code} ({scenario.name}) from: " + ", ".join(rationale_parts)
+    if notes:
+        rationale += " — runtime configuration, not a scenario: " + "; ".join(notes)
     if conflicts:
         rationale += " — flagged conflicts: " + "; ".join(conflicts)
 

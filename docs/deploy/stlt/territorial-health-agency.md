@@ -52,14 +52,15 @@ JACKPOT's value for this operator:
    state-scale deployment; territorial deployments can drop to about
    1/10 the resource budget.
 
-3. **Run `jackpot init configure --scenario A`** (or `--scenario B`
+3. **Run `jackpot init configure --scenario A`** (or `--scenario C`
    for a cloud territorial deployment) — shipped in P0e, see
-   `docs/install/quickstart.md`. For Scenario A: the CLI emits a
-   Docker Compose `.env.local` with `COMPOSE_PROFILES=laptop` (api +
-   postgres + minio + ui), and `jackpot init secrets` generates a
-   per-instance JWT signing key. For Scenario B: the CLI emits a
-   Helm `values.local.yaml` overlay with `COMPOSE_PROFILES=single-org`
-   for any local-dev runs alongside the cloud deploy.
+   `docs/architecture/jackpot-init-cli.md`. For Scenario A: the CLI
+   emits a Docker Compose `.env.local` with `COMPOSE_PROFILES=laptop`
+   (api + postgres + minio + ui), and `jackpot init secrets` generates
+   a per-instance JWT signing key. For Scenario C: the CLI emits a Helm
+   `values.local.yaml` overlay and no compose profile at all — a cloud
+   install deploys through Helm and Terraform, which read no
+   `COMPOSE_PROFILES` (ADR-0017).
 
 4. **Configure NCBI submitter account.** Most territorial agencies
    submit to NCBI either directly under their own BioProject or via

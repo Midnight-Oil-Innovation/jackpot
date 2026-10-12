@@ -2,12 +2,17 @@
 
 Runs as part of the ``configure`` flow. Per-scenario behaviour:
 
-  - Scenario A (laptop): no prompt; default off.
-  - Scenario F (CI): no prompt; default off — CI runs synthetic data
+  - Scenario D (CI): no prompt; default off — CI runs synthetic data
     against fakes, never against a real repository.
-  - Scenarios B / C / D / E / T (server / cloud / federation / tribal):
-    prompt the operator. Default to enabled with NCBI selected; ENA is
-    opt-in.
+  - Scenarios A / B / C (self-hosted / HPC / cloud): prompt the
+    operator. Default to enabled with NCBI selected; ENA is opt-in.
+
+Scenario A used to be in the no-prompt set, when it meant "one
+bioinformatician on a laptop". B-SCENARIO-TAXONOMY-SPLIT widened it to
+every self-hosted commodity install up to an agency datacenter
+(ADR-0017), absorbing a population that was always prompted. Keeping A
+silent would have dropped the prompt for those operators without
+anybody deciding to.
 
 Returns a dict suitable for merging into ``operator_overrides`` in
 :func:`jackpot.cli.cli.init._gather_operator_overrides`. The keys
@@ -31,7 +36,7 @@ from jackpot_scenarios.scenarios import Scenario
 
 # Scenarios where backend execution is never prompted. The default is
 # off and stays off.
-_NO_PROMPT_SCENARIOS: frozenset[str] = frozenset({"A", "F"})
+_NO_PROMPT_SCENARIOS: frozenset[str] = frozenset({"D"})
 
 
 def prompt_for_backend_submission(

@@ -9,11 +9,19 @@ genomics capacity within the Tribe's own infrastructure and want
 sovereignty-respecting defaults from the platform itself, not bolted on
 afterward.
 
-Most Tribal authority deployments run **Scenario T** — the
-sovereignty-aware variant of Scenario A or E. Scenario T is the
-single most important deployment shape for the project from a
-sovereignty-and-ethics perspective and is treated as a first-class
-scenario, not an edge case.
+Most Tribal authority deployments run **Scenario A** (self-hosted
+commodity infrastructure) with **sovereignty runtime policy** applied on
+top. Sovereignty is not a scenario — a scenario names infrastructure, and
+a Tribal authority's infrastructure is the same commodity servers anyone
+else's is. What differs is the policy posture, which is runtime
+configuration applicable to any scenario (ADR-0002, ADR-0006,
+`architecture.md` §22). This used to be registry letter T; ADR-0017 has
+the retirement mapping.
+
+That reframing is a statement about where the settings live, not about
+how much they matter. Sovereignty-respecting defaults remain the single
+most important commitment the project makes about deployment, and the
+posture is treated as first-class, not an edge case.
 
 For the project's broader sovereignty alignment commitments, see
 [`governance/care-principles-and-tribal-data-sovereignty.md`](../../../governance/care-principles-and-tribal-data-sovereignty.md).
@@ -42,7 +50,7 @@ deployments in ways that matter to the platform design:
   contracts, through TECPHI (for TECs), and through a different
   ELC/PHIG flow than state agencies.
 
-JACKPOT's Scenario T defaults are designed to make the platform
+JACKPOT's sovereignty-policy defaults are designed to make the platform
 *usable* for a Tribal authority that has decided to take on pathogen-
 genomics work, without requiring the authority to spend weeks
 configuring sovereignty-protections that should have been on by
@@ -51,16 +59,17 @@ default.
 ## Install steps
 
 1. **Pre-engagement.** Before any deployment work: talk to the
-   project maintainers about the Scenario T defaults. The defaults
-   are documented (see the CARE-Principles doc) but the project
-   commits to direct engagement with any Tribal authority deploying
-   Scenario T to confirm the defaults fit and to surface anything
-   that should be different.
+   project maintainers about the sovereignty-policy defaults. The
+   defaults are documented (see the CARE-Principles doc) but the project
+   commits to direct engagement with any Tribal authority running this
+   posture, to confirm the defaults fit and to surface anything that
+   should be different.
 
-2. **Decide A vs E.** If you're a single Tribal Health Department
-   running pathogen genomics standalone, that's Scenario A flavored
-   T. If you're peering with a TEC or with other Tribes' instances,
-   that's Scenario E flavored T.
+2. **Pick the infrastructure shape.** Commodity servers you own — a
+   single machine or several — is Scenario A. Managed Kubernetes in a
+   Tribal-owned cloud account is Scenario C. Peering with a TEC or with
+   other Tribes' instances does *not* change the answer: federation is a
+   runtime setting on either shape, not a scenario of its own.
 
 3. **Provision your own infrastructure.** Tribal authority
    deployments run on infrastructure controlled by the Tribe. This
@@ -70,10 +79,15 @@ default.
    targets GCP; AWS and Azure equivalents are community-buildable
    and on the project backlog.
 
-4. **Run `jackpot init` and select Scenario T.** This is critical.
-   Scenario T configures the deployment with sovereignty-aware
-   defaults at install time. If you select A or E and try to add
-   the sovereignty defaults afterward, you'll likely miss some.
+4. **Run `jackpot init`, then set the sovereignty policy
+   explicitly.** Answer `[t]` to the operator-type question — that is
+   what points `jackpot init` at this guide — and pick A or C at the
+   deployment-target question. There is **no single flag that applies
+   the whole posture yet**: each setting in the Governance section below
+   is configured on its own, at install time, and the one-selection
+   preset is tracked (`B-SOVEREIGNTY-POLICY-PRESET`) rather than built.
+   Work the list, and do it at install rather than afterward —
+   retrofitting is where flags get missed.
 
 5. **Configure your Tribal Research Review Board (or equivalent).**
    The platform's pre-publish checklist asks for the TRRB's approval
@@ -82,12 +96,12 @@ default.
    try to replicate or replace the TRRB; it just makes sure the
    approval reference is captured before any external submission.
 
-6. **Decide on federation peers (Scenario E flavored T only).**
-   Scenario T defaults federation OFF. If you intend to peer with a
-   TEC or with other Tribes, manually whitelist each peer instance
-   after explicit agreement. There is no auto-discovery in Scenario T.
+6. **Decide on federation peers.** Federation is OFF by default on
+   every scenario. If you intend to peer with a TEC or with other
+   Tribes, manually whitelist each peer instance after explicit
+   agreement. There is no auto-discovery, under any posture.
 
-7. **Configure deletion-on-request workflow.** Scenario T uses
+7. **Configure deletion-on-request workflow.** This posture uses
    tombstone-and-vacuum (hard delete from operator-side storage with
    only an audit trail of the *fact* of deletion). Decide who in
    the Tribal authority can approve deletion requests; configure the
@@ -105,7 +119,7 @@ This section is the most important in this guide.
 - **Sample auto-publish to NCBI/INSDC:** OFF by default. Each export
   to a public repository is an explicit per-sample decision, with
   TRRB-approval reference recorded. There is no "publish all samples
-  with sharing-level public" auto-batch in Scenario T.
+  with sharing-level public" auto-batch under this posture.
 - **Federation peering:** OFF by default. Manual whitelist only. No
   auto-discovery.
 - **Sharing-level default:** PRIVATE, with sovereignty annotation
@@ -116,7 +130,7 @@ This section is the most important in this guide.
 - **Deletion-on-request:** Tombstone-and-vacuum (hard delete from
   operator-side storage). The audit log preserves the *fact* of the
   deletion (when, by whom, why) but not the deleted content. This
-  is *not* the soft-delete pattern in Scenarios A/B/C.
+  is *not* the platform's default soft-delete pattern.
 - **Federation-aware deletion:** When federation is enabled and a
   sample has been shared with peers, deletion at the home instance
   propagates to peers as a deletion command. Default SLA: 30 days.
@@ -129,7 +143,7 @@ This section is the most important in this guide.
   deletion request retain a "previously published" tag past vacuum,
   so the Tribal authority can track which external destinations may
   still hold derivatives.
-- **DLP gate:** ON, and cannot be disabled in Scenario T.
+- **DLP gate:** ON, and not operator-disableable under this posture.
 - **No model-training use:** Tribal data is never used by the project
   for training models, building reference datasets, or any other
   project-side analytics. (True for all scenarios; called out
@@ -163,17 +177,18 @@ is often smaller and the project-side maintainer cannot reasonably
 - **IT operations:** 0.25–0.5 FTE for a managed-cloud deployment;
   more for on-prem.
 - **Project maintainer engagement:** The project commits to engaging
-  directly with Scenario T deployments at install time and on
+  directly with sovereignty-policy deployments at install time and on
   governance-relevant decisions. This is in addition to (not instead
   of) the deployment's own IT capacity.
 
 ## Common pitfalls
 
-- **Selecting Scenario A and trying to retrofit sovereignty
-  defaults.** Use Scenario T from the start. Retrofitting defaults
-  is error-prone — easy to miss a flag.
-- **Treating federation as "off" in name only.** Scenario T's
-  federation-off default is meaningful: if you enable peering, do
+- **Installing first and retrofitting the sovereignty settings
+  afterward.** Work the Governance list below at install time. Until
+  the policy preset lands, these are individual settings, and
+  retrofitting them is error-prone — easy to miss a flag.
+- **Treating federation as "off" in name only.** The federation-off
+  default is meaningful: if you enable peering, do
   it deliberately, document the peer approval, and make sure your
   deletion workflow propagates.
 - **Underestimating the pre-publish checklist's value.** It feels
@@ -181,7 +196,7 @@ is often smaller and the project-side maintainer cannot reasonably
   an audit later asks "what authorized this submission?" and you
   have a full chain.
 - **Skipping the project-side engagement at install.** The project
-  maintainers commit to engaging with Scenario T installs because
+  maintainers commit to engaging with these installs because
   the defaults need to fit your specific Tribal authority's
   governance structure. Use that engagement.
 
@@ -199,7 +214,10 @@ the project welcomes a conversation.
 - `governance/care-principles-and-tribal-data-sovereignty.md` — the
   full mapping from CARE Principles to JACKPOT defaults.
 - `docs/jackpot_cdc_dmi_stlt_overview.md §6` and §7 — the
-  architectural reasoning behind the Scenario T defaults.
+  architectural reasoning behind the sovereignty-policy defaults.
+- `docs/adr/0017-compose-profiles-are-infrastructure.md` — why the
+  sovereignty posture is runtime policy rather than its own scenario
+  letter, and what the retired letters map to.
 - Carroll and others (2020). "The CARE Principles for Indigenous Data
   Governance." *Data Science Journal*, 19(1): 43.
 - Native BioData Consortium — https://nativebio.org/

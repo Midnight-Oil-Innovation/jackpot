@@ -5,12 +5,15 @@
 ADR-0002 settled how many install scenarios exist: four (A self-hosted
 commodity, B HPC, C single-org cloud, D CI test), with federation,
 multi-tenancy and Indigenous data sovereignty as runtime configurations
-applied to one of them. `schema/jackpot_scenarios/scenarios.py` was never
-changed to match, and still ships seven (A–F plus T). Both sides are
-mechanized and each enforces the opposite answer: `scripts/check_docs.py`
-denylists the phrase "seven install scenarios" <!-- drift-ok -->, and
-`schema/tests/test_scenarios.py::test_seven_scenarios_present` asserts
-`len(ALL_SCENARIOS) == 7`.
+applied to one of them. `schema/jackpot_scenarios/scenarios.py` was not
+changed to match for five months, and shipped seven (A–F plus T). Both
+sides were mechanized and each enforced the opposite answer:
+`scripts/check_docs.py` denylists the phrase "seven install scenarios" <!-- drift-ok -->,
+while
+`schema/tests/test_scenarios.py::test_seven_scenarios_present` asserted
+`len(ALL_SCENARIOS) == 7`. `B-SCENARIO-TAXONOMY-SPLIT` landed the registry
+side; that test was replaced rather than amended, and the per-axis guards
+below are what hold the two in agreement now.
 
 Resolving that is `B-SCENARIO-TAXONOMY-SPLIT`. This ADR settles the question
 the split cannot answer by itself: the registry carries a second enumeration,
@@ -99,7 +102,8 @@ D is hosted multi-tenant SaaS. Retirement mapping, by measured field delta:
 
 No alias shim maps a retired letter to a surviving one. Per
 `access_model.md` §10 JACKPOT is pre-production with no installed base, so a
-shim would exist only to keep a stale `jackpot init --scenario T` working, and
+shim would exist only to keep a stale `jackpot init --scenario T` <!-- drift-ok -->
+working, and
 the cost of that is a second taxonomy to read. `get_scenario()` raises
 `KeyError` listing the valid codes; the retired letters are named in this
 table and nowhere in code.

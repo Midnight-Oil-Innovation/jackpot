@@ -4316,7 +4316,8 @@ sessions:
       disagrees: it holds A-F plus T, where D is "Hosted multi-tenant SaaS"
       and CI is F. Consolidate the code to match the documents.
     phase: p0_series
-    status: open
+    status: shipped
+    merged_at: "2026-10-11"
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -4573,6 +4574,38 @@ sessions:
       stale `--scenario T` says what T became. That is the whole
       migration surface - no alias shim, per access_model.md 10.
 
+      SHIPPED 2026-10-11. The registry is {A, B, C, D} with B written from
+      architecture.md 3.1/3.3 rather than cloned; ComposeProfile is
+      {laptop, ci} and `compose_profile` is `ComposeProfile | None` with B
+      and C carrying None; the four CARE fields and the seven unread
+      infrastructure fields are gone with the letters that set them;
+      `retired_code_hint()` folds the retirement mapping into
+      get_scenario()'s KeyError and into --scenario's help.
+      detector.py::_infer_code no longer branches on operator_type == "t".
+      All three guards landed in tests/test_scenario_taxonomy_guards.py,
+      each with a canary asserted through the real entry point.
+
+      The prose sweep was the larger half: 113 retired-letter claims across
+      24 files, taken to 15 legitimate historical mentions (ADR-0006 and
+      care-principles naming the design they superseded, ADR-0017's own
+      account of the decision, strategic_vision's reframing paragraph, and
+      the [x] annotations in this file's own history). Two docs claimed
+      things that were false independent of the taxonomy and were fixed in
+      passing: tribal-epidemiology-center.md said the install flow had
+      "explicit support" for a sovereignty hybrid (it does not - each
+      governance setting is configured on its own until
+      B-SOVEREIGNTY-POLICY-PRESET lands), and
+      jurisdiction-and-data-residency.md pointed at `spec.md 1`, demoted to
+      a stub in August. Three governance docs keyed their defaults tables on
+      scenario letters; those now key on the governance configuration,
+      following B-CARE-CLAIMS-RECONCILE's precedent.
+
+      Vocabulary, for anyone writing the next doc: sovereignty is a runtime
+      policy, never a letter. "Sovereignty runtime policy" in prose,
+      "sovereignty-mode" in access_model.md to match its existing
+      `context.sovereignty_mode` flag. Federation and multi-org tenancy are
+      likewise runtime configuration of a scenario.
+
   - id: B-SCENARIO-B-HPC
     title: Scenario B (HPC) is in the ADR and in no code
     short_description: |
@@ -4583,7 +4616,7 @@ sessions:
       ScenarioDefaults has no container_engine field at all. Retiring the
       four surplus letters does not create B - this does.
     phase: p0_series
-    status: blocked
+    status: open
     depends_on: ["B-SCENARIO-TAXONOMY-SPLIT"]
     blocked_by_external:
     parallel_safe: false

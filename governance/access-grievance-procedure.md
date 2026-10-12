@@ -10,8 +10,8 @@ This document covers grievances about:
 2. Governance decisions made *by the JACKPOT project* — feature
    prioritization, COI handling, operator-tier favoritism, license or
    contribution-policy disputes.
-3. CARE-Principles or Tribal-sovereignty concerns specific to Scenario T
-   deployments.
+3. CARE-Principles or Tribal-sovereignty concerns specific to
+   sovereignty-runtime-policy deployments.
 
 This document does NOT cover:
 
@@ -68,7 +68,7 @@ For category 3 (CARE / sovereignty):
   bringing in an external consultant if no maintainer has the relevant
   background).
 - Resolution path agreed within 4 weeks.
-- The project commits never to dismiss a Scenario T sovereignty
+- The project commits never to dismiss a sovereignty
   grievance as "out of scope for the platform." If the platform's
   default behavior contributed to the grievance, the platform is the
   right place to fix it.
@@ -93,7 +93,7 @@ a grievance in good faith. Adverse action includes (but is not limited
 to) revoking commit access, blocking GitHub accounts, removing
 attributions, or refusing to merge unrelated future contributions.
 
-For Scenario T deployments where retaliation could include
+For sovereignty-runtime-policy deployments where retaliation could include
 withdrawal-of-support pressure on the originating Tribe, the project
 explicitly disclaims any such leverage and commits to engaging via the
 Tribal authority's preferred channel even if a grievance is active.

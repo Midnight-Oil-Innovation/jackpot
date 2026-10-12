@@ -108,7 +108,7 @@ resources:
   walltime_minutes_estimate: 90              # required; typical per-sample runtime
   gpu_required: false                        # required
   internet_required: false                   # required; if true, pipeline pulls reference at runtime
-                                             # (Scenario T defaults reject internet_required=true)
+                                             # (sovereignty-policy defaults reject internet_required=true)
 
 # Reference data declarations
 reference_data:
@@ -399,14 +399,14 @@ For `bundled: false` references:
 Manifest declares `license:` as SPDX identifier. JACKPOT checks against the operator's allowed-license policy:
 
 - Operator default: any OSI-approved license
-- Scenario T default: AGPL-3.0, GPL-3.0, MIT, Apache-2.0 (avoiding licenses with sovereignty issues)
+- Sovereignty-policy default: AGPL-3.0, GPL-3.0, MIT, Apache-2.0 (avoiding licenses with sovereignty issues)
 - Operator-configurable via `JACKPOT_BYOP_ALLOWED_LICENSES`
 
 #### 5.2f Permissions sanity
 
 - `permissions.can_call_external_apis` is checked against operator's egress allowlist; blocked URLs cause registration failure
 - `permissions.can_use_gpu: true` is rejected if the operator's deployment has no GPU nodes
-- `resources.internet_required: true` is rejected on Scenario T deployments (sovereignty default)
+- `resources.internet_required: true` is rejected on sovereignty-runtime-policy deployments (its default)
 
 #### 5.2g Static stage outcome
 

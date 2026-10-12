@@ -10,7 +10,7 @@ Subcommand layout (see docs/architecture/jackpot-init-cli.md):
 
     jackpot init detect          # B-STLT-4: ask 5 questions, propose scenario
     jackpot init configure       # write instances/<name>/ files
-    jackpot init secrets         # generate JWT key + (E/T) federation keypair
+    jackpot init secrets         # generate JWT key + federation keypair
     jackpot init bootstrap       # alembic upgrade head + apply seed.sql + smoke /health
     jackpot init validate        # /health smoke checks
     jackpot init scenario-info   # print canonical defaults
@@ -35,7 +35,7 @@ import re as _re
 from pathlib import Path
 
 import click
-from jackpot_scenarios.scenarios import SCENARIO_REGISTRY
+from jackpot_scenarios.scenarios import SCENARIO_REGISTRY, retired_code_hint
 
 from jackpot.init.backend_submission import prompt_for_backend_submission
 from jackpot.init.detector import prompt_for_scenario
@@ -48,15 +48,15 @@ from jackpot.init.writers import write_instance
 
 
 def _scenario_choices() -> str:
-    """ "A=Single laptop / academic dev, B=..." straight from the registry.
+    """ "A=Self-hosted commodity infrastructure, B=..." from the registry.
 
     The help used to read "(A | B | C | D | E | F | T)". Bare letters look
-    self-explanatory and are not: ADR-0002 assigns D to the CI harness while
-    the registry assigns it to hosted multi-tenant SaaS, so a reader of the
-    canonical ADR can type a valid code and install something else without an
-    error (B-SCENARIO-TAXONOMY-SPLIT). Names make the mismatch visible at the
-    moment of choosing, and deriving them means this help cannot drift from
-    the registry the way the prose did.
+    self-explanatory and are not: while the registry disagreed with ADR-0002
+    about what D meant, a reader of the canonical ADR could type a valid code
+    and install something else without an error (B-SCENARIO-TAXONOMY-SPLIT
+    reconciled them). Names make such a mismatch visible at the moment of
+    choosing, and deriving them means this help cannot drift from the
+    registry the way the prose did.
     """
     return ", ".join(f"{c}={SCENARIO_REGISTRY[c].name}" for c in sorted(SCENARIO_REGISTRY))
 
@@ -87,12 +87,9 @@ def _validate_instance_name(instance_name: str) -> str:
 # override via --instance-name.
 _DEFAULT_INSTANCE_NAME = {
     "A": "local",
-    "B": "production",
+    "B": "hpc",
     "C": "production",
-    "D": "production",
-    "E": "production",
-    "F": "ci",
-    "T": "tribal",
+    "D": "ci",
 }
 
 # Operator-identity fields the configure prompts ask for, in display
@@ -121,7 +118,7 @@ _OPERATOR_PROMPTS: tuple[tuple[str, str, str, str], ...] = (
 
 @click.group("init")
 def init() -> None:
-    """Bootstrap a JACKPOT instance for one of the 7 install scenarios."""
+    """Bootstrap a JACKPOT instance for one of the 4 install scenarios."""
 
 
 @init.command("detect")
@@ -182,12 +179,15 @@ def detect_cmd(scenario_code: str | None, non_interactive: bool) -> None:
 def scenario_info_cmd(code: str, as_json: bool) -> None:
     """Print the canonical defaults for a named scenario.
 
-    Used by humans (`jackpot init scenario-info T`) and by tooling
-    (`jackpot init scenario-info T --json | jq '.defaults.deletion_on_request'`).
+    Used by humans (`jackpot init scenario-info B`) and by tooling
+    (`jackpot init scenario-info B --json | jq '.defaults.storage_backend'`).
     """
     code_upper = code.strip().upper()
     if code_upper not in SCENARIO_REGISTRY:
-        raise click.UsageError(f"Unknown scenario {code!r}. Valid: {_scenario_choices()}")
+        raise click.UsageError(
+            (retired_code_hint(code) or f"Unknown scenario {code!r}.")
+            + f" Valid: {_scenario_choices()}"
+        )
 
     scenario = SCENARIO_REGISTRY[code_upper]  # type: ignore[index]
 
@@ -225,11 +225,11 @@ def _gather_operator_overrides(
     and `use_gh_vars=True`, present GitHub repo/env vars as defaults
     that the operator confirms or overrides.
 
-    For Scenario F (CI) and `--non-interactive` runs, returns an empty
+    For Scenario D (CI) and `--non-interactive` runs, returns an empty
     dict — the scenario's hardcoded synthetic identity values become
     the runtime values without further prompting.
     """
-    if scenario_code == "F" or non_interactive:
+    if scenario_code == "D" or non_interactive:
         return {}
 
     gh_values: dict[str, str] = {}
@@ -315,7 +315,7 @@ def _gather_operator_overrides(
     default=None,
     help=(
         "Per-instance directory name. Defaults to a scenario-appropriate "
-        "name (local / production / ci / tribal / etc.)."
+        "name (local / hpc / production / ci)."
     ),
 )
 @click.option(
@@ -367,7 +367,8 @@ def configure_cmd(
     scenario_code_upper = scenario_code.strip().upper()
     if scenario_code_upper not in SCENARIO_REGISTRY:
         raise click.UsageError(
-            f"Unknown --scenario {scenario_code!r}. Valid: {_scenario_choices()}"
+            (retired_code_hint(scenario_code) or f"Unknown --scenario {scenario_code!r}.")
+            + f" Valid: {_scenario_choices()}"
         )
     scenario = SCENARIO_REGISTRY[scenario_code_upper]  # type: ignore[index]
 
@@ -378,7 +379,7 @@ def configure_cmd(
     # Critical Rule 56: the committed instances/ci/ directory must NOT
     # be overwritten by jackpot init. Developers reproducing CI locally
     # use a different name (e.g. ci-local).
-    if resolved_instance_name == "ci" and scenario.code == "F":
+    if resolved_instance_name == "ci" and scenario.code == "D":
         raise click.UsageError(
             "Refusing to overwrite committed instances/ci/ "
             "(Critical Rule 56). Use --instance-name ci-local "
@@ -508,7 +509,7 @@ def secrets_cmd(
     scenario = SCENARIO_REGISTRY[scenario_code]  # type: ignore[index]
 
     # Critical Rule 56: refuse to overwrite committed instances/ci/.
-    if instance_name == "ci" and scenario.code == "F":
+    if instance_name == "ci" and scenario.code == "D":
         raise click.UsageError(
             "Refusing to write secrets into committed instances/ci/ "
             "(Critical Rule 56). Use --instance-name ci-local for "

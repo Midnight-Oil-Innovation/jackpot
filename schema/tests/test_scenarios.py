@@ -1,4 +1,20 @@
-"""Unit tests for jackpot_scenarios.scenarios — the 7-scenario registry."""
+"""Unit tests for jackpot_scenarios.scenarios — the four-scenario registry.
+
+`test_seven_scenarios_present` was **replaced, not amended**
+(B-SCENARIO-TAXONOMY-SPLIT, ADR-0017 "Consequences"). Amending it to `== 4`
+would have kept a test whose name is the claim it no longer makes, and the
+count assertion is not the interesting one anyway: `ScenarioCode` and
+`SCENARIO_REGISTRY` agreeing with ADR-0002 is, and that lives in
+`tests/test_scenario_taxonomy_guards.py` where it is checked against the
+type rather than against a number retyped here.
+
+Three former classes are gone with the letters they described:
+`TestScenarioCare` (Scenario T — CARE enforcement is runtime policy, and
+the four fields it asserted had no reader; ADR-0017), `TestScenarioFederation`
+(Scenario E), and the cloud-posture class's database assertions
+(`database_engine`, `database_pitr_enabled`, `database_backup_retention_days`
+are Terraform's, not this registry's).
+"""
 
 import pytest
 from jackpot_scenarios import (
@@ -7,27 +23,34 @@ from jackpot_scenarios import (
     ScenarioDefaults,
     get_scenario,
 )
-from jackpot_scenarios.scenarios import CURRENT_SCHEMA_VERSION, SECRET_FIELD_NAMES
+from jackpot_scenarios.scenarios import (
+    CURRENT_SCHEMA_VERSION,
+    RETIRED_SCENARIO_CODES,
+    SECRET_FIELD_NAMES,
+    retired_code_hint,
+)
 from pydantic import ValidationError
 
 
 class TestRegistryShape:
-    def test_seven_scenarios_present(self):
-        assert len(ALL_SCENARIOS) == 7
-        assert {s.code for s in ALL_SCENARIOS} == {"A", "B", "C", "D", "E", "F", "T"}
+    def test_registry_and_all_scenarios_are_the_same_set(self):
+        """Two exported views of one registry. They can drift — a scenario
+        added to `ALL_SCENARIOS` and not to the dict, or the reverse — and
+        nothing else would notice until a lookup missed."""
+        assert {s.code for s in ALL_SCENARIOS} == set(SCENARIO_REGISTRY)
+        assert len(ALL_SCENARIOS) == len(SCENARIO_REGISTRY)
 
     def test_registry_keyed_by_code(self):
-        assert set(SCENARIO_REGISTRY) == {"A", "B", "C", "D", "E", "F", "T"}
         for code, scenario in SCENARIO_REGISTRY.items():
             assert scenario.code == code
 
     def test_get_scenario_by_uppercase_code(self):
         assert get_scenario("A").code == "A"
-        assert get_scenario("T").code == "T"
+        assert get_scenario("D").code == "D"
 
     def test_get_scenario_normalises_case_and_whitespace(self):
-        # Operators may type "t" or "  T  " — accept and normalise.
-        assert get_scenario("t").code == "T"
+        # Operators may type "d" or "  D  " — accept and normalise.
+        assert get_scenario("d").code == "D"
         assert get_scenario("  a  ").code == "A"
 
     def test_get_scenario_unknown_raises_with_valid_codes_listed(self):
@@ -35,109 +58,129 @@ class TestRegistryShape:
             get_scenario("Z")
 
 
-class TestScenarioCare:
-    """Scenario T's defaults must satisfy CARE Principles by default —
-    operator opts OUT, never opts IN."""
+class TestRetiredCodes:
+    """The split's entire migration surface is error messages. There is no
+    alias shim (access_model.md §10: no installed base), so a retired letter
+    must produce an answer rather than a bare "unknown scenario" — the stale
+    letters are still in committed docs and in anyone's shell history."""
 
-    def test_deletion_on_request_enabled(self):
-        # CARE Authority-to-Control: tombstone-and-vacuum on consent withdrawal.
-        assert get_scenario("T").defaults.deletion_on_request is True
+    @pytest.mark.parametrize("code", ["E", "F", "T"])
+    def test_retired_letter_explains_itself(self, code):
+        hint = retired_code_hint(code)
+        assert hint is not None
+        assert code in hint
 
-    def test_auto_publish_to_insdc_disabled(self):
-        # CARE Ethics: explicit per-sample approval, never auto-publish.
-        assert get_scenario("T").defaults.auto_publish_to_insdc is False
+    def test_f_names_its_successor(self):
+        assert "D" in retired_code_hint("F")
 
-    def test_federation_off_by_default(self):
-        # CARE Collective Benefit: operator picks who they trust.
-        assert get_scenario("T").defaults.federation_enabled is False
-        assert get_scenario("T").defaults.federation_role == "off"
+    @pytest.mark.parametrize("code", ["E", "T"])
+    def test_runtime_policy_letters_do_not_name_a_successor_scenario(self, code):
+        """E and T did not become another letter — they became runtime
+        configuration. A hint that said "E is now C" would be wrong in the
+        case that matters: a federating HPC install."""
+        hint = retired_code_hint(code)
+        assert "not a scenario" in hint
 
-    def test_care_principles_enforcement_on(self):
-        assert get_scenario("T").defaults.care_principles_enforced is True
+    def test_hint_normalises_like_get_scenario(self):
+        assert retired_code_hint("  t  ") == retired_code_hint("T")
 
-    def test_consent_workflow_enabled(self):
-        assert get_scenario("T").defaults.consent_workflow_enabled is True
+    def test_surviving_codes_are_not_retired(self):
+        for code in SCENARIO_REGISTRY:
+            assert retired_code_hint(code) is None
+        assert not set(RETIRED_SCENARIO_CODES) & set(SCENARIO_REGISTRY)
 
-    def test_dlp_enabled(self):
-        # PII handling on by default for sovereignty deployments.
-        assert get_scenario("T").defaults.dlp_enabled is True
+    def test_get_scenario_folds_the_hint_into_its_error(self):
+        with pytest.raises(KeyError, match="now D"):
+            get_scenario("F")
 
 
 class TestScenarioCi:
-    """Scenario F (CI) must be runnable headless with no external deps."""
+    """Scenario D (CI) must be runnable headless with no external deps."""
 
     def test_scheduler_off(self):
-        assert get_scenario("F").defaults.scheduler_enabled is False
+        assert get_scenario("D").defaults.scheduler_enabled is False
 
     def test_dlp_off(self):
-        assert get_scenario("F").defaults.dlp_enabled is False
+        assert get_scenario("D").defaults.dlp_enabled is False
 
     def test_mock_auth(self):
-        assert get_scenario("F").defaults.auth_method == "mock"
-        assert get_scenario("F").defaults.oauth_provider is None
+        assert get_scenario("D").defaults.auth_method == "mock"
 
     def test_local_storage(self):
         # No MinIO or GCS dependency in CI.
-        assert get_scenario("F").defaults.storage_backend == "local"
+        assert get_scenario("D").defaults.storage_backend == "local"
 
     def test_local_pipeline_executor(self):
-        assert get_scenario("F").defaults.pipeline_executor == "local"
-
-    def test_no_federation(self):
-        assert get_scenario("F").defaults.federation_role == "off"
+        assert get_scenario("D").defaults.pipeline_executor == "local"
 
     def test_synthetic_identity_baked_in(self):
         # CI's identity is synthetic and committed (Critical Rule 56);
         # no real-operator identity should ever land in instances/ci/.
-        defaults = get_scenario("F").defaults
+        defaults = get_scenario("D").defaults
         assert defaults.host_organization_name == "CI Test Organization"
         assert defaults.host_organization_email == "ci@example.org"
 
 
-class TestScenarioCloudPosture:
-    """Production-ish scenarios (B, C, D, E) share a baseline cloud
-    posture — OAuth/SSO, managed Postgres, PITR on, DLP on."""
+class TestComposeProfileAxis:
+    """ADR-0017: `compose_profile` answers "which docker-compose services
+    start", so a scenario whose deploy path is not compose carries None.
+    Naming a profile nobody activates is the defect the ADR removed."""
 
-    @pytest.mark.parametrize("code", ["B", "C", "D", "E"])
-    def test_managed_postgres(self, code):
-        assert get_scenario(code).defaults.database_engine == "cloud-sql"
+    @pytest.mark.parametrize(("code", "profile"), [("A", "laptop"), ("D", "ci")])
+    def test_compose_installs_name_their_profile(self, code, profile):
+        assert get_scenario(code).defaults.compose_profile == profile
 
-    @pytest.mark.parametrize("code", ["B", "C", "D", "E"])
-    def test_pitr_enabled(self, code):
-        assert get_scenario(code).defaults.database_pitr_enabled is True
+    @pytest.mark.parametrize("code", ["B", "C"])
+    def test_non_compose_installs_carry_none(self, code):
+        """B installs systemd units on a cluster that forces Apptainer;
+        C deploys through Helm and Terraform. Neither reads
+        COMPOSE_PROFILES."""
+        assert get_scenario(code).defaults.compose_profile is None
 
-    @pytest.mark.parametrize("code", ["B", "C", "D", "E"])
-    def test_dlp_enabled(self, code):
-        assert get_scenario(code).defaults.dlp_enabled is True
 
-    @pytest.mark.parametrize("code", ["B", "C", "E"])
-    def test_oauth_for_non_saas(self, code):
-        # B/C/E use OAuth; D uses SSO.
-        defaults = get_scenario(code).defaults
+class TestScenarioInfrastructurePosture:
+    """Each scenario's defaults must match the infrastructure its name
+    claims — that is the only thing a scenario now encodes."""
+
+    def test_a_is_self_hosted_commodity(self):
+        defaults = get_scenario("A").defaults
+        assert defaults.storage_backend == "minio"
+        assert defaults.pipeline_executor == "local"
+        assert defaults.auth_method == "mock"
+        assert defaults.replica_count == 1
+
+    def test_b_is_institutional_filesystem_not_object_storage(self):
+        # An HPC operator has Lustre or GPFS and no S3 endpoint.
+        defaults = get_scenario("B").defaults
+        assert defaults.storage_backend == "local"
         assert defaults.auth_method == "oauth"
-        assert defaults.oauth_provider == "google"
 
-    def test_sso_for_saas(self):
-        defaults = get_scenario("D").defaults
-        assert defaults.auth_method == "sso"
-        assert defaults.oauth_provider is None
+    def test_c_is_cloud_native(self):
+        defaults = get_scenario("C").defaults
+        assert defaults.storage_backend == "gcs"
+        assert defaults.pipeline_executor == "gcp_batch"
+        assert defaults.auth_method == "oauth"
+        assert defaults.dlp_enabled is True
 
+    def test_agency_scale_is_replica_count_not_a_scenario(self):
+        """Registry B and C differed in two fields — replica_count and
+        backup retention — and were collapsed into one cloud scenario
+        (ADR-0017 "Letters"). The surviving C carries the replica setting
+        an agency would raise; nothing else distinguished them."""
+        assert get_scenario("C").defaults.replica_count > 1
 
-class TestScenarioFederation:
-    def test_only_e_has_federation_enabled_by_default(self):
-        for scenario in ALL_SCENARIOS:
-            if scenario.code == "E":
-                assert scenario.defaults.federation_enabled is True
-                assert scenario.defaults.federation_role == "member"
-            else:
-                assert scenario.defaults.federation_enabled is False
+    @pytest.mark.parametrize("code", ["A", "B", "D"])
+    def test_non_cloud_scenarios_leave_dlp_off(self, code):
+        # Cloud DLP is a GCP API call; it cannot work on a laptop, an
+        # air-gapped cluster, or in CI.
+        assert get_scenario(code).defaults.dlp_enabled is False
 
 
 class TestScenarioImmutability:
     def test_scenario_defaults_frozen(self):
         defaults = get_scenario("A").defaults
         with pytest.raises(ValidationError):
-            defaults.deletion_on_request = True  # type: ignore[misc]
+            defaults.dlp_enabled = True  # type: ignore[misc]
 
     def test_scenario_frozen(self):
         scenario = get_scenario("A")
@@ -162,21 +205,29 @@ class TestSecretFieldClassification:
         assert "secret_key" in defaults.secret_field_names
         assert "ncbi_api_key" in defaults.secret_field_names
 
+    def test_secret_fields_are_not_scenario_defaults_fields(self):
+        """The two namespaces are deliberately disjoint: a secret never has
+        a committed default value. `extra="forbid"` means a secret name
+        leaking into ScenarioDefaults would be caught here rather than at
+        the first install that writes it into .env.local."""
+        assert not SECRET_FIELD_NAMES & set(ScenarioDefaults.model_fields)
+
 
 class TestScenarioCodeStability:
-    """The 7 scenario codes are part of the public contract — operators
-    type them, CI uses them, the spec references them. Renaming or
-    repurposing a code is a breaking change."""
+    """Operators type these codes and CI uses them, so a code's meaning is
+    part of the contract. The split changed three of the four meanings at
+    once — exactly the breaking change this test exists to make loud."""
 
     def test_code_to_name_mapping(self):
         names = {s.code: s.name for s in ALL_SCENARIOS}
-        assert names["A"].startswith("Single laptop")
-        assert names["B"].startswith("Single organisation")
-        assert names["C"].startswith("Multi-lab")
-        assert names["D"].startswith("Hosted multi-tenant")
-        assert names["E"].startswith("Federation")
-        assert names["F"].startswith("CI")
-        assert names["T"].startswith("Tribal")
+        assert names["A"] == "Self-hosted commodity infrastructure"
+        assert names["B"] == "HPC cluster"
+        assert names["C"] == "Single-organisation cloud"
+        assert names["D"] == "CI / e2e test harness"
+
+    def test_every_scenario_has_a_description(self):
+        for scenario in ALL_SCENARIOS:
+            assert len(scenario.description) > 40, scenario.code
 
 
 class TestSchemaVersion:
@@ -194,7 +245,7 @@ class TestBucketDefaults:
     """Decision 4 + F4 finding: buckets are scenario-defaulted +
     operator-overridable. All 7 must be present on every scenario."""
 
-    @pytest.mark.parametrize("code", ["A", "B", "C", "D", "E", "F", "T"])
+    @pytest.mark.parametrize("code", ["A", "B", "C", "D"])
     def test_all_seven_buckets_present(self, code):
         defaults = get_scenario(code).defaults
         for bucket_field in (
@@ -216,4 +267,39 @@ class TestExtraFieldsForbidden:
 
     def test_typo_field_rejected(self):
         with pytest.raises(ValidationError):
-            ScenarioDefaults(deletion_on_requesst=True)  # type: ignore[call-arg]
+            ScenarioDefaults(dlp_enabledd=True)  # type: ignore[call-arg]
+
+    @pytest.mark.parametrize(
+        "field",
+        [
+            "oauth_provider",
+            "federation_enabled",
+            "federation_role",
+            "federation_peers",
+            "deletion_on_request",
+            "auto_publish_to_insdc",
+            "care_principles_enforced",
+            "consent_workflow_enabled",
+            "database_engine",
+            "database_pitr_enabled",
+            "database_backup_retention_days",
+        ],
+    )
+    def test_fields_deleted_by_the_split_stay_deleted(self, field):
+        """`extra="forbid"` turns re-adding one of these into a validation
+        error at the call site rather than a silently-ignored kwarg. Each
+        was deleted for having no reader outside a test asserting it exists
+        (ADR-0017); re-adding one is a decision, and it should need a diff
+        to this list to land."""
+        assert field not in ScenarioDefaults.model_fields
+        with pytest.raises(ValidationError):
+            ScenarioDefaults(**{field: True})  # type: ignore[arg-type]
+
+    def test_the_forbid_guard_itself_still_fires(self):
+        """Canary (Critical Rule 74): the test above passes vacuously if
+        ScenarioDefaults ever loses `extra="forbid"` AND the fields stay
+        absent — pydantic would then ignore the kwarg instead of raising.
+        A field that does exist must be accepted, so this asserts the
+        model is still constructible at all."""
+        assert ScenarioDefaults(dlp_enabled=True).dlp_enabled is True
+        assert ScenarioDefaults.model_config["extra"] == "forbid"

@@ -1,15 +1,19 @@
 """
 ScenarioDefaults — Pydantic model for the install-time config of a JACKPOT
-deployment. One instance per scenario (A through F + T); the `jackpot init`
-CLI selects one and writes its values into instances/<name>/.
+deployment. One instance per scenario (A, B, C, D — ADR-0002); the
+`jackpot init` CLI selects one and writes its values into instances/<name>/.
+
+Every field here answers "what infrastructure is this?". Nothing else
+belongs: federation, multi-org tenancy and CARE/sovereignty are runtime
+policy applied to whichever shape an operator installed, which is why the
+registry lost letters D, E and T in B-SCENARIO-TAXONOMY-SPLIT (ADR-0017).
 
 The defaults are the most-restrictive-safe choice for each scenario:
-- Production scenarios (B, C, D) default to OAuth + DLP + cloud storage
-- Tribal scenarios (T) default to deletion-on-request + no-auto-publish
-  + federation OFF (CARE Principles: see
-  governance/care-principles-and-tribal-data-sovereignty.md)
-- CI (F) defaults to mock auth + filesystem storage + scheduler off
-- Laptop (A) is the least restrictive — single-user dev convenience
+- Cloud (C) defaults to OAuth + DLP + object storage + 2 replicas
+- HPC (B) defaults to OAuth + institutional filesystem, no compose profile
+- CI (D) defaults to mock auth + filesystem storage + scheduler off
+- Self-hosted commodity (A) is the least restrictive — it spans a single
+  laptop through an agency datacenter, where scale is `replica_count`
 
 Operators override defaults via `jackpot init` prompts. Any field listed
 in `secret_field_names` flows through instances/<name>/secrets/ (0600
@@ -28,14 +32,21 @@ from pydantic import BaseModel, ConfigDict, Field
 CURRENT_SCHEMA_VERSION = "1.0"
 
 
-ScenarioCode = Literal["A", "B", "C", "D", "E", "F", "T"]
-ComposeProfile = Literal["laptop", "single-org", "multi-tenant", "ci", "tribal"]
+# Four install-time infrastructure shapes. Federation, multi-org tenancy and
+# CARE/sovereignty are NOT scenarios — architecture.md 3.6: "scenarios
+# describe install-time infrastructure configurations; everything else is
+# runtime policy". They were registry D, E and T until 2026-09-03; see
+# B-SCENARIO-TAXONOMY-SPLIT.
+ScenarioCode = Literal["A", "B", "C", "D"]
+# Which docker-compose service set starts. Two members, because only two
+# service sets differ: `laptop` (postgres, api, ui, minio) and `ci` (same
+# minus the ui). `single-org`, `multi-tenant` and `tribal` all named one
+# third set, and every scenario holding it was a cloud install — which
+# deploys through Helm/Terraform and reads no COMPOSE_PROFILES. ADR-0017.
+ComposeProfile = Literal["laptop", "ci"]
 StorageBackend = Literal["local", "minio", "gcs", "s3"]
 PipelineExecutor = Literal["local", "gcp_batch", "aws_batch", "k8s_jobs"]
 AuthMethod = Literal["mock", "oauth", "sso"]
-OAuthProvider = Literal["google", "okta", "auth0"]
-DatabaseEngine = Literal["postgres-local", "cloud-sql", "rds-postgres"]
-FederationRole = Literal["off", "member", "hub"]
 
 
 # Names of fields that hold or generate SECRET values. These flow through
@@ -91,32 +102,17 @@ class ScenarioDefaults(BaseModel):
     )
 
     # — Backend behaviour —
-    deletion_on_request: bool = False
-    """CARE Authority-to-Control: tombstone-and-vacuum on consent withdrawal."""
-
-    auto_publish_to_insdc: bool = False
-    """Auto-submit approved samples to NCBI/INSDC. Forbidden for Scenario T."""
-
-    federation_enabled: bool = False
-    """Federation router available."""
-
     dlp_enabled: bool = False
     """Cloud DLP scanner runs on every metadata write."""
 
     scheduler_enabled: bool = True
     """Background APScheduler jobs (scrubber queue, access-request expiry)."""
 
-    care_principles_enforced: bool = False
-    """Adds extra CARE-tagged audit-log events (consent grant, withdrawal,
-    derivation). On for Scenario T."""
-
-    consent_workflow_enabled: bool = False
-    """UI flow for consent grant + withdrawal at sample creation."""
-
     # — Compose / Helm shape —
-    compose_profile: ComposeProfile = "laptop"
-    """Selects which compose services run (Decision 2: docker-compose
-    `profiles:` keys map to this)."""
+    compose_profile: ComposeProfile | None = "laptop"
+    """Which compose services run (Decision 2: docker-compose `profiles:`
+    keys map to this). None when the deploy path is not compose at all —
+    B installs systemd units, C deploys through Helm."""
 
     replica_count: int = 1
     """Number of API pod replicas (Helm chart only; ignored for laptop)."""
@@ -129,21 +125,16 @@ class ScenarioDefaults(BaseModel):
 
     # — Auth shape —
     auth_method: AuthMethod = "mock"
-    oauth_provider: OAuthProvider | None = None
-    """`google` for Scenarios B/C/T; `okta` or `auth0` for Scenario D;
-    None for mock."""
+    """Which authenticator the install uses.
 
-    # — Database —
-    database_engine: DatabaseEngine = "postgres-local"
-    database_pitr_enabled: bool = False
-    database_backup_retention_days: int = 0
-
-    # — Federation —
-    federation_role: FederationRole = "off"
-    federation_peers: list[str] = Field(
-        default_factory=list,
-        description="Initial peer list (URLs); operator adds real peers later via admin UI.",
-    )
+    There is deliberately no `oauth_provider` companion. It existed until
+    B-SCENARIO-TAXONOMY-SPLIT and named an IdP (`okta`, `auth0`) that no
+    code could reach: `backend/config.py` declares `google_oauth_client_id`
+    and `google_oauth_redirect_url`, and `backend/auth/oauth.py` is the only
+    implementation. A field whose value nothing can act on reads as
+    multi-IdP support and is not (ADR-0017). Adding a second IdP brings the
+    field back, next to the code that branches on it.
+    """
 
     # — Buckets (operator-overridable; defaults follow `jackpot-<env>-*`
     #   convention) —
@@ -170,12 +161,12 @@ class ScenarioDefaults(BaseModel):
 
         Static for now (defined at module level); a future ScenarioDefaults
         subclass could extend it if a scenario adds scenario-specific
-        secrets (e.g. consent_workflow_signing_key for Scenario T)."""
+        secrets (e.g. a scenario-specific signing key)."""
         return SECRET_FIELD_NAMES
 
 
 class Scenario(BaseModel):
-    """A named install scenario — couples the code (A/B/C/D/E/F/T) with
+    """A named install scenario — couples the code (A/B/C/D) with
     its default ScenarioDefaults and a human-readable name + description.
     The detector returns one of these."""
 
@@ -187,14 +178,16 @@ class Scenario(BaseModel):
     defaults: ScenarioDefaults
 
 
-# ── 7-scenario registry ──────────────────────────────────────────────────
+# ── Four-scenario registry (ADR-0002) ───────────────────────────────────
 
 SCENARIO_A = Scenario(
     code="A",
-    name="Single laptop / academic dev",
+    name="Self-hosted commodity infrastructure",
     description=(
-        "Single bioinformatician on a laptop. Docker Compose stack, no "
-        "cloud dependencies, mock auth, MinIO storage, local Nextflow."
+        "Standard servers, not HPC and not managed Kubernetes. Spans a "
+        "single bioinformatician on a laptop through an agency datacenter "
+        "running JACKPOT across several Linux servers — scale is a replica "
+        "setting, not a different scenario (architecture.md 3.2)."
     ),
     defaults=ScenarioDefaults(
         host_organization_name="Local Dev Lab",
@@ -206,117 +199,77 @@ SCENARIO_A = Scenario(
         storage_backend="minio",
         pipeline_executor="local",
         auth_method="mock",
-        oauth_provider=None,
-        database_engine="postgres-local",
-        database_pitr_enabled=False,
         scheduler_enabled=True,
-        federation_role="off",
     ),
 )
 
 SCENARIO_B = Scenario(
     code="B",
-    name="Single organisation on cloud",
+    name="HPC cluster",
     description=(
-        "A single public-health org running on GCP/AWS/Azure. OAuth, "
-        "managed Postgres, GCS storage, GCP Batch for pipelines, DLP on."
+        "University or institutional HPC. Apptainer rather than Docker — "
+        "forced by cluster policy, not a preference (architecture.md 3.1) — "
+        "institutional Lustre/GPFS storage rather than object storage, and "
+        "Slurm/PBS for execution. Operated by an RC team, on the "
+        "institution's own Postgres and its own backup schedule."
     ),
     defaults=ScenarioDefaults(
-        compose_profile="single-org",
-        replica_count=2,
-        storage_backend="gcs",
-        pipeline_executor="gcp_batch",
+        host_organization_name="Research Computing",
+        host_organization_email="rc@example.org",
+        deployment_url="http://localhost:8000",
+        cors_origins=["http://localhost:8501"],
+        # No compose profile: an HPC install runs systemd units, and a
+        # cluster that forces Apptainer is not running docker-compose.
+        compose_profile=None,
+        replica_count=1,
+        # Institutional parallel filesystem, mounted. Not object storage:
+        # an HPC operator has Lustre or GPFS and no S3 endpoint.
+        storage_backend="local",
+        # The install-time default only. Any scenario can add executor
+        # profiles post-install (architecture.md 1058), which is how a
+        # laptop reaches a Slurm cluster.
+        pipeline_executor="local",
         auth_method="oauth",
-        oauth_provider="google",
-        database_engine="cloud-sql",
-        database_pitr_enabled=True,
-        database_backup_retention_days=14,
-        dlp_enabled=True,
         scheduler_enabled=True,
-        federation_role="off",
     ),
 )
 
 SCENARIO_C = Scenario(
     code="C",
-    name="Multi-lab agency",
+    name="Single-organisation cloud",
     description=(
-        "Multi-lab agency (typical state health department, Big Cities "
-        "Health Coalition member). Same posture as B with more replicas, "
-        "longer backup retention, multiple seeded labs."
+        "Cloud-native Kubernetes (GKE/EKS/AKS) run by an org's IT or cloud "
+        "operations team. Object storage, cloud IdP, and managed Postgres "
+        "with point-in-time recovery — provisioned by Terraform, which owns "
+        "the engine and retention settings rather than this registry. "
+        "Multi-org tenancy is a runtime configuration of this scenario, not "
+        "a separate one (architecture.md 3.6)."
     ),
     defaults=ScenarioDefaults(
-        compose_profile="single-org",
-        replica_count=3,
+        host_organization_name="Example Organization",
+        host_organization_email="admin@example.org",
+        deployment_url="https://jackpot.example.org",
+        cors_origins=["https://jackpot.example.org"],
+        # No compose profile: Helm and Terraform deploy this, and neither
+        # reads COMPOSE_PROFILES. Scale is `replica_count`, below.
+        compose_profile=None,
+        replica_count=2,
         storage_backend="gcs",
         pipeline_executor="gcp_batch",
         auth_method="oauth",
-        oauth_provider="google",
-        database_engine="cloud-sql",
-        database_pitr_enabled=True,
-        database_backup_retention_days=30,
         dlp_enabled=True,
         scheduler_enabled=True,
-        federation_role="off",
     ),
 )
 
 SCENARIO_D = Scenario(
     code="D",
-    name="Hosted multi-tenant SaaS",
-    description=(
-        "Hosted SaaS provider serving multiple tenants. SSO auth, "
-        "multi-tenancy middleware enabled, billing module on. Gated on "
-        "P0c multi-tenancy schema before bootstrap is complete."
-    ),
-    defaults=ScenarioDefaults(
-        compose_profile="multi-tenant",
-        replica_count=5,
-        storage_backend="gcs",
-        pipeline_executor="gcp_batch",
-        auth_method="sso",
-        oauth_provider=None,
-        database_engine="cloud-sql",
-        database_pitr_enabled=True,
-        database_backup_retention_days=30,
-        dlp_enabled=True,
-        scheduler_enabled=True,
-        federation_role="off",
-    ),
-)
-
-SCENARIO_E = Scenario(
-    code="E",
-    name="Federation member",
-    description=(
-        "JACKPOT instance that peers with other JACKPOT instances. Same "
-        "shape as B/C plus federation router on. Generates an ed25519 "
-        "keypair at install time (Decision 5)."
-    ),
-    defaults=ScenarioDefaults(
-        compose_profile="single-org",
-        replica_count=2,
-        storage_backend="gcs",
-        pipeline_executor="gcp_batch",
-        auth_method="oauth",
-        oauth_provider="google",
-        database_engine="cloud-sql",
-        database_pitr_enabled=True,
-        database_backup_retention_days=14,
-        dlp_enabled=True,
-        scheduler_enabled=True,
-        federation_role="member",
-        federation_enabled=True,
-    ),
-)
-
-SCENARIO_F = Scenario(
-    code="F",
     name="CI / e2e test harness",
     description=(
-        "Synthetic test environment. Mock auth, filesystem storage, no "
-        "DLP, no NCBI/GISAID, no federation, no scheduler. The "
-        "instances/ci/ directory is committed (Critical Rule 56)."
+        "Not an operator-facing install: configuration is generated "
+        "programmatically by the test harness rather than through the "
+        "interactive jackpot init flow (architecture.md 3.5). Local "
+        "containers, filesystem storage, mock auth, no cloud dependency."
     ),
     defaults=ScenarioDefaults(
         host_organization_name="CI Test Organization",
@@ -328,45 +281,35 @@ SCENARIO_F = Scenario(
         storage_backend="local",
         pipeline_executor="local",
         auth_method="mock",
-        oauth_provider=None,
-        database_engine="postgres-local",
-        database_pitr_enabled=False,
+        # No scheduler, no DLP: the harness drives jobs itself.
         scheduler_enabled=False,
-        federation_role="off",
         dlp_enabled=False,
     ),
 )
 
-SCENARIO_T = Scenario(
-    code="T",
-    name="Tribal-sovereignty deployment",
-    description=(
-        "Tribal nation, Tribal Epidemiology Center, or Indigenous-data-"
-        "sovereignty deployment. CARE Principles enforced: "
-        "deletion-on-request ON, auto-publish OFF, federation OFF by "
-        "default, consent workflow ON. "
-        "See governance/care-principles-and-tribal-data-sovereignty.md."
+
+#: What the pre-2026-09-03 letters became. No compatibility shim — per
+#: access_model.md 10 there is no installed base — but the retired letters
+#: are still in committed docs and in instances/ci/README.md, so a person
+#: who types one deserves the answer rather than "unknown scenario".
+RETIRED_SCENARIO_CODES: dict[str, str] = {
+    "E": (
+        "E (Federation member) is not a scenario. Federation services ship in "
+        "every install; add peers post-install with `jackpot peers add`. "
+        "Install the infrastructure shape that matches you (A, B or C)."
     ),
-    defaults=ScenarioDefaults(
-        compose_profile="tribal",
-        replica_count=1,
-        storage_backend="local",
-        pipeline_executor="local",
-        auth_method="oauth",
-        oauth_provider="google",
-        database_engine="postgres-local",
-        database_pitr_enabled=True,
-        database_backup_retention_days=30,
-        dlp_enabled=True,
-        scheduler_enabled=True,
-        federation_role="off",
-        federation_enabled=False,
-        deletion_on_request=True,
-        auto_publish_to_insdc=False,
-        care_principles_enforced=True,
-        consent_workflow_enabled=True,
+    "F": "F (CI test harness) is now D.",
+    "T": (
+        "T (Tribal sovereignty) is not a scenario. CARE enforcement, "
+        "deletion-on-request and consent workflow are runtime policy on any "
+        "scenario — usually A. See architecture.md 22."
     ),
-)
+}
+
+
+def retired_code_hint(code: str) -> str | None:
+    """Explain a retired scenario letter, or None if it was never one."""
+    return RETIRED_SCENARIO_CODES.get(code.strip().upper())
 
 
 ALL_SCENARIOS: tuple[Scenario, ...] = (
@@ -374,9 +317,6 @@ ALL_SCENARIOS: tuple[Scenario, ...] = (
     SCENARIO_B,
     SCENARIO_C,
     SCENARIO_D,
-    SCENARIO_E,
-    SCENARIO_F,
-    SCENARIO_T,
 )
 
 
@@ -384,12 +324,16 @@ SCENARIO_REGISTRY: dict[ScenarioCode, Scenario] = {s.code: s for s in ALL_SCENAR
 
 
 def get_scenario(code: str) -> Scenario:
-    """Look up a scenario by code (`A`, `B`, ..., `T`).
+    """Look up a scenario by code (`A`, `B`, `C` or `D`).
 
     Raises KeyError on unknown code. Codes are upper-case single letters.
     """
     code_upper = code.strip().upper()
     if code_upper not in SCENARIO_REGISTRY:
         valid = ", ".join(sorted(SCENARIO_REGISTRY))
-        raise KeyError(f"Unknown scenario {code!r}. Valid codes: {valid}")
+        message = f"Unknown scenario {code!r}. Valid codes: {valid}"
+        hint = retired_code_hint(code_upper)
+        if hint:
+            message = f"{message}. {hint}"
+        raise KeyError(message)
     return SCENARIO_REGISTRY[code_upper]  # type: ignore[index]
