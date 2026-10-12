@@ -334,7 +334,7 @@ If grabbing low-effort high-ROI items between sprints:
 
 **Dependencies:** P0b ships ML-1 through ML-4 schema. DEC-1 through DEC-4 resolved. `pgvector` extension enabled on Cloud SQL if DEC-4 chooses pgvector.
 
-**Architectural framing:** ML pipelines are a new pipeline category alongside bioinformatics. Same Nextflow infrastructure, same `pipeline_results` pattern. Embedding pipeline is offline batch (NOT on ingest hot path) so embedding-on-ingest does not block Scenario A (laptop) or Scenario F (CI test) deployments lacking GPU. Drift monitoring is deliberately premature for first-deployment phase; gates on having models in production long enough to actually drift.
+**Architectural framing:** ML pipelines are a new pipeline category alongside bioinformatics. Same Nextflow infrastructure, same `pipeline_results` pattern. Embedding pipeline is offline batch (NOT on ingest hot path) so embedding-on-ingest does not block Scenario A (laptop) or Scenario D (CI test) deployments lacking GPU. Drift monitoring is deliberately premature for first-deployment phase; gates on having models in production long enough to actually drift.
 
 ### Nextflow pipelines
 

@@ -7,10 +7,12 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 from jackpot_scenarios import get_scenario
+from jackpot_scenarios.scenarios import SCENARIO_REGISTRY
 
 from jackpot.cli.init import init
 from jackpot.init.secrets import (
     SecretWriteRecord,
+    _scenario_needs_federation_keypair,
     assert_secret_path_invariant,
     generate_ed25519_keypair,
     generate_jwt_signing_key,
@@ -129,7 +131,7 @@ class TestWriteSecretFile:
 
 class TestPopulateSecrets:
     def test_jwt_key_generated_for_every_scenario(self, tmp_path: Path):
-        for code in ("A", "B", "C", "D", "E", "F", "T"):
+        for code in ("A", "B", "C", "D"):
             instance_dir = tmp_path / code
             populate_secrets(
                 scenario=get_scenario(code),
@@ -143,20 +145,18 @@ class TestPopulateSecrets:
             assert (jwt_path.stat().st_mode & 0o777) == 0o600
             assert len(jwt_path.read_text().strip()) == 64
 
-    def test_federation_keypair_only_for_e_and_t(self, tmp_path: Path):
-        for code in ("A", "B", "C", "D", "F"):
-            instance_dir = tmp_path / code
-            populate_secrets(
-                scenario=get_scenario(code),
-                instance_dir=instance_dir,
-                regenerate_secrets=False,
-                confirm_overwrite=lambda _: True,
-                oauth_secret_provider=lambda: None,
-            )
-            assert not (instance_dir / "secrets" / "federation_private_key.pem").exists()
-            assert not (instance_dir / "secrets" / "federation_public_key.pem").exists()
+    def test_federation_keypair_for_every_scenario_but_ci(self, tmp_path: Path):
+        """The gate inverted with the taxonomy split.
 
-        for code in ("E", "T"):
+        It used to whitelist two letters — E (federation member) and T
+        (sovereignty) — because those were the scenarios that federated.
+        Federation is runtime policy on any infrastructure now (ADR-0017),
+        so there is no letter to key on: every real install may add peers
+        later. Generating the keypair up front is cheaper than the
+        alternative, since nothing generates one afterwards (there is no
+        `jackpot peers add` yet) and an unused ed25519 key costs 64 bytes.
+        """
+        for code in ("A", "B", "C"):
             instance_dir = tmp_path / f"need_{code}"
             populate_secrets(
                 scenario=get_scenario(code),
@@ -165,13 +165,36 @@ class TestPopulateSecrets:
                 confirm_overwrite=lambda _: True,
                 oauth_secret_provider=lambda: None,
             )
-            assert (instance_dir / "secrets" / "federation_private_key.pem").exists()
-            assert (instance_dir / "secrets" / "federation_public_key.pem").exists()
+            assert (instance_dir / "secrets" / "federation_private_key.pem").exists(), code
+            assert (instance_dir / "secrets" / "federation_public_key.pem").exists(), code
+
+        ci_dir = tmp_path / "ci_only"
+        populate_secrets(
+            scenario=get_scenario("D"),
+            instance_dir=ci_dir,
+            regenerate_secrets=False,
+            confirm_overwrite=lambda _: True,
+            oauth_secret_provider=lambda: None,
+        )
+        assert not (ci_dir / "secrets" / "federation_private_key.pem").exists()
+        assert not (ci_dir / "secrets" / "federation_public_key.pem").exists()
+
+    def test_ci_is_the_only_scenario_the_gate_excludes(self):
+        """Anti-rot (Critical Rule 74): the predicate names a letter, and
+        the split re-pointed every letter it could have named. A gate
+        reading `code != "D"` against a registry with no D would exclude
+        nothing while still looking like a rule."""
+        excluded = {
+            code
+            for code in SCENARIO_REGISTRY
+            if not _scenario_needs_federation_keypair(get_scenario(code))
+        }
+        assert excluded == {"D"}
 
     def test_federation_private_key_0600_public_0644(self, tmp_path: Path):
         instance_dir = tmp_path / "fed"
         populate_secrets(
-            scenario=get_scenario("E"),
+            scenario=get_scenario("A"),
             instance_dir=instance_dir,
             regenerate_secrets=False,
             confirm_overwrite=lambda _: True,
@@ -183,14 +206,14 @@ class TestPopulateSecrets:
         assert (pub.stat().st_mode & 0o777) == 0o644
 
     def test_oauth_secret_only_when_oauth_or_sso(self, tmp_path: Path):
-        # F (mock) — no OAuth secret prompted.
+        # D (mock) — no OAuth secret prompted.
         ci_dir = tmp_path / "ci"
         records = populate_secrets(
-            scenario=get_scenario("F"),
+            scenario=get_scenario("D"),
             instance_dir=ci_dir,
             regenerate_secrets=False,
             confirm_overwrite=lambda _: True,
-            oauth_secret_provider=lambda: pytest.fail("F should not prompt for OAuth"),
+            oauth_secret_provider=lambda: pytest.fail("D should not prompt for OAuth"),
         )
         oauth_records = [r for r in records if "oauth" in r.path.name]
         assert all(r.action == "skipped_not_applicable" for r in oauth_records)
@@ -234,7 +257,7 @@ class TestPopulateSecrets:
         instance_dir = tmp_path / "preserve"
         # First run.
         populate_secrets(
-            scenario=get_scenario("E"),
+            scenario=get_scenario("A"),
             instance_dir=instance_dir,
             regenerate_secrets=False,
             confirm_overwrite=lambda _: True,
@@ -245,7 +268,7 @@ class TestPopulateSecrets:
 
         # Second run, no regenerate.
         records = populate_secrets(
-            scenario=get_scenario("E"),
+            scenario=get_scenario("A"),
             instance_dir=instance_dir,
             regenerate_secrets=False,
             confirm_overwrite=lambda _: True,
@@ -264,7 +287,7 @@ class TestPopulateSecrets:
         # write as "regenerated". Capture pre-write existence instead.
         instance_dir = tmp_path / "fresh"
         records = populate_secrets(
-            scenario=get_scenario("E"),
+            scenario=get_scenario("A"),
             instance_dir=instance_dir,
             regenerate_secrets=False,
             confirm_overwrite=lambda _: True,
@@ -283,7 +306,7 @@ class TestPopulateSecrets:
         instance_dir = tmp_path / "rotate"
         # First run.
         populate_secrets(
-            scenario=get_scenario("E"),
+            scenario=get_scenario("A"),
             instance_dir=instance_dir,
             regenerate_secrets=False,
             confirm_overwrite=lambda _: True,
@@ -291,7 +314,7 @@ class TestPopulateSecrets:
         )
         # Second run with regenerate + confirm True.
         records = populate_secrets(
-            scenario=get_scenario("E"),
+            scenario=get_scenario("A"),
             instance_dir=instance_dir,
             regenerate_secrets=True,
             confirm_overwrite=lambda _: True,
@@ -399,11 +422,13 @@ class TestSecretsCli:
         assert result.exit_code == 0, result.output
         jwt_path = tmp_path / "test-a" / "secrets" / "jwt_signing_key.txt"
         assert jwt_path.exists()
-        # Federation skipped for A.
+        # OAuth secret skipped for A: mock auth has no client secret.
         assert "skipped_not_applicable" in result.output
 
-    def test_secrets_for_federation_scenario_e(self, runner: CliRunner, tmp_path: Path):
-        cfg = self._run_configure(runner, tmp_path, "E")
+    def test_secrets_for_cloud_install_generates_federation_keypair(
+        self, runner: CliRunner, tmp_path: Path
+    ):
+        cfg = self._run_configure(runner, tmp_path, "C")
         assert cfg.exit_code == 0, cfg.output
 
         result = runner.invoke(
@@ -411,21 +436,21 @@ class TestSecretsCli:
             [
                 "secrets",
                 "--instance",
-                "test-e",
+                "test-c",
                 "--instances-dir",
                 str(tmp_path),
                 "--non-interactive",
             ],
         )
         assert result.exit_code == 0, result.output
-        assert (tmp_path / "test-e" / "secrets" / "federation_private_key.pem").exists()
-        assert (tmp_path / "test-e" / "secrets" / "federation_public_key.pem").exists()
+        assert (tmp_path / "test-c" / "secrets" / "federation_private_key.pem").exists()
+        assert (tmp_path / "test-c" / "secrets" / "federation_public_key.pem").exists()
 
-    def test_secrets_for_tribal_t_generates_federation_keypair(
-        self, runner: CliRunner, tmp_path: Path
-    ):
-        # Decision 5: T uses local keypair regardless of network policy.
-        cfg = self._run_configure(runner, tmp_path, "T")
+    def test_secrets_for_ci_install_generates_no_keypair(self, runner: CliRunner, tmp_path: Path):
+        # D is the one install that can never peer — the harness generates
+        # its own fixtures and `instances/ci/` is committed (Rule 56), so a
+        # private key in it would be a committed private key.
+        cfg = self._run_configure(runner, tmp_path, "D")
         assert cfg.exit_code == 0, cfg.output
 
         result = runner.invoke(
@@ -433,14 +458,14 @@ class TestSecretsCli:
             [
                 "secrets",
                 "--instance",
-                "test-t",
+                "test-d",
                 "--instances-dir",
                 str(tmp_path),
                 "--non-interactive",
             ],
         )
-        assert result.exit_code == 0
-        assert (tmp_path / "test-t" / "secrets" / "federation_private_key.pem").exists()
+        assert result.exit_code == 0, result.output
+        assert not (tmp_path / "test-d" / "secrets" / "federation_private_key.pem").exists()
 
     def test_secrets_refuses_committed_ci_dir(self, runner: CliRunner, tmp_path: Path):
         # Configure a CI-local instance, then pretend the operator passed
@@ -450,7 +475,7 @@ class TestSecretsCli:
             [
                 "configure",
                 "--scenario",
-                "F",
+                "D",
                 "--instance-name",
                 "ci-local",
                 "--instances-dir",
@@ -465,7 +490,7 @@ class TestSecretsCli:
         ci_dir = tmp_path / "ci"
         ci_dir.mkdir()
         (ci_dir / "jackpot.toml").write_text(
-            '[scenario]\ncode = "F"\nname = "CI / e2e test harness"\n'
+            '[scenario]\ncode = "D"\nname = "CI / e2e test harness"\n'
         )
 
         result = runner.invoke(

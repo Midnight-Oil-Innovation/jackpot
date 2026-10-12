@@ -128,9 +128,9 @@ Tangaro et al. 2026 (Frontiers in Genetics) identify three architectural archety
 
 | Archetype | Examples | Sovereignty model | JACKPOT scenario fit |
 |---|---|---|---|
-| **Centralized archive** | EGA, dbGaP, JGA | Data leaves jurisdiction of origin; central DAC mediates access | Scenarios D, F |
-| **Cloud-native platform** | AnVIL, Genomics England TRE | Compute moves to data; data stays in single cloud or TRE | Scenarios B, D |
-| **Federated network** | GDI, FEGA, GA4GH Beacons | Data remains at origin; queries route to nodes | Scenarios C, E |
+| **Centralized archive** | EGA, dbGaP, JGA | Data leaves jurisdiction of origin; central DAC mediates access | Scenario C hosting several orgs |
+| **Cloud-native platform** | AnVIL, Genomics England TRE | Compute moves to data; data stays in single cloud or TRE | Scenario C |
+| **Federated network** | GDI, FEGA, GA4GH Beacons | Data remains at origin; queries route to nodes | Any scenario with federation enabled |
 
 The paper's central finding is operationally significant: the central challenge is no longer building individual platforms, but aligning heterogeneous regulatory interpretations, metadata models, and trust frameworks across jurisdictions.
 

@@ -12,14 +12,16 @@ capability without going through the state's deployment.
 The fit varies by LHD size:
 
 - **Big Cities Health Coalition cities** with their own labs: usually
-  **Scenario C** (multi-lab agency, even if it's only 2–3 sub-labs:
+  **Scenario C** (single-organisation cloud, even if it's only 2–3 sub-labs:
   the central city lab plus a partner academic lab plus a partner
   hospital lab).
-- **Mid-size LHDs** with one public-health lab: **Scenario B** (single
-  org on cloud).
+- **Mid-size LHDs** with one public-health lab: **Scenario C** as well —
+  a single-lab cloud install is the same scenario at `replica_count: 1`
+  (ADR-0017: agency scale is a setting, not a scenario).
 - **Small LHDs** without their own lab, contracting with a reference
-  lab: **Scenario A** (laptop) for the bioinformatics or just rely on
-  the state deployment.
+  lab: **Scenario A** (self-hosted commodity) for their own
+  bioinformatics, or no install at all — rely on the state
+  deployment.
 
 ## Fit rationale
 
@@ -56,10 +58,11 @@ JACKPOT's value:
    state-health-department guide, scaled smaller.
 
 3. **Run `jackpot init configure --scenario <X>`** (shipped in P0e
-   — see `docs/install/quickstart.md`). Pick the appropriate scenario
-   per the size guidance above (typically A for a single-LHD laptop
-   or B for a single-org cloud deployment), then `jackpot init
-   secrets` and `jackpot init bootstrap` to complete the install.
+   — see `docs/architecture/jackpot-init-cli.md`). Pick the scenario
+   per the size guidance above: **A** for a self-hosted install, on a
+   laptop or on one server, and **C** for a single-organisation cloud
+   deployment at any number of labs. Then `jackpot init secrets` and
+   `jackpot init bootstrap` to complete the install.
 
 4. **Configure NCBI / GISAID.** LHDs sometimes submit under their own
    BioProject, sometimes under the state's BioProject with a

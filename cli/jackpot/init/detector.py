@@ -17,7 +17,12 @@ from jackpot_scenarios.detector import (
     DetectorAnswers,
     infer_scenario,
 )
-from jackpot_scenarios.scenarios import SCENARIO_REGISTRY, Scenario, ScenarioCode
+from jackpot_scenarios.scenarios import (
+    SCENARIO_REGISTRY,
+    Scenario,
+    ScenarioCode,
+    retired_code_hint,
+)
 
 
 @dataclass(frozen=True)
@@ -35,21 +40,28 @@ _OPERATOR_TYPE_PROMPT = """\
 
 Question 1 — Operator type
   [a] Academic researcher / single bioinformatician
-  [b] Single public-health organization (no federation, no SaaS)
+  [b] Single public-health organization
   [c] Multi-lab agency (state health department, city public health)
-  [d] Hosted SaaS provider serving multiple tenants
-  [e] Federation member (peers with other JACKPOT instances)
+  [d] Hosted provider serving multiple organizations
+  [e] Instance that will federate with peers
   [f] CI / automated test environment
   [t] Tribal nation, Tribal Epidemiology Center, or Indigenous-data-
       sovereignty deployment
+
+  Only [f] changes which scenario you install. The rest tell `jackpot
+  init` which guide and which policy defaults to recommend — tenancy,
+  federation and sovereignty are runtime configuration of whichever
+  infrastructure you pick in Question 2 (ADR-0002).
 """
 
 _TARGET_PROMPT = """\
 
-Question 2 — Deployment target
-  [1] Laptop / on-prem (Docker Compose; no cloud)
-  [2] Cloud single-org (GCP/AWS/Azure managed)
-  [3] Cloud multi-tenant (Kubernetes-native, multi-region)
+Question 2 — Deployment target (this one picks the scenario)
+  [s] Self-hosted commodity — a laptop, a server, or several of them
+      (Docker Compose or systemd; no cloud, no scheduler)
+  [h] HPC cluster — Slurm or PBS, Apptainer, institutional filesystem
+  [c] Cloud Kubernetes — GKE/EKS/AKS with managed Postgres and object
+      storage
 """
 
 _FEDERATION_PROMPT = """\
@@ -111,7 +123,7 @@ def _ask(
 def _gather_answers() -> DetectorAnswers:
     """Run the 5 prompts and return the answer set."""
     operator_type = _ask(_OPERATOR_TYPE_PROMPT, valid={"a", "b", "c", "d", "e", "f", "t"})
-    deployment_target = _ask(_TARGET_PROMPT, valid={"1", "2", "3"})
+    deployment_target = _ask(_TARGET_PROMPT, valid={"s", "h", "c"})
     federation = _ask(_FEDERATION_PROMPT, valid={"n", "m", "h"}, default="n")
     pii_handling = _ask(_PII_PROMPT, valid={"d", "s", "o"}, default="d")
     auth_method = _ask(_AUTH_PROMPT, valid={"g", "s", "m"}, default="g")
@@ -144,8 +156,8 @@ def prompt_for_scenario(
             scenario = SCENARIO_REGISTRY[explicit_code.strip().upper()]  # type: ignore[index]
         except KeyError as e:
             raise click.UsageError(
-                f"Unknown --scenario {explicit_code!r}. "
-                f"Valid: {', '.join(sorted(SCENARIO_REGISTRY))}"
+                (retired_code_hint(explicit_code) or f"Unknown --scenario {explicit_code!r}.")
+                + f" Valid: {', '.join(sorted(SCENARIO_REGISTRY))}"
             ) from e
         return PromptResult(scenario=scenario, detection=None, overridden=False)
 

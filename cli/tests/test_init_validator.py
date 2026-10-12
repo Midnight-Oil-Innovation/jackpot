@@ -256,7 +256,7 @@ class TestBootstrapCli:
         """Create a minimal instance directory that passes preconditions."""
         instance_dir = tmp_path / name
         (instance_dir / "secrets").mkdir(parents=True)
-        (instance_dir / "jackpot.toml").write_text('[scenario]\ncode = "F"\nname = "CI"\n')
+        (instance_dir / "jackpot.toml").write_text('[scenario]\ncode = "D"\nname = "CI"\n')
         (instance_dir / ".env.local").write_text(
             "JACKPOT_API_URL=http://localhost:8000\nDATABASE_URL=postgresql://j:j@localhost/j\n"
         )
@@ -269,7 +269,7 @@ class TestBootstrapCli:
         # Rule 56 check should fire next.
         ci_dir = tmp_path / "ci"
         ci_dir.mkdir()
-        (ci_dir / "jackpot.toml").write_text('[scenario]\ncode = "F"\nname = "CI"\n')
+        (ci_dir / "jackpot.toml").write_text('[scenario]\ncode = "D"\nname = "CI"\n')
         result = runner.invoke(
             init,
             [
@@ -287,7 +287,7 @@ class TestBootstrapCli:
         # Empty instance dir — all preconditions will fail.
         instance_dir = tmp_path / "incomplete"
         instance_dir.mkdir()
-        (instance_dir / "jackpot.toml").write_text('[scenario]\ncode = "F"\n')
+        (instance_dir / "jackpot.toml").write_text('[scenario]\ncode = "D"\n')
         result = runner.invoke(
             init,
             [

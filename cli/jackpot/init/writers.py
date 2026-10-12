@@ -168,9 +168,20 @@ def render_env_local(
         f"# Scenario: {scenario.code} ({scenario.name})",
         "# Edit at your own risk; `jackpot init reconfigure` will regenerate.",
         "",
-        "# ── Compose profile ─────────────────────────────────────────────────",
-        f"COMPOSE_PROFILES={defaults.compose_profile}",
-        "",
+        # A None profile means this scenario's deploy path is not compose
+        # (B installs systemd units, C goes through Helm/Terraform — ADR-0017).
+        # Emitting the name of a profile nobody activates is worse than
+        # silence: `COMPOSE_PROFILES=None` would start a Postgres container
+        # the install is configured not to use.
+        *(
+            [
+                "# ── Compose profile ─────────────────────────────────────────────────",
+                f"COMPOSE_PROFILES={defaults.compose_profile}",
+                "",
+            ]
+            if defaults.compose_profile is not None
+            else []
+        ),
         "# ── Backend identity ───────────────────────────────────────────────",
         f"ENV={'gcp' if defaults.storage_backend in {'gcs', 's3'} else 'local'}",
         f"HOST_ORGANIZATION_NAME={resolved.get('host_organization_name', '')}",
@@ -309,7 +320,7 @@ def render_seed_sql(
     op_email = operator_overrides.get("host_organization_email") or ""
 
     if not org_name and not op_email:
-        # Scenario A / F may legitimately accept the Example defaults —
+        # Scenario A / D may legitimately accept the Example defaults —
         # still emit the file but with an explanatory header and no
         # UPDATE statements. Avoids confusing operators with an empty
         # file.

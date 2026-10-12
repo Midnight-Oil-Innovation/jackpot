@@ -14,10 +14,11 @@ health laboratory and want pathogen-genomics infrastructure that:
 - Submits data to NCBI BioSample/SRA and (for SARS-CoV-2) GISAID
   using the state's existing submitter accounts.
 
-Most state health departments will run **Scenario C** (multi-lab
-agency). The few smaller-state departments that operate a single lab
-(no satellite labs) may instead run **Scenario B** (single org on
-cloud).
+Most state health departments will run **Scenario C**
+(single-organisation cloud). The few smaller-state departments that
+operate a single lab (no satellite labs) run the same scenario at
+`replica_count: 1` — agency scale is a setting, not a scenario
+(ADR-0017).
 
 ## Fit rationale
 

@@ -290,7 +290,7 @@ def flag_noncompliant_events(conn=None) -> dict:
         NON_COMPLIANT event count reaches
         ``federation_suspend_after_n_failures``.
       - ``hard_fail``: suspend on the first non-compliant event
-        (Scenario T default per §9).
+        (the sovereignty-runtime-policy default per §9).
     """
     flagged = execute_write(
         "UPDATE federation_deletion_events SET status = 'NON_COMPLIANT' "

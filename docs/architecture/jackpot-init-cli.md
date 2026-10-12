@@ -10,7 +10,7 @@
 
 `jackpot init` is JACKPOT's operator-bootstrap CLI. It turns a freshly-cloned `Midnight-Oil-Innovation/jackpot` monorepo into a configured, runnable JACKPOT deployment for one of the four install scenarios (A self-hosted commodity / B HPC / C single-org cloud / D CI test), with federation, multi-tenancy, and Indigenous data sovereignty layered on as runtime policy rather than as scenarios of their own.
 
-The scenario letters below are the pre-consolidation set this document was written against (A laptop / B single-org cloud / C multi-lab agency / D hosted SaaS / E federation member / F CI test / T Tribal-sovereignty), and are what `--scenario` still accepts until the consolidation to the four-scenario taxonomy lands post-P0e. See `docs/architecture.md` §3 and §22 for the canonical taxonomy and the sovereignty-as-runtime-policy model, `B-SCENARIO-TAXONOMY-SPLIT` for the consolidation itself, and ADR-0017 for the compose-profile axis — which **supersedes Decision 2's scenario-letter-keyed `profiles:` keys**. Profiles name service sets (`laptop`, `ci`), never scenarios and never operator categories, so there is no `COMPOSE_PROFILES=A,T`.
+The scenario letters below are the pre-consolidation set this document was written against (A laptop / B single-org cloud / C multi-lab agency / D hosted SaaS / E federation member / F CI test / T Tribal-sovereignty), `--scenario` no longer accepts them: `B-SCENARIO-TAXONOMY-SPLIT` landed the four-scenario registry, and a retired letter now produces an error naming its successor or the runtime setting that replaced it. See `docs/architecture.md` §3 and §22 for the canonical taxonomy and the sovereignty-as-runtime-policy model, `B-SCENARIO-TAXONOMY-SPLIT` for the consolidation itself, and ADR-0017 for the compose-profile axis — which **supersedes Decision 2's scenario-letter-keyed `profiles:` keys**. Profiles name service sets (`laptop`, `ci`), never scenarios and never operator categories, so there is no `COMPOSE_PROFILES=A,T`.
 
 The CLI is **the only place** in JACKPOT where operator-specific values (host organization name, GCP project ID, OAuth client, scenario defaults, federation policy, etc.) are *learned*. Production code is operator-agnostic per Critical Rule 55; `jackpot init` learns operator values via prompts, GitHub vars detection, or scenario-default inference, and writes them into per-instance config files that production code reads at runtime.
 
@@ -51,20 +51,20 @@ Everything is ignored except `instances/ci/` (per Decision 4, which is committed
 
 **Service-to-scenario matrix** (initial):
 
-| Service | A | B | C | D | E | T | F |
-|---|---|---|---|---|---|---|---|
-| postgres | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| api | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| ui | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – |
-| minio | ✓ | – | – | – | – | – | ✓ |
-| jupyter (BYOP) | ✓ | ✓ | ✓ | ✓ | – | – | – |
-| consent_workflow | – | – | – | – | – | ✓ | – |
-| federation_relay | – | – | – | – | ✓ | – | – |
-| pipelines_runner | ✓ | ✓ | ✓ | ✓ | – | ✓ | ✓ |
+| Service | A self-hosted | B HPC | C cloud | D CI |
+|---|---|---|---|---|
+| postgres | ✓ | ✓ | – (Cloud SQL) | ✓ |
+| api | ✓ | ✓ | ✓ | ✓ |
+| ui | ✓ | ✓ | ✓ | – |
+| minio | ✓ | – (institutional FS) | – (GCS) | ✓ |
+| jupyter (BYOP) | ✓ | ✓ | ✓ | – |
+| consent_workflow | – | – | – | – |
+| federation_relay | – | – | – | – |
+| pipelines_runner | ✓ | ✓ | ✓ | ✓ |
 
 (Adjust during implementation as the actual service inventory crystallizes.)
 
-**Implication for writers:** Refactor existing `docker-compose.yml` to add `profiles: ["A", "B", ...]` keys to each service. `jackpot init` generates the COMPOSE_PROFILES env var as a comma-separated list (e.g., `COMPOSE_PROFILES=A,T` for a Scenario T instance that also needs the Scenario A's local-dev affordances during install).
+**Implication for writers (revised by ADR-0017):** a profile name describes a *service set*, never a scenario or an audience, so the profile keys are `laptop` and `ci` — the only two sets that measurably differ — and B and C carry no profile at all, because their deploy paths (systemd units; Helm/Terraform) read no `COMPOSE_PROFILES` variable. `jackpot init` therefore omits the variable entirely for those two rather than writing the name of a profile nobody activates. The original form of this decision keyed `profiles:` on the scenario letter and had `jackpot init` emit a comma-separated list (`COMPOSE_PROFILES=A,T`); that collapsed the moment a letter was retired, and the letter-shaped profile names outlived the letters by five months. `consent_workflow` and `federation_relay` keep their "–" in every column above for the same reason the retired letters went: they are runtime configuration of some scenario, and neither service exists yet.
 
 **Watch out for:** Compose profiles require docker-compose **v2.6+** (the `required: false` on `depends_on` entries — used to let cloud profiles resolve cleanly when minio isn't activated — landed in v2.6.0). Document the minimum version in the install prerequisites.
 
@@ -82,7 +82,7 @@ Everything is ignored except `instances/ci/` (per Decision 4, which is committed
 
 **Decision:** Commit `instances/ci/`. Hard rule (now Critical Rule 56): zero secrets, zero PII, zero real operator-specific values.
 
-**Rationale:** CI is the only scenario where reproducibility matters more than flexibility. All other scenarios are real deployments with operator-specific values. Scenario F has no real operator — it's the synthetic test environment. Committing it gives a known-good "this exact set of values produces a green CI run" snapshot, doubles as living documentation of Scenario F defaults, and lets new contributors study the canonical CI config.
+**Rationale:** CI is the only scenario where reproducibility matters more than flexibility. All other scenarios are real deployments with operator-specific values. Scenario D (the CI harness — registry letter F until ADR-0017) has no real operator — it's the synthetic test environment. Committing it gives a known-good "this exact set of values produces a green CI run" snapshot, doubles as living documentation of the CI scenario's defaults, and lets new contributors study the canonical CI config.
 
 **The committed `instances/ci/`** uses synthetic-only values:
 
@@ -95,19 +95,19 @@ Everything is ignored except `instances/ci/` (per Decision 4, which is committed
 - `JACKPOT_DLP_ENABLED=false`
 - No NCBI/GISAID submission, no federation
 
-**CLI behavior:** `jackpot init` MUST refuse to overwrite `instances/ci/` files. Developers reproducing CI locally use a different name: `jackpot init --scenario F --instance-name ci-local` produces `instances/ci-local/` (gitignored) without touching the committed `instances/ci/`.
+**CLI behavior:** `jackpot init` MUST refuse to overwrite `instances/ci/` files. Developers reproducing CI locally use a different name: `jackpot init --scenario D --instance-name ci-local` produces `instances/ci-local/` (gitignored) without touching the committed `instances/ci/`.
 
 **Critical Rule 56** (added to CLAUDE.md 2026-05-01) formalizes the no-secrets-no-PII rule.
 
 ### 5. Federation keypair generation
 
-**Decision:** Local ed25519 keypair generation for P0e. Document migration path to central CA in P1 or later. Scenario T uses local-keypair regardless of what the broader network does (sovereignty implication).
+**Decision:** Local ed25519 keypair generation for P0e. Document migration path to central CA in P1 or later. A sovereignty-policy deployment uses local-keypair regardless of what the broader network does — that is a property of the policy posture, not of a scenario letter.
 
-**Rationale:** JACKPOT doesn't have a federation network yet. Scenario E is currently aspirational — there are no production peer instances to federate with. Building central-CA infrastructure now is premature optimization for a feature with zero users.
+**Rationale:** JACKPOT doesn't have a federation network yet. Federation is aspirational — there are no production peer instances to federate with. Building central-CA infrastructure now is premature optimization for a feature with zero users.
 
 **P0e implementation** (`cli/jackpot/init/secrets.py`):
 
-1. For Scenario E, generate ed25519 keypair via `nacl.signing.SigningKey.generate()`
+1. For every scenario except D (CI), generate an ed25519 keypair via `nacl.signing.SigningKey.generate()`. The gate used to whitelist the two federation-shaped letters; federation is runtime configuration of any install now, and an unused ed25519 key costs 64 bytes, so the only exclusion is the one scenario whose directory is committed (Critical Rule 56)
 2. Public key written to `instances/<name>/secrets/federation_public_key.pem` (committable to private operator repos if desired)
 3. Private key written to `instances/<name>/secrets/federation_private_key.pem` with 0600 perms (NEVER committed; the gitignore strategy in Decision 1 handles this)
 4. Operator manually shares public keys with peers out-of-band (secure channel: encrypted email, in-person, signed message)
@@ -127,7 +127,7 @@ class FederatedPeer(Base):
     # ... other fields
 ```
 
-This means Scenario T instances (which always use `local_keypair` mode for sovereignty reasons) remain fully federatable with non-T instances that adopted the CA. The peer relationship records which auth mode is used; both code paths execute as needed.
+This means an instance pinned to `local_keypair` mode for sovereignty reasons remains fully federatable with instances that adopted the CA. The peer relationship records which auth mode is used; both code paths execute as needed.
 
 **Migration trigger** (recorded as B-FED-1 in todo.md): "Investigate central CA approach for federation peer authentication. Triggered when federation membership exceeds 5 instances OR when a peer revocation event becomes necessary. CA implementation deferred to P1 or P2."
 
@@ -172,7 +172,7 @@ def bootstrap(instance_dir: Path) -> None:
     run("jackpot", "init", "validate", "--instance", instance_dir.name)
 ```
 
-**Production scenario guard:** For scenarios B, C, D, E, T — Option C ("leave examples in place") is FORBIDDEN. The CLI refuses to bootstrap a production-ish scenario without operator names provided. Scenario A (laptop) MAY proceed with a WARNING when the operator opts to keep examples.
+**Production scenario guard:** For scenarios B and C — Option C ("leave examples in place") is FORBIDDEN. The CLI refuses to bootstrap a production-ish scenario without operator names provided. Scenario A MAY proceed with a WARNING when the operator opts to keep examples.
 
 ### 7. Idempotency
 
@@ -223,7 +223,7 @@ schema/                              ← workspace member (one pyproject.toml)
 │   └── __init__.py
 ├── jackpot_scenarios/               ← Python package: scenarios + detector
 │   ├── __init__.py
-│   ├── scenarios.py                 ← ScenarioDefaults pydantic models for A-F+T
+│   ├── scenarios.py                 ← ScenarioDefaults pydantic models for A–D
 │   ├── detector.py                  ← question-asking logic, returns scenario id
 │   └── versioning.py                ← jackpot.toml schema_version migration logic
 └── tests/
@@ -250,13 +250,13 @@ include = ["jackpot_schema*", "jackpot_scenarios*"]
 
 - Backend: `from jackpot_scenarios import ScenarioDefaults, Scenario`
 - CLI: `from jackpot_scenarios.detector import detect`
-- CI workflows: `jackpot init scenario-info F --json` (subprocess, returns JSON for non-Python consumers)
+- CI workflows: `jackpot init scenario-info D --json` (subprocess, returns JSON for non-Python consumers)
 
 ### 9. Versioning of scenario defaults
 
 **Decision:** `schema_version` field in `jackpot.toml`. `jackpot init reconfigure` detects version delta and produces a migration plan.
 
-**Rationale:** When JACKPOT 5.1 ships and Scenario T defaults change (new mandatory CARE Principle field, etc.), existing instances need a way to know they're on an older schema. Same pattern as `alembic upgrade` for the DB.
+**Rationale:** When JACKPOT 5.1 ships and the sovereignty-policy defaults change (new mandatory CARE Principle field, etc.), existing instances need a way to know they're on an older schema. Same pattern as `alembic upgrade` for the DB.
 
 **`jackpot.toml` shape:**
 
@@ -285,7 +285,7 @@ jackpot init reconfigure --instance my-tribal-instance
 #   Current jackpot scenario schema_version: 1.2
 #
 #   Changes between 1.0 and 1.2:
-#     ADDED:    care_principle_consent_workflow_required (default: true for Scenario T)
+#     ADDED:    care_principle_consent_workflow_required (default: true under sovereignty policy)
 #     ADDED:    federation_peer_revocation_endpoint (default: null)
 #     DEPRECATED: legacy_admin_email (replaced by audit_admin_email)
 #
@@ -318,7 +318,7 @@ Final shape:
 ```
 jackpot init detect                 # B-STLT-4: ask 4-5 questions, propose scenario
 jackpot init configure              # generate instance dir + write all files (no DB changes)
-jackpot init secrets                # generate JWT key + (E/T) federation keypair
+jackpot init secrets                # generate JWT key + federation keypair
 jackpot init bootstrap              # alembic upgrade head + apply seed.sql + sanity check
 jackpot init validate               # health checks against running stack
 jackpot init scenario-info <X>      # print canonical defaults for scenario X (--json for machine-readable)
@@ -345,7 +345,7 @@ For instance `<name>` of scenario `<S>`:
 instances/<name>/
 ├── jackpot.toml                    # canonical instance config (committed for instances/ci/, gitignored otherwise)
 ├── .env.local                      # docker-compose env vars (COMPOSE_PROFILES, secrets references)
-├── values.local.yaml               # Helm values overlay (used for scenarios B/C/D/E/T deploys)
+├── values.local.yaml               # Helm values overlay (used for Scenario C deploys — Helm is the cloud path)
 ├── seed.sql                        # idempotent SQL to apply after alembic upgrade head
 ├── secrets/                        # 0700 perms; gitignored except for ci/ where contents are synthetic-only
 │   ├── federation_private_key.pem  # only for E + T scenarios; 0600
@@ -360,8 +360,8 @@ instances/<name>/
 ## Cross-references
 
 - `docs/CLAUDE.md` — Critical Rule 55 (operator-agnostic), Critical Rule 56 (instances/ci/ no-secrets)
-- `docs/jackpot_cdc_dmi_stlt_overview.md` — Section 6 (Scenario T defaults), Section 8 (TEC federation)
-- `docs/governance/care-principles-and-tribal-data-sovereignty.md` — Scenario T behavioral requirements
+- `docs/jackpot_cdc_dmi_stlt_overview.md` — Section 6 (sovereignty-policy defaults), Section 8 (TEC federation)
+- `docs/governance/care-principles-and-tribal-data-sovereignty.md` — the behavioral requirements of the sovereignty policy posture
 - `todo.md` — B-STLT-4 (scenario detector), B-FED-1 (deferred central-CA federation)
 - `docs/learnings.md` — Phase 22 entry; that review's action items 9 (CLI Rule 55), 11 (inherited Rule 55) and 14 (spec drift) all closed in P0e
 
@@ -407,7 +407,7 @@ Current `schema/pyproject.toml` declares `dependencies = []`. `jackpot_scenarios
 
 ### F3 — Compose service inventory
 
-Current `docker-compose.yml` has 5 services: `postgres`, `minio`, `minio_init`, `api`, `ui`. Decision 2's service-to-scenario matrix mentions 8: the existing 4 (treating `minio_init` as part of `minio`) plus `jupyter`, `consent_workflow`, `federation_relay`, `pipelines_runner`. The latter four don't exist yet and are aspirational (consent_workflow gated on P0b sovereignty schema; federation_relay gated on Scenario E having peers; jupyter is BYOP, P0f).
+Current `docker-compose.yml` has 5 services: `postgres`, `minio`, `minio_init`, `api`, `ui`. Decision 2's service-to-scenario matrix mentions 8: the existing 4 (treating `minio_init` as part of `minio`) plus `jupyter`, `consent_workflow`, `federation_relay`, `pipelines_runner`. The latter four don't exist yet and are aspirational (consent_workflow gated on P0b sovereignty schema; federation_relay gated on an install actually having peers; jupyter is BYOP, P0f).
 
 **Resolution:** During B.2 compose refactor, add `profiles:` keys to the 5 existing services only. The matrix in Decision 2 stays as future-state documentation; a comment in the compose file points to it. When the deferred services land, they get profiles at that time.
 

@@ -101,7 +101,7 @@ principles. The full set of governance documents lives under
 - [`access-grievance-procedure.md`](./governance/access-grievance-procedure.md) — how to raise concerns
 - [`platform-shutdown-data-portability-plan.md`](./governance/platform-shutdown-data-portability-plan.md) — what happens to operators if the maintainer steps away
 - [`advisory-board.md`](./governance/advisory-board.md) — forward-looking governance design (board not yet constituted)
-- [`care-principles-and-tribal-data-sovereignty.md`](./governance/care-principles-and-tribal-data-sovereignty.md) — Scenario T design and CARE → JACKPOT defaults mapping
+- [`care-principles-and-tribal-data-sovereignty.md`](./governance/care-principles-and-tribal-data-sovereignty.md) — sovereignty-policy design and CARE → JACKPOT defaults mapping
 
 ## Development
 
@@ -132,15 +132,17 @@ uv run pytest
 
 For other scenarios:
 
-`F` and `T` below are **pre-consolidation registry letters**, not scenarios
-of the four-scenario taxonomy — `jackpot init` still accepts them until
-`B-SCENARIO-TAXONOMY-SPLIT` lands. [ADR-0017](./docs/adr/0017-compose-profiles-are-infrastructure.md)
-carries the retirement mapping and the separate compose-profile axis.
+The four scenarios are A self-hosted commodity, B HPC cluster, C
+single-org cloud and D CI test ([ADR-0002](./docs/adr/0002-four-install-scenarios.md)).
+Federation, multi-org tenancy and sovereignty policy are runtime
+configuration of one of them; [ADR-0017](./docs/adr/0017-compose-profiles-are-infrastructure.md)
+carries the mapping off the retired registry letters and the separate
+compose-profile axis.
 
 ```bash
-# Show what jackpot init knows about each registry entry
-uv run jackpot init scenario-info F --json     # CI defaults
-uv run jackpot init scenario-info T --json     # Tribal-sovereignty defaults
+# Show what jackpot init knows about each scenario
+uv run jackpot init scenario-info B --json     # HPC defaults
+uv run jackpot init scenario-info D --json     # CI defaults
 
 # Walk the 5-question detector to pick the right scenario for your operator
 uv run jackpot init detect

@@ -86,7 +86,7 @@ class TestIdempotencyCheck:
 
 class TestJackpotToml:
     def test_round_trip_via_toml_loader(self):
-        scenario = get_scenario("T")
+        scenario = get_scenario("A")
         rendered = render_jackpot_toml(
             scenario=scenario,
             operator_overrides={
@@ -95,14 +95,14 @@ class TestJackpotToml:
                 "deployment_url": "https://api.example.org",
                 "cors_origins": ["https://api.example.org"],
             },
-            instance_name="tribal",
+            instance_name="tribal-hd",
         )
         parsed = toml.loads(rendered)
         assert parsed["meta"]["schema_version"] == CURRENT_SCHEMA_VERSION
-        assert parsed["meta"]["instance_name"] == "tribal"
-        assert parsed["scenario"]["code"] == "T"
+        assert parsed["meta"]["instance_name"] == "tribal-hd"
+        assert parsed["scenario"]["code"] == "A"
         assert parsed["operator"]["host_organization_name"] == "Example Tribal HD"
-        assert parsed["defaults"]["deletion_on_request"] is True
+        assert parsed["defaults"]["storage_backend"] == "minio"
 
     def test_secrets_excluded_from_operator_block(self):
         scenario = get_scenario("B")
@@ -139,17 +139,36 @@ class TestJackpotToml:
 
 
 class TestEnvLocal:
-    def test_compose_profiles_set(self):
-        scenario = get_scenario("T")
+    @pytest.mark.parametrize(("code", "profile"), [("A", "laptop"), ("D", "ci")])
+    def test_compose_profiles_set(self, code: str, profile: str):
         text = render_env_local(
-            scenario=scenario,
+            scenario=get_scenario(code),
             operator_overrides={},
-            instance_dir=Path("instances/tribal"),
+            instance_dir=Path(f"instances/{code.lower()}-local"),
         )
-        assert "COMPOSE_PROFILES=tribal" in text
+        assert f"COMPOSE_PROFILES={profile}" in text
+
+    @pytest.mark.parametrize("code", ["B", "C"])
+    def test_non_compose_scenarios_emit_no_profile_at_all(self, code: str):
+        """B installs systemd units and C deploys through Helm/Terraform;
+        neither reads COMPOSE_PROFILES, so `compose_profile` is None
+        (ADR-0017 "Why two profiles").
+
+        The assertion is on the variable name, not on a value: the
+        f-string rendering this line was unconditional, so a None profile
+        wrote the literal `COMPOSE_PROFILES=None`. Docker reads that as a
+        profile named "None" and starts nothing the install expects, which
+        is the failure a `not in` on the value alone would have missed.
+        """
+        text = render_env_local(
+            scenario=get_scenario(code),
+            operator_overrides={},
+            instance_dir=Path(f"instances/{code.lower()}-local"),
+        )
+        assert "COMPOSE_PROFILES" not in text
 
     def test_dlp_off_for_ci(self):
-        scenario = get_scenario("F")
+        scenario = get_scenario("D")
         text = render_env_local(
             scenario=scenario,
             operator_overrides={},
@@ -191,7 +210,7 @@ class TestEnvLocal:
 
 class TestValuesLocalYaml:
     def test_parses_as_yaml(self):
-        scenario = get_scenario("B")
+        scenario = get_scenario("C")
         text = render_values_local_yaml(
             scenario=scenario,
             operator_overrides={
@@ -208,14 +227,14 @@ class TestValuesLocalYaml:
         assert parsed["buckets"]["STORAGE_BUCKET_SEQUENCES"] == "jackpot-sequences"
 
     def test_replica_count_matches_scenario(self):
+        # C is the only scenario above one replica. Scaling a self-hosted
+        # install is this setting, not a different scenario — which is why
+        # registry B and C collapsed into one entry (ADR-0017 "Letters").
         for code, expected_replicas in (
             ("A", 1),
-            ("B", 2),
-            ("C", 3),
-            ("D", 5),
-            ("E", 2),
-            ("F", 1),
-            ("T", 1),
+            ("B", 1),
+            ("C", 2),
+            ("D", 1),
         ):
             scenario = get_scenario(code)
             text = render_values_local_yaml(scenario=scenario, operator_overrides={})
@@ -283,11 +302,11 @@ class TestSeedSql:
 
 class TestReadmeMd:
     def test_includes_scenario_metadata(self):
-        scenario = get_scenario("T")
-        readme = render_readme_md(scenario=scenario, instance_name="tribal")
-        assert "Tribal-sovereignty" in readme
-        assert "tribal" in readme
-        assert "jackpot init bootstrap --instance tribal" in readme
+        scenario = get_scenario("A")
+        readme = render_readme_md(scenario=scenario, instance_name="tribal-hd")
+        assert "Self-hosted commodity" in readme
+        assert "tribal-hd" in readme
+        assert "jackpot init bootstrap --instance tribal-hd" in readme
 
 
 # ── write_instance (orchestration) ──────────────────────────────────────
@@ -379,9 +398,9 @@ class TestWriteInstance:
 # ── Lightweight cross-scenario writability sanity ──────────────────────
 
 
-@pytest.mark.parametrize("code", ["A", "B", "C", "D", "E", "F", "T"])
+@pytest.mark.parametrize("code", ["A", "B", "C", "D"])
 def test_every_scenario_writes_cleanly(tmp_path: Path, code: str):
-    """Each of the 7 scenarios produces a complete instance directory
+    """Every scenario produces a complete instance directory
     with no exceptions and parseable TOML/YAML output."""
     scenario = get_scenario(code)
     instance_dir = tmp_path / code.lower()
