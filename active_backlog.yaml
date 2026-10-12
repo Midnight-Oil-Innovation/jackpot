@@ -4305,6 +4305,59 @@ sessions:
       same PR - per Rule 70 a documented field that does not exist is the
       finding, not a detail.
 
+  - id: B-CI-MINIO-IMAGE-GONE
+    title: CI cannot pull the MinIO test image, so no backend job runs a test
+    short_description: |
+      quay.io/minio/minio now refuses anonymous pulls: the "Pre-pull test
+      container images" step fails all three attempts with "unauthorized:
+      access to the requested resource is not authorized", and quay's own API
+      returns 401 for the repository. MinIO withdrew the Docker Hub namespace
+      in #232, which is why the pin moved to quay; that mirror is gated now
+      too and no public source for the image remains. Every "Backend +
+      workspace tests" job on every PR dies before pytest starts, so CI
+      reports red without having evaluated the diff at all.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "One pinned image name plus the fixture that starts it. No authorization path, no schema, no migration."
+    effort_sessions: 1
+    primary_files:
+      - tests/container_images.py
+      - tests/storage/conftest.py
+      - .github/workflows/test.yml
+    test_files:
+      - tests/storage/test_s3.py
+    source_of_truth_views:
+      - docs/architecture.md
+    pr_title_template:
+    branch_name_template: "fix/ci-minio-image-unavailable"
+    role_framing:
+    notes: >
+      Measured 2026-10-12, not inferred: an anonymous registry token for
+      quay.io/minio/minio returns 401 on both RELEASE.2024-09-13T20-26-02Z
+      and latest, hub.docker.com reports minio/minio as "object not found",
+      and ghcr.io/minio/minio answers 403. The image is still in the local
+      Docker cache on the maintainer's machine, which is why the full suite
+      passes locally and only CI sees it - the pre-pull step exists precisely
+      because a registry that works on one machine is not a property of the
+      repo. Four options, and choosing between them is a decision rather than
+      a mechanical fix: (1) mirror the exact image into the organisation's own
+      registry and pull it with GITHUB_TOKEN, which keeps the software under
+      test identical and costs a push of an AGPL image to ghcr; (2) docker
+      login quay.io in the workflow against a MinIO account, same image, needs
+      an account and two CI secrets; (3) bitnamilegacy/minio, which is real
+      MinIO and still public but a frozen namespace with a different
+      entrypoint and a non-root user, so the fixture's "server /data" command
+      and /data permissions need rework; (4) a different S3-compatible server
+      such as adobe/s3mock or localstack, which changes what the storage
+      tests actually exercise and is the only option that weakens the signal.
+      Nothing gets a green backend job until one is picked. PR #271 merged on
+      a red backend job for this reason: the job failed inside Pre-pull before
+      the pytest step ran, every other check passed, and the full suite was
+      green locally on that SHA.
+
   - id: B-SCENARIO-TAXONOMY-SPLIT
     title: The install-scenario taxonomy is four in the ADR and seven in the code
     short_description: |
@@ -4318,6 +4371,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-10-11"
+    merge_sha: "0d93e7c"
     depends_on: []
     blocked_by_external:
     parallel_safe: false

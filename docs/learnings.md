@@ -4058,3 +4058,36 @@ backlog item and its whole subject is extracting the CARE defaults out of T.
   only consumer is an assertion that it exists reads as enforcement. That is
   the Rule 74 shape, and the anti-rot guard for it lands with the refactor:
   every field needs a reader outside `schema/tests/`.
+
+## A pinned test image stopped being public, and only CI could see it — 2026-10-12
+
+**What was built:** nothing — this is the diagnosis of why `Backend + workspace
+tests` is red on every PR, found while closing out `B-SCENARIO-TAXONOMY-SPLIT`
+(PR #271). `B-CI-MINIO-IMAGE-GONE` carries the options.
+
+**Key decisions:**
+
+- `quay.io/minio/minio` refuses anonymous pulls now. An anonymous registry
+  token returns 401 for both `RELEASE.2024-09-13T20-26-02Z` and `latest`,
+  quay's API returns 401 for the repository itself, `hub.docker.com` reports
+  `minio/minio` as "object not found" (the withdrawal behind #232), and
+  `ghcr.io/minio/minio` answers 403. There is no public source left for the
+  image `tests/container_images.py` pins.
+- PR #271 was merged with that job red. The job died inside `Pre-pull test
+  container images`, so the `Run pytest` step never started — the red was not
+  a statement about the diff. Every other check passed and the full suite was
+  green locally on the merged SHA. Waiting would have bought no test signal,
+  because the same step fails for every PR until the image question is
+  answered.
+- Not fixed in that PR on purpose. The four candidate fixes differ in what
+  they do to the signal — mirror the image to the org registry, authenticate
+  to quay, switch to `bitnamilegacy/minio`, or swap in a different
+  S3-compatible server — and the last one changes what the storage tests
+  exercise. That is a design choice, which CLAUDE.md puts on the maintainer.
+
+**Watch out for:** the image is still in the local Docker cache, so
+`uv run pytest tests/ schema/tests/ cli/tests/` is green on this machine and
+gives no hint. A locally-cached image makes a registry outage look like a CI
+flake — the pre-pull step exists because of that, and this is the failure mode
+no retry can reach: three attempts, same `unauthorized`, which is the shape
+that distinguishes a withdrawal from a hiccup.
