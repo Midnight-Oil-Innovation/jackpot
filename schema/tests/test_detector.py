@@ -116,7 +116,7 @@ class TestRuntimeConfigDoesNotChangeTheInstall:
         ("operator_type", "expected_note"),
         [
             ("d", "multi-org tenancy"),
-            ("e", "jackpot peers add"),
+            ("e", "federation_enabled"),
             ("t", "Indigenous data sovereignty"),
         ],
     )
@@ -137,7 +137,7 @@ class TestRuntimeConfigDoesNotChangeTheInstall:
         )
         assert result.scenario.code == "C"
         assert result.conflicts == ()
-        assert "jackpot peers add" in result.rationale
+        assert "federation_enabled" in result.rationale
 
     @pytest.mark.parametrize("operator_type", ["d", "e", "t"])
     def test_runtime_config_answers_pass_strict_mode(self, operator_type):

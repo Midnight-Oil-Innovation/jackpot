@@ -292,7 +292,7 @@ def _gather_operator_overrides(
                 overrides["cors_origins"] = [o.strip() for o in cors_raw.split(",") if o.strip()]
 
     # I-3c: per-scenario backend-submission prompt. Returns disabled for
-    # Scenario A / F regardless; for B/C/D/E/T the operator chooses.
+    # Scenario A / D regardless; for B and C the operator chooses.
     if scenario is not None:
         backend_overrides = prompt_for_backend_submission(scenario, non_interactive=non_interactive)
         overrides.update(backend_overrides)

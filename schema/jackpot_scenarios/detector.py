@@ -159,14 +159,20 @@ _RUNTIME_CONFIG_NOTES: dict[str, str] = {
         "(architecture.md §3.6)"
     ),
     "operator=e": (
-        "federation services ship in every install; add peers post-install with `jackpot peers add`"
+        "federation services ship in every install; a peer goes live when its "
+        "`federated_instances` row sets `federation_enabled` — written "
+        "directly today, since the `jackpot peers add` CLI is not built "
+        "(B-FEDERATION-PEERS-CLI)"
     ),
     "operator=t": (
         "Indigenous data sovereignty is runtime policy on any scenario "
         "(architecture.md §22); see docs/deploy/stlt/ for the operator guide"
     ),
     "federation=on": (
-        "federation is off until peers are added, on any scenario — `jackpot peers add`"
+        "federation is off on any scenario until a `federated_instances` row "
+        "sets `federation_enabled` for a peer; that row is written directly "
+        "today, since the `jackpot peers add` CLI is not built "
+        "(B-FEDERATION-PEERS-CLI)"
     ),
 }
 

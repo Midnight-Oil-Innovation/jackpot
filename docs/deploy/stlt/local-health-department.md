@@ -12,13 +12,15 @@ capability without going through the state's deployment.
 The fit varies by LHD size:
 
 - **Big Cities Health Coalition cities** with their own labs: usually
-  **Scenario C** (multi-lab agency, even if it's only 2–3 sub-labs:
+  **Scenario C** (single-organisation cloud, even if it's only 2–3 sub-labs:
   the central city lab plus a partner academic lab plus a partner
   hospital lab).
-- **Mid-size LHDs** with one public-health lab: **Scenario B** (single
-  org on cloud).
+- **Mid-size LHDs** with one public-health lab: **Scenario C** as well —
+  a single-lab cloud install is the same scenario at `replica_count: 1`
+  (ADR-0017: agency scale is a setting, not a scenario).
 - **Small LHDs** without their own lab, contracting with a reference
-  lab: **Scenario A** (laptop) for the bioinformatics or just rely on
+  lab: **Scenario A** (self-hosted commodity) for the bioinformatics or
+  just rely on
   the state deployment.
 
 ## Fit rationale

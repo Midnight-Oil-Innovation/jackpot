@@ -10,9 +10,10 @@ the three Freely Associated States with cooperative agreements
 (Federated States of Micronesia, Republic of the Marshall Islands,
 Republic of Palau).
 
-Most will run **Scenario B** (single org on cloud). The smallest may
-prefer **Scenario A** (single lab on a laptop) for the first few years
-and graduate to Scenario B once volume justifies the cloud spend.
+Most will run **Scenario C** (single-organisation cloud). The smallest
+may prefer **Scenario A** (self-hosted commodity — a single lab on a
+laptop or one server) for the first few years and graduate to Scenario C
+once volume justifies the cloud spend.
 
 ## Fit rationale
 
@@ -30,7 +31,7 @@ Territorial health agencies typically have:
 JACKPOT's value for this operator:
 
 - Runs offline / low-bandwidth (Scenario A) or in a small cloud
-  footprint (Scenario B) without needing per-seat SaaS contracts.
+  footprint (Scenario C) without needing per-seat SaaS contracts.
 - Small enough to maintain with one person.
 - Submission tooling for NCBI and GISAID without the operator having
   to build a submission workflow from scratch.
@@ -40,12 +41,12 @@ JACKPOT's value for this operator:
 
 ## Install steps
 
-1. **Decide A vs B.** If your sequencing volume is < 50 samples per
+1. **Decide A vs C.** If your sequencing volume is < 50 samples per
    month and your bioinformatics workflow is "one analyst on one
    workstation," start with Scenario A. If you have a lab IT team and
-   need access from multiple workstations, go straight to Scenario B.
+   need access from multiple workstations, go straight to Scenario C.
 
-2. **Provision the cloud project (Scenario B only).** Smallest viable
+2. **Provision the cloud project (Scenario C only).** Smallest viable
    GCP/AWS/Azure footprint: a single Cloud SQL instance (db-f1-micro
    or equivalent), a single GCS bucket family, a single GKE node pool
    with one e2-medium node. The reference Terraform is sized for a
@@ -108,7 +109,7 @@ JACKPOT's value for this operator:
   validator, and pipeline scheduler do most of the work without
   constant tuning.
 - **IT operations:** 0.25–0.5 FTE for Scenario A (a workstation). 0.5–1
-  FTE for Scenario B (managed cloud).
+  FTE for Scenario C (managed cloud).
 - **Coordination with CDC partner programs:** The platform exposes
   the metadata fields CDC partner programs need; the operator-side
   workflow for actually transmitting to CDC is unchanged.

@@ -295,7 +295,9 @@ SCENARIO_D = Scenario(
 RETIRED_SCENARIO_CODES: dict[str, str] = {
     "E": (
         "E (Federation member) is not a scenario. Federation services ship in "
-        "every install; add peers post-install with `jackpot peers add`. "
+        "every install; a peer goes live when its `federated_instances` row "
+        "sets `federation_enabled` (written directly today — "
+        "B-FEDERATION-PEERS-CLI). "
         "Install the infrastructure shape that matches you (A, B or C)."
     ),
     "F": "F (CI test harness) is now D.",

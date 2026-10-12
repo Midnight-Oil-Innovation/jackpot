@@ -320,7 +320,7 @@ def render_seed_sql(
     op_email = operator_overrides.get("host_organization_email") or ""
 
     if not org_name and not op_email:
-        # Scenario A / F may legitimately accept the Example defaults —
+        # Scenario A / D may legitimately accept the Example defaults —
         # still emit the file but with an explanatory header and no
         # UPDATE statements. Avoids confusing operators with an empty
         # file.

@@ -10,7 +10,7 @@
 
 `jackpot init` is JACKPOT's operator-bootstrap CLI. It turns a freshly-cloned `Midnight-Oil-Innovation/jackpot` monorepo into a configured, runnable JACKPOT deployment for one of the four install scenarios (A self-hosted commodity / B HPC / C single-org cloud / D CI test), with federation, multi-tenancy, and Indigenous data sovereignty layered on as runtime policy rather than as scenarios of their own.
 
-The scenario letters below are the pre-consolidation set this document was written against (A laptop / B single-org cloud / C multi-lab agency / D hosted SaaS / E federation member / F CI test / T Tribal-sovereignty), and are what `--scenario` still accepts until the consolidation to the four-scenario taxonomy lands post-P0e. See `docs/architecture.md` §3 and §22 for the canonical taxonomy and the sovereignty-as-runtime-policy model, `B-SCENARIO-TAXONOMY-SPLIT` for the consolidation itself, and ADR-0017 for the compose-profile axis — which **supersedes Decision 2's scenario-letter-keyed `profiles:` keys**. Profiles name service sets (`laptop`, `ci`), never scenarios and never operator categories, so there is no `COMPOSE_PROFILES=A,T`.
+The scenario letters below are the pre-consolidation set this document was written against (A laptop / B single-org cloud / C multi-lab agency / D hosted SaaS / E federation member / F CI test / T Tribal-sovereignty), `--scenario` no longer accepts them: `B-SCENARIO-TAXONOMY-SPLIT` landed the four-scenario registry, and a retired letter now produces an error naming its successor or the runtime setting that replaced it. See `docs/architecture.md` §3 and §22 for the canonical taxonomy and the sovereignty-as-runtime-policy model, `B-SCENARIO-TAXONOMY-SPLIT` for the consolidation itself, and ADR-0017 for the compose-profile axis — which **supersedes Decision 2's scenario-letter-keyed `profiles:` keys**. Profiles name service sets (`laptop`, `ci`), never scenarios and never operator categories, so there is no `COMPOSE_PROFILES=A,T`.
 
 The CLI is **the only place** in JACKPOT where operator-specific values (host organization name, GCP project ID, OAuth client, scenario defaults, federation policy, etc.) are *learned*. Production code is operator-agnostic per Critical Rule 55; `jackpot init` learns operator values via prompts, GitHub vars detection, or scenario-default inference, and writes them into per-instance config files that production code reads at runtime.
 
@@ -223,7 +223,7 @@ schema/                              ← workspace member (one pyproject.toml)
 │   └── __init__.py
 ├── jackpot_scenarios/               ← Python package: scenarios + detector
 │   ├── __init__.py
-│   ├── scenarios.py                 ← ScenarioDefaults pydantic models for A-F+T
+│   ├── scenarios.py                 ← ScenarioDefaults pydantic models for A–D
 │   ├── detector.py                  ← question-asking logic, returns scenario id
 │   └── versioning.py                ← jackpot.toml schema_version migration logic
 └── tests/
@@ -250,7 +250,7 @@ include = ["jackpot_schema*", "jackpot_scenarios*"]
 
 - Backend: `from jackpot_scenarios import ScenarioDefaults, Scenario`
 - CLI: `from jackpot_scenarios.detector import detect`
-- CI workflows: `jackpot init scenario-info F --json` (subprocess, returns JSON for non-Python consumers)
+- CI workflows: `jackpot init scenario-info D --json` (subprocess, returns JSON for non-Python consumers)
 
 ### 9. Versioning of scenario defaults
 
@@ -318,7 +318,7 @@ Final shape:
 ```
 jackpot init detect                 # B-STLT-4: ask 4-5 questions, propose scenario
 jackpot init configure              # generate instance dir + write all files (no DB changes)
-jackpot init secrets                # generate JWT key + (E/T) federation keypair
+jackpot init secrets                # generate JWT key + federation keypair
 jackpot init bootstrap              # alembic upgrade head + apply seed.sql + sanity check
 jackpot init validate               # health checks against running stack
 jackpot init scenario-info <X>      # print canonical defaults for scenario X (--json for machine-readable)

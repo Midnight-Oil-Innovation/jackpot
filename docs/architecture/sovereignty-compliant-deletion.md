@@ -164,13 +164,13 @@ Vacuum is the irreversible step. Its scope is defined exhaustively here so the P
 
 ## 6. Vacuum cadence
 
-The retention window between tombstone and vacuum is operator policy, configurable per scenario. Defaults shipped in `jackpot init`'s scenario presets:
+The retention window between tombstone and vacuum is operator policy. It is keyed to governance posture, not to an install scenario — the one exception is CI, where the window exists only to keep fixtures from accumulating. Defaults shipped in `jackpot init`:
 
-| Scenario | Default retention window | Rationale |
+| Posture | Default retention window | Rationale |
 |---|---|---|
-| **T** (Tribal-sovereignty) | **24 hours** | Indigenous Data Sovereignty principles require consent withdrawal to be honored quickly. The reversal window exists for accidents, not for second-guessing the withdrawing authority. |
-| **A, B, C, D, E** (all others) | **30 days** | Operators in these scenarios prioritize the reversal window for accidental requests by submitters or sample-management errors. 30 days is long enough to surface a mistake but short enough that storage costs and ethical exposure don't accumulate. |
-| **F** (CI test) | **0 seconds** | CI deterministically vacuums on every test run so test fixtures don't accumulate. |
+| **Sovereignty runtime policy enabled** | **24 hours** | Indigenous Data Sovereignty principles require consent withdrawal to be honored quickly. The reversal window exists for accidents, not for second-guessing the withdrawing authority. |
+| **Default (no sovereignty policy)** | **30 days** | Operators running without a sovereignty policy prioritize the reversal window for accidental requests by submitters or sample-management errors. 30 days is long enough to surface a mistake but short enough that storage costs and ethical exposure don't accumulate. |
+| **Scenario D** (CI test harness) | **0 seconds** | CI deterministically vacuums on every test run so test fixtures don't accumulate. |
 
 The retention window is stored per-instance in operator config (`config/operator.yaml`), not per-sample. A sample can be vacuumed earlier than the retention window via the manual `POST /api/v1/samples/{id}/vacuum-now` endpoint (platform admin or Tribal authority designee, with a justification recorded in the audit log).
 
@@ -193,7 +193,7 @@ The 24-hour sovereignty-runtime-policy default is conservative. Future Tribal-au
 
 When a sample is tombstoned or vacuumed, what happens to derivative analyses (clusterings, phylogenies, cluster-distance reports, outbreak investigations) it was part of?
 
-JACKPOT supports three policies, selected per scenario at install time:
+JACKPOT supports three policies, selected at install time:
 
 ### Cluster recompute (sovereignty-runtime-policy default)
 
@@ -209,7 +209,7 @@ Downstream analyses retain the historical result with a metadata flag noting "th
 
 This is honest about historical state: the cluster was computed when the sample was authorized, the result reflects that state, and viewers know that the underlying data has since changed. It does not retroactively rewrite history — which is itself an audit-friendly property.
 
-### Mark-stale-and-recompute-on-schedule (Scenarios A, B default)
+### Mark-stale-and-recompute-on-schedule (Scenarios A and C default)
 
 Downstream analyses are flagged as `stale = true`; the next regularly-scheduled pipeline run for the dataset re-computes them naturally. Between deletion and the next scheduled run, the dashboard surfaces a "stale" indicator on the analysis.
 
@@ -420,7 +420,7 @@ The decisions below are intentionally left open in this lockdown. They are **ope
 2. **Is "cluster-with-asterisk" acceptable as the default, or should every posture default to cluster-recompute?** Trade-off: cost (compute and operational complexity) versus honesty (not letting deleted data continue to influence outputs). The current default reflects a pragmatic stance; a more sovereignty-aligned default would be cluster-recompute everywhere.
 3. **Is the lab-director-approval-for-own-lab pattern compatible with smaller community labs where the submitter and the lab director are often the same person?** May need a single-person-lab override that allows self-approval with extra audit-trail friction, or explicit Platform Admin involvement for those deployments.
 4. **For bulk deletion, is per-sample approval the right friction, or is bulk approval (one approval covering N samples) acceptable for known cases like "consent withdrawn for entire study cohort"?** Per-sample is safer; bulk approval is more operationally realistic at scale. Likely answer is "configurable per scenario," but the default needs collaborator input.
-5. **Active outbreak investigation override — who has the authority to grant it?** Public-health director? CDC liaison? Platform Admin acting under operator policy? This needs a clear answer per scenario, particularly for Scenarios C (state agency) and T (Tribal-sovereignty), where the override authority maps onto distinct external roles.
+5. **Active outbreak investigation override — who has the authority to grant it?** Public-health director? CDC liaison? Platform Admin acting under operator policy? This needs a clear answer per scenario, particularly for a multi-lab agency on Scenario C and for a sovereignty-runtime-policy deployment, where the override authority maps onto distinct external roles.
 6. **Federation propagation SLA — 1-hour and 24-hour are placeholders.** What numbers are operationally realistic for a typical federation member, and what numbers are ethically sufficient for sovereignty-compliant propagation? Likely an answer informed by federation partner agreements; the design just needs the SLAs to be explicit and configurable.
 7. **"Previously published" is currently honest-but-passive — JACKPOT records what was published but does not actively retract.** Should v1 of the design include a notification step to the original submitter when a deletion happens for a previously-published sample? This is a small UX addition that may matter to Tribal-authority pilots where the data submitter is also the consent authority.
 8. **Tombstone reversibility window vs vacuum SLA — should there be a second configurable knob "minimum tombstone duration before vacuum is allowed" separate from the retention window?** A vacuum-now endpoint that bypasses retention entirely may be too permissive in some scenarios; a "vacuum-now allowed only after tombstone has been in place ≥ X minutes" check could be added.
