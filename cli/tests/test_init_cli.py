@@ -19,18 +19,18 @@ class TestDetectExplicitScenario:
     """`jackpot init detect --scenario X` short-circuits the prompts."""
 
     def test_explicit_scenario_skips_prompts(self, runner: CliRunner) -> None:
-        result = runner.invoke(init, ["detect", "--scenario", "T"])
+        result = runner.invoke(init, ["detect", "--scenario", "C"])
         assert result.exit_code == 0, result.output
         assert "Selected scenario:" in result.output
-        assert "Code:        T" in result.output
-        assert "Tribal-sovereignty" in result.output
+        assert "Code:        C" in result.output
+        assert "Single-organisation cloud" in result.output
         # No detector-rationale block when --scenario short-circuits.
         assert "Detector rationale:" not in result.output
 
     def test_explicit_scenario_lowercase_normalised(self, runner: CliRunner) -> None:
-        result = runner.invoke(init, ["detect", "--scenario", "t"])
+        result = runner.invoke(init, ["detect", "--scenario", "c"])
         assert result.exit_code == 0
-        assert "Code:        T" in result.output
+        assert "Code:        C" in result.output
 
     def test_unknown_scenario_rejected(self, runner: CliRunner) -> None:
         result = runner.invoke(init, ["detect", "--scenario", "Z"])
@@ -45,34 +45,36 @@ class TestDetectNonInteractiveRequiresScenario:
         assert "--scenario" in result.output
 
     def test_non_interactive_with_scenario_succeeds(self, runner: CliRunner) -> None:
-        result = runner.invoke(init, ["detect", "--non-interactive", "--scenario", "F"])
+        result = runner.invoke(init, ["detect", "--non-interactive", "--scenario", "D"])
         assert result.exit_code == 0
-        assert "Code:        F" in result.output
+        assert "Code:        D" in result.output
 
 
 class TestDetectInteractiveAccept:
     """Walk through the 5 prompts, accept the proposal."""
 
     def test_full_question_flow_accept_proposal(self, runner: CliRunner) -> None:
-        # Answers: Tribal / laptop / off / DLP / Google → T
-        # Then 'y' to accept the proposal.
+        # Answers: sovereignty operator / self-hosted / fed off / DLP /
+        # Google, then 'y' to accept. The proposal is A, not a sovereignty
+        # letter: operator type picks which guide and policy defaults get
+        # recommended, and Question 2 picks the scenario (ADR-0017).
         result = runner.invoke(
             init,
             ["detect"],
-            input="t\n1\nn\nd\ng\ny\n",
+            input="t\ns\nn\nd\ng\ny\n",
         )
         assert result.exit_code == 0, result.output
         assert "Detector proposes:" in result.output
-        assert "Scenario T" in result.output
+        assert "Scenario A" in result.output
         assert "Selected scenario:" in result.output
-        assert "Code:        T" in result.output
+        assert "Code:        A" in result.output
 
     def test_invalid_answer_re_prompts(self, runner: CliRunner) -> None:
         # First answer 'z' is invalid → re-ask. Then 'a' is valid.
         result = runner.invoke(
             init,
             ["detect"],
-            input="z\na\n1\nn\no\nm\ny\n",
+            input="z\na\ns\nn\no\nm\ny\n",
         )
         assert result.exit_code == 0
         assert "Invalid choice" in result.output
@@ -88,7 +90,7 @@ class TestDetectInteractiveOverride:
         result = runner.invoke(
             init,
             ["detect"],
-            input="a\n1\nn\no\nm\nn\nB\n",
+            input="a\ns\nn\no\nm\nn\nB\n",
         )
         assert result.exit_code == 0, result.output
         assert "Code:        B" in result.output
@@ -102,17 +104,17 @@ class TestScenarioInfo:
         assert "Scenario A" in result.output
         assert "Defaults:" in result.output
         # Spot-check a few field names from the model.
-        assert "deletion_on_request" in result.output
-        assert "federation_role" in result.output
+        assert "compose_profile" in result.output
+        assert "storage_backend" in result.output
 
     def test_scenario_info_json(self, runner: CliRunner) -> None:
-        result = runner.invoke(init, ["scenario-info", "T", "--json"])
+        result = runner.invoke(init, ["scenario-info", "C", "--json"])
         assert result.exit_code == 0
         payload = json.loads(result.output)
-        assert payload["code"] == "T"
-        assert payload["defaults"]["deletion_on_request"] is True
-        assert payload["defaults"]["auto_publish_to_insdc"] is False
-        assert payload["defaults"]["care_principles_enforced"] is True
+        assert payload["code"] == "C"
+        assert payload["defaults"]["storage_backend"] == "gcs"
+        assert payload["defaults"]["dlp_enabled"] is True
+        assert payload["defaults"]["replica_count"] == 2
 
     def test_scenario_info_unknown_rejected(self, runner: CliRunner) -> None:
         result = runner.invoke(init, ["scenario-info", "X"])
@@ -149,7 +151,7 @@ class TestConfigureNonInteractive:
             [
                 "configure",
                 "--scenario",
-                "F",
+                "D",
                 "--instance-name",
                 "ci-local",
                 "--instances-dir",
@@ -177,7 +179,7 @@ class TestConfigureNonInteractive:
             [
                 "configure",
                 "--scenario",
-                "F",
+                "D",
                 "--instance-name",
                 "ci",
                 "--instances-dir",
@@ -249,7 +251,7 @@ class TestConfigureRerunsArePreservingByDefault:
             [
                 "configure",
                 "--scenario",
-                "F",
+                "D",
                 "--instance-name",
                 "ci-local",
                 "--instances-dir",
@@ -271,7 +273,7 @@ class TestConfigureRerunsArePreservingByDefault:
             [
                 "configure",
                 "--scenario",
-                "F",
+                "D",
                 "--instance-name",
                 "ci-local",
                 "--instances-dir",
@@ -291,7 +293,7 @@ class TestConfigureRerunsArePreservingByDefault:
             [
                 "configure",
                 "--scenario",
-                "F",
+                "D",
                 "--instance-name",
                 "ci-local",
                 "--instances-dir",
@@ -308,7 +310,7 @@ class TestConfigureRerunsArePreservingByDefault:
             [
                 "configure",
                 "--scenario",
-                "F",
+                "D",
                 "--instance-name",
                 "ci-local",
                 "--instances-dir",
@@ -329,11 +331,13 @@ class TestConfigureRerunsArePreservingByDefault:
 def test_scenario_help_names_every_code():
     """Bare letters look self-explanatory and are not.
 
-    ADR-0002 assigns D to the CI harness; SCENARIO_REGISTRY assigns it to
-    hosted multi-tenant SaaS. Both are valid input, so a reader of the
-    canonical ADR can type a correct-looking code and install something
-    else with no error. Until the taxonomy is settled, the names are what
-    make that visible at the moment of choosing.
+    This started as a mitigation: ADR-0002 assigned D to the CI harness
+    while SCENARIO_REGISTRY assigned it to hosted multi-tenant SaaS, so a
+    reader of the canonical ADR could type a correct-looking code and
+    install something else with no error. The split removed the collision,
+    and the names stay because the letters still carry no meaning on their
+    own — a `--scenario B` typed from memory of the old registry (cloud)
+    now installs HPC, and only the rendered name says so.
     """
     from jackpot_scenarios.scenarios import SCENARIO_REGISTRY
 
@@ -349,14 +353,14 @@ def test_rendered_help_names_the_scenarios(runner: CliRunner, command: str):
     """Canary (Critical Rule 74), asserted on the surface a user sees.
 
     The tests above only inspect _scenario_choices(); if a help string went
-    back to the bare "(A | B | C | D | E | F | T)" they would all still
-    pass. This checks what click actually renders, which is where the
-    ambiguity would reach an operator.
+    back to the bare "(A | B | C | D)" they would all still pass. This checks
+    what click actually renders, which is where the ambiguity would reach an
+    operator.
     """
-    # click wraps at 80 columns and breaks on hyphens: the rendered help
-    # already splits "T=Tribal-\nsovereignty deployment". Collapse whitespace,
-    # and assert on a token textwrap has no break point inside, so this fails
-    # for the reason it names rather than because a name got longer.
+    # click wraps at 80 columns and breaks on hyphens, so the rendered help
+    # splits names across lines. Collapse whitespace, and assert on a token
+    # textwrap has no break point inside, so this fails for the reason it
+    # names rather than because a name got longer.
     out = " ".join(runner.invoke(init, [command, "--help"]).output.split())
     assert "A | B | C | D" not in out, "a bare-letter scenario list is back in --help"
-    assert "D=Hosted" in out, "D's real meaning is not shown"
+    assert "D=CI" in out, "D's real meaning is not shown"

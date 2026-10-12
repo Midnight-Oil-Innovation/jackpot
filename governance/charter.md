@@ -19,8 +19,11 @@ is deliberately operator-agnostic — production code knows nothing about any
 specific institution; the `jackpot init` CLI is the only place where
 operator names and infrastructure identifiers enter the system.
 
-The seven install scenarios are documented in `spec.md §1` and the per-tier
-deploy guides under `docs/deploy/`.
+The four install scenarios are documented in ADR-0002 and
+`docs/architecture.md` §3; federation, multi-org tenancy and the
+sovereignty runtime policy are configurations of one of them rather than
+scenarios of their own. The per-tier deploy guides live under
+`docs/deploy/`.
 
 ## What JACKPOT is not
 

@@ -3,7 +3,7 @@
 
 python_version: 3.12
 schema_version: v5.0
-scenario_count: 7
+scenario_count: 4
 alembic_head: cab9f75533cb
-test_count: 3151
+test_count: 3160
 

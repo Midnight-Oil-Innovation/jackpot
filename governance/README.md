@@ -13,7 +13,7 @@ is explicit about the trigger conditions and interim handling.
 - [`coi-disclosures.md`](coi-disclosures.md) — Current disclosures from individuals and entities with commit access.
 - [`advisory-board.md`](advisory-board.md) — Forward-looking design for the advisory board, with trigger conditions for when it gets constituted.
 - [`access-grievance-procedure.md`](access-grievance-procedure.md) — How grievances about JACKPOT software, governance, or CARE/sovereignty concerns are raised and handled.
-- [`care-principles-and-tribal-data-sovereignty.md`](care-principles-and-tribal-data-sovereignty.md) — How the four CARE Principles map to specific JACKPOT architectural decisions and Scenario T defaults.
+- [`care-principles-and-tribal-data-sovereignty.md`](care-principles-and-tribal-data-sovereignty.md) — How the four CARE Principles map to specific JACKPOT architectural decisions and the sovereignty-policy defaults.
 - [`benefits-sharing-framework.md`](benefits-sharing-framework.md) — Citation, collaboration, and data-back-to-source benefits, with per-scenario defaults.
 - [`jurisdiction-and-data-residency.md`](jurisdiction-and-data-residency.md) — Where the project lives, where operator data lives, applicable law for operators.
 - [`platform-shutdown-data-portability-plan.md`](platform-shutdown-data-portability-plan.md) — What happens to operators if Midnight-Oil-Innovation steps away from active maintenance.

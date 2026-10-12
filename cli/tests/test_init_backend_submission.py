@@ -16,27 +16,40 @@ def _scenario(code: str):
     return SCENARIO_REGISTRY[code]  # type: ignore[index]
 
 
-# ── No-prompt scenarios (A laptop / F CI) ─────────────────────────────
+# ── No-prompt scenario (D CI) ─────────────────────────────────────────
 
 
-def test_scenario_a_returns_disabled_without_prompt():
+def test_scenario_d_returns_disabled_without_prompt():
     with patch("click.confirm") as confirm:
+        result = prompt_for_backend_submission(_scenario("D"))
+    confirm.assert_not_called()
+    assert result == {
+        "allow_backend_submission": False,
+        "backend_submission_repos": [],
+    }
+
+
+def test_scenario_a_is_now_prompted():
+    """A was in the no-prompt set when it meant one bioinformatician on
+    a laptop. B-SCENARIO-TAXONOMY-SPLIT widened it to every self-hosted
+    commodity install up to an agency datacenter (ADR-0017) — a
+    population that was always prompted, under what used to be
+    registry C. Silence here would drop the prompt for them without
+    anybody deciding to."""
+    with patch("click.confirm", side_effect=[False]) as confirm:
         result = prompt_for_backend_submission(_scenario("A"))
-    confirm.assert_not_called()
-    assert result == {
-        "allow_backend_submission": False,
-        "backend_submission_repos": [],
-    }
+    confirm.assert_called_once()
+    assert result["allow_backend_submission"] is False
 
 
-def test_scenario_f_returns_disabled_without_prompt():
-    with patch("click.confirm") as confirm:
-        result = prompt_for_backend_submission(_scenario("F"))
-    confirm.assert_not_called()
-    assert result == {
-        "allow_backend_submission": False,
-        "backend_submission_repos": [],
-    }
+def test_ci_is_the_only_silent_scenario():
+    """Anti-rot: the no-prompt set is keyed to scenario letters, which
+    the split re-pointed. A letter retired out of the registry would
+    leave a frozenset entry that silences nothing (Critical Rule 74)."""
+    from jackpot.init.backend_submission import _NO_PROMPT_SCENARIOS
+
+    assert _NO_PROMPT_SCENARIOS <= set(SCENARIO_REGISTRY)
+    assert _NO_PROMPT_SCENARIOS == {"D"}
 
 
 def test_non_interactive_short_circuits_for_any_scenario():
@@ -49,7 +62,7 @@ def test_non_interactive_short_circuits_for_any_scenario():
 # ── Prompted scenarios ────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("code", ["B", "C", "D", "E", "T"])
+@pytest.mark.parametrize("code", ["A", "B", "C"])
 def test_decline_main_toggle_returns_disabled(code):
     """If the operator declines the toggle, the function returns disabled
     and never asks about repos."""
@@ -61,7 +74,7 @@ def test_decline_main_toggle_returns_disabled(code):
     }
 
 
-@pytest.mark.parametrize("code", ["B", "C", "D", "E", "T"])
+@pytest.mark.parametrize("code", ["A", "B", "C"])
 def test_accept_with_ncbi_only(code):
     """Operator says yes to the toggle, yes to NCBI, no to ENA."""
     with patch("click.confirm", side_effect=[True, True, False]):

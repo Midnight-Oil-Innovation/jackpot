@@ -124,7 +124,7 @@ shared, and retired.
   storage objects, pipeline-result blobs, and cached artifacts. The
   audit log preserves the *fact* of the deletion (when, by whom, why)
   but not the deleted content. This is **not** the soft-delete pattern
-  used in Scenarios A/B/C — it is hard delete from operator-side
+  the platform uses by default — it is hard delete from operator-side
   storage.
 
 ## R — Responsibility → JACKPOT defaults

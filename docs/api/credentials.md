@@ -49,8 +49,8 @@ permissions to manage.
 **Cons:** plaintext on disk in `.env.local` files; not auditable
 beyond OS-level audit logs; rotation is a process restart.
 
-**Best for:** Scenarios A (laptop), F (CI), and B (small single-org
-cloud) deployments. Default for new operators.
+**Best for:** Scenario A (laptop), Scenario D (CI), and small
+Scenario C cloud deployments. Default for new operators.
 
 ### Backend `file`
 
@@ -83,8 +83,8 @@ the file in place); single source of truth per host; easy to inspect.
 **Cons:** still plaintext on disk; relies on filesystem permissions
 for confidentiality.
 
-**Best for:** Scenarios B (single-org cloud) and C (multi-lab agency)
-deployments where operators already manage host-level secrets.
+**Best for:** Scenario B (HPC) and Scenario A at agency scale, where
+operators already manage host-level secrets.
 
 ### Backend `gcp_secret_manager`
 
@@ -117,10 +117,10 @@ Fetches each credential from GCP Secret Manager with secret name
 audit log automatically populated.
 
 **Cons:** GCP-only; requires the `google-cloud-secret-manager` library
-(already in the dependency tree for Scenarios D and E).
+(already in the dependency tree for Scenario C).
 
-**Best for:** Scenarios D (hosted SaaS) and E (federation member)
-deployments running on GCP.
+**Best for:** Scenario C deployments running on GCP — including those
+hosting several orgs or peering with federation partners.
 
 ## Required-credential registry
 
@@ -261,7 +261,7 @@ backends register by:
 5. Documenting the backend in this file and in [`spec.md`](../../spec.md)
    Phase C-1.
 
-Planned: **AWS Secrets Manager** (Scenario E AWS-hosted), **Azure Key
+Planned: **AWS Secrets Manager** (Scenario C on AWS), **Azure Key
 Vault** (Azure-hosted), **OS keychain** (macOS Keychain / Windows
 Credential Manager / freedesktop Secret Service for Scenario A
 operators who want OS-managed plaintext-free storage). No consumer

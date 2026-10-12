@@ -168,8 +168,8 @@ class Settings(BaseSettings):
 
     # B-CARE-4 federation deletion propagation (design doc §9).
     # SLA within which peers must acknowledge tombstone events (vacuum
-    # events auto-flag at 2× this value). 24h default; Scenario T
-    # operators set 3600 (1h) per §9.
+    # events auto-flag at 2× this value). 24h default;
+    # sovereignty-runtime-policy operators set 3600 (1h) per §9.
     federation_propagation_sla_seconds: int = 86400
     # Non-compliance policy: alert_only | suspend_on_n | hard_fail.
     federation_noncompliance_policy: str = "alert_only"

@@ -32,19 +32,27 @@ operator-configurable knobs.
 The platform supports all three; the operator's sharing-level
 configuration determines which apply per sample.
 
-## Defaults by scenario
+## Defaults by configuration
 
-| Scenario | Citation | Collaboration | Data-back |
+These defaults do not vary with the install scenario. A scenario names
+infrastructure — where Postgres and object storage live (ADR-0002: A
+self-hosted commodity, B HPC, C single-org cloud, D CI) — and that has no
+bearing on whether a citation is required. What they vary with is the
+governance configuration the operator selects at install time, so the table
+keys on that. Tenancy, federation and sovereignty are runtime configuration
+of a scenario, not scenarios of their own; they were registry letters D, E
+and T until ADR-0017 retired them.
+
+| Configuration | Citation | Collaboration | Data-back |
 |---|---|---|---|
-| A — Single academic lab | Required for any external sharing | Opt-in | Opt-in |
-| B — Single org on cloud | Required for any external sharing | Opt-in | Opt-in |
-| C — Multi-lab agency | Required, with state attribution | Opt-in per lab | On by default for federation peers |
-| D — Hosted SaaS | Per tenant policy (set by operator) | Per tenant policy | Per tenant policy |
-| E — Federation member | Required, with peer attribution | On by default | On by default |
-| F — CI / e2e test | N/A (synthetic data) | N/A | N/A |
-| T — Tribal-sovereignty | Required, with explicit Tribe attribution | OFF by default; explicit per-sample approval | OFF by default; explicit per-sample approval |
+| Platform default | Required for any external sharing | Opt-in | Opt-in |
+| Several labs under one organisation | Required, with organisation attribution | Opt-in per lab | On by default for federation peers |
+| Federation enabled | Required, with peer attribution | On by default | On by default |
+| Multi-org tenancy | Per tenant policy (set by operator) | Per tenant policy | Per tenant policy |
+| Sovereignty runtime policy | Required, with explicit Tribe attribution | OFF by default; explicit per-sample approval | OFF by default; explicit per-sample approval |
+| CI / e2e harness (Scenario D) | N/A (synthetic data) | N/A | N/A |
 
-The Scenario T defaults reflect the CARE-Principles framework: the
+The sovereignty-policy defaults reflect the CARE-Principles framework: the
 serving Tribe controls when collaboration and data-back arrangements
 apply. See `governance/care-principles-and-tribal-data-sovereignty.md`
 for the full reasoning.
@@ -83,8 +91,8 @@ two channels:
   Researchers can reach out directly without going through the
   access-request workflow.
 
-For operators with collaboration off (default for Scenario T), neither
-channel is exposed. The operator can still share samples with specific
+For operators with collaboration off (the sovereignty-policy default),
+neither channel is exposed. The operator can still share samples with specific
 peers via federation, but the platform does not advertise samples for
 discovery.
 
@@ -105,7 +113,8 @@ back to the originating operator in two ways:
   Pathogenwatch typing results for samples they originated. The
   platform polls these sources and imports the result on a schedule.
 
-For Scenario T deployments, both data-back channels are off by default.
+Under the sovereignty runtime policy, both data-back channels are off by
+default.
 The Tribal authority decides per-sample whether to subscribe.
 
 ## What the platform never does
@@ -127,7 +136,8 @@ patients, the environment, the wildlife). The platform supports
 operator-defined consent and benefit-sharing flags on samples, but the
 content of those policies is the operator's responsibility.
 
-For Scenario T, the project recommends operators consult with their
-Tribal Research Review Board (or equivalent) and document the resulting
+Under the sovereignty runtime policy, the project recommends operators
+consult with their Tribal Research Review Board (or equivalent) and
+document the resulting
 policies under the operator's deployment-local
 `docs/operator-benefits-sharing.md` file.

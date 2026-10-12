@@ -11,7 +11,7 @@ repository. Per **Critical Rule 56** (`docs/CLAUDE.md`):
 
 ## Scenario
 
-**F — CI / e2e test harness**
+**D — CI / e2e test harness**
 
 Mock auth, filesystem storage, no DLP, no NCBI/GISAID, no federation,
 no scheduler.
@@ -35,7 +35,7 @@ contract CI runs against. To reproduce CI locally, generate a parallel
 gitignored instance:
 
 ```bash
-uv run jackpot init configure --scenario F --instance-name ci-local --non-interactive --no-gh
+uv run jackpot init configure --scenario D --instance-name ci-local --non-interactive --no-gh
 uv run jackpot init secrets --instance ci-local --non-interactive
 docker compose --env-file instances/ci-local/.env.local up -d
 ```
@@ -46,12 +46,12 @@ level).
 
 ## Re-deriving the canonical CI config
 
-If the scenario F defaults change (`schema/jackpot_scenarios/scenarios.py`)
+If the scenario D defaults change (`schema/jackpot_scenarios/scenarios.py`)
 and the committed CI config drifts, regenerate it:
 
 ```bash
 # Generate fresh under a temporary name
-uv run jackpot init configure --scenario F --instance-name ci-regen \
+uv run jackpot init configure --scenario D --instance-name ci-regen \
     --instances-dir /tmp --non-interactive --no-gh
 uv run jackpot init secrets --instance ci-regen --instances-dir /tmp --non-interactive
 

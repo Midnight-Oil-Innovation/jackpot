@@ -226,7 +226,8 @@ Four routes converted onto capabilities; two left, deliberately.
 **Platform admins lose these routes, by design.** §8.2's Instance
 Administrator preset enumerates neither deletion verb, and its note is
 explicit about why: *"Instance Administrator is operational, not a consent
-authority."* On Scenario T the consent authority is the Tribal authority; on
+authority."* Under the sovereignty runtime policy the consent authority is the Tribal
+authority; on
 every other scenario the Lab Lead holds `deletion:approve` at lab scope. This
 is the `admin-bypass-vs-scoped-grants` narrowing, applied to one more plane —
 not an oversight. An M3 draft added both verbs to the preset and

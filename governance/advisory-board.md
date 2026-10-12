@@ -14,7 +14,8 @@ The trigger condition is the *first* of the following:
 
 - 3+ independent operators running JACKPOT in production (defined as:
   serving real-world surveillance workflows, not test deployments).
-- 1+ operators in Scenario T (Tribal-sovereignty deployment).
+- 1+ operators running the sovereignty runtime policy (a
+  Tribal-sovereignty deployment).
 - Maintainer commits to constitute the board (e.g., as a condition of a
   funding award that requires multi-stakeholder governance).
 
@@ -30,10 +31,10 @@ Target distribution:
 
 | Seat | Constituency | Notes |
 |---|---|---|
-| 1 | State / territorial public-health agency operator | Scenario C representative |
-| 2 | Tribal authority or Tribal Epidemiology Center operator | Scenario T or E representative — must include lived Tribal-sovereignty experience |
-| 3 | Academic-research operator | Scenario A or B representative |
-| 4 | Federation peer or hosted-SaaS operator | Scenario D or E representative |
+| 1 | State / territorial public-health agency operator | Typically Scenario A at agency scale, or Scenario C |
+| 2 | Tribal authority or Tribal Epidemiology Center operator | Runs the sovereignty runtime policy — must include lived Tribal-sovereignty experience |
+| 3 | Academic-research operator | Typically Scenario A or B (HPC) |
+| 4 | Federation peer or multi-org hosting operator | Runs federation or multi-org tenancy on whichever scenario they installed |
 | 5 | At-large public-health-data-systems expert | Independent, not currently running JACKPOT — provides outside perspective |
 | 6 | Maintainer-side seat | Held by the canonical-project maintainer or designate |
 | 7 | Optional rotating seat | For specific topics (security review, CARE-Principles deepening, FHIR/TEFCA integration); rotates based on the project's near-term priorities |
@@ -83,9 +84,9 @@ order of authority:
    - License changes (must require unanimous board consent + a public
      comment period).
    - The COI policy and disclosure list.
-   - Default behaviors for Scenario T (the CARE-Principles-aligned
-     defaults are a board-reviewed area, not a unilateral maintainer
-     call).
+   - Default behaviors under the sovereignty runtime policy (the
+     CARE-Principles-aligned defaults are a board-reviewed area, not a
+     unilateral maintainer call).
    - Federation protocol breaking changes.
    - Security disclosure handling.
 
