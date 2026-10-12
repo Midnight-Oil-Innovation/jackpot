@@ -109,7 +109,12 @@ DENYLIST = (
         # rather than a traceback — which is exactly why no test catches
         # it. Historical prose naming E/F/T is fine and deliberately not
         # matched; only the flag is.
-        "regex": re.compile(r"--scenario[=\s]+[EFT]\b"),
+        #
+        # IGNORECASE because `get_scenario()` normalises with `.strip()
+        # .upper()`, so `--scenario f` is a working stale command and a
+        # case-sensitive guard would report clean on it (Critical Rule 74:
+        # a check that cannot fire looks exactly like a pass).
+        "regex": re.compile(r"--scenario[=\s]+[EFT]\b", re.IGNORECASE),
         "example": "run `jackpot init --scenario F --instance-name ci-local`",
         "message": (
             "superseded scenario letter: E, F and T were retired by "

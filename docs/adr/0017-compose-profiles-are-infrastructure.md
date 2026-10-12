@@ -143,7 +143,23 @@ Two details decide whether that guard can fire at all. It flags **seven**
 fields, not three — `database_engine`, `database_pitr_enabled`,
 `database_backup_retention_days` and `federation_peers` are unread too, being
 cloud infrastructure Terraform provisions rather than enforcement claims, so
-their disposition is per field: into `values.local.yaml`, or deleted. And it
+their disposition is per field: into `values.local.yaml`, or deleted. All seven
+were deleted, and the reason differs by field, so here it is per field rather
+than as one sweep:
+
+| Field | Why deleted rather than moved |
+|---|---|
+| `auto_publish_to_insdc` | No feature reads it. There is nothing to publish automatically, so the field asserts a guarantee no code offers. `B-CARE-NO-AUTO-PUBLISH` builds the primitive |
+| `care_principles_enforced` | A boolean standing in for the whole of ADR-0006. Nothing branches on it; the governance defaults it implied are the policy toggles `B-CARE-CLAIMS-RECONCILE` re-keyed the table onto |
+| `consent_workflow_enabled` | No consent workflow exists to enable |
+| `deletion_on_request` | The deletion path is unconditional — `backend/backend/deletion.py` has no flag check, so the field could only ever have been `True` |
+| `database_engine` | Terraform decides this. `cloud-sql` vs local Postgres is a `values.local.yaml` concern, and the install already learns it from `STORAGE_*`/DB env wiring |
+| `database_pitr_enabled`, `database_backup_retention_days` | Critical Rule 35 makes PITR non-negotiable and Terraform sets retention; a scenario default that nothing applies is a second, weaker answer to a question `gcs.tf` already settles |
+| `federation_peers` | Peers live in the `federated_instances` table, written per-peer after install. A list in install-time defaults could not have been right for any peer added later — which is every peer |
+
+Nothing in `values.local.yaml`, Helm or Terraform referenced any of the seven
+by name, so no move was possible for any of them: there was no reader to move
+them toward. And it
 must match attribute access rather than a bare substring, because a substring
 grep passes `federation_enabled` on the unrelated
 `federated_instances.federation_enabled` column and passes
