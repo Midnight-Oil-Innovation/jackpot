@@ -5,8 +5,17 @@ deployment. One instance per scenario (A, B, C, D — ADR-0002); the
 
 Every field here answers "what infrastructure is this?". Nothing else
 belongs: federation, multi-org tenancy and CARE/sovereignty are runtime
-policy applied to whichever shape an operator installed, which is why the
-registry lost letters D, E and T in B-SCENARIO-TAXONOMY-SPLIT (ADR-0017).
+policy applied to whichever shape an operator installed, which is why
+B-SCENARIO-TAXONOMY-SPLIT (ADR-0017) deleted the old D (hosted multi-tenant
+SaaS), E (federation member) and T (Tribal sovereignty) outright.
+
+The letter D survives but does not mean what it used to: it is the CI test
+harness now, which was registry F. So `RETIRED_SCENARIO_CODES` holds E, F and
+T — F because its successor is a letter in use, E and T because they became
+runtime configuration with no successor letter at all. A stale
+`--scenario D` is the one retired spelling that cannot error: it resolves,
+to a different scenario than the operator meant, which is the collision
+ADR-0017 "Letters" exists to record.
 
 The defaults are the most-restrictive-safe choice for each scenario:
 - Cloud (C) defaults to OAuth + DLP + object storage + 2 replicas
