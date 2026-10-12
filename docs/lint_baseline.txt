@@ -1,0 +1,79 @@
+# docs/lint_baseline.txt -- known-failing keys for scripts/check_docs.py.
+#
+# A FAIL whose key is listed here is reported as BASE and does not fail the
+# build. This is a ratchet: it exists so that pre-existing breakage, found all
+# at once when rules 6 and 7 were added, does not block every commit. It is NOT
+# a suppression list. Never add a line to silence a violation you just created;
+# the only legitimate edit is deleting a line you fixed.
+#
+# Keys are path-scoped. A bare id would waive it repo-wide, including in a doc
+# written after this file -- which is the one thing a ratchet must not do.
+#
+# Generated once against f10e83b. Count is reported by scripts/gen_status.py,
+# so it is not restated here.
+
+# Rule 7 -- B-IDs emitted by a doc, absent from BOTH active_backlog.yaml and
+# todo.md. These are the unpropagated IDs: specified somewhere, scheduled nowhere.
+bid:docs/byop_and_eukaryotic_design.md -> B-EUK-DASH-1
+bid:docs/byop_and_eukaryotic_design.md -> B-EUK-PARSE-1
+bid:docs/cryptwwdb_integration.md -> B-CRY-ROT-1
+bid:docs/cryptwwdb_integration.md -> B-CWB-AUDIT-1
+bid:docs/cryptwwdb_integration.md -> B-CWB-DASH-1
+bid:docs/cryptwwdb_integration.md -> B-CWB-FIX-1
+bid:docs/cryptwwdb_integration.md -> B-CWB-PCERT-1
+bid:docs/cryptwwdb_integration.md -> B-CWB-PLAN-1
+bid:docs/cryptwwdb_integration.md -> B-CWB-QSV-1
+bid:docs/cryptwwdb_integration.md -> B-IMMUNE-MPC-1
+bid:docs/deploy/gcp.md -> B-CILOGON-1
+bid:docs/deploy/gcp.md -> B-SUPERSET-1
+bid:docs/federation.md -> B-IMMUNE-FED-PILLARIII-1
+bid:docs/governance_alignment.md -> B-BEACON-1
+bid:docs/governance_alignment.md -> B-DRS-1
+bid:docs/governance_alignment.md -> B-FDP-1
+bid:docs/governance_alignment.md -> B-JSONLD-1
+bid:docs/governance_alignment.md -> B-PHENO-1
+bid:docs/governance_alignment.md -> B-SL-1
+bid:docs/governance_alignment.md -> B-SVCINFO-1
+bid:docs/governance_alignment.md -> B-WES-1
+bid:docs/planning_2026-05-11_deferred_phases.md -> B-AQUASCOPE-1
+bid:docs/planning_2026-05-11_deferred_phases.md -> B-DPCR-1
+bid:docs/planning_2026-05-11_deferred_phases.md -> B-ENCYC-1
+bid:docs/planning_2026-05-11_deferred_phases.md -> B-PIGX-1
+bid:docs/planning_2026-05-11_deferred_phases.md -> B-PROBE-1
+bid:docs/planning_2026-05-11_deferred_phases.md -> B-PW-X
+bid:docs/planning_2026-05-11_deferred_phases.md -> B-RESPIPE-1
+bid:docs/planning_2026-05-11_deferred_phases.md -> B-WASTPAN-1
+bid:docs/planning_2026-05-11_deferred_phases.md -> B-WEPP-1
+bid:docs/planning_2026-05-11_deferred_phases.md -> B-WMON-1
+bid:docs/platform_landscape.md -> B-CDST-2
+bid:docs/platform_landscape.md -> B-CDST-3
+bid:docs/platform_landscape.md -> B-CUM-1
+bid:docs/platform_landscape.md -> B-DSH-1
+bid:docs/platform_landscape.md -> B-FDP-1
+bid:docs/platform_landscape.md -> B-OVR-1
+bid:docs/platform_landscape.md -> B-SL-1
+bid:docs/platform_landscape.md -> B-SL-2
+bid:docs/platform_landscape.md -> B-V6-1
+bid:docs/wastewater.md -> B-AQUASCOPE
+bid:docs/wastewater.md -> B-DPCR
+bid:docs/wastewater.md -> B-ENCYC
+bid:docs/wastewater.md -> B-PIGX
+bid:docs/wastewater.md -> B-PROBE
+bid:docs/wastewater.md -> B-RESPIPE
+bid:docs/wastewater.md -> B-WASTPAN
+bid:docs/wastewater.md -> B-WEPP
+bid:docs/wastewater.md -> B-WMON
+bid:docs/wastewater.md -> B-WW-MODULE-1
+
+# Rule 6 -- `per <doc>` targets that are missing or not Canonical.
+perref:CLAUDE.md -> access_model.md
+perref:docs/adr/0017-compose-profiles-are-infrastructure.md -> access_model.md
+perref:docs/deploy/gcp.md -> docs/platform_landscape.md
+perref:docs/deploy/gcp.md -> spec.md
+perref:docs/domain_reference.md -> docs/platform_landscape.md
+perref:docs/federation.md -> cryptwwdb-integration.md
+perref:docs/governance_alignment.md -> docs/platform_landscape.md
+perref:docs/learning_strategic_vision.md -> School of Technology for Public Health copy.md
+perref:docs/learning_strategic_vision.md -> docs/immune_platform.md
+perref:docs/planning_2026-05-11_deferred_phases.md -> jackpot_immune_collaboration_scaffolding_copy.md
+perref:todo.md -> docs/immune_platform.md

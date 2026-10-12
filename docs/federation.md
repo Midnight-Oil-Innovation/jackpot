@@ -1,4 +1,7 @@
 > **Status:** Canonical — federation architecture (3 levels).
+<!-- last_verified: 2026-08-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 457be7b -->
 
 # Federation
 

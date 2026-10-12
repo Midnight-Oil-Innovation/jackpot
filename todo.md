@@ -132,7 +132,7 @@ unblocked item.
 
   - **PR #22 (P1)** — full auth refresh + rotation work. Closes I-track entirely (was the last open item from Phase 22 review item 12 / spec.md §13 fix #5). New `/api/v1/auth/refresh` endpoint with single-use rotation, `refresh_tokens` table, replay detection, six error codes, rotation-aware login/logout, daily cleanup APScheduler job, three new audit-action constants. 31 tests across 5 files. See Phase P1 entry below for full details.
 
-  - **PR #23 (docs)** — bundle refresh of `docs/jackpot_session_summary_and_backlog.md` from v3.2 → v4.0 covering all four Session 20 I-track PRs (C-1 / I-3a / I-3b / I-3c) plus the I-track-complete milestone. Pure docs change, auto-merged.
+  - **PR #23 (docs)** — bundle refresh of `docs/archived/jackpot_session_summary_and_backlog.md` from v3.2 → v4.0 covering all four Session 20 I-track PRs (C-1 / I-3a / I-3b / I-3c) plus the I-track-complete milestone. Pure docs change, auto-merged.
 
   - **PR #25 (chore: ruff pin)** — permanent fix for the recurring "format-clean-locally, fail-on-CI" loop that bit PR #21 and PR #22 on first runs. Aligns ruff version across all three sources of truth: `.pre-commit-config.yaml` (already at `v0.11.6`), `backend/pyproject.toml` (was `==0.4.4`, now `==0.11.6`), `cli/pyproject.toml` (was `>=0.4.0`, now `==0.11.6`), `uv.lock` (was `0.4.4`, regenerated to `0.11.6`). Plus new `docs/CLAUDE.md` section documenting the three-source pin and the post-bump ritual. Note that the documented ritual uses bare `pre-commit clean` etc. — should be `uv run pre-commit clean` for environments where pre-commit isn't on global PATH (small follow-up; see "Post-Sessions-21+ housekeeping" below).
 
@@ -861,7 +861,7 @@ Named deliverables, all done:
       runbooks" index. Live drill execution deferred to per-instance
       go-live (procedure-only here). Commit `3ff1afe`.
 
-Action items deferred to later phases (numbered per `docs/review_log.md`):
+Action items deferred to later phases (numbered per the Phase 15 review log, deleted in `06e67ee`; recover with `git show 2ae9bcf:docs/review_log.md`):
 
 - **P0e (next sprint) absorbs:**
   - 5: ~~Fix coverage docs~~ — RESOLVED post-Phase-22 by commit `c0f702e` once
@@ -1021,7 +1021,7 @@ Driven by integration-readiness analysis vs Driver et al. 2024 *Sci Total Enviro
 - [x] P0b schema design has accommodated the sovereignty columns + enum extensions (see §12 of the sovereignty design doc)
 - [x] P0b schema design has accommodated `byop_pipelines` table, `pipeline_results` BYOP linkage columns, eukaryotic OrganismNameEnum additions (38 net-new), and eukaryotic samples columns — sister doc `docs/byop_and_eukaryotic_design.md` is the build spec. NOTE: the 8 eukaryotic pipeline-result tables (§12.3) are DEFERRED to their pipelines (Phase 28), not built in P0b (spec §4).
 - [x] P0b schema design has accommodated `B-CWB-SCHEMA-1` (`wastewater_target_concentration`) and `B-CWB-SCHEMA-2` (`wastewater_upstream_of`) — two items, not five; the earlier 1-through-5 range was a miscount corrected during spec work
-- [x] **P0b MIGRATION LANDED** (2026-07-06, `c871b28bbdab`, merged to `development`): sovereignty deletion columns + CHECK + index, `byop_pipelines` table with tenancy (`owner_lab_id`/`sharing_scope`/`origin_instance_id`, copy-on-import federation), `pipeline_results.tombstoned` + BYOP columns, eukaryotic enums + samples columns + 38 OrganismNameEnum values, `wastewater_target_concentration` table, `wastewater_upstream_of` association value. Spec: `docs/architecture/p0b_schema_v5_migration_spec.md`
+- [x] **P0b MIGRATION LANDED** (2026-07-06, `c871b28bbdab`, merged to `development`): sovereignty deletion columns + CHECK + index, `byop_pipelines` table with tenancy (`owner_lab_id`/`sharing_scope`/`origin_instance_id`, copy-on-import federation), `pipeline_results.tombstoned` + BYOP columns, eukaryotic enums + samples columns + 38 OrganismNameEnum values, `wastewater_target_concentration` table, `wastewater_upstream_of` association value. Spec: `docs/archived/p0b_schema_v5_migration_spec.md`
 - [x] Implementation tasks queued: `B-CARE-3a..g` for P0c (sovereignty deletion implementation, per §13 of the sovereignty design doc), `B-CARE-4` for P0c federation phase (federation propagation, per §9), `B-BYOP-1` through `B-BYOP-10` for P0f (BYOP infrastructure), `B-EUK-PLAS-*` through `B-EUK-TOXO-*` for Phase 28 (default eukaryotic pipelines)
 - [ ] **B-P0C-DEPRECATE-PROJPIPE** Retire `project_pipelines` in favor of `byop_pipelines`. Backfill existing rows into `byop_pipelines` (`sharing_scope='lab'`, `owner_lab_id` from project's lab), repoint `lab_pipelines.source_project_pipeline_id` FK, drop `project_pipelines`. Blocked by P0b `byop_pipelines` (landed 2026-07-06). FK repoint is load-bearing; drop is trivial after. Spec §5. (1-2 sessions)
 - [ ] **B-P0C-DELETION-RECONCILE** Define `is_deleted`/`deleted_at`/`deleted_by_id` ↔ `deletion_status` mapping. Decide equivalence, backfill target state, whether legacy soft-delete retires. Enforce no code path writes both representations until mapping defined. Blocked by P0b deletion-lifecycle columns (landed 2026-07-06). Related `B-CARE-3*`. Spec §4 dual-deletion drift note. (1-2 sessions)
@@ -1854,7 +1854,7 @@ docker-cluster`) for unit-level testing.
       `list_pipelines_with_manifests`, and an `ApptainerManifest`
       dataclass. 16 tests in `pipelines/tests/test_apptainer_manifest.py`.
 - [x] Document the per-pipeline container-image inventory in
-      `docs/pipeline_apptainer_audit.md`. Per-process upstream
+      `docs/archived/pipeline_apptainer_audit.md`. Per-process upstream
       BioContainer enumeration deferred to a future `jackpot images
       audit` CLI; every manifest declares `@audit-status partial`
       with a recommended pre-staging path (`nf-core download`,
@@ -2035,9 +2035,9 @@ docker-cluster`) for unit-level testing.
 ### P0h follow-ups (not blocker-level)
 
 - [ ] **B-APPTAINER-DOC-XREF** Add a one-line "see also" cross-
-      reference between `docs/apptainer_compatibility_audit.md`
+      reference between `docs/archived/apptainer_compatibility_audit.md`
       (PR #4 — JACKPOT's own container images under Apptainer) and
-      `docs/pipeline_apptainer_audit.md` (PR #36 — pipeline-zoo
+      `docs/archived/pipeline_apptainer_audit.md` (PR #36 — pipeline-zoo
       upstream OCI pre-staging). Non-overlapping scope but close
       names cause discoverability confusion. Trivial fix; deferred
       from v3.4.1 addendum. (5 minutes)

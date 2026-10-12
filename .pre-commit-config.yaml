@@ -91,21 +91,33 @@ repos:
         pass_filenames: false
       - id: status-regen
         name: STATUS.md is current
-        entry: uv run python scripts/gen_status.py
+        entry: uv run python scripts/gen_status.py --check
         language: system
         pass_filenames: false
-        # Only the three inputs that actually vary: test_count comes from a
-        # pytest collect, alembic_head from the versions directory, and
-        # scenario_count from the scenario registry. Everything
-        # else in STATUS.md is a constant or comes from the interpreter, so a
-        # docs-only or source-only commit does not pay the ~3.4s collect.
+        # Scoped to the inputs the compared body actually reads: test_count
+        # from a pytest collect, alembic_head from the versions directory,
+        # scenario_count from the scenario registry, the active queue from
+        # active_backlog.yaml, and lint_baseline from docs/lint_baseline.txt.
+        # Everything else in STATUS.md is a constant or comes from the
+        # interpreter, so a docs-only or source-only commit does not pay the
+        # ~3.4s collect. Doc status headers are NOT listed: they feed only the
+        # verification table, which lives past FOOTER_MARK and is not compared.
         #
-        # Regenerating rewrites docs/STATUS.md; pre-commit compares hashes and
-        # fails the commit only when the content actually changed, so the
-        # re-stage prompt appears exactly when the count moved — the same
-        # shape as the ruff auto-fix hooks above.
+        # Miss an input here and the body goes stale locally while the hook
+        # stays green, so the next CI --check fails — which is the second
+        # commit attempt this hook exists to prevent.
+        #
+        # --check, not the default mode, because STATUS.md now carries a
+        # volatile header (HEAD sha + UTC generation time). Pre-commit fails a
+        # commit whenever a hook MODIFIES a file, so the default mode here
+        # would rewrite the timestamp and fail every commit forever. --check
+        # compares only the stable facts and touches nothing unless one moved,
+        # which keeps the re-stage prompt appearing exactly when the count
+        # changed — the same shape as the ruff auto-fix hooks above. The header
+        # is written by `make status` and CI, where HEAD is the real commit
+        # rather than the parent.
         #
         # Why it exists: `make status` embeds a test count, so it is only
         # correct if run AFTER the last test is added. Running it mid-work and
         # then adding tests broke CI's guardrails job twice in one session.
-        files: ^((tests|schema/tests|cli/tests)/.*|backend/db/migrations/versions/.*|schema/jackpot_scenarios/scenarios)\.py$
+        files: ^((tests|schema/tests|cli/tests)/.*|backend/db/migrations/versions/.*|schema/jackpot_scenarios/scenarios)\.py$|^(active_backlog\.yaml|docs/lint_baseline\.txt)$

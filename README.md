@@ -1,4 +1,7 @@
 > **Status:** Canonical — repository front door.
+<!-- last_verified: 2026-10-11 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: e70585b -->
 
 # JACKPOT
 

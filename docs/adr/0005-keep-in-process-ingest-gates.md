@@ -1,4 +1,7 @@
 > **Status:** Canonical — architectural decision record.
+<!-- last_verified: 2026-08-28 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 4bb9e86 -->
 
 # Keep JACKPOT's own ingest gates; expose the Loculus preprocessing contract as opt-in
 

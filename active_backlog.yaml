@@ -52,7 +52,7 @@ meta:
   last_updated: "2026-09-01"
   source_documents:
     - todo.md
-    - docs/jackpot_session_summary_and_backlog.md
+    - docs/archived/jackpot_session_summary_and_backlog.md
     - docs/federation_operations.md
     - docs/session_prompt_template.md
 
@@ -5445,12 +5445,12 @@ sessions:
     test_files: []
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
-      - docs/epistorm_integration.md
+      - docs/archived/epistorm_integration.md
     pr_title_template: null
     branch_name_template: null
     role_framing: null
     notes: |
-      EPY-S1/S2/S3 (the schema half) DID land in docs/epistorm_integration.md
+      EPY-S1/S2/S3 (the schema half) DID land in docs/archived/epistorm_integration.md
       and docs/domain_reference.md; the 18 implementation items did not. That
       partial migration is why this looked merged on a spot-check — grep for an
       EPY-N item id, not for "EPISTORM", when judging what is already here.
@@ -5562,7 +5562,7 @@ sessions:
     role_framing: null
     notes: |
       ML-1 and OBS-3 are referenced from docs/federation.md and
-      docs/schema_sufficiency_observatory.md, so parts of the schema half
+      docs/archived/schema_sufficiency_observatory.md, so parts of the schema half
       landed. ML-13..19 did not.
 
   - id: PLAN-DEMO

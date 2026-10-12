@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib.util
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -192,3 +193,307 @@ def test_the_markdown_scan_actually_finds_something():
     assert found, "tracked_markdown found no files; the walk is broken"
     names = {p.name for p in found}
     assert "architecture.md" in names, sorted(names)[:20]
+
+
+# --------------------------------------------------------------------- rules 6-8
+
+
+def _doc(path: Path, body: str, cls: str = "Canonical") -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"> **Status:** {cls} — fixture.\n\n{body}\n", encoding="utf-8")
+    return path
+
+
+def test_per_ref_to_canonical_doc_is_accepted(tmp_path):
+    docs = tmp_path / "docs"
+    _doc(docs / "target.md", "# Target")
+    citing = _doc(docs / "citing.md", "Scoped per `docs/target.md` §2.")
+
+    assert check_docs.check_per_refs(citing, docs) == []
+
+
+def test_per_ref_to_missing_doc_fails(tmp_path):
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", "Scoped per `docs/gone.md` §2.")
+
+    (v,) = check_docs.check_per_refs(citing, docs)
+    assert v.severity == "FAIL"
+    assert "does not resolve" in v.message
+
+
+def test_per_ref_to_non_canonical_doc_fails(tmp_path):
+    """The rule the repo actually needed: the target exists but isn't canon.
+
+    A `per <doc>` citation is a claim that the target is the governing
+    statement. Pointing it at a Reference doc — or at a redirect stub like
+    spec.md — reads as authority the target does not have.
+    """
+    docs = tmp_path / "docs"
+    _doc(docs / "target.md", "# Target", cls="Reference")
+    citing = _doc(docs / "citing.md", "Scoped per `docs/target.md`.")
+
+    (v,) = check_docs.check_per_refs(citing, docs)
+    assert v.severity == "FAIL"
+    assert "not Canonical" in v.message
+
+
+def test_per_ref_resolves_bare_names_before_calling_them_missing(tmp_path):
+    docs = tmp_path / "docs"
+    _doc(docs / "target.md", "# Target")
+    citing = _doc(docs / "citing.md", "Scoped per `target.md`.")
+
+    assert check_docs.check_per_refs(citing, docs) == []
+
+
+def test_bid_absent_from_both_registries_fails(tmp_path):
+    doc = _doc(tmp_path / "docs" / "d.md", "Ships **B-NEW-1** eventually.")
+
+    (v,) = check_docs.check_bid_propagation(doc, backlog=set(), ledger=set())
+    assert (v.severity, v.key) == ("FAIL", f"bid:{doc.as_posix()} -> B-NEW-1")
+
+
+def test_bid_in_ledger_only_warns(tmp_path):
+    doc = _doc(tmp_path / "docs" / "d.md", "Ships **B-NEW-1** eventually.")
+
+    (v,) = check_docs.check_bid_propagation(doc, backlog=set(), ledger={"B-NEW-1"})
+    assert v.severity == "WARN"
+    assert "not active_backlog.yaml" in v.message
+
+
+def test_bid_in_backlog_is_clean(tmp_path):
+    doc = _doc(tmp_path / "docs" / "d.md", "Ships **B-NEW-1** eventually.")
+
+    assert check_docs.check_bid_propagation(doc, backlog={"B-NEW-1"}, ledger=set()) == []
+
+
+@pytest.mark.parametrize("noise", ("B-XXX", "B-042", "B-IMMUNE-", "B-FOO--BAR"))
+def test_bid_noise_classes_are_not_reported(noise, tmp_path):
+    """Each excluded class, through the real check.
+
+    The exclusions are documented per class in check_docs.py. They drop 62 of
+    112 raw matches, so a regression that widens one of them floods the FAIL
+    list with things no registry could ever hold.
+    """
+    doc = _doc(tmp_path / "docs" / "d.md", f"mentions {noise} in prose")
+
+    assert check_docs.check_bid_propagation(doc, backlog=set(), ledger=set()) == []
+
+
+def test_bid_filter_still_accepts_a_real_id(tmp_path):
+    """Canary for the exclusions above: over-narrow them and rule 7 goes silent.
+
+    Asserted through check_bid_propagation, not is_real_bid: the predicate can
+    stay correct while the check stops consulting it, and that is the failure
+    the canary exists to catch (Critical Rule 74).
+    """
+    doc = _doc(tmp_path / "docs" / "d.md", "tracked as B-SCENARIO-TAXONOMY-SPLIT")
+
+    (v,) = check_docs.check_bid_propagation(doc, backlog=set(), ledger=set())
+    assert v.key == f"bid:{doc.as_posix()} -> B-SCENARIO-TAXONOMY-SPLIT"
+
+
+def test_bid_keys_are_path_scoped(tmp_path):
+    """Two docs emitting the same unregistered id get two baselinable keys.
+
+    A bare-id key waives the id repo-wide, including in a doc written after the
+    baseline was taken — a ratchet with a hole in it that
+    test_baseline_entries_are_all_still_reachable cannot see, because the key is
+    still being produced by the other doc.
+    """
+    a = _doc(tmp_path / "docs" / "a.md", "emits B-SAME-ID")
+    b = _doc(tmp_path / "docs" / "b.md", "emits B-SAME-ID")
+
+    (va,) = check_docs.check_bid_propagation(a, backlog=set(), ledger=set())
+    (vb,) = check_docs.check_bid_propagation(b, backlog=set(), ledger=set())
+    assert va.key != vb.key
+
+
+@pytest.mark.parametrize("suffix", ["based", "style", "shaped"])
+def test_a_real_id_with_an_english_suffix_is_still_checked(tmp_path, suffix):
+    """`B-FOO-based` is the id B-FOO plus prose, not a malformed identifier.
+
+    The candidate pattern stops at the lowercase letter and hands back a
+    trailing hyphen, which the well-formed test rejects. Discarding it dropped
+    the real id from rule 7 silently — the shape of failure the exclusion
+    classes are supposed to be auditable against.
+    """
+    doc = _doc(tmp_path / "docs" / "d.md", f"a B-SCENARIO-{suffix} approach")
+
+    (v,) = check_docs.check_bid_propagation(doc, backlog=set(), ledger=set())
+    assert v.key.endswith("B-SCENARIO")
+
+
+def test_a_hyphen_at_a_line_wrap_is_still_noise(tmp_path):
+    """The other half of the rule above: do not fabricate an id from a wrap.
+
+    `B-IMMUNE-\nPLATFORM` is one id split across lines. Stripping the hyphen
+    would invent `B-IMMUNE`, which nobody wrote and nothing can register.
+    """
+    doc = _doc(tmp_path / "docs" / "d.md", "tracked as B-IMMUNE-\nPLATFORM-1 somewhere")
+
+    keys = [v.key for v in check_docs.check_bid_propagation(doc, backlog=set(), ledger=set())]
+    assert not any(k.endswith("B-IMMUNE") for k in keys), keys
+
+
+def test_sentence_initial_per_is_matched(tmp_path):
+    r"""`Per \`x.md\`` at the start of a sentence is the same citation.
+
+    The pattern was case-sensitive and skipped 7 of these in the repo, including
+    one whose target does not exist. A skipped citation and a valid one produce
+    identical output (Critical Rule 74).
+    """
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", "Per `docs/gone.md`, the rule is X.")
+
+    (v,) = check_docs.check_per_refs(citing, docs)
+    assert v.severity == "FAIL"
+
+
+def test_a_citation_split_across_a_line_wrap_is_matched(tmp_path):
+    """Scanning line by line missed the wrapped form entirely."""
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", "The deletion flow is specified per\n`docs/gone.md` today.")
+
+    (v,) = check_docs.check_per_refs(citing, docs)
+    assert v.severity == "FAIL"
+    assert v.line == 3, v.line
+
+
+def test_stale_last_verified_warns(tmp_path):
+    doc = _doc(tmp_path / "docs" / "d.md", "# D")
+    meta = {"last_verified": "2026-01-01", "verified_by": "backfill"}
+
+    (v,) = check_docs.check_verification(doc, meta, date(2026, 10, 12))
+    assert v.severity == "WARN"
+    assert "284 days old" in v.message
+
+
+def test_fresh_last_verified_is_quiet(tmp_path):
+    doc = _doc(tmp_path / "docs" / "d.md", "# D")
+    meta = {"last_verified": "2026-10-01", "verified_by": "manual"}
+
+    assert check_docs.check_verification(doc, meta, date(2026, 10, 12)) == []
+
+
+def test_missing_last_verified_warns(tmp_path):
+    doc = _doc(tmp_path / "docs" / "d.md", "# D")
+
+    (v,) = check_docs.check_verification(doc, {}, date(2026, 10, 12))
+    assert v.severity == "WARN"
+    assert "no `<!-- last_verified" in v.message
+
+
+def test_covers_warn_fires_when_a_covered_path_moved(tmp_path, monkeypatch):
+    """Canary for the `covers:` rule.
+
+    No doc in the repo declares `covers:` yet, so this rule cannot fire against
+    real content — Critical Rule 74's silent-check case exactly. The canary is
+    the only thing that fails if the rule is broken.
+    """
+    doc = _doc(tmp_path / "docs" / "d.md", "# D")
+    monkeypatch.setattr(check_docs, "_changed_since", lambda ref: {"backend/authz/engine.py"})
+    meta = {
+        "last_verified": date.today().isoformat(),
+        "verified_against": "deadbee",
+        "covers": "backend/authz/",
+    }
+
+    (v,) = check_docs.check_verification(doc, meta, date.today())
+    assert v.severity == "WARN"
+    assert "covers paths moved" in v.message
+
+
+def test_covers_prefix_does_not_match_a_sibling_directory(tmp_path, monkeypatch):
+    """`covers: backend/authz` must not claim `backend/authz_old/`.
+
+    A raw startswith silently widened the rule, which makes it fire on changes
+    the doc never claimed to describe — noise that trains a reader to ignore it.
+    """
+    doc = _doc(tmp_path / "docs" / "d.md", "# D")
+    monkeypatch.setattr(check_docs, "_changed_since", lambda ref: {"backend/authz_old/x.py"})
+    meta = {
+        "last_verified": date.today().isoformat(),
+        "verified_against": "deadbee",
+        "covers": "backend/authz",
+    }
+
+    assert check_docs.check_verification(doc, meta, date.today()) == []
+
+
+def test_an_unresolvable_verified_against_warns_through_real_git(tmp_path):
+    """No monkeypatch: this one goes through the real `git diff`.
+
+    `_changed_since` returns None on any git failure — a typo'd SHA, a shallow
+    clone — and treating that as "nothing changed" buys a permanently green
+    check on the one rule meant to catch an unread doc. The other covers tests
+    stub git out, so without this the real path is never exercised.
+    """
+    doc = _doc(tmp_path / "docs" / "d.md", "# D")
+    meta = {
+        "last_verified": date.today().isoformat(),
+        "verified_against": "0000000000000000000000000000000000000000",
+        "covers": "backend/",
+    }
+
+    (v,) = check_docs.check_verification(doc, meta, date.today())
+    assert v.severity == "WARN"
+    assert "could not resolve verified_against" in v.message
+
+
+def test_real_git_resolves_a_real_ref(tmp_path):
+    """Canary for the test above: prove `_changed_since` CAN succeed.
+
+    Without this, a `_changed_since` that returned None unconditionally would
+    make the unresolvable-ref test pass for the wrong reason.
+    """
+    assert check_docs._changed_since("HEAD~1") is not None
+
+
+def test_a_future_last_verified_warns(tmp_path):
+    """A future date reads as freshly verified and silences the age rule."""
+    doc = _doc(tmp_path / "docs" / "d.md", "# D")
+    meta = {"last_verified": "2099-01-01", "verified_by": "manual"}
+
+    (v,) = check_docs.check_verification(doc, meta, date(2026, 10, 12))
+    assert v.severity == "WARN"
+    assert "in the future" in v.message
+
+
+def test_covers_without_verified_against_warns(tmp_path):
+    doc = _doc(tmp_path / "docs" / "d.md", "# D")
+    meta = {"last_verified": date.today().isoformat(), "covers": "backend/"}
+
+    (v,) = check_docs.check_verification(doc, meta, date.today())
+    assert v.severity == "WARN"
+    assert "no `verified_against:`" in v.message
+
+
+def test_header_meta_is_parsed_from_the_real_canon(tmp_path):
+    """Through the real file, not a fixture: the backfill has to be readable."""
+    meta = check_docs.parse_header_meta(REPO_ROOT / "docs" / "architecture.md")
+
+    assert meta.get("verified_by") in {"backfill", "manual"}, meta
+    assert date.fromisoformat(meta["last_verified"])
+
+
+def test_baseline_entries_are_all_still_reachable():
+    """Anti-rot: every key in docs/lint_baseline.txt must still be produced.
+
+    The baseline is keyed to something outside itself — violations the guard
+    finds in the docs tree. An entry nothing can produce any more is dead weight
+    that reads as a live waiver, and it hides the fact that the ratchet has
+    slack in it. Fixing a violation means deleting its line here; this test is
+    what makes that mandatory rather than optional (Critical Rule 74).
+    """
+    baseline = check_docs.load_baseline(REPO_ROOT / "docs" / "lint_baseline.txt")
+    assert baseline, "baseline file is empty or unreadable"
+
+    found = {
+        v.key
+        for v in check_docs.run(REPO_ROOT / "docs", REPO_ROOT / "docs" / "STATUS.md")
+        if v.key and v.severity != "WARN"
+    }
+
+    assert not (baseline - found), (
+        f"baselined keys no longer violate anything — delete them: {sorted(baseline - found)}"
+    )

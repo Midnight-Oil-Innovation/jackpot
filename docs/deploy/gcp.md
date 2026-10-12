@@ -1,4 +1,7 @@
 > **Status:** Canonical — GCP deployment guide (post-Cluster-F).
+<!-- last_verified: 2026-08-28 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 3eddbf8 -->
 
 # JACKPOT — Google Cloud Platform Deployment Guide
 

@@ -1,4 +1,7 @@
 > **Status:** Canonical — system architecture v6.0 (post-Cluster-A).
+<!-- last_verified: 2026-10-11 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: e70585b -->
 
 # JACKPOT Architecture
 

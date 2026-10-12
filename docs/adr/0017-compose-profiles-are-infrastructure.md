@@ -1,4 +1,7 @@
 > **Status:** Canonical — architectural decision record.
+<!-- last_verified: 2026-10-11 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: f10e83b -->
 
 # Compose profiles name infrastructure, not operators
 

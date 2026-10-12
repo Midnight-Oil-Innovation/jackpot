@@ -1,4 +1,7 @@
 > **Status:** Canonical — entry point for the cryptWWDB integration workstream (resolves B-CWB-DOC-2).
+<!-- last_verified: 2026-08-28 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 57f190e -->
 
 # cryptWWDB integration — JACKPOT architectural mapping
 

@@ -1,4 +1,7 @@
 > **Status:** Canonical — operator-facing federation reference.
+<!-- last_verified: 2026-08-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 457be7b -->
 
 # Federation Operations
 

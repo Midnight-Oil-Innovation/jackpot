@@ -1,4 +1,7 @@
 > **Status:** Canonical — wastewater surveillance schema.
+<!-- last_verified: 2026-08-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 457be7b -->
 
 # Wastewater
 

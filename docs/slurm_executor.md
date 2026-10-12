@@ -224,7 +224,7 @@ the cluster's Apptainer cache before launching:
 
 `jackpot images audit <pipeline>` and `jackpot images export
 <pipeline>` will automate steps 2-4 in a follow-up campaign — see
-`docs/pipeline_apptainer_audit.md` for the current state.
+`docs/archived/pipeline_apptainer_audit.md` for the current state.
 
 ## Per-launch account override (H-3)
 
@@ -352,7 +352,7 @@ combination before shipping the profile.
 - `cli/jackpot/cli/doctor.py` — operator surface for H-5
 - `pipelines/pipelines/<name>/apptainer_images.txt` — H-2 pre-
   staging manifests
-- `docs/pipeline_apptainer_audit.md` — per-pipeline audit notes
+- `docs/archived/pipeline_apptainer_audit.md` — per-pipeline audit notes
 - `docs/CLAUDE.md` — Critical Rules 25 (per-run work_dir), 26
   (config generated fresh per-run), 27 (resourceLabels), 59
   (executor selection per run), 60 (cluster-bound run reachability)

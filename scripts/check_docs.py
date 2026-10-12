@@ -12,6 +12,11 @@ Enforces, over the docs tree:
                        Canonical or Reference.
   5. Denylist tripwire Seeded superseded phrases (scenario 7-vs-4, NSA-as-substrate)
                        fail the build wherever they appear in a non-exempt doc.
+  6. Per-reference     ``per `x.md` `` must resolve to an existing Canonical doc.
+  7. B-ID propagation  A backlog id a doc emits must be registered in
+                       active_backlog.yaml (FAIL), or at least in todo.md (WARN).
+  8. Verification age  Canonical docs declare `last_verified`; missing or stale
+                       (> VERIFY_WARN_DAYS) warns, as does a moved `covers:` path.
 
 Header conventions recognized (put one near the top of the file):
 
@@ -24,7 +29,8 @@ Suppress a single line that legitimately trips a check by ending it with `drift-
 Usage:
   python scripts/check_docs.py [--docs-dir docs] [--status-file docs/STATUS.md]
 
-Exit code 0 when clean, 1 when any violation is found. Stdlib only.
+Exit code 0 when no FAIL remains — WARNs and keys listed in
+docs/lint_baseline.txt do not fail the build — and 1 otherwise. Stdlib only.
 """
 
 from __future__ import annotations
@@ -33,6 +39,7 @@ import argparse
 import re
 import subprocess
 import sys
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 # ----------------------------------------------------------------------------- config
@@ -42,6 +49,56 @@ ARCHIVED_ALLOWED = {"superseded", "history"}
 EXEMPT_SUBDIR = "archived"  # relative to docs-dir; also drift-exempt
 HEADER_SCAN_LINES = 15
 SUPPRESS_MARKER = "drift-ok"
+VERIFY_WARN_DAYS = 30
+BASELINE_FILE = Path("docs/lint_baseline.txt")
+
+# Registries a B-ID may live in. active_backlog.yaml is canonical for actionable
+# work; todo.md is the historical ledger (reframed 2026-08-28), so an ID only
+# there is propagated but not scheduled -- WARN, not FAIL.
+BACKLOG_FILE = Path("active_backlog.yaml")
+LEDGER_FILE = Path("todo.md")
+
+# ``per `docs/x.md` `` -- the convention actually used in this repo. Bare-name
+# targets (``per `architecture.md` ``) are resolved against repo root, docs/, and
+# the citing doc's own directory before being called missing.
+#
+# Case-insensitive and whitespace-spanning on purpose, matched against the whole
+# file rather than line by line: the repo contains 7 sentence-initial ``Per
+# `x.md` `` citations and 2 where the backtick fell to the next line after a
+# wrap. A case-sensitive line-scoped pattern skipped all 9, and skipping is
+# indistinguishable from a clean pass (Critical Rule 74).
+PER_REF = re.compile(r"\bper\s+`([^`]+\.md)`", re.IGNORECASE)
+
+# Header metadata, HTML-comment form, read within HEADER_SCAN_LINES of the top:
+#   <!-- last_verified: 2026-09-14 -->
+#   <!-- verified_by: backfill -->          (backfill | manual)
+#   <!-- verified_against: 4bb9e86 -->
+#   <!-- covers: backend/backend/authz/ docs/federation.md -->
+HEADER_META = re.compile(
+    r"^\s*<!--\s*(last_verified|verified_by|verified_against|covers)\s*:\s*(.+?)\s*-->"
+)
+
+# B-ID shape. Raw `\bB-[A-Z0-9][A-Z0-9-]*` over the docs tree yields 112 hits, of
+# which 62 are noise in three classes -- each excluded for a stated reason, so a
+# future reader can tell a deliberate exclusion from a forgotten one:
+BID_CANDIDATE = re.compile(r"\bB-[A-Z0-9][A-Z0-9-]*")
+#   (a) Trailing/doubled hyphens: prose fragments like "B-IMMUNE-" at a line wrap,
+#       or "B-FOO--BAR". Not identifiers; nothing could ever register them.
+#       Exception, handled in `bids_in`: when a LOWERCASE letter follows the
+#       trailing hyphen the candidate is a real ID with an English suffix glued
+#       on -- "B-FOO-based", "B-PIGX-style" -- and the hyphen belongs to the
+#       prose, not the ID. Discarding those silently dropped the real ID from
+#       the check. A hyphen followed by anything else (newline, space, punctuation)
+#       stays noise: at a wrap, "B-IMMUNE-" continues onto the next line and
+#       stripping it would fabricate an ID nobody wrote.
+BID_WELL_FORMED = re.compile(r"^B-[A-Z0-9]+(?:-[A-Z0-9]+)*$")
+#   (b) Schema placeholders from the docs that DEFINE the B-ID convention. These
+#       are meant to be unregistered -- registering them would be the bug.
+BID_PLACEHOLDERS = frozenset({"B-XXX", "B-FOO-1", "B-NNN", "B-ID", "B-SEGMENT"})
+#   (c) Legacy sequential IDs (B-001..B-049) from the superseded Phase 26-31
+#       immune-plan numbering, named in todo.md:2500 as explicitly replaced by
+#       the B-<SEGMENT> scheme. Dead by design.
+BID_LEGACY_NUMERIC = re.compile(r"^B-\d+$")
 
 # Header parsers: markdown blockquote form and comment form.
 HEADER_PATTERNS = (
@@ -162,16 +219,293 @@ DENYLIST = (
 
 
 class Violation:
-    __slots__ = ("path", "line", "message")
+    __slots__ = ("path", "line", "message", "severity", "key")
 
-    def __init__(self, path: str, line: int | None, message: str) -> None:
+    def __init__(
+        self,
+        path: str,
+        line: int | None,
+        message: str,
+        severity: str = "FAIL",
+        key: str | None = None,
+    ) -> None:
         self.path = path
         self.line = line
         self.message = message
+        self.severity = severity
+        # Baseline key: deliberately excludes the line number, so moving a known
+        # violation around a file doesn't re-break the build.
+        self.key = key
 
     def __str__(self) -> str:
         loc = f"{self.path}:{self.line}" if self.line else self.path
-        return f"  {loc}: {self.message}"
+        return f"  [{self.severity}] {loc}: {self.message}"
+
+
+def load_baseline(baseline_file: Path) -> set[str]:
+    """Known-failing keys that do not fail the build. Blank/`#` lines ignored."""
+    if not baseline_file.exists():
+        return set()
+    return {
+        line
+        for raw in baseline_file.read_text(encoding="utf-8").splitlines()
+        if (line := raw.strip()) and not line.startswith("#")
+    }
+
+
+def parse_header_meta(path: Path) -> dict[str, str]:
+    meta: dict[str, str] = {}
+    with path.open(encoding="utf-8", errors="replace") as fh:
+        for _ in range(HEADER_SCAN_LINES):
+            line = fh.readline()
+            if not line:
+                break
+            if m := HEADER_META.match(line):
+                meta[m.group(1)] = m.group(2)
+    return meta
+
+
+def is_real_bid(ident: str) -> bool:
+    return (
+        bool(BID_WELL_FORMED.match(ident))
+        and ident not in BID_PLACEHOLDERS
+        and not BID_LEGACY_NUMERIC.match(ident)
+    )
+
+
+def bids_in(text: str) -> list[tuple[int, str]]:
+    """Real B-IDs in `text`, as (match start offset, id).
+
+    Applies exclusion class (a)'s lowercase-suffix exception: see BID_CANDIDATE.
+    """
+    out: list[tuple[int, str]] = []
+    for m in BID_CANDIDATE.finditer(text):
+        ident = m.group(0)
+        if ident.endswith("-"):
+            nxt = text[m.end() : m.end() + 1]
+            if not nxt.islower() or not nxt.isalpha():
+                continue
+            ident = ident.rstrip("-")
+        if is_real_bid(ident):
+            out.append((m.start(), ident))
+    return out
+
+
+def registry_ids(path: Path) -> set[str]:
+    """Every well-formed B-ID mentioned anywhere in a registry file.
+
+    Deliberately not a YAML/markdown parse: an ID cited in an entry's prose
+    (a dependency note, a supersession) counts as propagated, and a structural
+    parse would call those unregistered.
+    """
+    if not path.exists():
+        # Loud, because the silent form is dangerous in both directions: an
+        # empty backlog set flips every emitted ID to FAIL, and an empty ledger
+        # set turns WARNs into FAILs, with nothing in the output naming the cause.
+        print(f"check_docs: registry {path} not found -- rule 7 results are unreliable.")
+        return set()
+    return {i for _, i in bids_in(path.read_text(encoding="utf-8", errors="replace"))}
+
+
+def _line_of(text: str, offset: int) -> int:
+    return text.count("\n", 0, offset) + 1
+
+
+def _suppressed(text: str, start: int, end: int) -> bool:
+    """True when `drift-ok` appears on any line the match spans.
+
+    Line-spanning because PER_REF now matches across a wrap, so the marker may
+    sit on either half of a split citation.
+    """
+    lines = text.splitlines()
+    return any(
+        SUPPRESS_MARKER in lines[n - 1]
+        for n in range(_line_of(text, start), _line_of(text, end) + 1)
+        if 0 < n <= len(lines)
+    )
+
+
+def check_per_refs(path: Path, docs_dir: Path) -> list[Violation]:
+    """Rule 6: ``per `x.md` `` must resolve to an existing Canonical doc."""
+    out: list[Violation] = []
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for m in PER_REF.finditer(text):
+        if not _suppressed(text, m.start(), m.end()):
+            i = _line_of(text, m.start())
+            target = m.group(1)
+            candidates = (
+                docs_dir.parent / target,  # repo-root-relative, the common `docs/x.md`
+                docs_dir / target,  # bare `x.md` from a sibling doc
+                path.parent / target,  # relative to the citing doc's own dir
+            )
+            hit = next((c for c in candidates if c.is_file()), None)
+            key = f"perref:{path.as_posix()} -> {target}"
+            if hit is None:
+                out.append(
+                    Violation(str(path), i, f"`per {target}` does not resolve to a file", key=key)
+                )
+                continue
+            cls = parse_header_class(hit)
+            if cls != "canonical":
+                out.append(
+                    Violation(
+                        str(path),
+                        i,
+                        f"`per {target}` points at {hit.as_posix()}, which is "
+                        f"{cls.title() if cls else 'unclassified'}, not Canonical",
+                        key=key,
+                    )
+                )
+    return out
+
+
+def check_bid_propagation(path: Path, backlog: set[str], ledger: set[str]) -> list[Violation]:
+    """Rule 7: a B-ID a doc emits has to be registered somewhere."""
+    out: list[Violation] = []
+    seen: set[str] = set()
+    text = path.read_text(encoding="utf-8", errors="replace")
+    lines = text.splitlines()
+    for offset, ident in bids_in(text):
+        i = _line_of(text, offset)
+        if ident in seen or (0 < i <= len(lines) and SUPPRESS_MARKER in lines[i - 1]):
+            continue
+        seen.add(ident)
+        if ident in backlog:
+            continue
+        # Keyed by path AND id: a bare-id key would waive the ID in every doc,
+        # including one added after the baseline was taken, which breaks the
+        # only-shrinks guarantee the ratchet rests on.
+        key = f"bid:{path.as_posix()} -> {ident}"
+        if ident in ledger:
+            out.append(
+                Violation(
+                    str(path),
+                    i,
+                    f"{ident} is in {LEDGER_FILE} but not {BACKLOG_FILE} "
+                    "(propagated, not scheduled)",
+                    severity="WARN",
+                    key=key,
+                )
+            )
+        else:
+            out.append(
+                Violation(
+                    str(path),
+                    i,
+                    f"{ident} is emitted here but absent from both "
+                    f"{BACKLOG_FILE} and {LEDGER_FILE}",
+                    key=key,
+                )
+            )
+    return out
+
+
+def _changed_since(ref: str) -> set[str] | None:
+    try:
+        proc = subprocess.run(
+            ["git", "diff", "--name-only", f"{ref}..HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return {ln for ln in proc.stdout.splitlines() if ln}
+
+
+def check_verification(path: Path, meta: dict[str, str], today: date) -> list[Violation]:
+    """Rule 8: Canonical docs declare when they were last checked against the code."""
+    out: list[Violation] = []
+    raw = meta.get("last_verified")
+    if not raw:
+        return [
+            Violation(
+                str(path),
+                None,
+                "Canonical doc has no `<!-- last_verified: YYYY-MM-DD -->` header",
+                severity="WARN",
+                key=f"verify:{path.as_posix()}",
+            )
+        ]
+    try:
+        when = date.fromisoformat(raw)
+    except ValueError:
+        return [
+            Violation(
+                str(path),
+                None,
+                f"last_verified is not an ISO date: {raw!r}",
+                severity="WARN",
+                key=f"verify:{path.as_posix()}",
+            )
+        ]
+    age = (today - when).days
+    if age < 0:
+        # A future date reads as "freshly verified" and silences the age rule
+        # forever. Only a typo or a clock problem produces one.
+        out.append(
+            Violation(
+                str(path),
+                None,
+                f"last_verified {raw} is in the future",
+                severity="WARN",
+                key=f"verify:{path.as_posix()}",
+            )
+        )
+    elif age > VERIFY_WARN_DAYS:
+        out.append(
+            Violation(
+                str(path),
+                None,
+                f"last_verified {raw} is {age} days old "
+                f"(> {VERIFY_WARN_DAYS}; verified_by={meta.get('verified_by', 'unset')})",
+                severity="WARN",
+                key=f"verify:{path.as_posix()}",
+            )
+        )
+    covers = tuple(p.rstrip("/") for p in meta.get("covers", "").split())
+    ref = meta.get("verified_against")
+    if covers and not ref:
+        return out + [
+            Violation(
+                str(path),
+                None,
+                "declares `covers:` but no `verified_against:` -- nothing to diff against",
+                severity="WARN",
+                key=f"covers:{path.as_posix()}",
+            )
+        ]
+    changed = _changed_since(ref) if covers and ref else None
+    if covers and ref and changed is None:
+        # The silent form of this rule is the dangerous one: a typo'd or
+        # abbreviated-beyond-uniqueness SHA, or a shallow CI clone, makes git
+        # fail, and treating that as "nothing changed" buys a permanently green
+        # check on the one rule meant to catch an unread doc (Critical Rule 74).
+        return out + [
+            Violation(
+                str(path),
+                None,
+                f"git could not resolve verified_against {ref!r}; `covers:` not checked",
+                severity="WARN",
+                key=f"covers:{path.as_posix()}",
+            )
+        ]
+    if changed:
+        # Exact match or a true path-segment prefix. A raw startswith would let
+        # `covers: backend/authz` also claim `backend/authz_old/`.
+        hits = sorted(c for c in changed if any(c == p or c.startswith(p + "/") for p in covers))
+        if hits:
+            out.append(
+                Violation(
+                    str(path),
+                    None,
+                    f"covers paths moved since {ref}: {', '.join(hits[:4])}"
+                    + (f" (+{len(hits) - 4} more)" if len(hits) > 4 else ""),
+                    severity="WARN",
+                    key=f"covers:{path.as_posix()}",
+                )
+            )
+    return out
 
 
 def load_status(status_file: Path) -> dict[str, str] | None:
@@ -282,6 +616,14 @@ def tracked_markdown(docs_dir: Path) -> list[Path]:
 def run(docs_dir: Path, status_file: Path, paths: list[Path] | None = None) -> list[Violation]:
     status = load_status(status_file)
     violations: list[Violation] = []
+    backlog = registry_ids(BACKLOG_FILE)
+    ledger = registry_ids(LEDGER_FILE)
+    today = datetime.now(UTC).date()
+    # The registries and the generated STATUS block MENTION B-IDs rather than
+    # emitting them, so they are not held to rule 7 -- otherwise every id in the
+    # ledger reports itself as unscheduled, and STATUS would flag the queue it
+    # was generated from.
+    not_emitters = {LEDGER_FILE.as_posix(), (docs_dir / "STATUS.md").as_posix()}
 
     if status is None:
         print(f"note: {status_file} not found; pin-mode checks (python/schema version) skipped.\n")
@@ -329,6 +671,11 @@ def run(docs_dir: Path, status_file: Path, paths: list[Path] | None = None) -> l
         exempt = in_archived or cls == "history"
         if not exempt:
             violations.extend(check_drift(md, status))
+            violations.extend(check_per_refs(md, docs_dir))
+            if md.as_posix() not in not_emitters:
+                violations.extend(check_bid_propagation(md, backlog, ledger))
+            if cls == "canonical":
+                violations.extend(check_verification(md, parse_header_meta(md), today))
 
     return violations
 
@@ -337,6 +684,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="JACKPOT documentation drift guard")
     ap.add_argument("--docs-dir", default="docs", type=Path)
     ap.add_argument("--status-file", default=Path("docs/STATUS.md"), type=Path)
+    ap.add_argument("--baseline", default=BASELINE_FILE, type=Path)
     ap.add_argument(
         "paths",
         nargs="*",
@@ -351,16 +699,29 @@ def main() -> int:
         return 2
 
     violations = run(args.docs_dir, args.status_file, args.paths or None)
+    baseline = load_baseline(args.baseline)
 
-    if violations:
-        print(f"Documentation guard: {len(violations)} violation(s)\n")
-        for v in violations:
-            print(v)
+    hard, warn, based = [], [], []
+    for v in violations:
+        if v.severity == "WARN":
+            warn.append(v)
+        elif v.key in baseline:
+            v.severity = "BASE"
+            based.append(v)
+        else:
+            hard.append(v)
+
+    for v in (*hard, *warn, *based):
+        print(v)
+
+    print(
+        f"\nDocumentation guard: {len(hard)} FAIL, {len(warn)} WARN, "
+        f"{len(based)} baselined (of {len(baseline)} in {args.baseline})."
+    )
+    if hard:
         print("\nFix the headers, reference the STATUS block for tracked numbers, or")
         print(f"suppress a legitimate line with a trailing `{SUPPRESS_MARKER}` marker.")
         return 1
-
-    print("Documentation guard: clean.")
     return 0
 
 

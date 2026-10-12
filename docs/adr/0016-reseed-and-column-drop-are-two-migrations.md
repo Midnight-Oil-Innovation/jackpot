@@ -1,4 +1,7 @@
 > **Status:** Canonical — architectural decision record.
+<!-- last_verified: 2026-08-31 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 1b6a2ed -->
 
 # The reseed and the column drop are two migrations
 

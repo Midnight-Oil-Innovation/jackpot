@@ -1,0 +1,94 @@
+"""scripts/gen_status.py — the header/body/footer split that `--check` rests on.
+
+STATUS.md is generated, so there is nothing to test about its facts. What can
+break silently is the split: `--check` compares only the stable body, and if
+either mark stops appearing in the file, `split_body` returns the empty string
+or swallows the volatile tail, and the pre-commit hook rewrites STATUS.md on
+every commit forever. That failure looks like noise, not a bug, which is why it gets
+a test (Critical Rule 74).
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+_SCRIPT = REPO_ROOT / "scripts" / "gen_status.py"
+
+_spec = importlib.util.spec_from_file_location("gen_status", _SCRIPT)
+gen_status = importlib.util.module_from_spec(_spec)
+assert _spec.loader is not None
+_spec.loader.exec_module(gen_status)
+
+STATUS = (REPO_ROOT / "docs" / "STATUS.md").read_text(encoding="utf-8")
+
+
+def test_split_body_recovers_exactly_what_render_was_given():
+    stable = ["python_version: 3.12", "", "## Section", "text"]
+
+    assert gen_status.split_body(gen_status.render(stable)) == "\n".join(stable) + "\n"
+
+
+def test_split_body_finds_the_mark_in_the_real_file():
+    """Canary. An empty return here is what makes `--check` rewrite forever."""
+    assert gen_status.split_body(STATUS).startswith(gen_status.BODY_MARK)
+
+
+def test_header_carries_head_sha_and_a_utc_timestamp():
+    assert re.search(r"^head_sha: [0-9a-f]{7,}$", STATUS, re.M)
+    assert re.search(r"^generated_at: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", STATUS, re.M)
+
+
+def test_header_is_volatile_and_therefore_outside_the_body():
+    body = gen_status.split_body(STATUS)
+
+    assert "head_sha:" not in body
+    assert "generated_at:" not in body
+
+
+def test_status_reports_the_active_queue_and_the_verification_ages():
+    assert "## Active queue (`active_backlog.yaml`)" in STATUS
+    assert "## Canonical docs — verification age" in STATUS
+    assert re.search(r"^lint_baseline: \d+$", STATUS, re.M)
+
+
+def test_split_body_finds_the_footer_mark_in_the_real_file():
+    """Canary for the second mark. Lose it and the volatile tail rejoins the body."""
+    assert gen_status.FOOTER_MARK in STATUS
+    assert gen_status.FOOTER_MARK not in gen_status.split_body(STATUS)
+
+
+def test_the_body_does_not_move_when_only_the_clock_does():
+    """The regression that made `--check` fail on the first commit of every day.
+
+    `age_days` in the verification table is wall-clock arithmetic. While it sat
+    in the compared body, a new day was indistinguishable from a changed fact:
+    CI's "STATUS block is current" step failed on every PR until someone
+    regenerated, and the pre-commit hook rewrote the file it is supposed to
+    leave alone. The header split exists to keep volatile data out of the
+    comparison; this asserts the footer half of it.
+    """
+    import datetime as dt
+
+    real = dt.datetime
+
+    class Tomorrow(real):
+        @classmethod
+        def now(cls, tz=None):
+            return real.now(tz) + dt.timedelta(days=400)
+
+    today = gen_status.body()
+    gen_status.datetime = Tomorrow
+    try:
+        assert gen_status.body() == today
+    finally:
+        gen_status.datetime = real
+
+
+def test_the_verification_table_is_in_the_footer_not_the_body():
+    body = gen_status.split_body(STATUS)
+
+    assert "age_days" not in body
+    assert "age_days" in STATUS

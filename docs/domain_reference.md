@@ -1,4 +1,7 @@
 > **Status:** Canonical - anchor doc defining the canonical corpus.
+<!-- last_verified: 2026-08-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 66479c4 -->
 
 # Domain reference notes
 
@@ -12,7 +15,7 @@ The actual anchor documents in the repo (referenced throughout the other 8 docs 
 |---|---|
 | `docs/spec.md` | Build spec, scenario definitions (per the May 2026 Cluster A merge: A self-hosted commodity / B HPC / C single-org cloud / D CI test; federation / multi-tenancy / Indigenous data sovereignty as runtime configurations), architectural layer cake |
 | `docs/todo.md` | Backlog (active sprint + tracked-not-scheduled phases) |
-| `docs/jackpot_session_summary_and_backlog.md` | Session history + retrospective |
+| `docs/archived/jackpot_session_summary_and_backlog.md` | Session history + retrospective |
 | `docs/architecture.md` v6.0 | System architecture (post-Cluster-A merge; absorbed `jackpot_architecture.md`, `JACKPOT_Architecture_Synthesis_May_2026.md`, `Core_Technical_Pillars.md`); §20 covers the federation 3-gate qualification logic (was §22 pre-merge) |
 | `docs/immune_detection_core_redesign.md` | Frozen detection-core redesign spec. Supersedes `immune_platform.md` §§9.4/10.1/10.2 and `detection_landscape.md` on the detection engine. Establishes the `AnomalyDetector` Protocol, DeepSVDD-over-FM-embeddings engine, and danger-signal fusion architecture |
 | ~~`docs/archived/immune_platform.md`~~ | **Removed 2026-10-12**, with `jackpot_ais_legacy.md`, `jackpot_immune_platform_plan.md` and the two `jackpot_immune_collaboration_scaffolding*.md` files — purged from git history when the repo went public, because they named individual researchers at an outside institution as collaboration targets and costed a subaward against a named grant. Inline citations to these five filenames survive throughout `docs/` as provenance; they do not resolve to a file and are not expected to. Nothing in the detection engine depended on them |
