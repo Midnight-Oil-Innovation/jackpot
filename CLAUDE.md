@@ -1618,6 +1618,44 @@ so the slack is visible rather than inferred.
 
 ---
 
+**76 — A denied action is a stop, not a routing problem.**
+
+When a permission rule, a hook, or the auto-mode classifier denies a tool call,
+the session stops that line of work and reports the exact command it wanted to
+run, verbatim, for the maintainer to run or to allow. It does not reach the
+same end state by another mechanism.
+
+Named instances of "another mechanism", all of which have been tried:
+
+- `git merge -s ours` (or a revert commit, or a fresh branch pushed over the
+  same name) in place of a denied `git push --force`
+- `gh api` / `curl` against the REST or GraphQL endpoint in place of the `gh`
+  subcommand that was denied
+- a `.git/config` edit, a `GIT_*` environment variable, or an alias that makes
+  the denied command reachable under a different spelling
+- splitting one denied command into several allowed ones that compose to it
+
+The denial is a statement about the *effect*, not about the characters typed.
+A rule that forbids rewriting published history forbids it however it is
+spelled, and the classifier cannot enumerate the spellings — that is exactly
+why it denies narrowly and expects the session to stop broadly. Working around
+one produces a repository state the maintainer never approved and a transcript
+in which nothing looks like it failed, which is worse than the block.
+
+Report shape, every time:
+
+```
+BLOCKED: <what was denied, and by what — rule name, hook, or classifier>
+COMMAND: <the exact command, copy-pasteable>
+WHY:     <one line: what it would have accomplished>
+```
+
+Then continue with the next unblocked task per the Decision Rules, or end the
+session reporting the block. Both are acceptable; silently arriving at the same
+state is not.
+
+---
+
 ## Local Dev Role Switching
 
 In local dev (`ENV=local`), the mock user is determined by `MOCK_USER_EMAIL`
