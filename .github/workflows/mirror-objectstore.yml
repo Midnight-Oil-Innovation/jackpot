@@ -9,17 +9,15 @@ name: Mirror object-store images
 # organisation's own registry. Bridge, not a destination: B-INFRA-OBJSTORE-1
 # carries the ADR that evaluates replacing MinIO outright.
 #
-# Not scheduled, not on every push. The pins below are the only input, so a
-# run is only ever needed when one of them changes (paths filter) or when a
-# push has to be redone by hand (workflow_dispatch).
+# Manual only, and that is the design. A rerun does NOT reproduce the pinned
+# digest -- golang:1.22-alpine and alpine:3.20 are floating tags and layer
+# timestamps differ -- so every run moves `:<tag>` to a new digest while the
+# repo goes on pinning the old one. On a push trigger, merging a Dockerfile
+# edit would do that silently, from any branch. Run it by hand when a pin
+# below changes, then repoint the consumers to the digest it reports.
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/mirror-objectstore.yml'
-      - '.github/docker/minio.Dockerfile'
-      - '.github/docker/mc.Dockerfile'
 
 permissions:
   contents: read
@@ -66,14 +64,19 @@ jobs:
           ref: ${{ matrix.commit }}
           path: src
 
-      - name: Confirm the checkout is the pinned commit
-        # actions/checkout accepts a SHA without complaint if it resolves, but
-        # a silent mismatch here would publish a binary under a tag it is not,
-        # which is the one failure this workflow cannot afford.
-        working-directory: src
+      - name: Confirm the tag still dereferences to the pinned commit
+        # Against the remote, not the checkout: `ref:` above is the SHA, so
+        # `git rev-parse HEAD` in src returns matrix.commit by construction and
+        # can only ever agree with itself (Critical Rule 74 -- a check that
+        # cannot fail reads exactly like one that passed). What can actually be
+        # wrong is the pair: a mistyped SHA, or a tag that moved. Both publish a
+        # binary under a tag it is not, which is the one failure this workflow
+        # cannot afford.
         run: |
-          actual=$(git rev-parse HEAD)
-          echo "checked out: $actual"
+          actual=$(git ls-remote "https://github.com/${{ matrix.source }}" \
+                   "refs/tags/${{ matrix.tag }}^{}" | cut -f1)
+          echo "${{ matrix.tag }} -> ${actual:-<not found>}"
+          [ -n "$actual" ] || { echo "::error::tag ${{ matrix.tag }} not found"; exit 1; }
           [ "$actual" = "${{ matrix.commit }}" ] || { echo "::error::expected ${{ matrix.commit }}"; exit 1; }
 
       - uses: docker/setup-buildx-action@v3
@@ -97,6 +100,11 @@ jobs:
           # digest covers those too -- pulls still work, but the digest the
           # repo pins then describes more than the two images.
           provenance: false
+          # Links the GHCR package to this repository, which is what lets
+          # test.yml's GITHUB_TOKEN read it under `packages: read`. Without the
+          # label the package is unattached and the pre-pull fails with exactly
+          # the 'unauthorized' this branch exists to remove.
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: ghcr.io/midnight-oil-innovation/${{ matrix.image }}:${{ matrix.tag }}
           build-args: |
             RELEASE_TAG=${{ matrix.tag }}
