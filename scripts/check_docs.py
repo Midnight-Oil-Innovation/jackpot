@@ -354,21 +354,21 @@ def external_refs(path: Path = EXTERNAL_REFS_FILE) -> list[ExternalRef]:
     retired: list[str] = []
     in_retired = False
     for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = raw.split("#", 1)[0].rstrip() if raw.lstrip().startswith("#") else raw.rstrip()
-        m = re.match(r"\s*-\s+name:\s*(\S+)\s*$", line)
-        if m:
+        # A `#` line can match none of the patterns below -- they all anchor on
+        # `\s*` then a literal -- so skipping it is only about the dedent branch
+        # at the bottom: a comment must not end a retired_paths list.
+        if raw.lstrip().startswith("#"):
+            continue
+        line = raw.rstrip()
+        if m := re.match(r"\s*-\s+name:\s*(\S+)\s*$", line):
             if name:
                 refs.append(ExternalRef(name, frozenset(retired)))
             name, retired, in_retired = m.group(1), [], False
-            continue
-        if re.match(r"\s*retired_paths:\s*$", line):
+        elif re.match(r"\s*retired_paths:\s*$", line):
             in_retired = True
-            continue
-        m = re.match(r"\s*-\s+(\S+)\s*$", line)
-        if in_retired and m and name:
+        elif in_retired and name and (m := re.match(r"\s*-\s+(\S+)\s*$", line)):
             retired.append(m.group(1))
-            continue
-        if line.strip() and not line.startswith((" ", "\t")):
+        elif line.strip() and not line.startswith((" ", "\t")):
             in_retired = False
     if name:
         refs.append(ExternalRef(name, frozenset(retired)))
@@ -598,25 +598,23 @@ def check_external_refs(path: Path, refs: list[ExternalRef]) -> list[Violation]:
     waiver applies, because there is nothing to waive: the reference is still
     citable, just by its name.
     """
-    out: list[Violation] = []
     retired = {rp: r.name for r in refs for rp in r.retired_paths}
     if not retired:
-        return out
+        return []
+    out: list[Violation] = []
     text = path.read_text(encoding="utf-8", errors="replace")
     for m in PATH_REF.finditer(text):
         target = m.group(1)
-        name = retired.get(target)
-        if name is None:
-            continue
-        out.append(
-            Violation(
-                str(path),
-                _line_of(text, m.start()),
-                f"`{target}` is a retired path for the out-of-repo reference "
-                f"`{name}` -- cite it by name, see {EXTERNAL_REFS_FILE}",
-                key=f"extref:{path.as_posix()} -> {target}",
+        if (name := retired.get(target)) is not None:
+            out.append(
+                Violation(
+                    str(path),
+                    _line_of(text, m.start()),
+                    f"`{target}` is a retired path for the out-of-repo reference "
+                    f"`{name}` -- cite it by name, see {EXTERNAL_REFS_FILE}",
+                    key=f"extref:{path.as_posix()} -> {target}",
+                )
             )
-        )
     return out
 
 
