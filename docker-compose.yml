@@ -50,7 +50,11 @@ services:
       retries: 5
 
   minio:
-    image: quay.io/minio/minio:latest
+    # Built from source at RELEASE.2024-09-13T20-26-02Z by
+    # .github/workflows/mirror-objectstore.yml -- MinIO publishes no image
+    # any more. By digest, not tag: a tag in our own registry is still a
+    # movable label. See docs/dockerfile_strategy.md.
+    image: ghcr.io/midnight-oil-innovation/minio@sha256:be16274c297828fbab855f9239b578041b18b8e6845e033f4c407fbfe2dd9ab6
     platform: linux/arm64
     container_name: jackpot_minio
     profiles: ["laptop", "ci"]
@@ -70,7 +74,8 @@ services:
       retries: 3
 
   minio_init:
-    image: quay.io/minio/mc:latest
+    # Same build, same reason. Pinned release: RELEASE.2024-09-16T17-43-14Z.
+    image: ghcr.io/midnight-oil-innovation/mc@sha256:230690b1cfe24c8535b4ad5ffbc0beb5a6927258a0329933f11fe61b367ceb8d
     platform: linux/arm64
     container_name: jackpot_minio_init
     profiles: ["laptop", "ci"]
