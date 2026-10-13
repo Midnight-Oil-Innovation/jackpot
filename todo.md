@@ -2818,7 +2818,7 @@ A new contributor: (1) clones repo, (2) runs `jackpot init --profile academy`, (
 
 **Source:** `docs/immune_platform.md` §28.2 (post-Cluster-B merge; was scaffolding §9.2). The wet-side advisor's critique ("you don't understand the wet-side enough") doesn't have a software handle; the substitute action is to formalize the wet-side advisory role.
 
-- [x] **B-WW-ADV-1** Multi-target wastewater panel — Streamlit page showing SARS-CoV-2, RSV, and Influenza A concentration data side-by-side from `wastewater_target_concentration` (B-CWB-SCHEMA-2). Shipped: `frontend/pages/wastewater_multi_target.py`, registered in `tests/test_streamlit_pages.py`. (Session prompt superseded the earlier `docs/wetside_advisory.md` description for this ID; the wet-side assumptions doc is folded into B-WW-ADV-2 scope if still wanted.)
+- [x] **B-WW-ADV-1** Multi-target wastewater panel — Streamlit page showing SARS-CoV-2, RSV, and Influenza A concentration data side-by-side from `wastewater_target_concentration` (B-CWB-SCHEMA-2). Shipped: `frontend/pages/wastewater_multi_target.py`, registered in `tests/test_streamlit_pages.py`. (A session prompt superseded this ID's earlier description, which was a wet-side advisory doc at a path that was never written; that material is folded into B-WW-ADV-2 scope, and the path is deliberately not repeated here.)
 
 - [ ] **B-WW-ADV-2** Pre-register questions for the wet-side advisor's group (sampling cadence, preservation, false-positive failure modes specific to NWSS feeds) and resolve them in `docs/decisions/`. Reference: scaffolding §9.2. (2-3 sessions; depends on advisor identification)
 

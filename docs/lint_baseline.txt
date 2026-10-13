@@ -176,7 +176,6 @@ pathref:docs/strategic_vision.md -> docs/detection_landscape.md
 pathref:docs/strategic_vision.md -> docs/immune_platform.md
 pathref:docs/strategic_vision.md -> docs/spec.md
 pathref:docs/strategic_vision.md -> docs/todo.md
-pathref:docs/wastewater.md -> docs/wetside_advisory.md
 pathref:todo.md -> docs/CLAUDE.md
 pathref:todo.md -> docs/byop/manifest.md
 pathref:todo.md -> docs/detection_landscape.md
@@ -186,4 +185,3 @@ pathref:todo.md -> docs/immune_platform.md
 pathref:todo.md -> docs/review_log.md
 pathref:todo.md -> docs/spec.md
 pathref:todo.md -> docs/staging_access.md
-pathref:todo.md -> docs/wetside_advisory.md

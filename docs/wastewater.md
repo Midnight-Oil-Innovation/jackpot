@@ -56,7 +56,7 @@ Three wastewater-touching items, in differently-positioned phases:
 
 - **`B-IMMUNE-WW-1` Wastewater signal ingestion adapter** (Phase IM-2, Tracked Not Scheduled). Adapter for at least one feed (NWSS or local STAB). Polls feed periodically; produces `DangerSignal` rows tagged `wastewater_concordance` for the BioDendriticCell engine's multi-modal fusion. 3-4 sessions. **This is the wastewater-meets-anomaly-detection cross-link.** Sits inside Phase IM-2 because it's part of multi-modal danger fusion, not just a wastewater visualization.
 
-- **`B-WW-ADV-1` Wet-side advisory doc** at `docs/wetside_advisory.md`. 1 day. Documents current assumptions about wastewater sampling cadence, sample preservation, sequencing-prep failure modes, known limitations of the input pipeline. Reference: `jackpot_immune_collaboration_scaffolding.md` §9.2.
+- **Wet-side assumptions — now `B-WW-ADV-2`.** Current assumptions about wastewater sampling cadence, sample preservation, sequencing-prep failure modes and known limitations of the input pipeline. This line used to name a path for the doc, and `B-WW-ADV-1` used to be the ID; neither survived — the ID was re-used for the multi-target panel and the path was never written, so naming it here only told readers to look for a file nobody had agreed to create. The material is `B-WW-ADV-2` scope and lands wherever that entry says. Reference: scaffolding §9.2.
 
 - **`B-WW-ADV-2` Pre-register questions for the wet-side advisor's group.** 2-3 sessions, depends on advisor identification.
 
