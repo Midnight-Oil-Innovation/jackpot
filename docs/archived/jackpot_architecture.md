@@ -1482,7 +1482,7 @@ lineage), AMR profiles (hAMRonization), lineage/clade, organism, date_collected,
 country/state, source_type, sector, quality_tier, surveillance_relevant flag.
 
 **What stays local:**
-Raw FASTQ, host_age, host_sex, adhs_medsis_id, case_id, collection_facility, host_disease
+Raw FASTQ, host_age, host_sex, adhs_medsis_id, case_id, collection_facility, host_disease  <!-- operator-ok -->
 details, PII fields, access request history.
 
 `push_to_hub_job()` identifies qualifying samples: `surveillance_relevant=TRUE`,
@@ -1711,7 +1711,7 @@ records at PRELIMINARY (Tier 1). Labs then complete metadata via JACKPOT UI.
 | `COLLECTION FACILITY` | `collection_facility` |
 | `SOURCE LOCATION COUNTRY` | `collection_location_country` |
 | `SOURCE LOCATION STATE` | `collection_location_state` |
-| `STATE ISSUED ID` | `adhs_medsis_id` |
+| `STATE ISSUED ID` | `adhs_medsis_id` <!-- operator-ok --> |
 | `BIOSPECIMEN TYPE` | `biospecimen_type` |
 | `REASON FOR SAMPLE COLLECTION` | `reason_for_collection` |
 | `SEX` | `host_sex` |

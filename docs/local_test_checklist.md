@@ -24,7 +24,7 @@ git submodule status
 ```
 
 **Expected:**
-- `pwd` → `/Users/glen/jackpot/jackpot-backend`
+- `pwd` → `/Users/<you>/jackpot/jackpot-backend`
 - `git status` → `On branch staging`, clean or with expected local changes
 - `git submodule status` → two submodule lines (`schema` and `nf`), both with
   a hash at HEAD and not prefixed with `-` (absent) or `+` (out of sync)

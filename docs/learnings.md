@@ -1533,7 +1533,7 @@ The failures stacked. Each fix uncovered the next layer:
    baseline migration containing the DDL.
 
 4. **`jackpot-nf` submodule URL was a filesystem path.**
-   `.gitmodules` said `url = /Users/glen/jackpot/jackpot-nf`.
+   `.gitmodules` said `url = /Users/<you>/jackpot/jackpot-nf`.
    Worked on the Mac. Failed everywhere else. `jackpot-nf` hadn't been
    pushed to GitHub at all. Pushed to `<your-org>/jackpot-nf`, fixed the
    URL, matched the `schema` submodule pattern.
@@ -1681,7 +1681,7 @@ Rule 44 ↔ Rule 52 in Q-9.
   `uv run python -c 'import pydantic_settings; ...'` proved the
   symbol was reachable. Root cause: every script in `.venv/bin/`
   had a shebang pointing at a sibling checkout's Python
-  (`/Users/glen/...` instead of `/Users/glen/...`). When
+  (`/Users/<you>/...` instead of `/Users/<you>/...`). When
   conftest.py ran `subprocess.run(["uv", "run", "alembic", ...])`,
   alembic loaded the wrong Python and saw the OLD pydantic_settings.
   Fix: `rm -rf .venv && uv sync`. Lesson: when an import error
@@ -2335,7 +2335,7 @@ The bad commit (7f4157c) stays in history rather than being reverted — its pre
 - *Security defaults should land before production goes live, not after.* SEC-1 and SEC-2 are pre-emptive — there's no production deployment yet, no observed attack. But CORS `allow_methods=["*"]` and unrate-limited auth are the kind of things you regret only in retrospect. Cost was small (one config edit + one new module + 3 tests).
 - *Production deploy approval lives in GitHub UI, not YAML.* The `environment: name: production` block in the workflow is the gate's _wiring_; the Required Reviewers list is configured per-environment under repo Settings. This is operator-agnostic by design (each instance sets its own approver list) and survives YAML edits — a malicious PR cannot grant itself approval rights without first changing the Settings UI.
 - *PITR drill is documentation, not code, but the procedure has explicit pass criteria.* Row counts within ±1% of production at the target time, latest sample timestamp ≤ target, alembic_version match. A drill that just "successfully creates a clone instance" doesn't validate that the data is intact — the verification queries are the actual test.
-- *macOS APFS case-insensitivity hides path-typo bugs.* Phase 22A agent 3 typed `/Users/glen/projects/jackpot/...` (lowercase) three times in its report. Commands worked because the filesystem resolved them to `/Users/glen/Projects/jackpot/...`. Codebase grep confirmed no production file has either lowercase or uppercase developer paths. Lesson for future agents: explicitly type the canonical case in reports even if the FS doesn't enforce it.
+- *macOS APFS case-insensitivity hides path-typo bugs.* Phase 22A agent 3 typed `/Users/<you>/projects/jackpot/...` (lowercase) three times in its report. Commands worked because the filesystem resolved them to `/Users/<you>/Projects/jackpot/...`. Codebase grep confirmed no production file has either lowercase or uppercase developer paths. Lesson for future agents: explicitly type the canonical case in reports even if the FS doesn't enforce it.
 - *Inherited rule violations stay deferred to the natural fix point.* The 5 inherited Rule 55 violations (operator-specific values in `backend/setup/write_files*.py`, baseline migration `5adf11b77c19`, `Chart.yaml`, `bootstrap_project.sh`) were known going into Phase 22 and were not fixed during it. The natural place is P0e (`jackpot init` CLI), which is the operator-bootstrap mechanism — fixing these requires deciding what the post-`jackpot init` flow looks like for each file, and that decision belongs in P0e scope, not Phase 22. Documented as action item 11 in `review_log.md`.
 
 **Watch out for:**

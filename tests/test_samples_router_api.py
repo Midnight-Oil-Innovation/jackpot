@@ -419,7 +419,7 @@ async def test_data_analyst_can_access_surveillance_samples(client, monkeypatch)
         surveillance_relevant=True,
     )
 
-    email = "adhs_oversight@test.com"
+    email = "oversight@test.com"
     _cleanup_users([email])
     _make_user(email, is_data_analyst=True)
     # The is_data_analyst flag authorizes nothing by itself since M2-B1; it

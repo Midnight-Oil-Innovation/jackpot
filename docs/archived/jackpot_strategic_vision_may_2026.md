@@ -93,7 +93,7 @@ A separate **Scenario T** (Tribal, sovereignty-aware) is contemplated as a varia
 
 ### 4.1 Three distribution artifacts
 
-The monorepo at `/Users/glen/Projects/jackpot/` produces three distinct distribution artifacts, all sharing the same version number tied to releases:
+The monorepo at `/Users/<you>/Projects/jackpot/` produces three distinct distribution artifacts, all sharing the same version number tied to releases:
 
 | Path | Package | Distribution | Audience |
 |---|---|---|---|

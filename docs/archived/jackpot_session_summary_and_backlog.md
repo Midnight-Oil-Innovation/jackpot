@@ -1550,7 +1550,7 @@ Three progressive levels, each independently useful:
 
 Level 1 — Query federation (Month 2–3): federated_instances table registers trusted JACKPOT deployments. Search toggle queries partner instances via their GET /api/v1/samples/ endpoint using federation API key. Results are DISCOVERABLE-equivalent (no clinical metadata, no file URLs). Actions on results: import stub, open in source, request data sharing. Cached 30 min.
 
-Level 2 — De-identified hub push (Year 2, early): surveillance_relevant=TRUE samples at sharing_level ≥ LAB are pushed nightly to a hub instance. Payload: FASTA (presigned URL, 24h), typing results, AMR profiles, lineage, organism, date, country/state, source_type, sector, quality_tier. Never pushed: raw FASTQ, host_age, host_sex, adhs_medsis_id, case_id, collection_facility. Each org controls minimum sharing level for federation participation via organizations.min_sharing_level_for_federation.
+Level 2 — De-identified hub push (Year 2, early): surveillance_relevant=TRUE samples at sharing_level ≥ LAB are pushed nightly to a hub instance. Payload: FASTA (presigned URL, 24h), typing results, AMR profiles, lineage, organism, date, country/state, source_type, sector, quality_tier. Never pushed: raw FASTQ, host_age, host_sex, adhs_medsis_id, case_id, collection_facility. Each org controls minimum sharing level for federation participation via organizations.min_sharing_level_for_federation.  <!-- operator-ok -->
 
 Level 3 — Bidirectional sharing (Year 2, late): cross-instance access requests. Researcher at Org B requests specific samples from Org A. Org A Lab Director approves via same UI as internal access requests. On approval: presigned URLs issued, JACKPOT at Org B pulls files into jackpot-sequences. Imported sample retains external_source attribution. Scrubber runs on import.
 
@@ -2387,7 +2387,7 @@ This works on the maintainer's Mac. It fails on any machine that doesn't have
 Two compounding problems:
 
 1. `.gitmodules` in `jackpot-backend` declared the `nf` submodule with
-   `url = /Users/glen/jackpot/jackpot-nf` — a local filesystem path.
+   `url = /Users/<you>/jackpot/jackpot-nf` — a local filesystem path.
    CI runners can't clone that. `jackpot-nf` hadn't been pushed to GitHub
    at all.
 2. `Dockerfile.api` did not `COPY nf/` into the image. Even if the
@@ -2686,7 +2686,7 @@ Following the April 2026 pivot (JACKPOT becomes an independent project under `Mi
 | Letter | Scope                                              | Commit (parent) | Notes |
 |--------|----------------------------------------------------|-----------------|-------|
 | A      | docs cleanup                                        | `68e3565`       | jackpot-backend |
-| B      | schema rename `adhs_medsis_id` → `external_case_id` | `667aaaf`       | + jackpot-schema submodule `8416e28` |
+| B      | schema rename `adhs_medsis_id` → `external_case_id` | `667aaaf`       | + jackpot-schema submodule `8416e28` <!-- operator-ok --> |
 | C      | HTML course content                                 | `b804e76`       | + jackpot-schema submodule `684a0c4` |
 | D      | test fixture data                                   | `d51e39d`       | jackpot-backend |
 | E      | straggler test fixtures                             | `c29fa42`       | jackpot-backend |
@@ -2951,7 +2951,7 @@ Four subagents ran read-only audits in parallel against the post-P0d working tre
 
 - **Agent 4 — TODO/placeholder hunt.** 44 markers total. Auth/migrations/router production logic CLEAN. 11 real-work items (most notably 7 stub routers returning HTTP 200 with `{"status": "not implemented"}` — silent-failure risk; SDK `Sample.download_fastq()`, `SamplesModule.search/get` raise `NotImplementedError` despite live backend endpoints; `jackpot auth login`/`auth revoke`/`upload-globus` are CLI stubs). 9 stale CLI TODO comments lying about commands that already work end-to-end.
 
-All four findings synthesized into `docs/review_log.md` (commit `9578d36`). Path-case correction: agent 3 typed `/Users/glen/projects/...` lowercase three times; macOS APFS resolved them to the same files; codebase itself was confirmed clean of any `/Users/glen/projects` (lowercase or uppercase) developer-path references.
+All four findings synthesized into `docs/review_log.md` (commit `9578d36`). Path-case correction: agent 3 typed `/Users/<you>/projects/...` lowercase three times; macOS APFS resolved them to the same files; codebase itself was confirmed clean of any `/Users/<you>/projects` (lowercase or uppercase) developer-path references.
 
 ## Part B — Phase 22C: Named deliverables
 
@@ -4044,7 +4044,7 @@ Tests: 1591 passed, 2 skipped before and after R-3 — no regressions, as expect
 
 The R-3 agent flagged three issues for the human:
 
-1. Worktree contamination during R-3 execution. A parallel R-2 agent in `/Users/glen/Projects/jackpot` repeatedly switched the working tree's branch while R-3 was committing. One R-2 commit briefly landed on R-3 before being caught. R-3 escaped to an isolated `git worktree` at `/Users/glen/Projects/jackpot-r3` and recovered via reflog. Critical Rule 61 (branch verification before each commit) caught the contamination instantly — it worked exactly as designed.
+1. Worktree contamination during R-3 execution. A parallel R-2 agent in `/Users/<you>/Projects/jackpot` repeatedly switched the working tree's branch while R-3 was committing. One R-2 commit briefly landed on R-3 before being caught. R-3 escaped to an isolated `git worktree` at `/Users/<you>/Projects/jackpot-r3` and recovered via reflog. Critical Rule 61 (branch verification before each commit) caught the contamination instantly — it worked exactly as designed.
 2. Local `development` was reported as one commit ahead of `origin/development`. Investigation showed this was a misread: `e991beb` (the cited "unpushed" commit) was actually stash bookkeeping reachable through `wip-something` and `refs/stash`, not on `development`. Local and origin were in fact perfectly in sync at `cb92296` after the post-#32 merge sync.
 3. Batch D follow-ups were stubs with finding-number traceability but no descriptions. The agent didn't have the original /ultrareview output in context. A defensive Python script (`populate_batch_d_stubs.py`) was drafted to populate the descriptions in a single mechanical edit, runnable when desired.
 
@@ -4290,7 +4290,7 @@ Not a duplication issue (different concerns), but a discoverability issue (a fut
 Every worktree this session was created at `../jackpot_<branch>/` (sibling to the repo, never inside it), used for the lifetime of one PR, and removed after merge via:
 
 ```bash
-git worktree remove /Users/glen/Projects/jackpot_<branch>
+git worktree remove /Users/<you>/Projects/jackpot_<branch>
 git branch -D <branch>
 ```
 

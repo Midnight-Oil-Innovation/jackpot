@@ -140,7 +140,7 @@ JACKPOT enforces two PII gates at ingest. No peer platform does both.
 | Phase | Scope | Commit |
 |---|---|---|
 | A | Docs cleanup | `68e3565` |
-| B | Schema rename `adhs_medsis_id` → `external_case_id` | `667aaaf` |
+| B | Schema rename `adhs_medsis_id` → `external_case_id` | `667aaaf` <!-- operator-ok --> |
 | C | HTML course content | `b804e76` |
 | D | Test fixture data | `d51e39d` |
 | E | Straggler test fixtures | `c29fa42` |

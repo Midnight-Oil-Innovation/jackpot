@@ -536,7 +536,7 @@ These are platforms focused on the *interoperability* layer — controlled acces
 
 **Maturity.** Medium. Documented in *JAMIA* (McMurry 2024). Deployed at SMART Health IT consortium and several Boston-area hospitals.
 
-**JACKPOT relevance.** **Study — when JACKPOT integrates clinical EHR linkage.** JACKPOT's `HumanSample` already has hooks for clinical linkage (`case_id`, `case_source_system`, `adhs_id` for MEDSIS) but no live FHIR/EHR integration. When that integration becomes real — typically when an STLT operator deploys JACKPOT alongside their EHR — Cumulus's Bulk FHIR aggregation pattern is the canonical reference. Especially relevant for: "I want the case-mapping enrichment but I cannot ship hospital records into JACKPOT."
+**JACKPOT relevance.** **Study — when JACKPOT integrates clinical EHR linkage.** JACKPOT's `HumanSample` already has hooks for clinical linkage (`case_id`, `case_source_system`, `adhs_id` for MEDSIS) but no live FHIR/EHR integration. When that integration becomes real — typically when an STLT operator deploys JACKPOT alongside their EHR — Cumulus's Bulk FHIR aggregation pattern is the canonical reference. Especially relevant for: "I want the case-mapping enrichment but I cannot ship hospital records into JACKPOT."  <!-- operator-ok -->
 
 The architectural analogy is precise. Cumulus is to "EHR + FHIR" what JACKPOT's federation layer is to "JACKPOT + JACKPOT" — only aggregates leave the institution; raw data stays. The Bulk FHIR query semantics are well-developed (and HIPAA-compatible by construction since they enforce aggregate-only output at the EHR side).
 

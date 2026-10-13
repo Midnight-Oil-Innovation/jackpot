@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- saved from url=(0064)file:///Users/glen/Downloads/jackpot_gcp_staging_deployment.html -->
+<!-- saved from url=(0064)file:///Users/<you>/Downloads/jackpot_gcp_staging_deployment.html -->
 <html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -634,7 +634,7 @@ h1 {
 <div style="display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; font-size: 13px; line-height: 1.55; color: var(--text);">
 
 <div style="display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: #d4500a; color: white; border-radius: 50%; font-weight: 700; font-size: 12px;">1</div>
-<div><strong>Alembic must reach head from an empty DB.</strong> Fresh Cloud SQL instances have no <code>db/init.sql</code> run. The migration Job assumes tables created there already exist. Workaround: one-off bootstrap Job (see <code>docs/staging_access.md</code> §6). Permanent fix: <a href="file:///Users/glen/Downloads/jackpot_gcp_staging_deployment.html#">TODO P0.1</a> — baseline migration.</div>
+<div><strong>Alembic must reach head from an empty DB.</strong> Fresh Cloud SQL instances have no <code>db/init.sql</code> run. The migration Job assumes tables created there already exist. Workaround: one-off bootstrap Job (see <code>docs/staging_access.md</code> §6). Permanent fix: <a href="file:///Users/<you>/Downloads/jackpot_gcp_staging_deployment.html#">TODO P0.1</a> — baseline migration.</div>
 
 <div style="display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: #d4500a; color: white; border-radius: 50%; font-weight: 700; font-size: 12px;">2</div>
 <div><strong>PAT must allow submodule access.</strong> <code>CROSS_REPO_PAT</code> (fine-grained) needs Contents: Read on <em>all three</em> repos: <code>jackpot-backend</code>, <code>jackpot-nf</code>, <code>jackpot-schema</code>. Never cross-paste with Google OAuth secrets (<code>GOCSPX-</code> prefix is NOT a GitHub PAT). See CLAUDE.md Rule 45.</div>
