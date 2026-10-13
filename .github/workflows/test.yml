@@ -60,6 +60,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # test_real_git_resolves_a_real_ref diffs HEAD~1, which the default
+          # depth of 1 cannot resolve -- the canary then reports that
+          # _changed_since is unable to succeed, which on a shallow clone it
+          # is. The guard itself resolves arbitrarily old verified_against
+          # SHAs and so runs at fetch-depth 0 in guardrails.yml; this job
+          # needs only the one parent.
+          fetch-depth: 2
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
