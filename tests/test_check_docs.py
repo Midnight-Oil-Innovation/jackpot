@@ -27,6 +27,21 @@ sys.modules[_spec.name] = check_docs
 _spec.loader.exec_module(check_docs)
 
 
+def _load_script(name: str):
+    """Import a sibling script by path, reusing this module's check_docs.
+
+    gen_status does `from check_docs import ...`, which resolves through
+    sys.modules to the instance loaded above -- so monkeypatching that instance
+    reaches both sides, which is what the headline canary needs.
+    """
+    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / "scripts" / f"{name}.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _init_repo(root: Path) -> None:
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     subprocess.run(["git", "config", "user.email", "t@example.org"], cwd=root, check=True)
@@ -568,7 +583,8 @@ def test_path_ref_rule_still_fires_on_the_real_docs_tree():
 
     Asserted against the live tree rather than the pattern object, so unwiring
     the call in run() — not just typo'ing PATH_REF — goes red (Critical Rule 74).
-    If the stale-prefix cleanup (B-DOCS-PATHREF-1) ever lands in full, replace
+    If the stale-prefix cleanup (B-DOCS-PATHREF-1a/1b/1c) ever lands in full,
+    replace
     this with a tmp_path fixture driven through run(); do not delete it.
     """
     hits = [
@@ -600,11 +616,11 @@ def test_absolute_path_arg_still_matches_baseline_keys(monkeypatch, capsys):
 
 
 def test_propagation_warns_collapse_to_citations_and_ids(monkeypatch, capsys):
-    """The collapsed line reports both numbers, and both halves of the branch fire.
+    """The sub-count reports both numbers, and both halves of the branch fire.
 
     Rule 7 dedupes per document, so the violation count is (doc, id) citations
-    while the actionable figure is distinct ids. Reporting one number as the
-    other made the guard contradict STATUS.md's own count.
+    while the actionable figure is distinct ids. The headline above it is
+    neither -- it is the whole-ledger definition, asserted separately below.
 
     Driven through main() on the real tree, because the collapse decision lives
     there and a guard that silently stops printing its dominant WARN class is
@@ -615,14 +631,47 @@ def test_propagation_warns_collapse_to_citations_and_ids(monkeypatch, capsys):
 
     assert check_docs.main() == 0
     collapsed = capsys.readouterr().out
-    assert re.search(r"\[WARN\] \d+ citations of \d+ ids are in", collapsed)
+    assert re.search(
+        r"of which cited by the docs scanned here: \d+ citations of \d+ ids", collapsed
+    )
     assert f"is in {check_docs.LEDGER_FILE} but not" not in collapsed, "not collapsed"
 
     monkeypatch.setattr(check_docs, "COLLAPSE_ABOVE", 10**6)
     assert check_docs.main() == 0
     listed = capsys.readouterr().out
-    assert "citations of" not in listed
+    assert "(listed above)" in listed
     assert f"is in {check_docs.LEDGER_FILE} but not" in listed
+
+
+def test_both_generated_outputs_print_the_same_unscheduled_headline(monkeypatch, capsys):
+    """One definition of "unscheduled", one number, in both artifacts.
+
+    The guard used to print the citations its scan found while docs/STATUS.md
+    printed the whole-ledger difference. Both were correct about different
+    populations and neither said so, which left a reader with two numbers for
+    one word and no way to tell which was the definition.
+
+    Compared as strings rather than as ints on purpose: equal counts computed
+    from two copies of the predicate is the state this test exists to forbid.
+    """
+    monkeypatch.chdir(REPO_ROOT)
+    monkeypatch.setattr(sys, "argv", ["check_docs.py"])
+    gen_status = _load_script("gen_status")
+
+    headline = check_docs.unscheduled_headline()
+    assert re.fullmatch(r"unscheduled backlog ids: \d+ \(in .+, not in .+\)", headline), headline
+
+    assert check_docs.main() == 0
+    assert headline in capsys.readouterr().out
+    assert gen_status.unscheduled_ids(limit=1)[0] == headline
+
+    # Canary: a headline hard-coded on either side, or computed twice, would
+    # pass the two assertions above while still being two definitions. Move the
+    # population and both outputs have to move with it.
+    monkeypatch.setattr(check_docs, "LEDGER_FILE", check_docs.BACKLOG_FILE)
+    moved = check_docs.unscheduled_headline()
+    assert moved != headline
+    assert gen_status.unscheduled_ids(limit=1)[0] == moved
 
 
 def test_path_ref_fires_when_rule_6_accepted_a_different_file(tmp_path):

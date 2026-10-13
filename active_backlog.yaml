@@ -5656,8 +5656,8 @@ sessions:
       citations were demoted to `see` and repointed into docs/archived/ as an
       interim measure, which stops the guard failing without making the content
       citable. Do not repoint them a second time at the archived path — that is
-      why B-DOCS-PATHREF-1 leaves the 88 immune_platform path references
-      baselined rather than sweeping them.
+      why B-DOCS-PATHREF-1b is sequenced behind this entry rather than
+      sweeping the 90 immune_platform path citations at the archived path.
 
   - id: B-DOCS-GRANT-STRATEGY-1
     title: Grant and partnership strategy has no Canonical home
@@ -5692,17 +5692,61 @@ sessions:
       strategy still holds is a maintainer decision, not a mechanical fix, which
       is why this is an entry and not an edit.
 
-  - id: B-DOCS-PATHREF-1
-    title: Stale `docs/` path prefixes across the docs tree
+  - id: B-DOCS-PATHREF-1a
+    title: Stale `docs/` prefixes whose target still exists somewhere
     short_description: >-
-      check_docs.py rule 6b (added 2026-10-12) finds 208 backticked `docs/...`
-      citations that resolve to nothing, over 90 doc/target pairs. 148 of the
-      208 are a stale PREFIX rather than a missing document — the file is at the
-      repo root (docs/todo.md, docs/spec.md, docs/CLAUDE.md) or moved to
-      docs/archived/ (88 hits on docs/immune_platform.md alone). The remainder
-      name documents that exist nowhere in history and need either a real target
-      or deletion of the claim. All 90 keys are baselined; this is the entry
-      that makes the slack visible rather than permanent.
+      25 of the 90 baselined rule-6b keys (54 of the 208 citations) name a
+      document that exists, at a different path: docs/todo.md, docs/spec.md and
+      docs/CLAUDE.md are at the repo root; docs/detection_landscape.md,
+      docs/fhir-mapping.md, docs/architecture/jackpot_architecture.md and
+      docs/jackpot_immune_collaboration_scaffolding.md are under
+      docs/archived/; docs/governance/... is governance/...; and
+      docs/staging_access.md is deploy/docs/staging_access.md. Rewrite the
+      prefix, delete the key from docs/lint_baseline.txt.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Path rewriting in markdown. No source, schema or authorization change.
+    effort_sessions: 1
+    primary_files:
+      - docs/lint_baseline.txt
+    test_files:
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/STATUS.md
+    pr_title_template: null
+    branch_name_template: docs/stale-path-prefixes
+    role_framing: null
+    notes: >-
+      No dependency: every target already exists, so this is a prefix rewrite
+      and nothing has to be decided first. That is the whole reason it is split
+      from 1b and 1c.
+
+      One ambiguity to resolve by reading the citing sentence rather than
+      guessing: `docs/CLAUDE.md` matches three files (CLAUDE.md,
+      backend/CLAUDE.md, deploy/CLAUDE.md). The citations are about the project
+      operating rules, so the root one is almost certainly meant — but
+      "almost certainly" is what Rule 70 is about, and a wrong repoint reads as
+      fixed.
+
+      Classification measured 2026-10-12 by resolving each key's target
+      basename against `git ls-files`, falling back to
+      `git log --all --diff-filter=R`. Deleting a key from
+      docs/lint_baseline.txt is mandatory once its violation is fixed —
+      tests/test_check_docs.py::test_baseline_entries_are_all_still_reachable
+      fails on a key the guard can no longer produce.
+
+  - id: B-DOCS-PATHREF-1b
+    title: The immune_platform path references, after the seam doc exists
+    short_description: >-
+      10 of the 90 baselined rule-6b keys (90 of the 208 citations — the
+      dominant half of the rule by volume) point at docs/immune_platform.md,
+      which is now docs/archived/immune_platform.md. Repointing them at the
+      archived path is the wrong fix: the target is Superseded and says not to
+      cite it. They repoint at the Canonical successor
+      B-DOCS-IMMUNE-SEAM-1 produces.
     phase: p0_series
     status: open
     depends_on:
@@ -5718,12 +5762,50 @@ sessions:
     source_of_truth_views:
       - docs/STATUS.md
     pr_title_template: null
-    branch_name_template: docs/stale-path-prefixes
+    branch_name_template: docs/immune-platform-pathrefs
     role_framing: null
     notes: >-
-      Sequenced after B-DOCS-IMMUNE-SEAM-1 on purpose: the repoint target for the
-      88 immune_platform references is the Canonical successor that entry
-      produces, so doing this first means doing it twice. Deleting a key from
-      docs/lint_baseline.txt is mandatory once its violation is fixed —
-      tests/test_check_docs.py::test_baseline_entries_are_all_still_reachable
-      fails on a key the guard can no longer produce.
+      Sequenced after B-DOCS-IMMUNE-SEAM-1 on purpose: doing it first means
+      doing it twice, once into docs/archived/ and again into the successor.
+      The four `per` citations were already demoted to `see` and repointed into
+      docs/archived/ as an interim measure, which is why the guard does not
+      fail on them today.
+
+  - id: B-DOCS-PATHREF-1c
+    title: Backticked `docs/` paths that name a document nothing ever wrote
+    short_description: >-
+      The remaining 55 baselined rule-6b keys (64 citations) name documents that
+      exist nowhere in the repo and nowhere in its history — docs/trust.md,
+      docs/dual_use_review.md, docs/decisions/, docs/install/quickstart.md,
+      docs/architecture_diagrams.html and 50 more, 36 of them from
+      docs/planning_2026-05-11_deferred_phases.md and todo.md alone. Each one is
+      either a document to write or a claim to delete, and that is a decision
+      per path rather than a sweep.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Documentation only.
+    effort_sessions: 2
+    primary_files:
+      - docs/lint_baseline.txt
+    test_files:
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/STATUS.md
+    pr_title_template: null
+    branch_name_template: docs/unwritten-doc-claims
+    role_framing: null
+    notes: >-
+      Split out as a third entry rather than folded into 1a because the work is
+      not the same kind: 1a is a prefix rewrite, this is 55 judgements about
+      whether a planned document is still wanted. Most of these sit in planning
+      docs where the path was the plan's name for an artifact that was never
+      produced — `docs/install/quickstart.md` is the known case, already
+      recorded in CLAUDE.md as a pointer that was dead.
+
+      Deleting the claim is a legitimate outcome and usually the right one; a
+      backtick is not a commitment. What is not legitimate is leaving the key
+      baselined while rewording the sentence around it, which produces a guard
+      that passes and a document that still promises a file.

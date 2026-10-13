@@ -78,13 +78,22 @@ perref:docs/planning_2026-05-11_deferred_phases.md -> jackpot_immune_collaborati
 # Rule 6b -- backticked `docs/...` paths that resolve to nothing. Captured
 # when the rule landed, which is what the ratchet is for.
 #
-# 148 of these are a stale PREFIX, not a missing document: the file is at the
-# repo root (`docs/todo.md`, `docs/spec.md`, `docs/CLAUDE.md`), or it moved to
-# docs/archived/ (88 hits on `docs/immune_platform.md` alone). The remainder
-# name documents that do not exist anywhere. Scheduled as B-DOCS-PATHREF-1
-# rather than swept here, because the repoint target for the archived set
-# changes again when B-DOCS-IMMUNE-SEAM-1 extracts a Canonical successor --
-# doing it twice is churn, and a baseline entry is visible while churn is not.
+# 90 keys, 208 citations, three populations -- measured 2026-10-12 by resolving
+# each key's target against `git ls-files` and then `git log --diff-filter=R`:
+#
+#   25 keys /  54 citations  stale PREFIX, target exists elsewhere today
+#                            (`docs/todo.md` at the root, docs/archived/...,
+#                            governance/..., deploy/docs/...) -- B-DOCS-PATHREF-1a
+#   10 keys /  90 citations  `docs/immune_platform.md`, now under docs/archived/
+#                            but repointing at the Canonical successor
+#                            B-DOCS-IMMUNE-SEAM-1 produces -- B-DOCS-PATHREF-1b
+#   55 keys /  64 citations  name a document that exists nowhere in the repo and
+#                            nowhere in its history -- B-DOCS-PATHREF-1c
+#
+# Split three ways because the work differs in kind, not just volume: 1a is a
+# prefix rewrite with nothing to decide, 1b has to wait for a target to exist
+# (doing it twice is churn, and a baseline entry is visible while churn is not),
+# and 1c is 55 judgements about whether a planned document is still wanted.
 
 pathref:CLAUDE.md -> docs/CLAUDE.md
 pathref:CLAUDE.md -> docs/canon/

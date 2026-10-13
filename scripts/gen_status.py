@@ -34,14 +34,14 @@ from jackpot_scenarios.scenarios import SCENARIO_REGISTRY
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_docs import (  # noqa: E402
-    BACKLOG_FILE,
     BASELINE_FILE,
     LEDGER_FILE,
     bids_in,
     load_baseline,
     parse_header_class,
     parse_header_meta,
-    registry_ids,
+    unscheduled_bids,
+    unscheduled_headline,
 )
 
 ACTIVE_STATUSES = ("open", "blocked", "blocked_external")
@@ -141,9 +141,13 @@ def unscheduled_ids(limit: int = 10) -> list[str]:
 
     This is the dominant WARN class in check_docs -- 205 of 237 when it was
     collapsed, one line per (doc, id) pair, which buried the 32 verification
-    warnings that are actionable. The guard now prints a single count and the
-    list lives here, because an age-ranked view is a status report, not a
+    warnings that are actionable. The guard prints the headline and the
+    age-ranked list lives here, because a ranking is a status report, not a
     per-commit check.
+
+    The population and the headline line both come from check_docs, so the two
+    generated artifacts cannot report different numbers for the same word -- see
+    unscheduled_bids().
 
     Ordered by first appearance in todo.md via `git blame`, so the ids that have
     sat unscheduled longest come first.
@@ -153,12 +157,8 @@ def unscheduled_ids(limit: int = 10) -> list[str]:
     enough for a ranking nobody gates on; if it ever matters, walk
     `git log --follow -p` instead and pay the minute.
     """
-    unscheduled = registry_ids(LEDGER_FILE) - registry_ids(BACKLOG_FILE)
-    head = [
-        f"{len(unscheduled)} ids are in `{LEDGER_FILE}` but not `{BACKLOG_FILE}` "
-        "(propagated, not scheduled).",
-        "",
-    ]
+    unscheduled = unscheduled_bids()
+    head = [unscheduled_headline(), ""]
     if not unscheduled:
         return head + ["(none)"]
 

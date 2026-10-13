@@ -326,6 +326,31 @@ def registry_ids(path: Path) -> set[str]:
     return {i for _, i in bids_in(path.read_text(encoding="utf-8", errors="replace"))}
 
 
+def unscheduled_bids() -> set[str]:
+    """THE definition of "unscheduled": in the ledger, not in the backlog.
+
+    One function because there were two numbers. This guard printed the ids its
+    scan found cited, STATUS.md printed the whole-ledger difference, and the two
+    generated artifacts named the same thing with different figures and nothing
+    saying which was the definition -- so a reader reconciled them by guessing.
+    The whole-ledger set is the headline in both outputs now; anything narrower
+    (what the scanned docs happen to cite) is a labeled sub-count beneath it.
+    """
+    return registry_ids(LEDGER_FILE) - registry_ids(BACKLOG_FILE)
+
+
+def unscheduled_headline() -> str:
+    """The one line both generated outputs print, verbatim.
+
+    Verbatim matters: tests/test_check_docs.py compares the two outputs by
+    string, which is the only way the numbers cannot drift apart again.
+    """
+    return (
+        f"unscheduled backlog ids: {len(unscheduled_bids())} "
+        f"(in {LEDGER_FILE}, not in {BACKLOG_FILE})"
+    )
+
+
 def _line_of(text: str, offset: int) -> int:
     return text.count("\n", 0, offset) + 1
 
@@ -771,29 +796,30 @@ def main() -> int:
     # in docs/STATUS.md, which is where a standing backlog belongs.
     #
     # Not collapsed when there are few, because pre-commit passes only the
-    # staged files: on that run the ids ARE the finding, and "1 ids are in
-    # todo.md but not active_backlog.yaml" names nothing the author can act on.
-    # Either way the count is visible, so the rule going silent still shows
-    # (Critical Rule 74).
+    # staged files: on that run the ids ARE the finding, and a bare count names
+    # nothing the author can act on.
     propagated = [v for v in warn if (v.key or "").startswith("bid:")]
     collapse = len(propagated) > COLLAPSE_ABOVE
     shown = [v for v in warn if not (v.key or "").startswith("bid:")] if collapse else warn
     for v in (*hard, *shown, *based):
         print(v)
-    if collapse:
-        # Both numbers, because rule 7 dedupes per document: the violation count
-        # is (doc, id) citations, not ids. One line saying "205 ids" next to a
-        # STATUS.md section saying 168 reads as a contradiction between two
-        # generated artifacts. It still will not equal STATUS.md's figure --
-        # that one is `registry_ids(ledger) - registry_ids(backlog)` over the
-        # whole ledger, including ids no doc cites, while this one counts only
-        # what the scanned docs emit. Different populations on purpose.
-        ids = {(v.key or "").rpartition(" -> ")[2] for v in propagated}
-        print(
-            f"  [WARN] {len(propagated)} citations of {len(ids)} ids are in "
-            f"{LEDGER_FILE} but not {BACKLOG_FILE} (propagated, not scheduled) -- "
-            "see 'Unscheduled backlog ids' in docs/STATUS.md"
-        )
+
+    # Headline first and unconditionally -- the shared definition, the same
+    # string docs/STATUS.md prints, independent of which docs this run scanned.
+    # Unconditional so the count is visible even at zero: a rule that has gone
+    # silent otherwise reads exactly like a clean repo (Critical Rule 74).
+    #
+    # The sub-count below is the narrower population and says so. It will not
+    # equal the headline: rule 7 counts (doc, id) citations among the scanned
+    # docs, the headline counts ids across the whole ledger including ones no
+    # doc cites. Two figures are fine when one is labeled as a slice of the
+    # other; what was not fine was two headlines.
+    cited = {(v.key or "").rpartition(" -> ")[2] for v in propagated}
+    print(f"\n{unscheduled_headline()} -- see 'Unscheduled backlog ids' in docs/STATUS.md")
+    print(
+        f"  of which cited by the docs scanned here: {len(propagated)} citations "
+        f"of {len(cited)} ids" + ("" if collapse else " (listed above)")
+    )
 
     print(
         f"\nDocumentation guard: {len(hard)} FAIL, {len(warn)} WARN, "
