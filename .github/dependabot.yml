@@ -1,0 +1,35 @@
+version: 2
+
+# The repo had no dependabot.yml until now — Dependabot was running on the
+# repository-level security-updates toggle alone, which opens one PR per
+# advisory. Seven of those (#276-#280, #282, #283) landed as one commit in
+# chore/deps-2026-10-13 because reviewing seven identical lockfile diffs costs
+# more than reviewing one. The groups below make that the default shape.
+#
+# Grouping is declared twice on purpose: a `groups` entry applies to version
+# updates only unless `applies-to: security-updates` says otherwise, and the
+# security half is the one that was actually firing here.
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Majors are deliberately absent from both patterns — an excluded
+      # update-type still gets its own PR, which is the point: a major is a
+      # behaviour change and reads as one.
+      uv-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      uv-security-minor-and-patch:
+        applies-to: security-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
