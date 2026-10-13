@@ -21,8 +21,16 @@ from __future__ import annotations
 
 from testcontainers.core.config import testcontainers_config
 
-# MinIO moved off Docker Hub; quay.io is their own registry. See #232.
-MINIO = "quay.io/minio/minio:RELEASE.2024-09-13T20-26-02Z"
+# MinIO moved off Docker Hub (#232), then quay.io stopped serving anonymous
+# pulls too and no public image of the community edition remained
+# (B-CI-MINIO-IMAGE-GONE). This is the same release built from source by
+# .github/workflows/mirror-objectstore.yml, pinned by digest so the pull is
+# not a trust-the-tag operation against a registry anyone in the org can push
+# to. Replacing MinIO altogether is B-INFRA-OBJSTORE-1.
+MINIO = (
+    "ghcr.io/midnight-oil-innovation/minio"
+    "@sha256:be16274c297828fbab855f9239b578041b18b8e6845e033f4c407fbfe2dd9ab6"
+)
 
 # Third-party personal namespace — same class of withdrawal risk as minio/minio
 # had, with no mirror to move to if it happens.
