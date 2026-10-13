@@ -102,6 +102,6 @@ The demo question becomes: "Submit a synthetic sample on the laptop, watch it fl
 ## What this maps to in the coalition
 
 - **AIS-theoretic expertise** — Pillar I bio-AIS work referencing `Jackpot_AIS.md` and the IM-1 plan. AMAnD-as-NSA is a natural conversation entry point.
-- **Lee** — featurizer registry (`B-IMMUNE-FEAT-1`) maps to his catELMo/TCR-Gen attention-based embedding work.
+- **Sequence-embedding expertise** — featurizer registry (`B-IMMUNE-FEAT-1`) maps to the catELMo/TCR-Gen attention-based embedding work.
 - **Public-health informatics curriculum (STPH)** — Module 9 academy work (`B-ACADEMY-9`) maps to STPH curriculum (TPH554 AI/ML in Public Health).
 - **Epidemic-modeling collaborators** — AMAnD overlap with wastewater metagenomics grant work; cross-link via `B-IMMUNE-WW-1` (IM-2).

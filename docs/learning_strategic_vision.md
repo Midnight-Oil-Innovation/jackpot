@@ -30,11 +30,11 @@ That single sentence is the load-bearing claim. Everything below either justifie
 
 ## 2. The integration thesis — workforce IS the platform
 
-The partner research center's framing, quoted in the archived immune-platform plan §18.5 (the collaboration scaffolding integration, originally from the standalone scaffolding doc):
+The AIS-theory collaborator's framing of the partner research center's mission, quoted in the archived immune-platform plan §18.5 (the collaboration scaffolding integration, originally from the standalone scaffolding doc):
 
 > Translating insights between computer science and biology, with a focus on understanding and mitigating malicious behavior in complex systems.
 
-And its warning, paraphrased: technologists "isolated from those who actually use or are affected by it on a daily basis" build the wrong tooling.
+And their warning, paraphrased: technologists "isolated from those who actually use or are affected by it on a daily basis" build the wrong tooling.
 
 JACKPOT Learn operationalizes that warning into a structural commitment:
 
