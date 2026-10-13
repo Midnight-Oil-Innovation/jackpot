@@ -70,6 +70,47 @@ def test_allowlisted_paths_are_skipped(tmp_path):
     )
 
 
+def test_a_scrubbed_name_in_the_filename_is_caught(tmp_path):
+    """The path is scanned, not only the body.
+
+    A migration filename carried `adhs_medsis_id` through four scrub passes
+    because the guard read file bodies only, and a clean body is exactly what
+    a clean repo looks like. This is the canary for the path loop: a filename
+    cannot carry an `operator-ok` marker, so nothing else would notice it
+    going quiet.
+    """
+    doc = tmp_path / "candidate.py"
+    doc.write_text("# nothing to find in the body\n")
+
+    found = guard.check_file(doc, "db/versions/rename_adhs_medsis_id_to_external_case.py")
+
+    assert found, "the filename scan is disarmed"
+    assert found[0].line == 0, "a filename violation reports line 0"
+
+
+def test_the_filename_allowlist_exempts_the_name_and_not_the_contents(tmp_path):
+    """`FILENAME_ALLOWLIST` must not quietly widen into a whole-file hole."""
+    rel = next(iter(guard.FILENAME_ALLOWLIST))
+    doc = tmp_path / "candidate.py"
+    doc.write_text(guard.DENYLIST[0]["example"] + "\n")
+
+    assert guard.check_file(doc, rel), (
+        f"{rel} is filename-exempt, but its contents must still be scanned"
+    )
+
+
+@pytest.mark.parametrize("rel", sorted(guard.ALLOWLIST | guard.FILENAME_ALLOWLIST), ids=lambda r: r)
+def test_every_exempted_path_still_exists(rel):
+    """Anti-rot (Critical Rule 74).
+
+    Both allowlists are keyed to paths outside themselves. A path that has
+    been renamed or deleted leaves behind an entry that reads as a live
+    exemption and covers nothing — and the next file to land at that path
+    inherits a hole nobody granted it.
+    """
+    assert (REPO_ROOT / rel).exists(), f"{rel} is exempted but no longer exists"
+
+
 def test_copyright_attribution_and_the_inline_escape_are_exempt(tmp_path):
     """Legal attribution and explicit third-party prose stay legal."""
     doc = tmp_path / "x.py"

@@ -106,7 +106,7 @@ unblocked item.
   | Letter | Scope                              | Commit    | Notes |
   |--------|------------------------------------|-----------|-------|
   | A      | docs cleanup                        | `68e3565` | jackpot-backend |
-  | B      | schema rename `adhs_medsis_id` → `external_case_id` | `667aaaf` | + submodule `8416e28` |
+  | B      | schema rename `adhs_medsis_id` → `external_case_id` | `667aaaf` | + submodule `8416e28` |  <!-- operator-ok -->
   | C      | HTML course content                 | `b804e76` | + submodule `684a0c4` |
   | D      | test fixture data                   | `d51e39d` | jackpot-backend |
   | E      | straggler test fixtures             | `c29fa42` | jackpot-backend |
@@ -207,7 +207,7 @@ The P1 + P0g G-1+G-2 + ruff-pin work surfaced these small follow-up items. None 
 
 - [ ] **Fix `uv run pre-commit` prefix in CLAUDE.md ruff section.** The "ruff version is pinned across three sources of truth" section added in PR #25 documents the post-bump ritual as bare `pre-commit clean` etc. — but pre-commit isn't on global PATH in this environment (lives inside the uv environment, same shape as ruff). Should be `uv run pre-commit clean`, `uv run pre-commit install --install-hooks`, `uv sync`. Tiny one-liner docs PR.
 
-- [x] **`scripts/regen_schema.py` in-repo with whitespace normalization (T-1).** Closed 2026-05-08. Script moved from sibling-only `/Users/glen/Projects/scripts_jackpot/regen_schema.py` to in-repo `scripts/regen_schema.py` for CI / pre-commit reachability. Added trailing-whitespace stripping per line on both the Pydantic output (`backend/backend/models_generated.py`) and the JSON Schema output (`schema/schema/jackpot_schema.json`) so `--check` mode no longer false-positives on whitespace-only drift between fresh regen and the pre-commit-normalized committed copy. Plus 8 ruff lint fixes (E501 ×6, N806, SIM103, UP015, F541 ×3) — script is now ruff-clean. Sibling copy retained as dev-time tooling for cross-repo work.
+- [x] **`scripts/regen_schema.py` in-repo with whitespace normalization (T-1).** Closed 2026-05-08. Script moved from sibling-only `/Users/<you>/Projects/scripts_jackpot/regen_schema.py` to in-repo `scripts/regen_schema.py` for CI / pre-commit reachability. Added trailing-whitespace stripping per line on both the Pydantic output (`backend/backend/models_generated.py`) and the JSON Schema output (`schema/schema/jackpot_schema.json`) so `--check` mode no longer false-positives on whitespace-only drift between fresh regen and the pre-commit-normalized committed copy. Plus 8 ruff lint fixes (E501 ×6, N806, SIM103, UP015, F541 ×3) — script is now ruff-clean. Sibling copy retained as dev-time tooling for cross-repo work.
 
 - [x] **`.pre-commit-config.yaml` `schema-regen-check` hook (T-2).** Closed 2026-05-08. New `local` hook that runs `python3 scripts/regen_schema.py --check --quiet` whenever `schema/schema/jackpot_schema.yaml` is staged. Catches drift between the LinkML source and the committed `models_generated.py` / `jackpot_schema.json` artifacts before commit. Idempotent — safe to run on every pre-commit invocation since it short-circuits when the YAML wasn't touched.
 
@@ -873,14 +873,14 @@ Action items deferred to later phases (numbered per `docs/review_log.md`):
   - 8: Wire 3 SDK methods (`Sample.download_fastq`, `SamplesModule.search/get`)
     — backend endpoints already live
   - 9: Fix CLI Rule 55 (maintainer-introduced) — `cli/jackpot/cli/upload.py:442,474,478,485`,
-    `cli/jackpot/cli/main.py:25,47`, remove dead `ADHS_ORGANIZATION_NAME` from Helm values
+    `cli/jackpot/cli/main.py:25,47`, remove dead `ADHS_ORGANIZATION_NAME` from Helm values  <!-- operator-ok -->
   - 10: Stub routers return 501 instead of 200 (datasets, notifications,
     archive_requests, saved_searches, billing, dataset_access, ncbi_submissions)
   - 11: Fix 5 inherited Rule 55 CRITICAL violations (`backend/setup/write_files*.py`,
     baseline migration `5adf11b77c19`, `Chart.yaml`, `bootstrap_project.sh`) — these
     block any non-maintainer operator deploys. Also fold in the 6 inherited Rule 55
     violations in `deploy/helm/jackpot-api/values-staging.yaml` (project ID, SA
-    email, `JACKPOT_API_URL`, `CORS_ORIGINS`, dead `ADHS_ORGANIZATION_NAME`)
+    email, `JACKPOT_API_URL`, `CORS_ORIGINS`, dead `ADHS_ORGANIZATION_NAME`)  <!-- operator-ok -->
     flagged by UR pass-3 — `jackpot init` is the natural operator-bootstrap
     point for all of these.
   - 12: ~~Implement `POST /api/v1/auth/refresh` OR remove the spec claim that it exists~~ — **RESOLVED 2026-05-05 in P1 (PR #22, commit `65500b1`)** with full rotation, replay detection, and `refresh_tokens` server-side table.

@@ -63,7 +63,7 @@ NEW_BASEAMPLE_FIELDS = """\
           Generic public health case identifier. Links samples across sectors
           (human, animal, environmental) that share an epidemiological
           connection. The host operator may use a system-specific
-          field (e.g. adhs_medsis_id for HumanSample under MEDSIS-style
+          field (e.g. adhs_medsis_id for HumanSample under MEDSIS-style  # operator-ok
           systems). Other jurisdictions use this field:
           CalREDIE (CA), ECLRS (NY), NEDSS (CDC), etc.
           Nullable — not all samples belong to a named case.

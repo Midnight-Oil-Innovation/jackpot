@@ -1,11 +1,11 @@
-"""rename adhs_medsis_id to external_case_id
+"""rename adhs_medsis_id to external_case_id  (operator-ok)
 
 Revision ID: 8e963caa3d13
 Revises: c1bd67369a7c
 Create Date: 2026-04-26
 
 Renames the human-sample case-management identifier column from the
-operator-specific name `adhs_medsis_id` to the operator-neutral
+operator-specific name `adhs_medsis_id` to the operator-neutral  (operator-ok)
 `external_case_id`. The column semantics, type, and nullability are
 unchanged.
 
@@ -31,8 +31,8 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.alter_column("samples", "adhs_medsis_id", new_column_name="external_case_id")
+    op.alter_column("samples", "adhs_medsis_id", new_column_name="external_case_id")  # operator-ok
 
 
 def downgrade() -> None:
-    op.alter_column("samples", "external_case_id", new_column_name="adhs_medsis_id")
+    op.alter_column("samples", "external_case_id", new_column_name="adhs_medsis_id")  # operator-ok

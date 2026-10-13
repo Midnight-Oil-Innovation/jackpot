@@ -1007,12 +1007,33 @@ drifts. `check_docs.py` does not cover this: it governs documentation drift and
 deliberately exempts `docs/archived/`, which is where half of those strings
 lived.
 
-Adding a name to the denylist is the whole change — one entry with a `regex`, a
-`name`, an `example` (the canary; Critical Rule 74) and a `message` naming the
+Adding a name to the denylist is the whole change — one entry with a `regex`,
+a `name`, an `example` (the canary; Critical Rule 74) and a `message` naming the
 fix. A line that legitimately names a third party ends with `operator-ok`, and
 `Copyright (c) ...` lines are skipped everywhere as legal attribution. Do not
 prune entries: a denylist's entries are reachable by construction, so deleting
 one silently disarms the check it stands for.
+
+Two properties were added after an audit of the scrub passes found them
+missing, and both matter when you touch the guard:
+
+* **Paths are scanned, not only file bodies.** Four passes left
+  `adhs_medsis_id` in a migration *filename* because the guard only ever read  <!-- operator-ok -->
+  contents, and a clean body is exactly what a clean repo looks like. A
+  filename cannot carry an `operator-ok` marker, so the one exemption is
+  `FILENAME_ALLOWLIST` — the name only; contents stay scanned.
+* **Every pattern is case-insensitive, and word boundaries are wrong for
+  `_`.** `\bADHS\b` matched none of `adhs_medsis_id`,  <!-- operator-ok -->
+  `ADHS_ORGANIZATION_NAME` or `..._rename_adhs_medsis_id_...`, because `_` is  <!-- operator-ok -->
+  a word character. Bound an acronym with explicit alnum lookarounds instead.
+
+Prefer the per-line `operator-ok` escape over a whole-file `ALLOWLIST` entry:
+an allowlisted file is exempt forever, including for names nobody has thought
+of yet. `ALLOWLIST` is down to the three legal-attribution files, the two
+denylists, and `.secrets.baseline` (regenerated, indexes every path, so a
+marker added to it does not survive). Both allowlists carry an anti-rot test
+asserting their paths still exist — a dead entry reads as a live exemption and
+hands the next file to land at that path a hole nobody granted it.
 
 **56. `instances/ci/` is the only committed instance directory; it MUST contain zero secrets, zero PII, and zero real operator-specific values.** All other `instances/*/` paths are gitignored. The `instances/ci/` directory exists as the committed CI-test artifact set (Scenario D, the CI test harness — it was registry letter F until B-SCENARIO-TAXONOMY-SPLIT; ADR-0017 has the mapping): pinned-forever values that produce reproducible green CI runs. It uses synthetic operator names (`CI Test Organization`, `ci@example.org`), `auth_method = "mock"` in jackpot.toml (no real OAuth client), filesystem storage as its *intent* — though see the caveat below — and a randomly-generated-but-fixed JWT signing key (committed; CI is the only scenario where a known-fixed key is acceptable because there's no real auth to compromise). No GCS, no GISAID, no NCBI submission, no federation. The `jackpot init` CLI REFUSES to overwrite `instances/ci/` files; developers reproducing CI locally use `jackpot init --scenario D --instance-name ci-local` (or any name other than `ci`) and `instances/ci-local/` is gitignored.
 

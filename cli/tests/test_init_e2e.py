@@ -285,13 +285,13 @@ class TestCommittedCiFixture:
         """Belt-and-suspenders: scan every committed CI file for known
         operator-specific strings."""
         forbidden_strings = (
-            "gotero@linuxprophet",
-            "gotero3@asu",
-            "linuxprophet",
+            "gotero@linuxprophet",  # operator-ok
+            "gotero3@asu",  # operator-ok
+            "linuxprophet",  # operator-ok
             "Example Lab Alpha",
             "Example Lab Beta",
             "Example Lab Gamma",
-            "gotero3-acdp-488517",
+            "gotero3-acdp-488517",  # operator-ok
             "Example Lab Delta",
         )
         ci_dir = _REPO_ROOT / "instances" / "ci"

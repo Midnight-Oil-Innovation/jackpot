@@ -300,7 +300,7 @@ CREATE TABLE IF NOT EXISTS samples (
     contact_other                   TEXT,
     comments                        TEXT,
 
-    adhs_medsis_id                  TEXT,
+    adhs_medsis_id                  TEXT,  -- operator-ok
     case_id                         TEXT,
     biospecimen_type                TEXT,
     reason_for_collection           TEXT[],
