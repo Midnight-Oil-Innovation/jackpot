@@ -1,0 +1,60 @@
+# Out-of-repo references the docs tree cites by NAME rather than by path.
+#
+# A doc here can cite something this repository does not contain. The usual
+# way that happened was a path to a file that used to exist, which rots into a
+# dead pointer the drift guard then has to be told to ignore -- one waiver per
+# citation, each of which stops saying anything about whether the reference is
+# still reachable by anyone.
+#
+# So a reference that lives outside the repo gets a name here and is cited by
+# that name with no path. `scripts/check_docs.py` reads this file: a registered
+# name is accepted where a bare filename would have to resolve, and citing a
+# registered reference by one of its `retired_paths` is a FAIL, which is what
+# stops the path form growing back.
+#
+# Fields:
+#   status        what happened to it -- purged / external / unpublished
+#   owner         who can produce a copy, by role, never by name
+#   visibility    private | public
+#   location      where the surviving copy is, in words -- never a path on
+#                 anyone's disk, and never a URL
+#   retired_paths paths it used to be cited by; citing one of these is a FAIL
+#   note          what it contains and why it is not here
+
+refs:
+  - name: immune_platform
+    status: purged
+    owner: maintainer
+    visibility: private
+    location: maintainer's encrypted volume, in the pre-purge git bundle
+    retired_paths:
+      - docs/archived/immune_platform.md
+    note: >-
+      The consolidated immune-platform design, Parts 1-2. Purged from git
+      history on 2026-10-12: it named individual researchers at an outside
+      institution as collaboration targets and costed a subaward against a
+      named grant, none of which was ever a commitment. Cited for the Track 1 /
+      Track 2 seam pattern, the Pillar structure, and section numbers in the
+      §15 / §22 ranges. The seam pattern and Pillar structure are being
+      restated in-repo from the pre-purge bundle by B-DOCS-IMMUNE-SEAM-1;
+      nothing in the detection engine depended on the rest.
+
+  - name: jackpot_ais_legacy
+    status: purged
+    owner: maintainer
+    visibility: private
+    location: maintainer's encrypted volume, in the pre-purge git bundle
+    retired_paths:
+      - docs/archived/jackpot_ais_legacy.md
+    note: >-
+      The earliest four-faces / Academy / sustainability sketch, superseded by
+      the Cluster B merge and purged with the rest on 2026-10-12. Cited by the
+      learning docs as provenance for framings they now carry themselves --
+      the four faces, the case catalog, the tier model, the cooperative-game
+      design. Every citation is lineage, not authority.
+
+# Not registered yet, deliberately: `docs/immune_platform.md`, the pre-archive
+# path for the first reference above. It still has ~105 live citations, which
+# would all become FAILs the moment it is listed. They are carried by
+# docs/lint_baseline.txt and repointed by B-DOCS-PATHREF-1; listing the path
+# here is the last step of that item, not the first.

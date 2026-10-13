@@ -1,4 +1,7 @@
 > **Status:** Canonical — binding operating rules and Critical Rules for this repo.
+<!-- last_verified: 2026-10-11 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: e70585b -->
 
 # CLAUDE.md — jackpot-backend
 
@@ -318,8 +321,15 @@ no need to read them proactively otherwise.
   admin/Sequencing Lab/Reference Lab directly (P0e A.3); the 3 rename
   migrations after it are historical-no-op on fresh installs.
 - The `jackpot init` CLI (P0e) bootstraps an instance from a fresh clone
-  in under 10 minutes — see `docs/architecture/jackpot-init-cli.md`
-  (`docs/install/quickstart.md` never existed; the pointer was dead).
+  in under 10 minutes — see `docs/architecture/jackpot-init-cli.md`. The
+  pointer this used to carry, to `docs/install/quickstart.md`, was dead <!-- drift-ok: `docs/install/quickstart.md` the sentence is about its deletion -->
+  and this bullet said the file "never existed". It did: added
+  2026-05-01 in `c372960` (121 lines, P0e B.4), deleted 2026-05-16 in
+  `f9260e8` ("reference documentation reorg", 134 lines removed), with
+  no successor and no inbound-reference sweep. Which is the ordinary
+  shape of a stale path and worth one line here, because the claim that
+  a doc never existed is the one claim nobody re-checks — it reads as
+  already investigated.
   **The taxonomy is four scenarios** (ADR-0002: A self-hosted commodity,
   B HPC, C single-org cloud, D CI test). `jackpot_scenarios` and the CLI
   agree with that as of `B-SCENARIO-TAXONOMY-SPLIT`; ADR-0017 carries the
@@ -1523,6 +1533,62 @@ the honest alternative, but it is a heavy dependency, slow in CI, and every one
 of these was in fact caught by reverting the guard and confirming the test goes
 red. Do that by hand when you touch a guard; the canary is what makes it stick
 for the next person.
+
+---
+
+**75 — The docs tree is governed by its status headers, not by its directory.**
+
+Every markdown file under `docs/` and at the repo root carries a status header
+as its first blockquote — `Canonical`, `Reference`, `History`, or `Superseded`.
+That header, not the path, is what `scripts/check_docs.py` reads, which is why
+there is no `docs/canon/` <!-- drift-ok: `docs/canon/` the sentence says it does not exist --> and no second status file: a doc is promoted or
+demoted by editing one line, with no path rewrite and no inbound-reference
+sweep. `docs/archived/` and `docs/adr/` are the only directories that mean
+anything, and the first means only "frozen — exempt from every drift rule".
+
+Five things the guard enforces, and the one obligation each puts on a change:
+
+| Rule | Obligation |
+|---|---|
+| Status header present | A new doc declares its class in its first commit. |
+| ``per `docs/x.md` `` resolves to a **Canonical** doc | Cite the governing statement, not a Reference doc or a redirect stub. A citation is a claim of authority. <!-- drift-ok: `docs/x.md` schema example, not a citation -->|
+| A backticked `docs/...` path resolves to a file or directory | Existence only, any extension, directories included. Separate from the row above because a path mentioned in prose is not a citation — the Canonical demand stays on the `per` form, and this rule catches the stale *prefix*, which is the common defect: the document exists, just not where the backtick says. <!-- drift-ok: `docs/...` schema example, not a citation -->|
+| An emitted `B-ID` reaches `active_backlog.yaml` | FAIL when it is in neither registry; WARN when `todo.md` has it and the backlog does not. A design doc that specifies work nothing schedules reads as a plan. |
+| Canonical `last_verified` within 30 days | WARN only — see below. |
+
+**Verification is a claim about reading, so it is signed.** Three HTML comments
+under the status line:
+
+```markdown
+> **Status:** Canonical — system architecture v6.0.
+<!-- last_verified: 2026-10-11 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: e70585b -->
+```
+
+`verified_by: backfill` means the date came from the file's last commit, which
+is a statement about when the doc was *written*, not when anyone last checked
+it against the code. Only `verified_by: manual` means a human read the doc
+against HEAD. The 30-day rule is a WARN and will stay one: a stale date is
+honest and a forced refresh buys a green check by retyping a date, which is the
+opposite of what the field is for. Optional `<!-- covers: backend/authz/ -->`
+adds a second WARN when those paths moved since `verified_against` — the signal
+that the doc needs re-reading even though the clock says it is fresh.
+
+**An architecture change updates the canon in the same PR** — either
+`last_verified` + `verified_by: manual` on the doc it invalidates, or a new
+`docs/adr/` entry. Not a follow-up issue. Rule 70 is the reason: a doc section
+written from the plan reads identically to one written from the code, and the
+only thing that distinguishes them is someone having looked.
+
+**`docs/lint_baseline.txt` only shrinks.** It holds the violations that already
+existed when the rules landed, so CI fails on new ones without the whole
+pre-existing cleanup blocking the commit that added the check. Fixing a
+violation means deleting its line — enforced, because
+`tests/test_check_docs.py::test_baseline_entries_are_all_still_reachable`
+fails on a key the guard can no longer produce. Never add to it to silence
+something new. The count is published as `lint_baseline:` in `docs/STATUS.md`
+so the slack is visible rather than inferred.
 
 ---
 

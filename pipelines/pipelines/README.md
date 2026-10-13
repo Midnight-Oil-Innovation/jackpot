@@ -21,7 +21,7 @@ One directory per upstream pipeline. Ten exist today: `bactopia`,
 - `apptainer_images.txt` — one OCI URI per line, read by
   `pipelines/pipelines/apptainer_manifest.py` (`#` comments,
   `@directive value` metadata). See the H-2 entry in
-  `docs/jackpot_session_summary_and_backlog.md`.
+  `docs/archived/jackpot_session_summary_and_backlog.md`.
 
 `SUPPORTED_PIPELINE_VERSIONS` is a **module constant**. It has never
 been a file, in any wrapper.

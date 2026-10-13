@@ -1,4 +1,7 @@
 > **Status:** Canonical — federation architecture (3 levels).
+<!-- last_verified: 2026-08-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 457be7b -->
 
 # Federation
 
@@ -210,7 +213,7 @@ These four FED items are listed as candidates in the active-sprint set at top of
 
 ### §5.3 Stage 2 — cryptWWDB-readiness (~4-6 weeks)
 
-Per `cryptwwdb-integration.md` and the merged backlog additions:
+Per `docs/cryptwwdb_integration.md` and the merged backlog additions:
 
 - **Phase 24.5 schema items** (`B-CWB-SCHEMA-1` through `B-CWB-SCHEMA-5`): upstream-of association_type enum, target-concentration result type, time-varying population fields, fecal-normalization table, excretion/degradation factor tables.
 - **P0b ships** the cryptWWDB schema items alongside the existing v5.0 migration.
@@ -268,7 +271,7 @@ The roadmap maps to coalition conversations as follows:
 
 - **AIS-theoretic expertise** — the AIS framing across all five `AISFederationHooks` and six `AISPrivacyHooks`. `Jackpot_AIS.md` is the conceptual entry point.
 - **Applied cryptography** — PSI work feeds `AISPrivacyHooks.mpc_protocol` Track 2 implementation. `B-COLLAB-ATRUST-1` (asymmetric trust) is a natural collaboration point. Also `AISFederationHooks.secure_aggregate` (Bonawitz/secure aggregation) and `AISFederationHooks.threshold_approve` (FROST/BLS/DKG).
-- **Wastewater engineering (Driver et al. 2024)** — cryptWWDB integration via `AISPrivacyHooks.he_compute` Track 2. Sequence per `cryptwwdb-integration.md`.
+- **Wastewater engineering (Driver et al. 2024)** — cryptWWDB integration via `AISPrivacyHooks.he_compute` Track 2. Sequence per `docs/cryptwwdb_integration.md`.
 - **Sequence-embedding expertise** — featurizer registry across `AISFederationHooks.detect_anomalous_traffic` and `AISPrivacyHooks.synthetic_substitute`. Maps to the TCR-Gen / catELMo attention-based embedding work. Also TEE attestation.
 - **Epidemic modeling (EPISTORM)** — federated wastewater metagenomics overlay. Maps to `B-IMMUNE-FED-PILLARIII-1` FL framework decision plus the wastewater track.
 - **Public-health informatics curriculum (STPH)** — the privacy/crypto/federation curriculum mapping to TPH557 (Ethics, Policy, Law) plus TPH552 (Systems Design).

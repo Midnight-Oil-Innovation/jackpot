@@ -1,4 +1,7 @@
 > **Status:** Canonical — strategic synthesis (CDC DMI / North Star / STLT).
+<!-- last_verified: 2026-08-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 457be7b -->
 
 # JACKPOT — Strategic Vision Summary
 

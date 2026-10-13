@@ -52,7 +52,7 @@ meta:
   last_updated: "2026-09-01"
   source_documents:
     - todo.md
-    - docs/jackpot_session_summary_and_backlog.md
+    - docs/archived/jackpot_session_summary_and_backlog.md
     - docs/federation_operations.md
     - docs/session_prompt_template.md
 
@@ -5445,12 +5445,12 @@ sessions:
     test_files: []
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
-      - docs/epistorm_integration.md
+      - docs/archived/epistorm_integration.md
     pr_title_template: null
     branch_name_template: null
     role_framing: null
     notes: |
-      EPY-S1/S2/S3 (the schema half) DID land in docs/epistorm_integration.md
+      EPY-S1/S2/S3 (the schema half) DID land in docs/archived/epistorm_integration.md
       and docs/domain_reference.md; the 18 implementation items did not. That
       partial migration is why this looked merged on a spot-check — grep for an
       EPY-N item id, not for "EPISTORM", when judging what is already here.
@@ -5562,7 +5562,7 @@ sessions:
     role_framing: null
     notes: |
       ML-1 and OBS-3 are referenced from docs/federation.md and
-      docs/schema_sufficiency_observatory.md, so parts of the schema half
+      docs/archived/schema_sufficiency_observatory.md, so parts of the schema half
       landed. ML-13..19 did not.
 
   - id: PLAN-DEMO
@@ -5617,3 +5617,355 @@ sessions:
       carry named individuals and institutions; they were outreach targets
       recorded in a planning doc, never commitments, and are gone along with
       the drafts.
+
+  - id: B-DOCS-IMMUNE-SEAM-1
+    title: Extract the Track 1/Track 2 seam pattern and Pillar structure into a Canonical doc
+    short_description: >-
+      Three todo.md items and docs/learning_strategic_vision.md source the
+      Track 1/Track 2 seam pattern (Protocol seams in each Track 1 package's
+      _ais_hooks.py, with AIS-augmented overlays as Track 2) and the five-Pillar
+      structure from the immune_platform reference, which is out of this repo --
+      registered in docs/external_refs.yaml, purged from git history on
+      2026-10-12, surviving only in the pre-purge bundle on the maintainer's
+      encrypted volume. So the source is known now and no longer has to be
+      guessed at (see notes for the two wrong guesses this entry already made).
+      The work is to read the seam pattern and the Pillar structure out of that
+      copy and restate them in a Canonical in-repo doc, then repoint the
+      citations to the `per` form against it.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Doc extraction plus citation repointing. No authorization path, no schema,
+      no migration, no source changes.
+    effort_sessions: 1
+    primary_files:
+      - todo.md
+      - docs/learning_strategic_vision.md
+      - docs/learning_curriculum_design.md
+      - docs/domain_reference.md
+    test_files:
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/architecture.md
+      - docs/external_refs.yaml
+    pr_title_template: null
+    branch_name_template: docs/immune-seam-canon
+    role_framing: >-
+      Two things only come back into the repo: the Track 1/Track 2 seam pattern
+      and the Pillar structure. Nothing else from that document does -- not the
+      named researchers, not the subaward costed against a named grant, not the
+      agency pitches, not the partnership targets. Those are why it was purged,
+      and restating them in a new file would undo the purge while leaving the
+      git history clean, which is the failure mode worth naming out loud here.
+      The deliverable is a technical doc about a Protocol seam. If a sentence
+      names a person, an institution or a dollar figure, it is out of scope.
+    notes: >-
+      Found 2026-10-12 while landing the docs governance rules. The four `per`
+      citations were demoted to `see` and repointed into docs/archived/ as an
+      interim measure, which stops the guard failing without making the content
+      citable. Do not repoint them a second time at the archived path -- that is
+      why B-DOCS-PATHREF-1b is sequenced behind this entry rather than
+      sweeping the immune_platform path citations (88 when measured) at the
+      archived path.
+
+
+      Corrected later the same day: docs/archived/immune_platform.md does not
+      exist either. `ls docs/archived` listed 33 files with neither it nor
+      docs/archived/jackpot_ais_legacy.md among them, and `git log --all
+      --diff-filter=A` found no commit that ever added either name. The interim
+      repoint had moved four citations from one missing path to another, and 21
+      further citations across four files already named the archived paths.
+      Rule 70, exactly: an entry written from what the citations claim rather
+      than from the tree, and the two read identically until someone runs `ls`.
+
+
+      Corrected again 2026-10-13, and this is the version to work from. The
+      material was never in the tree under either name because it was purged
+      from history, not merely deleted; the surviving copy is the pre-purge
+      bundle, held on the maintainer's encrypted volume and nowhere in this
+      repository. The 21 citations now name the reference rather than a path
+      (rule 9), so this entry no longer has a path-sweep component -- it has a
+      read-and-restate component against a source that has to be fetched from
+      outside the repo deliberately, by the maintainer, for this task.
+
+  - id: B-DOCS-GRANT-STRATEGY-1
+    title: Grant and partnership strategy has no Canonical home
+    short_description: >-
+      docs/learning_strategic_vision.md §6.5 sources the grant structure
+      (academic-lead with the operator as subaward, Academy modules as teaching
+      material, a co-authored empirical-evaluation paper) from §15.4 of the
+      out-of-repo immune_platform reference (docs/external_refs.yaml), and §15.3 for the workforce manuscript. No
+      Canonical doc states the partnership or grant strategy, so the only
+      written form of it is inside a Superseded document that says not to cite
+      it for the detection engine and says nothing about this half either way.
+      Decide whether the strategy is current, and if so give it a Canonical doc.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Documentation only.
+    effort_sessions: 1
+    primary_files:
+      - docs/learning_strategic_vision.md
+    test_files: []
+    source_of_truth_views:
+      - docs/learning_strategic_vision.md
+    pr_title_template: null
+    branch_name_template: docs/grant-strategy-canon
+    role_framing: null
+    notes: >-
+      Named individuals and institutions appear in the citing sections. Rule 55
+      does not reach docs, but the content is outreach targets recorded in a
+      planning doc, not commitments — same caveat as PLAN-DOC. Whether the
+      strategy still holds is a maintainer decision, not a mechanical fix, which
+      is why this is an entry and not an edit.
+
+  - id: B-DOCS-CONTRIBUTING-1
+    title: No CONTRIBUTING.md, and the commit mechanism lives in a dotfile
+    short_description: >-
+      The repo documents its conventions in CLAUDE.md, which is addressed to an
+      agent and sits behind no front door a drive-by contributor would find.
+      There is no CONTRIBUTING.md. The gap that matters most is the commit
+      mechanism: the ruff pre-commit hooks auto-fix and then abort the commit
+      with "files were modified by this hook", and the way through that is to
+      run `uv run ruff check --fix --exit-zero` and `uv run ruff format` BEFORE
+      pre-commit, so pre-commit runs as a verification pass over already-fixed
+      code. That mechanism exists only as a `gac` zsh function in the
+      maintainer's ~/.zshrc (todo.md T-3). Every contributor who does not have
+      it hits the abort on their first commit and has no documented reason why.
+      Write CONTRIBUTING.md with the branch flow, the test commands, the
+      pre-commit sequence, and the gac function as a checked-in script or a
+      documented snippet rather than a dotfile.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Documentation only, one new file.
+    effort_sessions: 1
+    primary_files:
+      - CONTRIBUTING.md
+    test_files: []
+    source_of_truth_views:
+      - CLAUDE.md
+      - todo.md
+    pr_title_template: "docs: B-DOCS-CONTRIBUTING-1 — contributor guide and the commit sequence"
+    branch_name_template: docs/contributing
+    role_framing: null
+    notes: >-
+      Scoped by what a contributor cannot discover by reading the code: the
+      pre-commit abort, the development-branch flow, and which test invocation
+      CI actually measures. Not a restatement of CLAUDE.md -- that file is the
+      agent's operating rules and stays where it is. Shipping the gac function
+      as a repo script is the part worth deciding: it is a shell function
+      today, and a script under scripts/ is discoverable where a ~/.zshrc entry
+      is not.
+
+  - id: B-DOCS-PATHREF-1a
+    title: Stale `docs/` prefixes whose target still exists somewhere
+    short_description: >-
+      32 of the 95 baselined rule-6b keys name a
+      document that exists, at a different path: docs/todo.md, docs/spec.md and
+      docs/CLAUDE.md are at the repo root; docs/detection_landscape.md,
+      docs/fhir-mapping.md, docs/architecture/jackpot_architecture.md and
+      docs/jackpot_immune_collaboration_scaffolding.md are under
+      docs/archived/; docs/governance/... is governance/...; and
+      docs/staging_access.md is deploy/docs/staging_access.md. Rewrite the
+      prefix, delete the key from docs/lint_baseline.txt.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Path rewriting in markdown. No source, schema or authorization change.
+    effort_sessions: 1
+    primary_files:
+      - docs/lint_baseline.txt
+    test_files:
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/STATUS.md
+    pr_title_template: null
+    branch_name_template: docs/stale-path-prefixes
+    role_framing: null
+    notes: >-
+      No dependency: every target already exists, so this is a prefix rewrite
+      and nothing has to be decided first. That is the whole reason it is split
+      from 1b and 1c.
+
+      One ambiguity to resolve by reading the citing sentence rather than
+      guessing: `docs/CLAUDE.md` matches three files (CLAUDE.md,
+      backend/CLAUDE.md, deploy/CLAUDE.md). The citations are about the project
+      operating rules, so the root one is almost certainly meant — but
+      "almost certainly" is what Rule 70 is about, and a wrong repoint reads as
+      fixed.
+
+      Classification measured 2026-10-12 by resolving each key's target
+      basename against `git ls-files`, falling back to
+      `git log --all --diff-filter=R`. It was first written down as 25, and
+      the 7 missing keys were ones a hand pass had put in 1c — the count a
+      comment carries has no test behind it, so re-measure rather than cite
+      it. Deleting a key from
+      docs/lint_baseline.txt is mandatory once its violation is fixed —
+      tests/test_check_docs.py::test_baseline_entries_are_all_still_reachable
+      fails on a key the guard can no longer produce.
+
+  - id: B-DOCS-PATHREF-1b
+    title: The immune_platform path references, after the seam doc exists
+    short_description: >-
+      8 of the 95 baselined rule-6b keys point at docs/immune_platform.md,
+      and they were the dominant half of the rule by volume — 88 of the 208
+      citations when the baseline was captured, 54 now that rule 6b exempts
+      a path named inside an open task item carrying a B-ID. The header
+      claimed 10 keys; it was never 10. Five further keys (21 citations) name
+      docs/archived/immune_platform.md and docs/archived/jackpot_ais_legacy.md
+      and were missed by the capture entirely; they are in the baseline now and
+      counted under 1c, because neither archived file has ever existed. That is
+      the correction that matters here: this entry used to say the target "is
+      now docs/archived/immune_platform.md", and it is not — `git log --all
+      --diff-filter=A` finds no commit that ever added either name. The
+      repointing already done by B-DOCS-IMMUNE-SEAM-1 went to a path nobody
+      created, so these 13 keys are two halves of one partial repoint, and both
+      halves wait on the Canonical successor that entry produces.
+    phase: p0_series
+    status: open
+    depends_on:
+      - B-DOCS-IMMUNE-SEAM-1
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Path rewriting in markdown. No source, schema or authorization change.
+    effort_sessions: 1
+    primary_files:
+      - docs/lint_baseline.txt
+    test_files:
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/STATUS.md
+    pr_title_template: null
+    branch_name_template: docs/immune-platform-pathrefs
+    role_framing: null
+    notes: >-
+      Sequenced after B-DOCS-IMMUNE-SEAM-1 on purpose: doing it first means
+      doing it twice, once into docs/archived/ and again into the successor.
+      The four `per` citations were already demoted to `see` and repointed into
+      docs/archived/ as an interim measure, which is why the guard does not
+      fail on them today.
+
+      34 of the 88 citations are now suppressed rather than fixed, because
+      they sit inside open task items that name a B-ID. The 8 keys are all
+      still live, so the sweep is unchanged in kind — there is simply less
+      prose to rewrite than the 88 suggested.
+
+  - id: B-DOCS-PATHREF-1c
+    title: Backticked `docs/` paths that name a document nothing ever wrote
+    short_description: >-
+      55 baselined rule-6b keys name documents that exist nowhere in the repo
+      and nowhere in its history — docs/trust.md, docs/dual_use_review.md,
+      docs/decisions/, docs/architecture_diagrams.html and the rest, most of
+      them from docs/planning_2026-05-11_deferred_phases.md and todo.md. 26
+      have since been deleted without a document being written (21 are
+      planned artifacts inside an open task item that now carries a B-ID, so
+      rule 6b exempts them; 5 were false positives, prose naming a path to
+      say it does not exist or that an operator writes it, now carrying
+      drift-ok). 29 remain: 20 phantoms whose citing sentence makes a claim
+      about a document nobody wrote — 15 found by the capture plus the 5
+      docs/archived/ names it missed — and 9 planned artifacts whose owning
+      item names a non-B ledger id the exemption does not recognise. Each is
+      either a document to write or a claim to delete, and that is a decision
+      per path rather than a sweep.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Documentation only.
+    effort_sessions: 2
+    primary_files:
+      - docs/lint_baseline.txt
+    test_files:
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/STATUS.md
+    pr_title_template: null
+    branch_name_template: docs/unwritten-doc-claims
+    role_framing: null
+    notes: >-
+      Split out as a third entry rather than folded into 1a because the work is
+      not the same kind: 1a is a prefix rewrite, this is 29 remaining
+      judgements about whether a planned document is still wanted. Most of
+      these sit in planning docs where the path was the plan's name for an
+      artifact that was never produced — `docs/install/quickstart.md` is the
+      known case, already recorded in CLAUDE.md as a pointer that was dead,
+      and it is also why 5 of the 50 were never work at all: a sentence that
+      names a path in order to say it is absent satisfies rule 6b's letter
+      and inverts its intent.
+
+      Deleting the claim is a legitimate outcome and usually the right one; a
+      backtick is not a commitment. What is not legitimate is leaving the key
+      baselined while rewording the sentence around it, which produces a guard
+      that passes and a document that still promises a file.
+
+  - id: B-INFRA-STAGING-1
+    title: The staging promotion slot is documented and wired but has never existed
+    short_description: >-
+      CLAUDE.md's branching section (the `staging` bullet, line 372) describes
+      `development` -> `staging` -> `main` as the promotion path, and
+      .github/workflows/deploy-staging.yml implements it: push-triggered on
+      `branches: [staging]`, `environment: staging`, 13 `vars.GCP_*` lookups,
+      a Helm upgrade and deploy/scripts/staging_smoke_test.sh. None of the
+      three things it needs exist. The repo has no `staging` branch, no
+      GitHub environment at all (`gh api repos/.../environments` returns an
+      empty list), and deploy-staging.yml has zero runs in its history. Every
+      `vars.*` reference would resolve to the empty string. Decide whether to
+      stand the environment up or delete the workflow and the CLAUDE.md
+      section; do not leave a third state where the docs describe a path
+      nobody can take.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Deployment infrastructure and one documentation section; touches no
+      authorization path and adds no migration.
+    effort_sessions: 1
+    primary_files:
+      - .github/workflows/deploy-staging.yml
+      - CLAUDE.md
+      - deploy/helm/jackpot-api/values-staging.yaml
+      - deploy/scripts/staging_smoke_test.sh
+    test_files: []
+    source_of_truth_views:
+      - CLAUDE.md
+    pr_title_template: null
+    branch_name_template: null
+    role_framing: null
+    notes: >-
+      The two options, neither picked here:
+
+      (a) Stand it up. Create the `staging` GitHub environment, populate the
+      13 `vars.GCP_*` entries plus STAGING_JACKPOT_API_URL and
+      STAGING_CORS_ORIGINS, create the `staging` branch, and run the workflow
+      once so the promotion path has been exercised at least a single time.
+      This is the option that makes the documented flow true, and it is the
+      only one that validates values-staging.yaml and staging_smoke_test.sh
+      against a real cluster — neither has ever executed.
+
+      (b) Delete it. Remove deploy-staging.yml, the `staging` bullet from
+      CLAUDE.md's branching section, and the `staging` leg from the promotion
+      sentence, leaving `development` -> `main` as the whole flow. Keep
+      values-staging.yaml and the smoke test only if production deploy uses
+      them; otherwise they go too. Cheaper, and honest about what the project
+      actually does today.
+
+      Why it is an item rather than a fix: this is the exact shape Critical
+      Rule 70 names — a documented integration point that reads as done
+      because the workflow file exists and is syntactically complete. Nothing
+      failed, because a workflow with no trigger branch never runs and an
+      `environment:` that does not exist is only an error at dispatch time.
+      It surfaced while confirming a required-status-check name on PR #273,
+      not from any symptom.

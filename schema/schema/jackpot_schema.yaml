@@ -726,7 +726,7 @@ classes:
 
       # ── Sovereignty deletion lifecycle (P0b; sovereignty §12) ─────────────
       # DDL stores deletion_status as TEXT + CHECK; the LinkML enum drives the
-      # Pydantic/JSON layer. See docs/architecture/p0b_schema_v5_migration_spec.md §2.1.
+      # Pydantic/JSON layer. See docs/archived/p0b_schema_v5_migration_spec.md §2.1.
       deletion_status:               { range: DeletionStatusEnum }
       deletion_requested_at:
       deletion_requested_by_user_id:

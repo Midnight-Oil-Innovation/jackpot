@@ -132,7 +132,7 @@ unblocked item.
 
   - **PR #22 (P1)** — full auth refresh + rotation work. Closes I-track entirely (was the last open item from Phase 22 review item 12 / spec.md §13 fix #5). New `/api/v1/auth/refresh` endpoint with single-use rotation, `refresh_tokens` table, replay detection, six error codes, rotation-aware login/logout, daily cleanup APScheduler job, three new audit-action constants. 31 tests across 5 files. See Phase P1 entry below for full details.
 
-  - **PR #23 (docs)** — bundle refresh of `docs/jackpot_session_summary_and_backlog.md` from v3.2 → v4.0 covering all four Session 20 I-track PRs (C-1 / I-3a / I-3b / I-3c) plus the I-track-complete milestone. Pure docs change, auto-merged.
+  - **PR #23 (docs)** — bundle refresh of `docs/archived/jackpot_session_summary_and_backlog.md` from v3.2 → v4.0 covering all four Session 20 I-track PRs (C-1 / I-3a / I-3b / I-3c) plus the I-track-complete milestone. Pure docs change, auto-merged.
 
   - **PR #25 (chore: ruff pin)** — permanent fix for the recurring "format-clean-locally, fail-on-CI" loop that bit PR #21 and PR #22 on first runs. Aligns ruff version across all three sources of truth: `.pre-commit-config.yaml` (already at `v0.11.6`), `backend/pyproject.toml` (was `==0.4.4`, now `==0.11.6`), `cli/pyproject.toml` (was `>=0.4.0`, now `==0.11.6`), `uv.lock` (was `0.4.4`, regenerated to `0.11.6`). Plus new `docs/CLAUDE.md` section documenting the three-source pin and the post-bump ritual. Note that the documented ritual uses bare `pre-commit clean` etc. — should be `uv run pre-commit clean` for environments where pre-commit isn't on global PATH (small follow-up; see "Post-Sessions-21+ housekeeping" below).
 
@@ -176,7 +176,8 @@ accumulate. Worth a coordinated cleanup pass before P0f F-3 starts.
       only working path; in-container tests fail with
       `docker.errors.DockerException` for every test that needs a
       live Postgres fixture.
-- [ ] **Document `COMPOSE_PROFILES=laptop` requirement.** Add to README
+- [ ] **B-DOCS-COMPOSE-PROFILE-1 — Document `COMPOSE_PROFILES=laptop`
+      requirement.** Add to README
       and `docs/jackpot_local_dev_setup_guide_macos.md` — without it,
       `docker compose up` returns `services: {}` and the next person
       hits the same wall.
@@ -211,7 +212,7 @@ The P1 + P0g G-1+G-2 + ruff-pin work surfaced these small follow-up items. None 
 
 - [x] **`.pre-commit-config.yaml` `schema-regen-check` hook (T-2).** Closed 2026-05-08. New `local` hook that runs `python3 scripts/regen_schema.py --check --quiet` whenever `schema/schema/jackpot_schema.yaml` is staged. Catches drift between the LinkML source and the committed `models_generated.py` / `jackpot_schema.json` artifacts before commit. Idempotent — safe to run on every pre-commit invocation since it short-circuits when the YAML wasn't touched.
 
-- [x] **Update `gac` zsh function (T-3).** Closed 2026-05-08; updated function in the maintainer's `~/.zshrc`. Adds a pre-fix step that runs `uv run ruff check --fix --exit-zero` + `uv run ruff format` BEFORE pre-commit, so the "files were modified by this hook" failure mode no longer fires on auto-fixable issues. Pre-commit then runs as a verification pass against already-fixed code. Fallback branch (direct `ruff` if pre-commit unavailable) retained from the original. Lives in `~/.zshrc`, not the repo — maintainer-side change, but the canonical version is worth folding into `docs/dev_workflow.md` so other contributors can pick it up.
+- [x] **Update `gac` zsh function (T-3).** Closed 2026-05-08; updated function in the maintainer's `~/.zshrc`. Adds a pre-fix step that runs `uv run ruff check --fix --exit-zero` + `uv run ruff format` BEFORE pre-commit, so the "files were modified by this hook" failure mode no longer fires on auto-fixable issues. Pre-commit then runs as a verification pass against already-fixed code. Fallback branch (direct `ruff` if pre-commit unavailable) retained from the original. Lives in `~/.zshrc`, not the repo — maintainer-side change. Folding it somewhere a contributor can find is `B-DOCS-CONTRIBUTING-1`; this line used to name `docs/dev_workflow.md` as that home, which no commit ever created. <!-- drift-ok: `docs/dev_workflow.md` the sentence is about its absence -->
 
 - [ ] **GitHub branch protection setup.** Now that CI tests are stable across the I-track + P0g + P1, add the test-suite check as a required status check on `main` and `development` in GitHub Settings. Belt-and-suspenders against accidentally-merged broken builds.
 
@@ -861,7 +862,7 @@ Named deliverables, all done:
       runbooks" index. Live drill execution deferred to per-instance
       go-live (procedure-only here). Commit `3ff1afe`.
 
-Action items deferred to later phases (numbered per `docs/review_log.md`):
+Action items deferred to later phases (numbered per the Phase 22 review log, deleted in `06e67ee`; recover with `git show 2ae9bcf:docs/review_log.md`):
 
 - **P0e (next sprint) absorbs:**
   - 5: ~~Fix coverage docs~~ — RESOLVED post-Phase-22 by commit `c0f702e` once
@@ -948,7 +949,8 @@ harness), UI-B (Upload page working), UI-F pipelines-page entry.
       pipeline launched → events received → results registered →
       `pangolin_results` + `nextclade_results` tables populated →
       MultiQC report viewable in the UI.
-- [ ] Document the full run in `docs/staging_e2e_test.md`.
+- [ ] **B-DOCS-STAGING-E2E-1** Document the full run in
+      `docs/staging_e2e_test.md`.
 - [ ] Tag: `git tag -a month-2-complete -m "Month 2 complete: pipelines + parsers + sample_access + Streamlit + GCP staging + E2E verified"`
 
 ---
@@ -1021,7 +1023,7 @@ Driven by integration-readiness analysis vs Driver et al. 2024 *Sci Total Enviro
 - [x] P0b schema design has accommodated the sovereignty columns + enum extensions (see §12 of the sovereignty design doc)
 - [x] P0b schema design has accommodated `byop_pipelines` table, `pipeline_results` BYOP linkage columns, eukaryotic OrganismNameEnum additions (38 net-new), and eukaryotic samples columns — sister doc `docs/byop_and_eukaryotic_design.md` is the build spec. NOTE: the 8 eukaryotic pipeline-result tables (§12.3) are DEFERRED to their pipelines (Phase 28), not built in P0b (spec §4).
 - [x] P0b schema design has accommodated `B-CWB-SCHEMA-1` (`wastewater_target_concentration`) and `B-CWB-SCHEMA-2` (`wastewater_upstream_of`) — two items, not five; the earlier 1-through-5 range was a miscount corrected during spec work
-- [x] **P0b MIGRATION LANDED** (2026-07-06, `c871b28bbdab`, merged to `development`): sovereignty deletion columns + CHECK + index, `byop_pipelines` table with tenancy (`owner_lab_id`/`sharing_scope`/`origin_instance_id`, copy-on-import federation), `pipeline_results.tombstoned` + BYOP columns, eukaryotic enums + samples columns + 38 OrganismNameEnum values, `wastewater_target_concentration` table, `wastewater_upstream_of` association value. Spec: `docs/architecture/p0b_schema_v5_migration_spec.md`
+- [x] **P0b MIGRATION LANDED** (2026-07-06, `c871b28bbdab`, merged to `development`): sovereignty deletion columns + CHECK + index, `byop_pipelines` table with tenancy (`owner_lab_id`/`sharing_scope`/`origin_instance_id`, copy-on-import federation), `pipeline_results.tombstoned` + BYOP columns, eukaryotic enums + samples columns + 38 OrganismNameEnum values, `wastewater_target_concentration` table, `wastewater_upstream_of` association value. Spec: `docs/archived/p0b_schema_v5_migration_spec.md`
 - [x] Implementation tasks queued: `B-CARE-3a..g` for P0c (sovereignty deletion implementation, per §13 of the sovereignty design doc), `B-CARE-4` for P0c federation phase (federation propagation, per §9), `B-BYOP-1` through `B-BYOP-10` for P0f (BYOP infrastructure), `B-EUK-PLAS-*` through `B-EUK-TOXO-*` for Phase 28 (default eukaryotic pipelines)
 - [ ] **B-P0C-DEPRECATE-PROJPIPE** Retire `project_pipelines` in favor of `byop_pipelines`. Backfill existing rows into `byop_pipelines` (`sharing_scope='lab'`, `owner_lab_id` from project's lab), repoint `lab_pipelines.source_project_pipeline_id` FK, drop `project_pipelines`. Blocked by P0b `byop_pipelines` (landed 2026-07-06). FK repoint is load-bearing; drop is trivial after. Spec §5. (1-2 sessions)
 - [ ] **B-P0C-DELETION-RECONCILE** Define `is_deleted`/`deleted_at`/`deleted_by_id` ↔ `deletion_status` mapping. Decide equivalence, backfill target state, whether legacy soft-delete retires. Enforce no code path writes both representations until mapping defined. Blocked by P0b deletion-lifecycle columns (landed 2026-07-06). Related `B-CARE-3*`. Spec §4 dual-deletion drift note. (1-2 sessions)
@@ -1716,7 +1718,8 @@ Shipped in PR #28 (commit `511cbfb`).
       directory. Profile renderer reads `Settings.work_dir` and
       injects it into the generated `nextflow.config`. **(Shipped in
       PR #28.)**
-- [ ] Work directory layout documented in `docs/work_directory.md` so
+- [ ] **B-DOCS-WORKDIR-1** Work directory layout documented in
+      `docs/work_directory.md` so
       operators understand what lives there and how to back up or
       clean it.
 - [ ] Cleanup job: APScheduler task `cleanup_old_work_dirs` that
@@ -1784,7 +1787,8 @@ Shipped in PR #28 (commit `511cbfb`).
 
 ### G-11: Docs
 
-- [ ] Add `docs/execution_profiles.md` explaining the profile model
+- [ ] **B-DOCS-EXECPROFILES-1** Add `docs/execution_profiles.md`
+      explaining the profile model
       to operators with concrete examples for each executor type.
 - [ ] Update `spec.md` with the new endpoints and config fields.
 - [ ] Add CLAUDE.md Critical Rule: "Pipeline executor selection is
@@ -1854,7 +1858,7 @@ docker-cluster`) for unit-level testing.
       `list_pipelines_with_manifests`, and an `ApptainerManifest`
       dataclass. 16 tests in `pipelines/tests/test_apptainer_manifest.py`.
 - [x] Document the per-pipeline container-image inventory in
-      `docs/pipeline_apptainer_audit.md`. Per-process upstream
+      `docs/archived/pipeline_apptainer_audit.md`. Per-process upstream
       BioContainer enumeration deferred to a future `jackpot images
       audit` CLI; every manifest declares `@audit-status partial`
       with a recommended pre-staging path (`nf-core download`,
@@ -1988,7 +1992,8 @@ docker-cluster`) for unit-level testing.
       or `giovtorres/slurm-docker-cluster` in CI.
 - [ ] Test scenarios (single-sample MIRA-NF, weblog-blocked-poller-
       path, 10-sample PHoeNIx with queueSize, BROKEN-input mid-run).
-- [ ] Document the test cluster setup in `docs/test_cluster.md`.
+- [ ] **B-DOCS-TESTCLUSTER-1** Document the test cluster setup in
+      `docs/test_cluster.md`.
 - [x] Deferred — real work in its own right; benefits from a real
       cluster being available to the operator.
 
@@ -2019,7 +2024,8 @@ docker-cluster`) for unit-level testing.
       cache permissions, `--exclusive` masking `queue_size`,
       `--time=1` budgets, `sinfo` rows ≠ valid account/partition),
       reset/recovery procedures.
-- [ ] `docs/cloud_burst.md` for the GCP Batch path. Deferred with
+- [ ] **B-DOCS-CLOUDBURST-1** `docs/cloud_burst.md` for the GCP Batch
+      path. Deferred with
       H-7.
 - [x] README scenario table got a "Compute environment" subsection
       clarifying that scenario codes (A/B/C/D/E/F/T) govern API-
@@ -2035,9 +2041,9 @@ docker-cluster`) for unit-level testing.
 ### P0h follow-ups (not blocker-level)
 
 - [ ] **B-APPTAINER-DOC-XREF** Add a one-line "see also" cross-
-      reference between `docs/apptainer_compatibility_audit.md`
+      reference between `docs/archived/apptainer_compatibility_audit.md`
       (PR #4 — JACKPOT's own container images under Apptainer) and
-      `docs/pipeline_apptainer_audit.md` (PR #36 — pipeline-zoo
+      `docs/archived/pipeline_apptainer_audit.md` (PR #36 — pipeline-zoo
       upstream OCI pre-staging). Non-overlapping scope but close
       names cause discoverability confusion. Trivial fix; deferred
       from v3.4.1 addendum. (5 minutes)
@@ -2093,7 +2099,7 @@ The "broader auth-architecture review" mentioned in P0e C.5 is intentionally not
 **Architectural pattern:** two parallel namespaces under `backend/backend/`:
 
 - `backend/backend/federation/`, `backend/backend/privacy/`, `backend/backend/crypto/` — Track 1, ships now using current JACKPOT primitives (JWT, presigned URLs, existing `can_access_sample()` permission model, existing scrubber, existing DLP)
-- `backend/backend/immune/` — Track 2, AIS-augmented overlays scheduled per `docs/immune_platform.md` Part 2 (post-Cluster-B merge; was `jackpot_immune_collaboration_scaffolding.md` §§3-9). Concrete implementations of the Protocol seams in each Track 1 package's `_ais_hooks.py` module
+- `backend/backend/immune/` — Track 2, AIS-augmented overlays scheduled, see `immune_platform` Part 2 (post-Cluster-B merge; was `jackpot_immune_collaboration_scaffolding.md` §§3-9). Concrete implementations of the Protocol seams in each Track 1 package's `_ais_hooks.py` module
 
 The seam between tracks is dependency injection. Every Track 1 class accepts a `hooks=` argument defaulting to a `Null<X>Hooks` no-op. Track 2 swaps in concrete implementations via the same constructor argument — **no code changes required to Track 1 modules when Track 2 lands.** Direction of import is one-way: Track 1 packages never import from `backend/backend/immune/`.
 
@@ -2485,7 +2491,7 @@ Lower-priority for sequencing-based surveillance (most STH and filarial work is 
 - [ ] All 8 dashboard pages live in Streamlit researcher view
 - [ ] All 8 pipeline-result tables receiving data from real pipeline runs
 - [ ] At least one end-to-end test sample per pathogen group with verified results
-- [ ] Documentation under `docs/pipelines/eukaryotic/` describing each pipeline
+- [ ] **B-DOCS-EUKPIPE-1** Documentation under `docs/pipelines/eukaryotic/` describing each pipeline
 
 **Total effort:** ~10-15 weeks if sequential, ~4-6 weeks if parallelized across 3 contributors. Each pipeline is genuinely independent work.
 
@@ -2528,7 +2534,7 @@ The consolidation rationale, full mapping of source IDs to canonical IDs, and ov
 
 - [ ] **B-IMMUNE-NSA-1** [REVISED per immune_detection_core_redesign.md] Implement `backend/immune/sec/nsa_cyber.py` — Negative Selection Algorithm for the CYBER path only (Pillar V) and as a teaching baseline. REMOVED from the bio detection path: real-valued NSA does not scale on k-mer/embedding feature spaces. Adoption gated on a one-class bake-off vs DeepSVDD. Depends on `B-IMMUNE-DETECT-1`. Reference: immune_detection_core_redesign.md. (2-3 sessions, cyber-only)
 
-- [ ] **B-IMMUNE-FEAT-1** Implement `backend/immune/algorithms/features.py` — k-mer featurizer for Pillar I, API-call featurizer stub for Pillar V. Plus a featurizer registry pattern (`backend/immune/algorithms/featurizers/__init__.py` per `docs/immune_platform.md` §22.2.1 — post-Cluster-B merge; originally scaffolding §3.2.1, now archived) so the AIS-theory collaborator can plug in alternative featurizers (k-mer, ESM-small, ESM-large, DNABERT-v2) without touching core code. (2-3 sessions; the registry is what makes this collaboration-friendly per `docs/immune_platform.md` Part 2)
+- [ ] **B-IMMUNE-FEAT-1** Implement `backend/immune/algorithms/features.py` — k-mer featurizer for Pillar I, API-call featurizer stub for Pillar V. Plus a featurizer registry pattern (`backend/immune/algorithms/featurizers/__init__.py`, see `immune_platform` §22.2.1 — post-Cluster-B merge; originally scaffolding §3.2.1, now archived) so the AIS-theory collaborator can plug in alternative featurizers (k-mer, ESM-small, ESM-large, DNABERT-v2) without touching core code. (2-3 sessions; the registry is what makes this collaboration-friendly, see `immune_platform` Part 2)
 
 - [ ] **B-AMAND-1** [REVISED per immune_detection_core_redesign.md] Implement `DeepSVDDDetector(AnomalyDetector)` directly in `backend/immune/bio/amand.py` — DeepSVDD one-class detection over genomic-FM embeddings, implementing the `B-IMMUNE-DETECT-1` Protocol. AMAnD (Price & Russell 2023) is a citable BASELINE ENSEMBLE MEMBER, not the detection spine; drop the "wrapping into NSA substrate" framing. Plus `pipelines/immune/amand.nf` for reproducible scans. Baseline-curation workflow documented in Pillar IV (`B-ACADEMY-9`). Depends on `B-IMMUNE-DETECT-1`, `B-IMMUNE-EMBED-1`. Reference: immune_detection_core_redesign.md; Detection landscape §2.c.1. (3 sessions + 2 weeks baseline-curation tooling)
 
@@ -2812,7 +2818,7 @@ A new contributor: (1) clones repo, (2) runs `jackpot init --profile academy`, (
 
 **Source:** `docs/immune_platform.md` §28.2 (post-Cluster-B merge; was scaffolding §9.2). The wet-side advisor's critique ("you don't understand the wet-side enough") doesn't have a software handle; the substitute action is to formalize the wet-side advisory role.
 
-- [x] **B-WW-ADV-1** Multi-target wastewater panel — Streamlit page showing SARS-CoV-2, RSV, and Influenza A concentration data side-by-side from `wastewater_target_concentration` (B-CWB-SCHEMA-2). Shipped: `frontend/pages/wastewater_multi_target.py`, registered in `tests/test_streamlit_pages.py`. (Session prompt superseded the earlier `docs/wetside_advisory.md` description for this ID; the wet-side assumptions doc is folded into B-WW-ADV-2 scope if still wanted.)
+- [x] **B-WW-ADV-1** Multi-target wastewater panel — Streamlit page showing SARS-CoV-2, RSV, and Influenza A concentration data side-by-side from `wastewater_target_concentration` (B-CWB-SCHEMA-2). Shipped: `frontend/pages/wastewater_multi_target.py`, registered in `tests/test_streamlit_pages.py`. (A session prompt superseded this ID's earlier description, which was a wet-side advisory doc at a path that was never written; that material is folded into B-WW-ADV-2 scope, and the path is deliberately not repeated here.)
 
 - [ ] **B-WW-ADV-2** Pre-register questions for the wet-side advisor's group (sampling cadence, preservation, false-positive failure modes specific to NWSS feeds) and resolve them in `docs/decisions/`. Reference: scaffolding §9.2. (2-3 sessions; depends on advisor identification)
 

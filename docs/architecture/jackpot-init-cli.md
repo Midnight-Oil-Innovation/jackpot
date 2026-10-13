@@ -1,6 +1,9 @@
 # `jackpot init` CLI — Architecture & Design Lockdown
 
 > **Status:** Canonical — `jackpot init` design lockdown; implementation shipped as Phase B of P0e.
+<!-- last_verified: 2026-10-11 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: e70585b -->
 
 **Source:** Chat working sessions 2026-05-01 plus Phase 22 review log items 9, 10, 11
 

@@ -1,4 +1,7 @@
 > **Status:** Canonical — architectural decision record.
+<!-- last_verified: 2026-09-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 7d0bbea -->
 
 # CARE Principles adopted alongside FAIR
 
