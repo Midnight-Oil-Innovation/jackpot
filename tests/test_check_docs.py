@@ -9,6 +9,7 @@ differed per developer. These tests fail if the walk comes back.
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 from datetime import date
@@ -598,6 +599,32 @@ def test_absolute_path_arg_still_matches_baseline_keys(monkeypatch, capsys):
     assert " 0 baselined" not in out, "nothing matched the baseline; keys did not normalise"
 
 
+def test_propagation_warns_collapse_to_citations_and_ids(monkeypatch, capsys):
+    """The collapsed line reports both numbers, and both halves of the branch fire.
+
+    Rule 7 dedupes per document, so the violation count is (doc, id) citations
+    while the actionable figure is distinct ids. Reporting one number as the
+    other made the guard contradict STATUS.md's own count.
+
+    Driven through main() on the real tree, because the collapse decision lives
+    there and a guard that silently stops printing its dominant WARN class is
+    indistinguishable from a clean run (Critical Rule 74).
+    """
+    monkeypatch.chdir(REPO_ROOT)
+    monkeypatch.setattr(sys, "argv", ["check_docs.py"])
+
+    assert check_docs.main() == 0
+    collapsed = capsys.readouterr().out
+    assert re.search(r"\[WARN\] \d+ citations of \d+ ids are in", collapsed)
+    assert f"is in {check_docs.LEDGER_FILE} but not" not in collapsed, "not collapsed"
+
+    monkeypatch.setattr(check_docs, "COLLAPSE_ABOVE", 10**6)
+    assert check_docs.main() == 0
+    listed = capsys.readouterr().out
+    assert "citations of" not in listed
+    assert f"is in {check_docs.LEDGER_FILE} but not" in listed
+
+
 def test_path_ref_fires_when_rule_6_accepted_a_different_file(tmp_path):
     """Rule 6 resolves against three directories; rule 6b against one.
 
@@ -607,11 +634,8 @@ def test_path_ref_fires_when_rule_6_accepted_a_different_file(tmp_path):
     suppress that miss on the strength of a different file passing.
     """
     docs = tmp_path / "docs"
-    nested = docs / "sub" / "docs"
-    nested.mkdir(parents=True)
-    (nested / "x.md").write_text("> **Status:** Canonical — nested.\n")
-    citing = docs / "sub" / "citing.md"
-    citing.write_text("> **Status:** Reference — t.\n\nper `docs/x.md`\n")
+    _doc(docs / "sub" / "docs" / "x.md", "# Nested")
+    citing = _doc(docs / "sub" / "citing.md", "per `docs/x.md`")
 
     assert check_docs.check_per_refs(citing, docs) == []
     hits = check_docs.check_path_refs(citing, docs)

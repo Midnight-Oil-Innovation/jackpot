@@ -387,7 +387,7 @@ def check_path_refs(path: Path, docs_dir: Path) -> list[Violation]:
     """
     out: list[Violation] = []
     text = path.read_text(encoding="utf-8", errors="replace")
-    owned_by_rule_6 = [(m.span(), m.group(1)) for m in PER_REF.finditer(text)]
+    owned_by_rule_6 = [(*m.span(), m.group(1)) for m in PER_REF.finditer(text)]
     for m in PATH_REF.finditer(text):
         target = m.group(1)
         if _suppressed(text, m.start(), m.end()):
@@ -402,7 +402,7 @@ def check_path_refs(path: Path, docs_dir: Path) -> list[Violation]:
         # it somewhere else (a nested docs/ beside the citing doc), the
         # repo-root-relative path is still broken and this rule says so.
         inside_rule_6 = any(
-            a <= m.start() and m.end() <= b and owned == target for (a, b), owned in owned_by_rule_6
+            a <= m.start() and m.end() <= b and cited == target for a, b, cited in owned_by_rule_6
         )
         if inside_rule_6 and not any(
             c.is_file() for c in (docs_dir / target, path.parent / target)
@@ -764,10 +764,7 @@ def main() -> int:
     # baselined violation in that file into a fresh FAIL. Normalised here, where
     # all of them route through, rather than at the eight sites that mint keys.
     here = Path.cwd()
-    paths = [
-        p.relative_to(here) if p.is_absolute() and p.is_relative_to(here) else p
-        for p in (args.paths or [])
-    ]
+    paths = [p.relative_to(here) if p.is_relative_to(here) else p for p in args.paths]
 
     violations = run(args.docs_dir, args.status_file, paths or None)
     baseline = load_baseline(args.baseline)
@@ -792,15 +789,23 @@ def main() -> int:
     # todo.md but not active_backlog.yaml" names nothing the author can act on.
     # Either way the count is visible, so the rule going silent still shows
     # (Critical Rule 74).
-    propagated = [v for v in warn if v.key and v.key.startswith("bid:")]
+    propagated = [v for v in warn if (v.key or "").startswith("bid:")]
     collapse = len(propagated) > COLLAPSE_ABOVE
-    shown = warn if not collapse else [w for w in warn if not (w.key or "").startswith("bid:")]
+    shown = [v for v in warn if not (v.key or "").startswith("bid:")] if collapse else warn
     for v in (*hard, *shown, *based):
         print(v)
     if collapse:
+        # Both numbers, because rule 7 dedupes per document: the violation count
+        # is (doc, id) citations, not ids. One line saying "205 ids" next to a
+        # STATUS.md section saying 168 reads as a contradiction between two
+        # generated artifacts. It still will not equal STATUS.md's figure --
+        # that one is `registry_ids(ledger) - registry_ids(backlog)` over the
+        # whole ledger, including ids no doc cites, while this one counts only
+        # what the scanned docs emit. Different populations on purpose.
+        ids = {(v.key or "").rpartition(" -> ")[2] for v in propagated}
         print(
-            f"  [WARN] {len(propagated)} ids are in {LEDGER_FILE} but not "
-            f"{BACKLOG_FILE} (propagated, not scheduled) -- "
+            f"  [WARN] {len(propagated)} citations of {len(ids)} ids are in "
+            f"{LEDGER_FILE} but not {BACKLOG_FILE} (propagated, not scheduled) -- "
             "see 'Unscheduled backlog ids' in docs/STATUS.md"
         )
 
