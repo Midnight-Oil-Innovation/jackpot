@@ -5908,3 +5908,64 @@ sessions:
       backtick is not a commitment. What is not legitimate is leaving the key
       baselined while rewording the sentence around it, which produces a guard
       that passes and a document that still promises a file.
+
+  - id: B-INFRA-STAGING-1
+    title: The staging promotion slot is documented and wired but has never existed
+    short_description: >-
+      CLAUDE.md's branching section (the `staging` bullet, line 372) describes
+      `development` -> `staging` -> `main` as the promotion path, and
+      .github/workflows/deploy-staging.yml implements it: push-triggered on
+      `branches: [staging]`, `environment: staging`, 13 `vars.GCP_*` lookups,
+      a Helm upgrade and deploy/scripts/staging_smoke_test.sh. None of the
+      three things it needs exist. The repo has no `staging` branch, no
+      GitHub environment at all (`gh api repos/.../environments` returns an
+      empty list), and deploy-staging.yml has zero runs in its history. Every
+      `vars.*` reference would resolve to the empty string. Decide whether to
+      stand the environment up or delete the workflow and the CLAUDE.md
+      section; do not leave a third state where the docs describe a path
+      nobody can take.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Deployment infrastructure and one documentation section; touches no
+      authorization path and adds no migration.
+    effort_sessions: 1
+    primary_files:
+      - .github/workflows/deploy-staging.yml
+      - CLAUDE.md
+      - deploy/helm/jackpot-api/values-staging.yaml
+      - deploy/scripts/staging_smoke_test.sh
+    test_files: []
+    source_of_truth_views:
+      - CLAUDE.md
+    pr_title_template: null
+    branch_name_template: null
+    role_framing: null
+    notes: >-
+      The two options, neither picked here:
+
+      (a) Stand it up. Create the `staging` GitHub environment, populate the
+      13 `vars.GCP_*` entries plus STAGING_JACKPOT_API_URL and
+      STAGING_CORS_ORIGINS, create the `staging` branch, and run the workflow
+      once so the promotion path has been exercised at least a single time.
+      This is the option that makes the documented flow true, and it is the
+      only one that validates values-staging.yaml and staging_smoke_test.sh
+      against a real cluster — neither has ever executed.
+
+      (b) Delete it. Remove deploy-staging.yml, the `staging` bullet from
+      CLAUDE.md's branching section, and the `staging` leg from the promotion
+      sentence, leaving `development` -> `main` as the whole flow. Keep
+      values-staging.yaml and the smoke test only if production deploy uses
+      them; otherwise they go too. Cheaper, and honest about what the project
+      actually does today.
+
+      Why it is an item rather than a fix: this is the exact shape Critical
+      Rule 70 names — a documented integration point that reads as done
+      because the workflow file exists and is syntactically complete. Nothing
+      failed, because a workflow with no trigger branch never runs and an
+      `environment:` that does not exist is only an error at dispatch time.
+      It surfaced while confirming a required-status-check name on PR #273,
+      not from any symptom.
