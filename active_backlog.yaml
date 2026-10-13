@@ -5624,13 +5624,14 @@ sessions:
       Three todo.md items and docs/learning_strategic_vision.md source the
       Track 1/Track 2 seam pattern (Protocol seams in each Track 1 package's
       _ais_hooks.py, with AIS-augmented overlays as Track 2) and the five-Pillar
-      structure from docs/archived/immune_platform.md. That file does not exist,
-      and never has — see notes. So the first step is not extraction but
-      locating the real source: the material is present in docs/strategic_vision.md,
-      docs/domain_reference.md and docs/archived/bio-ais-anomaly-detection.md,
-      and which of those is the one the citations meant is the open question.
-      Then extract into a Canonical doc and repoint the citations to the `per`
-      form, which rule 6 will accept and which docs/archived/ can never satisfy.
+      structure from the immune_platform reference, which is out of this repo --
+      registered in docs/external_refs.yaml, purged from git history on
+      2026-10-12, surviving only in the pre-purge bundle on the maintainer's
+      encrypted volume. So the source is known now and no longer has to be
+      guessed at (see notes for the two wrong guesses this entry already made).
+      The work is to read the seam pattern and the Pillar structure out of that
+      copy and restate them in a Canonical in-repo doc, then repoint the
+      citations to the `per` form against it.
     phase: p0_series
     status: open
     depends_on: []
@@ -5649,31 +5650,46 @@ sessions:
       - tests/test_check_docs.py
     source_of_truth_views:
       - docs/architecture.md
+      - docs/external_refs.yaml
     pr_title_template: null
     branch_name_template: docs/immune-seam-canon
-    role_framing: null
+    role_framing: >-
+      Two things only come back into the repo: the Track 1/Track 2 seam pattern
+      and the Pillar structure. Nothing else from that document does -- not the
+      named researchers, not the subaward costed against a named grant, not the
+      agency pitches, not the partnership targets. Those are why it was purged,
+      and restating them in a new file would undo the purge while leaving the
+      git history clean, which is the failure mode worth naming out loud here.
+      The deliverable is a technical doc about a Protocol seam. If a sentence
+      names a person, an institution or a dollar figure, it is out of scope.
     notes: >-
       Found 2026-10-12 while landing the docs governance rules. The four `per`
       citations were demoted to `see` and repointed into docs/archived/ as an
       interim measure, which stops the guard failing without making the content
-      citable. Do not repoint them a second time at the archived path — that is
+      citable. Do not repoint them a second time at the archived path -- that is
       why B-DOCS-PATHREF-1b is sequenced behind this entry rather than
       sweeping the immune_platform path citations (88 when measured) at the
       archived path.
 
 
-      Corrected later the same day, and the correction is the reason this entry
-      cannot start where it said it would: docs/archived/immune_platform.md does
-      not exist. `ls docs/archived` lists 33 files and neither it nor
-      docs/archived/jackpot_ais_legacy.md is among them, and `git log --all
-      --diff-filter=A` finds no commit that ever added either name. The interim
-      repoint above therefore moved four citations from one missing path to
-      another, and 21 further citations across four files already named the
-      archived paths before this branch. Rule 70, exactly: an entry written from
-      what the citations claim rather than from the tree, and the two read
-      identically until someone runs `ls`. The 5 keys are baselined under
-      B-DOCS-PATHREF-1c as a capture completion — see the header of
-      docs/lint_baseline.txt for why they were missing.
+      Corrected later the same day: docs/archived/immune_platform.md does not
+      exist either. `ls docs/archived` listed 33 files with neither it nor
+      docs/archived/jackpot_ais_legacy.md among them, and `git log --all
+      --diff-filter=A` found no commit that ever added either name. The interim
+      repoint had moved four citations from one missing path to another, and 21
+      further citations across four files already named the archived paths.
+      Rule 70, exactly: an entry written from what the citations claim rather
+      than from the tree, and the two read identically until someone runs `ls`.
+
+
+      Corrected again 2026-10-13, and this is the version to work from. The
+      material was never in the tree under either name because it was purged
+      from history, not merely deleted; the surviving copy is the pre-purge
+      bundle, held on the maintainer's encrypted volume and nowhere in this
+      repository. The 21 citations now name the reference rather than a path
+      (rule 9), so this entry no longer has a path-sweep component -- it has a
+      read-and-restate component against a source that has to be fetched from
+      outside the repo deliberately, by the maintainer, for this task.
 
   - id: B-DOCS-GRANT-STRATEGY-1
     title: Grant and partnership strategy has no Canonical home
@@ -5681,7 +5697,7 @@ sessions:
       docs/learning_strategic_vision.md §6.5 sources the grant structure
       (academic-lead with the operator as subaward, Academy modules as teaching
       material, a co-authored empirical-evaluation paper) from §15.4 of the
-      archived immune_platform doc, and §15.3 for the workforce manuscript. No
+      out-of-repo immune_platform reference (docs/external_refs.yaml), and §15.3 for the workforce manuscript. No
       Canonical doc states the partnership or grant strategy, so the only
       written form of it is inside a Superseded document that says not to cite
       it for the detection engine and says nothing about this half either way.
