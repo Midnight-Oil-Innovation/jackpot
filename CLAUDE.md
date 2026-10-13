@@ -1017,11 +1017,15 @@ one silently disarms the check it stands for.
 Two properties were added after an audit of the scrub passes found them
 missing, and both matter when you touch the guard:
 
-* **Paths are scanned, not only file bodies.** Four passes left
-  `adhs_medsis_id` in a migration *filename* because the guard only ever read  <!-- operator-ok -->
-  contents, and a clean body is exactly what a clean repo looks like. A
-  filename cannot carry an `operator-ok` marker, so the one exemption is
-  `FILENAME_ALLOWLIST` — the name only; contents stay scanned.
+* **Paths are scanned, not only file bodies, and a path has no escape.** Four
+  passes left a scrubbed column name in a migration *filename* because the
+  guard only ever read contents, and a clean body is exactly what a clean repo
+  looks like. `operator-ok` is a line, and a path has no line to put one on, so
+  the only fix for a name in a path is to rename the file. The
+  `FILENAME_ALLOWLIST` that briefly held the last such migration was itself
+  masking a hole — the pattern it exempted could not have matched that filename
+  anyway — which is the general case: an exemption hides whether the thing it
+  exempts would even have fired.
 * **Every pattern is case-insensitive, and word boundaries are wrong for
   `_`.** `\bADHS\b` matched none of `adhs_medsis_id`,  <!-- operator-ok -->
   `ADHS_ORGANIZATION_NAME` or `..._rename_adhs_medsis_id_...`, because `_` is  <!-- operator-ok -->
@@ -1029,10 +1033,11 @@ missing, and both matter when you touch the guard:
 
 Prefer the per-line `operator-ok` escape over a whole-file `ALLOWLIST` entry:
 an allowlisted file is exempt forever, including for names nobody has thought
-of yet. `ALLOWLIST` is down to the three legal-attribution files, the two
-denylists, and `.secrets.baseline` (regenerated, indexes every path, so a
-marker added to it does not survive). Both allowlists carry an anti-rot test
-asserting their paths still exist — a dead entry reads as a live exemption and
+of yet. `ALLOWLIST` is down to the three legal-attribution files and the two
+denylists; `.secrets.baseline` needed an entry only while a migration filename
+carried a scrubbed name, because detect-secrets indexes every tracked path and
+regenerates the file, dropping any marker added to it. `ALLOWLIST` carries an
+anti-rot test asserting its paths still exist — a dead entry reads as a live exemption and
 hands the next file to land at that path a hole nobody granted it.
 
 **56. `instances/ci/` is the only committed instance directory; it MUST contain zero secrets, zero PII, and zero real operator-specific values.** All other `instances/*/` paths are gitignored. The `instances/ci/` directory exists as the committed CI-test artifact set (Scenario D, the CI test harness — it was registry letter F until B-SCENARIO-TAXONOMY-SPLIT; ADR-0017 has the mapping): pinned-forever values that produce reproducible green CI runs. It uses synthetic operator names (`CI Test Organization`, `ci@example.org`), `auth_method = "mock"` in jackpot.toml (no real OAuth client), filesystem storage as its *intent* — though see the caveat below — and a randomly-generated-but-fixed JWT signing key (committed; CI is the only scenario where a known-fixed key is acceptable because there's no real auth to compromise). No GCS, no GISAID, no NCBI submission, no federation. The `jackpot init` CLI REFUSES to overwrite `instances/ci/` files; developers reproducing CI locally use `jackpot init --scenario D --instance-name ci-local` (or any name other than `ci`) and `instances/ci-local/` is gitignored.
