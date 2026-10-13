@@ -140,7 +140,6 @@ pathref:docs/architecture.md -> docs/CLAUDE.md
 pathref:docs/architecture.md -> docs/architecture_diagrams.html
 pathref:docs/architecture.md -> docs/diagrams/
 pathref:docs/architecture.md -> docs/spec.md
-pathref:docs/architecture.md -> docs/strategic-vision.md
 pathref:docs/architecture.md -> docs/todo.md
 pathref:docs/architecture/README.md -> docs/jackpot_byop_and_eukaryotic_design.md
 pathref:docs/architecture/jackpot-init-cli.md -> docs/CLAUDE.md
@@ -150,8 +149,6 @@ pathref:docs/architecture/sovereignty-compliant-deletion.md -> docs/CLAUDE.md
 pathref:docs/architecture/sovereignty-compliant-deletion.md -> docs/jackpot_byop_and_eukaryotic_design.md
 pathref:docs/cryptwwdb_integration.md -> docs/Jackpot_AIS.md
 pathref:docs/cryptwwdb_integration.md -> docs/immune_platform.md
-pathref:docs/cryptwwdb_integration.md -> docs/jackpot_immune_collaboration_scaffolding.md
-pathref:docs/cryptwwdb_integration.md -> docs/jackpot_immune_platform_plan.md
 pathref:docs/demo_data_sources.md -> docs/immune_platform.md
 pathref:docs/deploy/stlt/state-health-department.md -> docs/install/quickstart.md
 pathref:docs/deploy/stlt/state-health-department.md -> docs/operator-benefits-sharing.md
@@ -163,8 +160,6 @@ pathref:docs/e2e_uat_plan.md -> docs/CLAUDE.md
 pathref:docs/federation_operations.md -> docs/Jackpot_AIS.md
 pathref:docs/federation_operations.md -> docs/architecture/jackpot_architecture.md
 pathref:docs/federation_operations.md -> docs/immune_platform.md
-pathref:docs/federation_operations.md -> docs/jackpot_immune_collaboration_scaffolding.md
-pathref:docs/federation_operations.md -> docs/jackpot_immune_platform_plan.md
 pathref:docs/governance_alignment.md -> docs/trust.md
 pathref:docs/learning_curriculum_design.md -> docs/archived/jackpot_ais_legacy.md
 pathref:docs/learning_curriculum_design.md -> docs/immune_platform.md

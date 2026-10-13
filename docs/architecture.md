@@ -1618,7 +1618,7 @@ A few items in the previous roadmap revise as a consequence of the May 2026 refr
 
 JACKPOT documentation is structured in tiers to serve different audiences:
 
-**Tier 1 — Strategic and external-facing.** Vision, audience-targeting, why-JACKPOT-exists. Lives in `docs/strategic-vision.md`, `README.md`. For partners, funders, and external collaborators.
+**Tier 1 — Strategic and external-facing.** Vision, audience-targeting, why-JACKPOT-exists. Lives in `docs/strategic_vision.md`, `README.md`. For partners, funders, and external collaborators.
 
 **Tier 2 — Operator-facing.** How to install, configure, and operate JACKPOT. Lives in `docs/deployment/*.md`, `docs/runbooks/*.md`. For operators (lab IT, agency platform teams, university RC teams, cloud operations).
 
