@@ -3,7 +3,7 @@
 # Deferred planning — Phases 26 (adoption), 29–35, and the ML/OBS/WW/EPY schema items
 
 **Provenance.** Extracted verbatim from `todo.md` at git tag
-`planning/2026-05-11-round4-phase35` (commit `912697c`, 2026-05-11). That commit
+`planning/2026-05-11-round4-phase35` (commit `cac33ab`, 2026-05-11). That commit
 lived on a local-only branch that was never pushed, never opened as a PR, and
 never merged. It was found on 2026-09-01 during a branch cleanup; **99 of its
 item IDs existed nowhere else in the repository.** The branch is gone; the
@@ -12,9 +12,9 @@ one strictly contains:
 
 | Tag | Commit |
 |---|---|
-| `planning/2026-05-11-round4-phase35` | `912697c` — this document's source |
-| `planning/2026-05-11-round3-defect-fixes` | `4c23a02` |
-| `planning/2026-05-11-ml-federation-additions` | `44abbd5` |
+| `planning/2026-05-11-round4-phase35` | `cac33ab` — this document's source |
+| `planning/2026-05-11-round3-defect-fixes` | `531f3d5` |
+| `planning/2026-05-11-ml-federation-additions` | `adcd17f` |
 
 **What this is and is not.** It is a snapshot of intent from 2026-05-11, kept
 because the reasoning is expensive to reconstruct — license-compatibility

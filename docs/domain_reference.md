@@ -15,7 +15,7 @@ The actual anchor documents in the repo (referenced throughout the other 8 docs 
 | `docs/jackpot_session_summary_and_backlog.md` | Session history + retrospective |
 | `docs/architecture.md` v6.0 | System architecture (post-Cluster-A merge; absorbed `jackpot_architecture.md`, `JACKPOT_Architecture_Synthesis_May_2026.md`, `Core_Technical_Pillars.md`); §20 covers the federation 3-gate qualification logic (was §22 pre-merge) |
 | `docs/immune_detection_core_redesign.md` | Frozen detection-core redesign spec. Supersedes `immune_platform.md` §§9.4/10.1/10.2 and `detection_landscape.md` on the detection engine. Establishes the `AnomalyDetector` Protocol, DeepSVDD-over-FM-embeddings engine, and danger-signal fusion architecture |
-| `docs/archived/immune_platform.md` | *Archived* (pre-redesign). Retained for historical context on Track 1/Track 2 seam pattern and Pillar structure. Do not cite for the detection engine |
+| ~~`docs/archived/immune_platform.md`~~ | **Removed 2026-10-12**, with `jackpot_ais_legacy.md`, `jackpot_immune_platform_plan.md` and the two `jackpot_immune_collaboration_scaffolding*.md` files — purged from git history when the repo went public, because they named individual researchers at an outside institution as collaboration targets and costed a subaward against a named grant. Inline citations to these five filenames survive throughout `docs/` as provenance; they do not resolve to a file and are not expected to. Nothing in the detection engine depended on them |
 | `docs/archived/detection_landscape.md` | *Archived* (pre-redesign). Component-tier adoption catalog written before the FM-embedding engine was frozen. Adoption items still valid; framing is stale |
 | `docs/platform_landscape.md` | Comparative analysis with open-source pathogen-genomics ecosystem (post-Cluster-E consistency pass; was `jackpot_pathoplexus_loculus_overview.md` superseded by `jackpot_platform_landscape.md`) |
 | `docs/strategic_vision.md` | Strategic synthesis covering CDC DMI / North Star / STLT alignment (post-Cluster-F merge; absorbed the `jackpot_cdc_dmi_stlt_overview.md` content) |
@@ -174,7 +174,7 @@ The chat's Sol cluster federation simulation isn't relevant for Glen's laptop-Sc
 |---|---|
 | What's actually committed and tracked | `todo.md` + `jackpot_session_summary_and_backlog.md` |
 | Why the detection engine is designed the way it is | `docs/immune_detection_core_redesign.md` §§1-3 (`AnomalyDetector` Protocol, FM-embedding engine, danger-signal fusion) |
-| How external collaborators plug in | `docs/architecture.md` v6.0 (Track 1/Track 2 seam pattern; historical context in `docs/archived/immune_platform.md` Part 2) |
+| How external collaborators plug in | `docs/architecture.md` v6.0 (Track 1/Track 2 seam pattern) |
 | Pipeline-zoo adoption rationale | `docs/archived/detection_landscape.md` (adoption items still valid, framing pre-redesign) |
 | Sovereignty / CARE / STLT context | `docs/strategic_vision.md` §§3-4 + `docs/architecture.md` v6.0 §22 (sovereignty-as-runtime-policy) + `docs/architecture/sovereignty-compliant-deletion.md` |
 | Federation architecture (Track 1 + Track 2 seam) | `backend/backend/federation/README.md` + `docs/immune_platform.md` Part 1 (post-Cluster-B merge; was `Jackpot_AIS.md`) |

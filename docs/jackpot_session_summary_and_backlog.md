@@ -243,7 +243,7 @@ phases. (10) Surfaced post-monorepo housekeeping: missing runtime dep
 mounting for testcontainers in-container, `alembic.ini` cwd dependency,
 `/app/.venv` broken symlink, schema mount path inconsistency.
 
-**v2.7 changelog (2026-05-01):** Added Session 12 covering: (1) P0d execution in Claude Code on 2026-04-30 — 6 source repos consolidated into Midnight-Oil-Innovation/jackpot via two-pass git filter-repo, history preserved, p0d-complete tag at d32f40a. (2) Post-execution cleanup of four structural issues that prevented `docker compose up` from working: docker-compose.yml + Dockerfiles stayed in backend/, Dockerfiles needed workspace-aware path rewrites, the `backend/frontend/` canonical streamlit code was incorrectly deleted as a "shadow" then partially recovered via filter-repo of the archived gotero/jackpot-frontend (which turned out to be a uv-init stub), and finally restored from the parent of the bad-deletion commit. (3) Frontend now lives at `frontend/` at monorepo root (more aligned with P0d's "each component at top level" intent than P0d's actual `backend/frontend/` placement). (4) Local dev stack validated end-to-end: API healthy with all 17 alembic migrations, Streamlit on 8501 with 9 researcher pages, /health 200, p0d-validated tag added.
+**v2.7 changelog (2026-05-01):** Added Session 12 covering: (1) P0d execution in Claude Code on 2026-04-30 — 6 source repos consolidated into Midnight-Oil-Innovation/jackpot via two-pass git filter-repo, history preserved, p0d-complete tag at 2efc6ba. (2) Post-execution cleanup of four structural issues that prevented `docker compose up` from working: docker-compose.yml + Dockerfiles stayed in backend/, Dockerfiles needed workspace-aware path rewrites, the `backend/frontend/` canonical streamlit code was incorrectly deleted as a "shadow" then partially recovered via filter-repo of the archived gotero/jackpot-frontend (which turned out to be a uv-init stub), and finally restored from the parent of the bad-deletion commit. (3) Frontend now lives at `frontend/` at monorepo root (more aligned with P0d's "each component at top level" intent than P0d's actual `backend/frontend/` placement). (4) Local dev stack validated end-to-end: API healthy with all 17 alembic migrations, Streamlit on 8501 with 9 researcher pages, /health 200, p0d-validated tag added.
 
 **v2.6 changelog (2026-04-29):** Added Session 11 covering: (1) CDC Data Modernization Initiative / North Star Architecture / STLT alignment with formal CARE Principles adoption and addition of Scenario T (Tribal-sovereignty deployment) — produced `jackpot_cdc_dmi_stlt_overview.md`, 14-item Phase 27 backlog. (2) Multi-engine BYOP infrastructure design (Nextflow + Snakemake + WDL + manifest-wrapped scripts) plus full-parity eukaryotic pathogen support across 8 pathogen groups — produced `byop_and_eukaryotic_design.md`, 25-item set split across Phase 24.5 / P0f / Phase 28. (3) Phasing rework: schema items moved to Phase 24.5 (lockdown before P0b), BYOP infrastructure becomes new P0f phase between P0e and P0b/c, eukaryotic pipelines stay in Phase 28 with internal tier-prioritization. (4) Claude Code parallel-agents playbook with `/automode` and `/ultrareview` skill designs — produced `jackpot_claude_code_playbook.md`. (5) P0d migration pre-flight: verified all 6 source repos clean and pushed to canonical GitHub state, replaced Apache 2.0 with AGPL-3.0 on destination repo, ready for Claude Code kickoff.
 
@@ -2868,7 +2868,7 @@ Glen took the P0d master prompt produced in Session 11 and executed it autonomou
 - Phase 21.5 quick wins all landed: governance/ directory with 8 charters, 5 STLT deploy guides, FHIR mapping doc, layer-cake diagram in spec.md, Scenario T explicit in spec.md, top-level monorepo README.
 - /ultrareview ran before tagging, surfaced and fixed several blockers + should-fix items.
 - gotero/* repos all archived per Phase H.
-- p0d-complete tag landed at commit d32f40a.
+- p0d-complete tag landed at commit 2efc6ba.
 
 ## Part B — Post-execution cleanup (2026-05-01)
 
@@ -2890,7 +2890,7 @@ The Dockerfiles assumed `pyproject.toml`, `alembic.ini`, `db/`, and `backend/` w
 
 This was the costly mistake. From the directory listing, `backend/frontend/` looked like a stale duplicate of canonical content at the monorepo root. It wasn't — it was the canonical streamlit code itself, deliberately placed at `backend/frontend/` per P0d's design. The check that should have run before deletion was `git ls-files frontend/` (which would have returned empty, proving there was no canonical at root). Skipped the check, deleted 18 files / 1,840 lines.
 
-**Fix:** restored the canonical files from `5dd4806^` (parent of the bad deletion) using `git checkout <commit>^ -- <path>`, then `git mv backend/frontend frontend` to put them at the monorepo root. The relocate to `frontend/` (rather than restoring at `backend/frontend/`) honors P0d's stated intent that "each top-level directory is a first-class component." The streamlit imports work because the monorepo root is on sys.path inside the container.
+**Fix:** restored the canonical files from `7f4157c^` (parent of the bad deletion) using `git checkout <commit>^ -- <path>`, then `git mv backend/frontend frontend` to put them at the monorepo root. The relocate to `frontend/` (rather than restoring at `backend/frontend/`) honors P0d's stated intent that "each top-level directory is a first-class component." The streamlit imports work because the monorepo root is on sys.path inside the container.
 
 ### Issue 4 — Retroactive merge of gotero/jackpot-frontend brought a half-stub
 
@@ -2900,7 +2900,7 @@ In an attempt to recover the deleted frontend by sourcing the canonical content 
 
 ### End state — local dev validated
 
-After 4 cleanup commits between `p0d-complete` (d32f40a) and `p0d-validated`:
+After 4 cleanup commits between `p0d-complete` (2efc6ba) and `p0d-validated`:
 
 - `docker compose up postgres minio minio_init` — healthy
 - `docker compose up api` — alembic ran all 17 migrations from baseline through `00b4bd99ddee (rename example org and lab)`. Uvicorn started cleanly. APScheduler started two background jobs (run_scrubber_queue_job, run_access_request_job).
@@ -2922,7 +2922,7 @@ After 4 cleanup commits between `p0d-complete` (d32f40a) and `p0d-validated`:
 
 ## Tagging
 
-- `p0d-complete` (existing, at d32f40a) — kept for historical record. Marks "Claude Code declared P0d done."
+- `p0d-complete` (existing, at 2efc6ba) — kept for historical record. Marks "Claude Code declared P0d done."
 - `p0d-validated` (new, at HEAD after cleanup commits) — marks "stack actually runs end-to-end." Useful trace of the validation gap.
 
 ## Outcome
@@ -2951,19 +2951,19 @@ Four subagents ran read-only audits in parallel against the post-P0d working tre
 
 - **Agent 4 — TODO/placeholder hunt.** 44 markers total. Auth/migrations/router production logic CLEAN. 11 real-work items (most notably 7 stub routers returning HTTP 200 with `{"status": "not implemented"}` — silent-failure risk; SDK `Sample.download_fastq()`, `SamplesModule.search/get` raise `NotImplementedError` despite live backend endpoints; `jackpot auth login`/`auth revoke`/`upload-globus` are CLI stubs). 9 stale CLI TODO comments lying about commands that already work end-to-end.
 
-All four findings synthesized into `docs/review_log.md` (commit `8cbb993`). Path-case correction: agent 3 typed `/Users/glen/projects/...` lowercase three times; macOS APFS resolved them to the same files; codebase itself was confirmed clean of any `/Users/glen/projects` (lowercase or uppercase) developer-path references.
+All four findings synthesized into `docs/review_log.md` (commit `9578d36`). Path-case correction: agent 3 typed `/Users/glen/projects/...` lowercase three times; macOS APFS resolved them to the same files; codebase itself was confirmed clean of any `/Users/glen/projects` (lowercase or uppercase) developer-path references.
 
 ## Part B — Phase 22C: Named deliverables
 
 Four commits, all green tests:
 
-1. **SEC-1** (`cea62b6`) — `backend/backend/main.py` CORSMiddleware tightened from `allow_methods=["*"]` / `allow_headers=["*"]` to explicit lists: methods `[GET, POST, PATCH, DELETE, OPTIONS]`; headers `[Authorization, Content-Type, X-Requested-With, Accept, Origin, X-Mock-User-Email, X-Request-ID]`. The two custom headers (`X-Mock-User-Email`, `X-Request-ID`) verified in use by frontend ApiClient and RequestIDMiddleware respectively.
+1. **SEC-1** (`5bea155`) — `backend/backend/main.py` CORSMiddleware tightened from `allow_methods=["*"]` / `allow_headers=["*"]` to explicit lists: methods `[GET, POST, PATCH, DELETE, OPTIONS]`; headers `[Authorization, Content-Type, X-Requested-With, Accept, Origin, X-Mock-User-Email, X-Request-ID]`. The two custom headers (`X-Mock-User-Email`, `X-Request-ID`) verified in use by frontend ApiClient and RequestIDMiddleware respectively.
 
-2. **SEC-2** (`a1ed4ab`) — slowapi==0.1.9 added; new `backend/backend/rate_limit.py` exposes a `Limiter` with X-Forwarded-For-aware key function. `5/minute` on `/api/v1/auth/google/login`; `60/minute` on `/api/v1/ingest/upload`, `/csv`, `/globus`. Limits configurable via `RATE_LIMIT_AUTH` / `RATE_LIMIT_INGEST` env vars; whole limiter can be disabled via `RATE_LIMIT_ENABLED=false` (default in test `conftest.py`). Rate-limit rejections route through `responses.error()` for envelope consistency (Critical Rule 24). 3 new tests in `tests/test_rate_limiting.py` (608 total now).
+2. **SEC-2** (`4a7d9c1`) — slowapi==0.1.9 added; new `backend/backend/rate_limit.py` exposes a `Limiter` with X-Forwarded-For-aware key function. `5/minute` on `/api/v1/auth/google/login`; `60/minute` on `/api/v1/ingest/upload`, `/csv`, `/globus`. Limits configurable via `RATE_LIMIT_AUTH` / `RATE_LIMIT_INGEST` env vars; whole limiter can be disabled via `RATE_LIMIT_ENABLED=false` (default in test `conftest.py`). Rate-limit rejections route through `responses.error()` for envelope consistency (Critical Rule 24). 3 new tests in `tests/test_rate_limiting.py` (608 total now).
 
-3. **DEPLOY-1** (`f7680ea`) — new `.github/workflows/deploy-production.yml` triggered by `workflow_dispatch` only (never on push). Declares `environment: name: production`; the per-environment Required Reviewers list is configured in the GitHub UI (cannot be expressed in YAML). Workflow accepts an `image_tag` (must already be built+pushed by staging) plus a mandatory `reason` input. Verifies image existence in Artifact Registry before applying. Companion runbook at `docs/deploy/production-deploy.md` documents one-time setup (env creation, env-scoped vars, values-production.yaml stub), per-deploy approver checklist, cancel-mid-flight procedure, rollback procedure (Helm + alembic downgrade), audit trail.
+3. **DEPLOY-1** (`378b058`) — new `.github/workflows/deploy-production.yml` triggered by `workflow_dispatch` only (never on push). Declares `environment: name: production`; the per-environment Required Reviewers list is configured in the GitHub UI (cannot be expressed in YAML). Workflow accepts an `image_tag` (must already be built+pushed by staging) plus a mandatory `reason` input. Verifies image existence in Artifact Registry before applying. Companion runbook at `docs/deploy/production-deploy.md` documents one-time setup (env creation, env-scoped vars, values-production.yaml stub), per-deploy approver checklist, cancel-mid-flight procedure, rollback procedure (Helm + alembic downgrade), audit trail.
 
-4. **DEPLOY-2** (`6d35d20`) — `docs/deploy/pitr-restore-drill.md` documents the Cloud SQL point-in-time recovery drill. Required permissions, pre-drill Terraform check, 6-step drill procedure (pick target time → confirm PITR enabled → clone to NEW instance → wait for RUNNABLE → connect via Cloud SQL Auth Proxy and run row-count + alembic-version verification queries → tear down). Pass criteria explicit (row counts ±1% of production, latest-sample timestamp ≤ target, alembic_version matches). Operator-agnostic — uses placeholder values throughout. README.md gained a new "Operations runbooks" section linking both deploy docs and the existing staging access doc.
+4. **DEPLOY-2** (`3ff1afe`) — `docs/deploy/pitr-restore-drill.md` documents the Cloud SQL point-in-time recovery drill. Required permissions, pre-drill Terraform check, 6-step drill procedure (pick target time → confirm PITR enabled → clone to NEW instance → wait for RUNNABLE → connect via Cloud SQL Auth Proxy and run row-count + alembic-version verification queries → tear down). Pass criteria explicit (row counts ±1% of production, latest-sample timestamp ≤ target, alembic_version matches). Operator-agnostic — uses placeholder values throughout. README.md gained a new "Operations runbooks" section linking both deploy docs and the existing staging access doc.
 
 ## Decisions
 
@@ -2993,7 +2993,7 @@ P0e shipped the `jackpot init` operator-bootstrap CLI plus 13 cleanup items the 
 
 ## Stream-by-stream
 
-**Stream A — CRITICAL Rule 55 fixes (7 commits, 3369eb8 → 204c493)**
+**Stream A — CRITICAL Rule 55 fixes (7 commits, 6bb842b → b4e2210)**
 
 - A.1+A.2: deleted `backend/setup/` entirely (3,378 lines of pre-P0d scaffold scripts). Net: 5 inherited CRITICAL violations resolved in one commit.
 - A.3: baseline migration (`5adf11b77c19`) now seeds `Example Org`/`Example Lab`/`admin@example.org`/`Example Sequencing Lab`/`Example Reference Lab` directly. Three rename migrations marked historical-no-op (functional for any existing DB; zero-rows-matched on fresh installs). Glen confirmed the (a)+(c) hybrid approach.
@@ -3006,24 +3006,24 @@ P0e shipped the `jackpot init` operator-bootstrap CLI plus 13 cleanup items the 
 **Stream B — `jackpot init` design + implementation (10 commits)**
 
 - B.1 design lockdown — Glen confirmed all 9 architectural decisions in chat working sessions. Doc landed as `docs/architecture/jackpot-init-cli.md` (369 lines). Sanity-check found 4 minor implementation-time concerns; none required design revision.
-- B.2.1 (6b1cea2): `schema/jackpot_scenarios/` registry — 7 scenarios (A/B/C/D/E/F/T), `ScenarioDefaults` pydantic model with secret/bucket sub-blocks (per the F4 sanity-check finding), CARE-aligned T defaults. 50 unit tests.
-- B.2.2 (4f6248e): pure detector in `schema/`, Click wrapper in `cli/`. `jackpot init detect`, `--scenario`, `--non-interactive`, `scenario-info {--json}` all live. 42 tests.
-- B.2.3 (eb358ed): `jackpot init configure` + writers (jackpot.toml, .env.local, values.local.yaml, seed.sql, README.md) + GitHub vars detect-and-confirm hybrid. 53 tests. Critical Rule 56 enforced at the CLI level.
-- B.2.4 (37b840a): `jackpot init secrets` — JWT signing key for every scenario, ed25519 federation keypair for E+T per Decision 5, OAuth client secret prompt. `--regenerate-secrets` with per-secret confirm. Live-smoke caught a "wrote_new" → "regenerated" mislabel bug; fixed + regression test added. 27 tests.
-- B.2.5 (7a7f4dd): `jackpot init bootstrap` (alembic + seed.sql + /health smoke) + `jackpot init validate`. 19 tests.
-- B.2.6 (5dd3e25): docker-compose.yml `profiles:` keys per Decision 2 matrix; `instances/.gitignore`; committed `instances/ci/` canonical fixture (synthetic-only per Critical Rule 56).
-- B.3 (bbd6633): 50 e2e tests — per-scenario walks (configure → secrets → bootstrap-dry) + committed-fixture contract tests. 87% coverage on `cli/jackpot/init/`.
-- B.4 (5b526c6): `docs/install/quickstart.md` + README.md anchors to the new bootstrap flow.
+- B.2.1 (4350fe3): `schema/jackpot_scenarios/` registry — 7 scenarios (A/B/C/D/E/F/T), `ScenarioDefaults` pydantic model with secret/bucket sub-blocks (per the F4 sanity-check finding), CARE-aligned T defaults. 50 unit tests.
+- B.2.2 (a328a37): pure detector in `schema/`, Click wrapper in `cli/`. `jackpot init detect`, `--scenario`, `--non-interactive`, `scenario-info {--json}` all live. 42 tests.
+- B.2.3 (a82e5df): `jackpot init configure` + writers (jackpot.toml, .env.local, values.local.yaml, seed.sql, README.md) + GitHub vars detect-and-confirm hybrid. 53 tests. Critical Rule 56 enforced at the CLI level.
+- B.2.4 (8735c87): `jackpot init secrets` — JWT signing key for every scenario, ed25519 federation keypair for E+T per Decision 5, OAuth client secret prompt. `--regenerate-secrets` with per-secret confirm. Live-smoke caught a "wrote_new" → "regenerated" mislabel bug; fixed + regression test added. 27 tests.
+- B.2.5 (7d98896): `jackpot init bootstrap` (alembic + seed.sql + /health smoke) + `jackpot init validate`. 19 tests.
+- B.2.6 (ac1ef14): docker-compose.yml `profiles:` keys per Decision 2 matrix; `instances/.gitignore`; committed `instances/ci/` canonical fixture (synthetic-only per Critical Rule 56).
+- B.3 (f7d8fb3): 50 e2e tests — per-scenario walks (configure → secrets → bootstrap-dry) + committed-fixture contract tests. 87% coverage on `cli/jackpot/init/`.
+- B.4 (c372960): `docs/install/quickstart.md` + README.md anchors to the new bootstrap flow.
 
 **Stream C — spec/docs alignment (5 commits)**
 
-- C.1+C.2 (6b3bc7b): 7 stale CLI TODO comments deleted; 3 SDK methods (`Sample.download_fastq`, `SamplesModule.search/get`) wired.
-- C.3 (e0e2046): 7 stub routers convert from 200 to 501 with envelope-conforming HTTPException; 14 contract tests.
-- C.4 (c02b44c): spec.md aligned (60→80% coverage; STORAGE_BACKEND→STORAGE_ENDPOINT; Q-10/Q-11 closed).
-- C.5 (d037ea4): `POST /api/v1/auth/refresh` deferred to P1; ⚠️ note added to spec fix #5 + todo.md P0-1 line.
-- C.6 (d7be3ff): storage SPDX `Apache-2.0` → `AGPL-3.0-or-later` across 14 files. Git history showed the storage refactor predated the AGPL flip by 2 days; headers were stale, not derived.
+- C.1+C.2 (38258a8): 7 stale CLI TODO comments deleted; 3 SDK methods (`Sample.download_fastq`, `SamplesModule.search/get`) wired.
+- C.3 (064ed47): 7 stub routers convert from 200 to 501 with envelope-conforming HTTPException; 14 contract tests.
+- C.4 (9935fe3): spec.md aligned (60→80% coverage; STORAGE_BACKEND→STORAGE_ENDPOINT; Q-10/Q-11 closed).
+- C.5 (c70b90e): `POST /api/v1/auth/refresh` deferred to P1; ⚠️ note added to spec fix #5 + todo.md P0-1 line.
+- C.6 (4505cba): storage SPDX `Apache-2.0` → `AGPL-3.0-or-later` across 14 files. Git history showed the storage refactor predated the AGPL flip by 2 days; headers were stale, not derived.
 
-**Stream D — coverage gap closure (1 commit, 961610f)**
+**Stream D — coverage gap closure (1 commit, 33600e0)**
 
 - 33 new tests across 4 modules.
 - `harmonizer.py` 0% → 97% (was untested entirely; 19 tests covering load_mapping path-traversal rejection, harmonize_row edge cases, harmonize_csv warnings).
@@ -3033,7 +3033,7 @@ P0e shipped the `jackpot init` operator-bootstrap CLI plus 13 cleanup items the 
 
 **Stream E — refactor + docs (3 commits)**
 
-- E.1 (083ec88): Critical Rule 18 — moved `scrub_status = "PENDING" if "FASTQ" in file_types else "SKIPPED"` from `routers/ingest.py:288` into `validator.compute_scrub_status`. 7 unit tests.
+- E.1 (4cdb30e): Critical Rule 18 — moved `scrub_status = "PENDING" if "FASTQ" in file_types else "SKIPPED"` from `routers/ingest.py:288` into `validator.compute_scrub_status`. 7 unit tests.
 - E.2: this Session 14 entry + `docs/learnings.md` P0e entry + `docs/review_log.md` "P0e closeout" section.
 - E.3: `git tag -a p0e-complete` (after pause for `/ultrareview`).
 
@@ -3446,7 +3446,7 @@ In practice, this shook out as: launched F-1, F-3, F-12-docs, and housekeeping i
 Several local-state diagnostic dances during the day surfaced patterns worth keeping:
 
 - **`git branch --show-current` before any operation, every time.** Multiple Claude Code sessions running in parallel means the working directory can be on a different branch than the agent expects. The single biggest source of "what's going on" confusion was assuming we were on a specific branch when we weren't.
-- **Squash-merge produces new commit hashes.** The original commit on a feature branch (e.g., `3d39d43`) is not the same hash as the squash-merged commit on `main` (e.g., `3a9012d`). Searching for the original hash post-merge returns nothing because git GC will eventually prune it. This caused one session to incorrectly diagnose a "ghost commit" that didn't actually need rescuing.
+- **Squash-merge produces new commit hashes.** The original commit on a feature branch (e.g., `3d39d43`) is not the same hash as the squash-merged commit on `main` (e.g., `7f612d3`). Searching for the original hash post-merge returns nothing because git GC will eventually prune it. This caused one session to incorrectly diagnose a "ghost commit" that didn't actually need rescuing.
 - **`git status` is ground truth, agent context is hypothesis.** When an agent says "the working tree is clean" but `git status` says there are uncommitted changes, trust git. The agent's stale view caused at least one near-loss-of-work incident: an agent proposed `git reset --hard` based on a stale "tree is clean" assumption that, if executed, would have nuked in-progress F-5 work.
 - **`--force-with-lease` is asymmetric protection in single-developer workflows.** The lease check is "fail if anyone else has pushed since I last fetched" — meaningful only when multiple people push to the same branch. For solo work, the protection is nominal, but force-push still permanently rewrites refs. For squash-merged feature branches, prefer `git merge` from base over `git rebase + force push` since the squash-merge collapses everything to one commit on `development` regardless.
 
@@ -3486,7 +3486,7 @@ A subtle gotcha: GitHub branch protection's "Require status checks to pass befor
 The F-5 session went through ~5 turns of confusion about what looked like an orphaned F-4 commit (`3d39d43`) sitting on the housekeeping branch. The reality:
 
 - F-4 was correctly committed on its own branch.
-- F-4 was squash-merged into `main` as PR #5, producing new commit `3a9012d` on main.
+- F-4 was squash-merged into `main` as PR #5, producing new commit `7f612d3` on main.
 - The original `3d39d43` is no longer reachable (will eventually be GC'd) but lingers in agent state and various reflogs.
 - Some Claude Code agent saw `3d39d43` in a reflog or stale state and incorrectly diagnosed it as "needing rescue."
 
@@ -4045,7 +4045,7 @@ Tests: 1591 passed, 2 skipped before and after R-3 — no regressions, as expect
 The R-3 agent flagged three issues for the human:
 
 1. Worktree contamination during R-3 execution. A parallel R-2 agent in `/Users/glen/Projects/jackpot` repeatedly switched the working tree's branch while R-3 was committing. One R-2 commit briefly landed on R-3 before being caught. R-3 escaped to an isolated `git worktree` at `/Users/glen/Projects/jackpot-r3` and recovered via reflog. Critical Rule 61 (branch verification before each commit) caught the contamination instantly — it worked exactly as designed.
-2. Local `development` was reported as one commit ahead of `origin/development`. Investigation showed this was a misread: `e991beb` (the cited "unpushed" commit) was actually stash bookkeeping reachable through `wip-something` and `refs/stash`, not on `development`. Local and origin were in fact perfectly in sync at `31d47f7` after the post-#32 merge sync.
+2. Local `development` was reported as one commit ahead of `origin/development`. Investigation showed this was a misread: `e991beb` (the cited "unpushed" commit) was actually stash bookkeeping reachable through `wip-something` and `refs/stash`, not on `development`. Local and origin were in fact perfectly in sync at `cb92296` after the post-#32 merge sync.
 3. Batch D follow-ups were stubs with finding-number traceability but no descriptions. The agent didn't have the original /ultrareview output in context. A defensive Python script (`populate_batch_d_stubs.py`) was drafted to populate the descriptions in a single mechanical edit, runnable when desired.
 
 ### 5. The third Markdown formatting rule (locked in primer)
@@ -4111,7 +4111,7 @@ The next session can either continue I-track (draft C-1) or pivot to P0h. Both a
 
 **Concrete state:**
 - All 26 /ultrareview findings either closed (R-1/R-2/R-3) or backlog-tracked (Batch D)
-- Local `development` and `origin/development` aligned at `31d47f7` post-R-3 merge
+- Local `development` and `origin/development` aligned at `cb92296` post-R-3 merge
 - `wip-something` branch and stale stashes can be discarded — R-3's `learnings.md` entries cover the salvageable content from those
 - Single-session-per-repo is the new default; the bundle reflects this throughout
 
@@ -4213,7 +4213,7 @@ The rebase + review flow was:
 2. **Force-push with lease.** `git push --force-with-lease` updated the PR; status flipped to `MERGEABLE / CLEAN`.
 3. **Review against post-2026-05-05 reality.** Substance solid (four-state lifecycle, schema constraints exhaustively enumerated, implementation handoff to P0c broken into `B-CARE-3a..g`, federation deferred to `B-CARE-4`). But metadata stale in four places: (a) top-of-doc status line "First draft, open for collaborator review" contradicted PR #29's option-β deferral, (b) §6 retention-cadence footnote framed the 24h Scenario T default as a "placeholder for collaborator review" with NPAIHB-specific reviewer pointers (PR #29 stripped NPAIHB references from todo.md / session summary / cdc_dmi_stlt overview), (c) §14 "Open questions for collaborator review" header + B-CARE-6 reference (B-CARE-6 no longer exists in todo.md) + "NPAIHB outreach feedback is the primary input here" inline, (d) no cross-reference to `backend/backend/privacy/` from PRV-A.
 4. **Path-C patches (`38a2cd6`).** Status line moved to "Locked solo per option β" with PR #29 as the deferral source. §6 footnote reframed as "conservative + operator-tunable" without the NPAIHB-as-reviewer framing. §14 retitled "Open questions — operator-policy knobs"; eight questions kept verbatim (substantive design parameters); closing paragraph rewritten as "operator-policy knobs … future iteration can revise without schema churn" instead of "agent's job here is to surface the questions; the answers come from collaborator review." §1 + §15 cross-references added to PRV-A.
-5. **Squash-merge.** `cca556a` on `origin/development`.
+5. **Squash-merge.** `e322c79` on `origin/development`.
 
 The design doc is now the locked spec for P0b's schema migration. The sister BYOP/eukaryotic lockdown (`docs/byop_and_eukaryotic_design.md`) is the remaining 24.5 artifact and already exists; together they gate P0b.
 

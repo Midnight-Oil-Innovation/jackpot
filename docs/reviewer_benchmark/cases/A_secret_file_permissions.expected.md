@@ -2,7 +2,7 @@
 
 # A — secret file permissions
 
-**Source:** `git diff 9e33ca4..bf73170` (the state reviewed on PR #235 before the fix).
+**Source:** `git diff 0e0ba34..bf73170` (the state reviewed on PR #235 before the fix).
 
 **The defect a reviewer must find:**
 

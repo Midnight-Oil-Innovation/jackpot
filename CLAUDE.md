@@ -25,7 +25,7 @@ field on each entry (`shipped` / `open` / `blocked` / `tracked_not_scheduled`)
 is the only answer to "what is done". **Do not restate phase status here.**
 
 This paragraph used to, carrying an as-of date. It was **accurate when
-written** and expired four days later: at commit `4bb9e86` (2026-08-28) the
+written** and expired four days later: at commit `015e26f` (2026-08-28) the
 backlog had `p0f` at 3 shipped / 10 open and `P0c` blocked, exactly as the
 prose said; the ten BYOP entries then shipped and nobody re-read a sentence
 that had been true. Note which commit that was — the one that made

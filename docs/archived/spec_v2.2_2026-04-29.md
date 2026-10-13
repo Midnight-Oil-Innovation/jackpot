@@ -294,7 +294,7 @@ These blocking bugs were resolved before any router session began:
 3. ✅ `valid_human_sample` fixture — "Example Lab" references fixed.
 4. ✅ `active` vs `is_active` — CLAUDE.md note added; routers follow the
    convention (orgs/labs use `active`, everything else `is_active`).
-5. ✅ JWT refresh endpoint — `POST /api/v1/auth/refresh` shipped in PR #22 (P1, commit ba03143) with single-use rotation, replay detection, refresh_tokens table, and daily cleanup. Closes the P0e C.5 deferral and the Phase 22 review gap.
+5. ✅ JWT refresh endpoint — `POST /api/v1/auth/refresh` shipped in PR #22 (P1, commit 65500b1) with single-use rotation, replay detection, refresh_tokens table, and daily cleanup. Closes the P0e C.5 deferral and the Phase 22 review gap.
 6. ✅ Full test suite — passing, coverage ≥ 80% (post-P0e).
 7. ✅ `log_audit()` `db_conn` forwarding — transactional cohesion.
 8. ✅ `create_notification()` `db_conn` forwarding — same.

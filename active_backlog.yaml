@@ -6,7 +6,7 @@
 #
 # Resolved 2026-08-28: this file previously carried BOTH a "Superseded — do not
 # hand-edit" header AND a "source of truth" line, while being the thing people
-# actually edited (see 8cea892). todo.md has been reframed as the historical
+# actually edited (see 8af15a5). todo.md has been reframed as the historical
 # ledger; this file is canonical for what to work on next.
 #
 # Validated by scripts/check_backlog.py — schema, dependency graph, and stale
@@ -115,7 +115,7 @@ sessions:
     branch_name_template:
     role_framing:
     notes: "Session 21 PR #39."
-    merge_sha: da425fe
+    merge_sha: 4f8e8c8
     merged_at: '2026-05-09'
 
   - id: CRY-A
@@ -189,7 +189,7 @@ sessions:
     notes: "Adds respx to dev deps if not already pinned."
 
     merged_at: '2026-05-16'
-    merge_sha: 7584a2f
+    merge_sha: 582f9be
   - id: FED-D
     title: Schema migration — federated_instances + organizations columns + B-CWB-FED-1
     short_description: |
@@ -222,7 +222,7 @@ sessions:
     notes: "Pre-merge verification: alembic upgrade head against fresh DB + alembic check for drift."
 
     merged_at: '2026-05-16'
-    merge_sha: dbf34b0
+    merge_sha: b068ab0
   - id: FED-B
     title: Federation router endpoints
     short_description: |
@@ -259,7 +259,7 @@ sessions:
     notes: "Often paired with FED-E to close federation Stage 1 in one move."
 
     merged_at: '2026-05-16'
-    merge_sha: 1bd4547
+    merge_sha: ba10f8f
   - id: FED-E
     title: Federation router wiring + X-JACKPOT-Federation-Key auth guard
     short_description: |
@@ -296,7 +296,7 @@ sessions:
   # ────────────────────────────────────────────────────────────────────────
 
     merged_at: '2026-05-16'
-    merge_sha: 86971d1
+    merge_sha: 9c3c6c4
   - id: B-CWB-DOC-1
     title: docs/federation_operations.md
     short_description: |
@@ -318,7 +318,7 @@ sessions:
     branch_name_template:
     role_framing:
     notes: "PR #49. Anchor docs Jackpot_AIS.md + jackpot_immune_platform_plan.md restored in same PR."
-    merge_sha: 1eab572
+    merge_sha: 8a1218b
 
   - id: B-CWB-FED-1
     title: data_source_lab FederationRole enum value
@@ -338,12 +338,12 @@ sessions:
     pr_title_template:
     branch_name_template:
     role_framing:
-    notes: "Bundled into FED-D session — do not session-prompt separately. Shipped as part of FED-D PR #55 (dbf34b0): adds
+    notes: "Bundled into FED-D session — do not session-prompt separately. Shipped as part of FED-D PR #55 (b068ab0): adds
       DATA_SOURCE_LAB = 'data_source_lab' to FederationRole in backend/backend/federation/models.py and to the federation_role
       PostgreSQL ENUM in migration 85d92864ed38_fed_d_federated_instances_and_b_cwb_fed_1_data_source_lab.py."
 
     merged_at: '2026-05-16'
-    merge_sha: dbf34b0
+    merge_sha: b068ab0
 
   - id: B-CWB-DOC-2
     title: docs/cryptwwdb_integration.md (architectural mapping)
@@ -364,8 +364,6 @@ sessions:
     source_of_truth_views:
       - docs/federation_operations.md
       - docs/Jackpot_AIS.md
-      - docs/jackpot_immune_platform_plan.md
-      - docs/jackpot_immune_collaboration_scaffolding.md
       - backend/backend/wastewater/mass_balance.py
       - backend/backend/crypto/_ais_hooks.py
       - backend/backend/federation/models.py
@@ -377,7 +375,7 @@ sessions:
     notes: "Six required additions + three recommended, six-row backlog mapping table."
 
     merged_at: '2026-05-16'
-    merge_sha: b0ddcf3
+    merge_sha: c0dbd2d
   - id: B-CWB-MB-1
     title: Plaintext mass-balance module (interface-only, shipped)
     short_description: |
@@ -414,7 +412,7 @@ sessions:
     phase: cryptwwdb_track
     status: shipped
     merged_at: "2026-08-28"
-    merge_sha: "bf11d2f"
+    merge_sha: "4def833"
     depends_on:
       - B-CWB-SCHEMA-1
       - B-CWB-SCHEMA-2
@@ -466,7 +464,7 @@ sessions:
     notes: ""
 
     merged_at: '2026-08-29'
-    merge_sha: 0f0b1f3
+    merge_sha: 9bab6f5
   - id: B-CWB-POLICY-1
     title: Encrypted-query policy checker module
     short_description: "Discrete policy-checker module sitting between federation router and HE\ncompute backend. Per Driver
@@ -495,7 +493,7 @@ sessions:
     notes: Per Driver et al. 2024 (Sci Total Environ). Discrete coordinator pattern. Repeated-query detection is a known
       side-channel mitigation for HE schemes.
     merged_at: '2026-05-16'
-    merge_sha: 12bf88f
+    merge_sha: d1f3472
   - id: B-CWB-SCHEMA-1
     title: wastewater_upstream_of association_type
     short_description: |
@@ -505,7 +503,7 @@ sessions:
     phase: phase_24_5
     status: shipped
     merged_at: "2026-07-06"
-    merge_sha: "3016238"
+    merge_sha: "ea80d79"
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -518,7 +516,7 @@ sessions:
     role_framing:
     notes: "Bundles into P0b migration."
     reconciliation_note: >
-      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at 3016238); the status had never
+      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at ea80d79); the status had never
       been flipped.
 
   - id: B-CWB-SCHEMA-2
@@ -530,7 +528,7 @@ sessions:
     phase: phase_24_5
     status: shipped
     merged_at: "2026-07-06"
-    merge_sha: "3016238"
+    merge_sha: "ea80d79"
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -543,7 +541,7 @@ sessions:
     role_framing:
     notes: "Critical path for cryptWWDB mass-balance integration."
     reconciliation_note: >
-      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at 3016238); the status had never
+      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at ea80d79); the status had never
       been flipped.
 
   - id: B-CWB-SCHEMA-3
@@ -678,7 +676,7 @@ sessions:
       the status had never been flipped.
 
     merged_at: '2026-08-29'
-    merge_sha: 706a19b
+    merge_sha: 3f9a5aa
   - id: B-WW-ADV-2
     title: PHES-ODM alignment
     short_description: |
@@ -728,7 +726,6 @@ sessions:
     source_of_truth_views:
       - backend/backend/privacy/_ais_hooks.py
       - docs/federation_operations.md
-      - docs/jackpot_immune_platform_plan.md
     pr_title_template: "feat(immune): B-IMMUNE-DP-1 — DP aggregator for federation signals"
     branch_name_template: "b-immune-dp-1"
     role_framing: |
@@ -739,7 +736,7 @@ sessions:
       surface."
 
     merged_at: '2026-05-16'
-    merge_sha: 8149b79
+    merge_sha: 0054778
   - id: B-IMMUNE-HE-1
     title: Single-key HE query layer
     short_description: |
@@ -1069,7 +1066,7 @@ sessions:
     phase: phase_24_5
     status: shipped
     merged_at: "2026-07-06"
-    merge_sha: "3016238"
+    merge_sha: "ea80d79"
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -1082,7 +1079,7 @@ sessions:
     role_framing:
     notes: "Bundles into P0b migration."
     reconciliation_note: >
-      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at 3016238); the status had never
+      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at ea80d79); the status had never
       been flipped.
 
   - id: B-EUK-2
@@ -1116,7 +1113,7 @@ sessions:
     phase: phase_24_5
     status: shipped
     merged_at: "2026-08-28"
-    merge_sha: "f83ee68"
+    merge_sha: "61a5e9a"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -1201,7 +1198,7 @@ sessions:
       vacuously correct, not wrong.
 
     merged_at: '2026-08-29'
-    merge_sha: 93f39fd
+    merge_sha: eb1bc84
   - id: B-CARE-4
     title: Sovereignty deletion — federation propagation
     short_description: |
@@ -1226,7 +1223,7 @@ sessions:
   # ────────────────────────────────────────────────────────────────────────
 
     merged_at: '2026-08-29'
-    merge_sha: a086490
+    merge_sha: ad67f5b
   - id: P0g
     title: G-5 profiles CRUD
     short_description: |
@@ -1253,7 +1250,7 @@ sessions:
     notes: ""
 
     merged_at: '2026-05-16'
-    merge_sha: ad1e374
+    merge_sha: f381d2a
   - id: P0b
     title: Schema v5.0 + multi-tenancy (major phase)
     short_description: |
@@ -1263,7 +1260,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-07-06"
-    merge_sha: "3016238"
+    merge_sha: "ea80d79"
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -1276,7 +1273,7 @@ sessions:
     role_framing:
     notes: "Next major phase after federation Stage 1 closes."
     reconciliation_note: >
-      RECONCILED 2026-08-28: P0b merged 2026-07-06 at 3016238 (migration
+      RECONCILED 2026-08-28: P0b merged 2026-07-06 at ea80d79 (migration
       c871b28bbdab). It was still marked tracked_not_scheduled, which held
       P0c blocked, which held B-CARE-3 and B-CARE-3i blocked - the entire
       sovereignty chain was pinned by one unflipped status.
@@ -1307,13 +1304,13 @@ sessions:
       P0c tenancy guard. Include byop.py in the endpoint→capability sweep.
     reconciliation_note: >
       UNBLOCKED 2026-08-28: its only dependency, P0b, merged 2026-07-06 at
-      3016238 but was still marked tracked_not_scheduled. P0c has therefore
+      ea80d79 but was still marked tracked_not_scheduled. P0c has therefore
       been sitting on the frontier for ~7 weeks while reading as blocked.
       Shipping it unblocks B-CARE-3, and with it B-CARE-3i (the
       is_deleted -> is_archived rename) and the CARE deletion lifecycle.
 
     merged_at: '2026-08-29'
-    merge_sha: 4f7b18b
+    merge_sha: 833dc59
   - id: B-BYOP-1
     title: BYOP manifest schema (jackpot-pipeline.yaml)
     short_description: |
@@ -1345,7 +1342,7 @@ sessions:
       the 2026-04-29 phasing decision in todo.md."
 
     merged_at: '2026-05-26'
-    merge_sha: 7da717b
+    merge_sha: a4b313c
 
   - id: B-BYOP-2
     title: BYOP Stage 1 static validator
@@ -1381,7 +1378,7 @@ sessions:
       todo.md 2026-04-29."
 
     merged_at: '2026-08-29'
-    merge_sha: 3b35a60
+    merge_sha: 58bd44a
   - id: B-BYOP-3
     title: BYOP Stage 2 sandbox dry-run
     short_description: |
@@ -1417,7 +1414,7 @@ sessions:
       todo.md 2026-04-29. Design-doc effort was '1 week'; modeled here as 5 sessions."
 
     merged_at: '2026-08-29'
-    merge_sha: e12a553
+    merge_sha: 08f16a8
   - id: B-BYOP-4
     title: BYOP CRUD router + lifecycle endpoints
     short_description: |
@@ -1453,7 +1450,7 @@ sessions:
       todo.md 2026-04-29. Cross-phase dependency on B-BYOP-9 (P0b) — schedulable only after P0b's schema migration lands."
 
     merged_at: '2026-08-29'
-    merge_sha: de02d6c
+    merge_sha: a6e9838
   - id: B-BYOP-5a
     title: BYOP Nextflow engine launcher (harden existing)
     short_description: |
@@ -1486,7 +1483,7 @@ sessions:
       (2-3 sessions each) in the design doc and the 4-parallel annotation in the dependency tree."
 
     merged_at: '2026-08-29'
-    merge_sha: 9eb5e71
+    merge_sha: ab8e0ee
   - id: B-BYOP-5b
     title: BYOP Snakemake engine launcher (new)
     short_description: |
@@ -1518,7 +1515,7 @@ sessions:
     notes: "Per docs/byop_and_eukaryotic_design.md §N. B-BYOP-5 decomposed; this is the snakemake variant."
 
     merged_at: '2026-08-29'
-    merge_sha: 13888d2
+    merge_sha: 2e49fb4
   - id: B-BYOP-5c
     title: BYOP WDL engine launcher (new)
     short_description: |
@@ -1551,7 +1548,7 @@ sessions:
       (Cromwell vs miniWDL) is the first AC."
 
     merged_at: '2026-08-29'
-    merge_sha: 5616f2d
+    merge_sha: 96c73fb
   - id: B-BYOP-5d
     title: BYOP manifest-only (no-engine) launcher (new)
     short_description: |
@@ -1583,7 +1580,7 @@ sessions:
     notes: "Per docs/byop_and_eukaryotic_design.md §N. B-BYOP-5 decomposed; this is the manifest-only variant."
 
     merged_at: '2026-08-29'
-    merge_sha: 67af650
+    merge_sha: 7a8aa78
   - id: B-BYOP-6
     title: BYOP quarterly revalidation background job
     short_description: |
@@ -1618,7 +1615,7 @@ sessions:
       doc."
 
     merged_at: '2026-08-29'
-    merge_sha: 7e19c09
+    merge_sha: 7a368b3
   - id: B-BYOP-7
     title: BYOP registration wizard UI (Streamlit)
     short_description: |
@@ -1650,7 +1647,7 @@ sessions:
       page layout."
 
     merged_at: '2026-08-29'
-    merge_sha: '590e092'
+    merge_sha: '09232ea'
   - id: B-BYOP-8
     title: BYOP catalog tab on Pipelines page (Streamlit)
     short_description: |
@@ -1682,7 +1679,7 @@ sessions:
       so file overlap with any concurrent session touching that file would block the parallel run."
 
     merged_at: '2026-08-29'
-    merge_sha: 1a8aabb
+    merge_sha: d6bebf1
   - id: B-BYOP-9
     title: BYOP schema migration — byop_pipelines table + pipeline_results FK
     short_description: |
@@ -1696,7 +1693,7 @@ sessions:
     phase: p0b
     status: shipped
     merged_at: "2026-07-06"
-    merge_sha: "3016238"
+    merge_sha: "ea80d79"
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -1722,7 +1719,7 @@ sessions:
       migration cycle as B-CWB-SCHEMA-1..5, B-EUK-1, B-EUK-2 — splitting into a later migration creates double-migrate operator
       churn (per todo.md 2026-04-29 phasing decision)."
     reconciliation_note: >
-      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at 3016238); the status had never
+      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at ea80d79); the status had never
       been flipped.
 
   - id: B-BYOP-10
@@ -1760,7 +1757,7 @@ sessions:
       at least its existing telemetry shape being usable)."
 
     merged_at: '2026-08-29'
-    merge_sha: 0dec3fa
+    merge_sha: "9281327"
   - id: B-SANDBOX-TEST
     title: "Security sandbox micro-isolation validation challenge"
     short_description: |
@@ -1795,7 +1792,7 @@ sessions:
   # Dependency graph (access_model.md §11.2):
   #   M0 → M1 → M2 → {M3, M4, M5}; ACCESS-GUARD-MAP + ACCESS-SEED block M2.
   # ────────────────────────────────────────────────────────────────────────
-    merge_sha: 7da717b
+    merge_sha: a4b313c
 
   - id: M0
     title: permit() engine + grants/policy tables, dark (wired into no route)
@@ -1841,7 +1838,7 @@ sessions:
       dir and tightens once chosen. access_model.md §5 + §9 fixtures."
 
     merged_at: '2026-08-29'
-    merge_sha: a1b5943
+    merge_sha: "3244520"
   - id: M1
     title: visibility_sql_clause companion — list-filtering, cross-checked vs permit()
     short_description: |
@@ -1875,7 +1872,7 @@ sessions:
     notes: "Behavioral-equivalence tests vs M0 are the acceptance gate. access_model.md §5.2."
 
     merged_at: '2026-08-29'
-    merge_sha: c948b6c
+    merge_sha: 287bc78
   - id: ACCESS-GUARD-MAP
     title: Endpoint→capability map for the M2 guard rewrite
     short_description: |
@@ -1910,7 +1907,7 @@ sessions:
     notes: "Independent of M0/M1 (pure discovery over current guards); blocks M2. access_model.md §10.3."
 
     merged_at: '2026-08-29'
-    merge_sha: 088901f
+    merge_sha: 14c526d
   - id: ACCESS-SEED
     title: Reseed script — stored APGAP roles become preset grants
     short_description: |
@@ -1946,7 +1943,7 @@ sessions:
     notes: "Depends on M0's grants table existing; lands as part of M2. access_model.md §10.2 + §8.5."
 
     merged_at: '2026-08-29'
-    merge_sha: b7509b5
+    merge_sha: b90e764
   # ── M2 pre-work (ADR 0015) — dark and additive, each independently
   # revertible. Lands the scope-URI scheme and the pre-flight guard BEFORE
   # the irreversible cutover, so M2 is guard-rewrite work rather than
@@ -1988,7 +1985,7 @@ sessions:
       no resource scope can name another instance, so the case cannot arise; replaced by the instance-root-reaches-every-depth
       property, with test_scope.py pinning that no input produces a second root."
     merged_at: '2026-08-31'
-    merge_sha: eec4900
+    merge_sha: 3855c2f
 
   - id: M2-PRE-2
     title: visibility_sql_clause accepts a scope expression
@@ -2018,12 +2015,12 @@ sessions:
     pr_title_template: "feat(authz): M2-PRE-2 — visibility_sql_clause takes a scope expression"
     branch_name_template: m2-pre-2-scope-expr
     role_framing:
-    notes: "Shipped inside the M2-PRE-3 PR (#148, merge 87e7101): PRE-2's signature change breaks preflight.py's synthesized
+    notes: "Shipped inside the M2-PRE-3 PR (#148, merge f9e83dd): PRE-2's signature change breaks preflight.py's synthesized
       'lab://' scope column, and repairing it needs PRE-3's canonical grants — the two are one unit, not the independent items
       this entry assumed. scope_expr is validated by re-derivation (is_canonical_scope_sql), not trusted, because it is interpolated
       rather than bound."
     merged_at: '2026-08-31'
-    merge_sha: "87e7101"
+    merge_sha: "f9e83dd"
 
   - id: M2-PRE-3
     title: reseed emits path scopes — and the admin divergence disappears
@@ -2060,13 +2057,13 @@ sessions:
     pr_title_template: "feat(authz): M2-PRE-3 — reseed emits path scopes"
     branch_name_template: m2-pre-3-reseed-scopes
     role_framing:
-    notes: "Shipped with M2-PRE-2 (#148, merge 87e7101). ACCEPTANCE SIGNAL came back HALF: every lab-scoped cell for an in-preset
+    notes: "Shipped with M2-PRE-2 (#148, merge f9e83dd). ACCEPTANCE SIGNAL came back HALF: every lab-scoped cell for an in-preset
       capability now allows by plain containment (test_admin_reaches_lab_scope_structurally, on PG), but admin-bypass-vs-scoped-grants
       still fires for capabilities outside the 13-verb §8.2 instance_administrator preset — intentional narrowing, same family
       as director-passes-all-lab-caps, so the class was re-scoped rather than deleted. Also fixed impossible PRE-1 fixtures
       (lab 1 under four orgs; reused sample ids); fixtures now shared via tests/authz/scopes.py."
     merged_at: '2026-08-31'
-    merge_sha: "87e7101"
+    merge_sha: "f9e83dd"
 
   - id: M2-PRE-4
     title: reseed pre-flight guard — the three data-quality divergences
@@ -2102,13 +2099,13 @@ sessions:
     pr_title_template: "feat(authz): M2-PRE-4 — reseed pre-flight data-quality guard"
     branch_name_template: m2-pre-4-preflight-guard
     role_framing:
-    notes: "Shipped #150 (merge 664e0db). preflight_counts() + ReseedPreflightError, force=True to override. Two deliberate
+    notes: "Shipped #150 (merge aa5f466). preflight_counts() + ReseedPreflightError, force=True to override. Two deliberate
       force call sites: the preflight harness (P9/P11/P12 exist to MEASURE these divergences, so it must not be blocked by
       them) and the skip-and-warn body test. PG test asserts the guard finds exactly the personas the divergence matrix diverges
       on — a persona the guard cannot see would mean the migration runs silently on data the report calls broken. M2 still
       wires the migration to surface the counts and read the override from the operator rather than a hardcoded flag."
     merged_at: '2026-08-31'
-    merge_sha: 664e0db
+    merge_sha: aa5f466
 
   # ── M2 guard-rewrite batches (cutover step (b), carved) ─────────────────
   # 108 routes need a guard: 28 already name a capability via
@@ -2156,7 +2153,7 @@ sessions:
     pr_title_template: "feat(authz): M2-B1 — require_capability calls permit()"
     branch_name_template: m2-b1-guard-permit
     role_framing:
-    notes: "Shipped #154 (merge cd94b28). Exposed three preset gaps that each made a route unreachable: pipeline:promote +
+    notes: "Shipped #154 (merge aa1fb75). Exposed three preset gaps that each made a route unreachable: pipeline:promote +
       pipeline:register_custom were in NO preset; lab_lead lacked org:manage so a director could not rename their own lab
       or create a project in it; and POST /ingest/globus was mapped to sample:create from its router rather than its behavior
       (it creates no samples) — new deposit:record verb. Unknown lab_id now answers as a denied lab does (403) since 404-vs-403
@@ -2165,7 +2162,7 @@ sessions:
       Also fixed two pre-existing test-hygiene bugs the change surfaced: the preflight teardown deleted ALL grants, and fixtures
       must materialize grants after creating a user or membership. Recovered 2026-09-03: the fragment 'real guard. Legacy columns still exist, so this batch is revertible.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
     merged_at: '2026-08-31'
-    merge_sha: "cd94b28"
+    merge_sha: "aa1fb75"
 
   # ── B2 prerequisites — found when B2 started (2026-08-31) ───────────────
   # The carve assumed the sample plane was structural like the others. It is
@@ -2212,13 +2209,13 @@ sessions:
     pr_title_template: "feat(authz): M2-B2-PRE-A — resource attributes and attribute-policies"
     branch_name_template: m2-b2-pre-a-resource-attributes
     role_framing:
-    notes: "Shipped #158 (merge f1dcfe2). Predicates kept declarative (equality, in, PRINCIPAL_ID) so both the Python and
+    notes: "Shipped #158 (merge b31f0e4). Predicates kept declarative (equality, in, PRINCIPAL_ID) so both the Python and
       SQL halves can evaluate them — a lambda would have been unimplementable in SQL. requires_capability added for the principal
       half of the surveillance rung. Ownership shipped as a POLICY, deviating from §5's mapping table which calls it a Sample-scope
       grant: as a grant it would need a row written per sample creation and deleted per transfer. Unmapped attribute RAISES
       — a dropped term widens an ALLOW and neuters a DENY. Recovered 2026-09-03: the fragment 'cross-checked on the same fixtures as M1.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
     merged_at: '2026-08-31'
-    merge_sha: "f1dcfe2"
+    merge_sha: "b31f0e4"
 
   - id: M2-B2-PRE-B
     title: Guards can name a Sample-scoped resource
@@ -2252,10 +2249,10 @@ sessions:
     pr_title_template: "feat(authz): M2-B2-PRE-B — sample-scoped guard resolution"
     branch_name_template: m2-b2-pre-b-sample-scope
     role_framing:
-    notes: "Shipped #159 (merge 2a5ccf1). Guard takes sample_id; both identifiers raises rather than picking one. Lab and
+    notes: "Shipped #159 (merge e4ad1c1). Guard takes sample_id; both identifiers raises rather than picking one. Lab and
       sample paths share one _allows() helper so the unknown-resource rule cannot drift between them."
     merged_at: '2026-08-31'
-    merge_sha: 2a5ccf1
+    merge_sha: e4ad1c1
 
   - id: M2-B2-PRE-C
     title: Reseed approved access requests into sample-scoped grants
@@ -2287,14 +2284,14 @@ sessions:
     pr_title_template: "feat(authz): M2-B2-PRE-C — reseed per-sample access grants"
     branch_name_template: m2-b2-pre-c-sample-grants
     role_framing:
-    notes: "Shipped #160 (merge 8470010). Reseeds per-sample access from BOTH legacy sources (grants table + APPROVED requests
+    notes: "Shipped #160 (merge 193a4e7). Reseeds per-sample access from BOTH legacy sources (grants table + APPROVED requests
       with no grant row). Expiry became an engine concept: grants gained not_after, Context gained now, and a time-bounded
       grant with NO clock denies. Stored as a column, not a conditions key, since conditions mean equality and expiry is a
       comparison. Exposed the real coupling hazard of a migration calling app code — not deleting reseed() but CHANGING ITS
       SHAPE, which broke b2f47c1a9e30 on a fresh DB; fixed with an idempotent ALTER there plus c93e1f5a7b02 for already-migrated
       databases. Recovered 2026-09-03: the fragment 'expiry is enforced.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
     merged_at: '2026-08-31'
-    merge_sha: "8470010"
+    merge_sha: "193a4e7"
 
   - id: M2-B2
     title: Sample-plane route guards (27 routes)
@@ -2340,7 +2337,7 @@ sessions:
       it would widen access to un-scrubbed reads). Sequenced first for its evidence, and it was the most blocked batch — PRE-A/B/C
       cleared it 2026-08-31."
     merged_at: '2026-09-01'
-    merge_sha: 8059bac
+    merge_sha: 0168ff0
 
   - id: M2-B3-PRE
     title: pipeline:read into the presets, and a Project-scope resolver
@@ -2395,7 +2392,7 @@ sessions:
       'exactly one identifier' rule replaces the old 'not both' — three identifiers now, and the message names which were
       passed."
     merged_at: '2026-09-01'
-    merge_sha: 3a3dcc8
+    merge_sha: 40fbacb
 
   - id: M2-B3
     title: Pipeline and BYOP route guards (16 routes)
@@ -2442,7 +2439,7 @@ sessions:
       keep launch. Only read-only members lose it. Remaining narrowing, documented in the map: BYOP mutation on a lab-owned
       pipeline takes pipeline:register_custom, so ordinary lab membership is no longer enough."
     merged_at: '2026-09-01'
-    merge_sha: 7ab7bf5
+    merge_sha: cc7b0e6
 
   - id: M2-B4
     title: Submission and import-mapping route guards (21 routes)
@@ -2486,7 +2483,7 @@ sessions:
       suite stayed green throughout because the seeded admin is BOTH platform admin and Lab Director of lab 1 — a fixture
       holding every capability cannot detect a split."
     merged_at: '2026-09-01'
-    merge_sha: 3ad16ae
+    merge_sha: 5ee297d
 
   - id: M2-B5
     title: Governance route guards (14 routes)
@@ -2529,7 +2526,7 @@ sessions:
       guard does not catch it — it checks a verb is in SOME preset, not that anything holds it where a route asks. Closing
       that means walking each route's declared scope, which is the endpoint map's job."
     merged_at: '2026-09-01'
-    merge_sha: "2296650"
+    merge_sha: "c74e55e"
 
   - id: M2-B6
     title: SERVICE-principal callbacks (2 routes)
@@ -2576,7 +2573,7 @@ sessions:
       RAISES on a run row with no project_id rather than rooting at the instance — the results route was not selecting that
       column, and a fallback there would have handed a pipeline callback authority over the whole deployment."
     merged_at: '2026-09-01'
-    merge_sha: cb6c872
+    merge_sha: dae040a
 
   - id: M2-B7
     title: List endpoints onto visibility_sql_clause (cutover step (c))
@@ -2626,7 +2623,7 @@ sessions:
       the new fragment costs 113 / 5.3ms, legacy costs 3923 / 7.1ms. Both seq-scan; legacy also ran four correlated EXISTS.
       No index added — the new path is faster, so an index would have been speculative."
     merged_at: '2026-09-01'
-    merge_sha: b19a398
+    merge_sha: 4fdfa75
 
   - id: M2
     title: Catch-up reseed (cutover part a — the legacy drop is M2-DROP)
@@ -2687,7 +2684,7 @@ sessions:
       than absorbed: M2-SAMPLE-ACCESS-SYNC (approving a sample-access request issues no capability grant, so per-sample access
       only materializes at reseed) and the raw_fastq verb the endpoint map's Residue section still awaits."
     merged_at: '2026-08-31'
-    merge_sha: 81f3a55
+    merge_sha: 42a6787
 
   - id: M2-DROP-PRE
     title: Convert every legacy-column reader (reversible half of M2-DROP)
@@ -2829,7 +2826,7 @@ sessions:
     pr_title_function:
     branch_name_template: m2-drop-pre
     role_framing:
-    notes: "SLICE 1 ONLY shipped (merge 19e4da0, deletion:self_approve). jackpot-finish matched the branch name
+    notes: "SLICE 1 ONLY shipped (merge 7bb6211, deletion:self_approve). jackpot-finish matched the branch name
       m2-drop-pre to this entry and marked the whole thing shipped, which flipped M2-DROP to open — i.e. the
       backlog briefly said the irreversible column drop was ready to start while 31 legacy-column readers were
       still live. Reopened by hand. The helper keys on branch name, so a multi-slice entry must not reuse its own
@@ -3021,7 +3018,7 @@ sessions:
       — the signature of a fail-closed gap. New tests/authz/test_sample_access_sync.py (10) covers the deletion lifecycle,
       source and scope isolation from membership grants, idempotence, and the conn=None call shape."
     merged_at: '2026-09-01'
-    merge_sha: a28645b
+    merge_sha: 834694f
   - id: M3
     title: Sovereignty policies (deletion-lifecycle guards + Scenario-T preset)
     short_description: |
@@ -3067,7 +3064,7 @@ sessions:
       and test_reseed_presets_match_the_documented_ones rejected it; the preset change and its migration were reverted. The
       Scenario-T preset stays deferred per §6.4's own instruction (M3-SCENARIO-T)."
     merged_at: '2026-09-01'
-    merge_sha: 6c1a02d
+    merge_sha: 8912b2a
   - id: M4-B
     title: Federation Layer 2 — wire agreement grants into the decision path
     short_description: |
@@ -3120,7 +3117,7 @@ sessions:
       gained IS DISTINCT FROM, not <>, so a NULL column cannot silently drop a DENY term). AM-OPEN-2 still unpinned; it belongs
       with push IO."
     merged_at: '2026-09-01'
-    merge_sha: '2223890'
+    merge_sha: '00ebb7e'
   - id: M3-SCENARIO-T
     title: Scenario-T Tribal Authority Designee preset (blocked on AM-OPEN-1)
     short_description: |
@@ -3201,7 +3198,7 @@ sessions:
       absence would deny every approval). Tested through may_push_sample, not permit() alone — asserting against the engine
       would prove nothing about whether any code path consults the policy, which is why M3 deferred it in the first place."
     merged_at: '2026-09-01'
-    merge_sha: "2223890"
+    merge_sha: "00ebb7e"
   - id: M4
     title: Federation Layer 2 — sharing_agreements table + agreement-sourced grants
     short_description: |
@@ -3245,7 +3242,7 @@ sessions:
       a call site. AM-OPEN-2 (the min_sharing_level floor composition) is still unpinned and belongs with L2 push IO, per
       §7.6-1."
     merged_at: '2026-09-01'
-    merge_sha: c2ec2a0
+    merge_sha: 4e8e8a0
   - id: M5
     title: Compute plane / cryptWWDB — permit() as the PolicyChecker access_policy
     short_description: |
@@ -3443,7 +3440,7 @@ sessions:
       ARCHIVE_SAMPLE, while deletion_status has no writer at all.
     phase: phase_24_5
     status: shipped
-    merged_at: '2026-08-29'  # shipped inside B-CARE-3 (merge 93f39fd) per its own MUST-ship-inside note
+    merged_at: '2026-08-29'  # shipped inside B-CARE-3 (merge eb1bc84) per its own MUST-ship-inside note
     depends_on:
       - B-CARE-3
     blocked_by_external:
@@ -3462,7 +3459,7 @@ sessions:
       deletion from the API with nothing replacing it. 43 is_deleted
       reference sites in backend/ plus a migration. An archive must never be
       able to satisfy a deletion request (CARE Authority to Control).
-    merge_sha: 93f39fd
+    merge_sha: eb1bc84
 
   - id: B-DOC-INGEST-PATHS
     title: Reconcile the "six ingest methods" contradiction between docs and code
@@ -3473,7 +3470,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-08-28"
-    merge_sha: "3eddbf8"
+    merge_sha: "5a4a71a"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -3502,7 +3499,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-08-28"
-    merge_sha: "6ca9a52"
+    merge_sha: "7331ca5"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -3539,7 +3536,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-09-02"
-    merge_sha: "b5505c4"
+    merge_sha: "3113c87"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -3580,7 +3577,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-09-03"
-    merge_sha: "502fac5"
+    merge_sha: "86e7e55"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -3641,7 +3638,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-09-03"
-    merge_sha: "46936df"
+    merge_sha: "d74ba4b"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -3878,7 +3875,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-09-03"
-    merge_sha: "7b6d511"
+    merge_sha: "49c9936"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -4007,7 +4004,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-09-03"
-    merge_sha: "7d0bbea"
+    merge_sha: "40ee606"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -4144,7 +4141,7 @@ sessions:
       the CARE defaults with nothing to replace it - the mirror of Critical
       Rule 70: not building a half with no call site, but deleting the only
       call site of a documented capability. The consolidation is parked on
-      branch refactor/scenario-taxonomy (commit 6b60a65) until this lands,
+      branch refactor/scenario-taxonomy (commit 1126ccc) until this lands,
       so the deletion never precedes its replacement.
 
       Verified by grep: care_principles_enforced and
@@ -4212,7 +4209,7 @@ sessions:
       live only in jackpot.toml's [defaults] block, which `jackpot init
       reconfigure` diffs and nothing else reads.
 
-      That is B-CARE-CLAIMS-RECONCILE's measurement (shipped 7d0bbea,
+      That is B-CARE-CLAIMS-RECONCILE's measurement (shipped 40ee606,
       2026-09-03) arriving at its conclusion. Of ADR-0006's six primitives
       one is built, and that one needs no toggle - so a preset written as a
       transcription of what exists has one member and no switch.
@@ -4425,7 +4422,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-10-11"
-    merge_sha: "0d93e7c"
+    merge_sha: "5eac0ea"
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -4626,7 +4623,7 @@ sessions:
         go with registry T in THIS entry: deletion_on_request,
         auto_publish_to_insdc, care_principles_enforced,
         consent_workflow_enabled. Nothing is lost.
-        B-CARE-CLAIMS-RECONCILE (7d0bbea) already re-keyed the
+        B-CARE-CLAIMS-RECONCILE (40ee606) already re-keyed the
         governance defaults table off scenario letters onto policy
         toggles, deletion-on-request ships unconditional in deletion.py,
         and none of the four ever reached the backend -
@@ -4899,7 +4896,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-09-03"
-    merge_sha: "170ce0c"
+    merge_sha: "1df1566"
     depends_on: ["B-STORAGE-LOCAL-FALLTHROUGH"]
     blocked_by_external:
     parallel_safe: true
@@ -4999,7 +4996,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-09-03"
-    merge_sha: "5b30742"
+    merge_sha: "955a3bb"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -5048,7 +5045,7 @@ sessions:
       (fixed in PR #210). Widening the guard is a separate decision -
       B-DOC-GUARD-SCOPE drew that line deliberately.
 
-      Shipped 2026-09-03 as 5b30742. Writing it turned up something the
+      Shipped 2026-09-03 as 955a3bb. Writing it turned up something the
       entry did not predict: only ONE of the three registration points is
       enforced. test_pipeline_integration_e2e.py checks both directions -
       a wrapper on disk missing from _PIPELINE_CASES fails, and a matrix
@@ -5417,7 +5414,7 @@ sessions:
   # Deferred planning — recovered 2026-09-01 from an unmerged local branch
   #
   # Detail for all six lives in docs/planning_2026-05-11_deferred_phases.md,
-  # extracted from git tag planning/2026-05-11-round4-phase35 (912697c). That
+  # extracted from git tag planning/2026-05-11-round4-phase35 (cac33ab). That
   # commit was local-only, never pushed, never PR'd; 99 of its item IDs existed
   # nowhere else in the repo. These six entries are the scheduling surface so
   # the work is discoverable from the session-start read; the doc is the detail.

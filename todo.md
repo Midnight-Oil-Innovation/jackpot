@@ -25,8 +25,8 @@
 > **Cluster G consistency pass applied 2026-05-16.** Source-doc references throughout this file have been updated to the new canonical doc names that emerged from the May 2026 cluster-merge work (e.g. `jackpot_immune_platform_plan.md` → `docs/immune_platform.md`, `jackpot_architecture.md` → `docs/architecture.md` v6.0). Open items that referenced "Scenario T" as a separate deployment scenario have been reframed per the sovereignty-as-runtime-policy decision (per `docs/architecture.md` §22). Checked-off `[x]` items preserve their original historical text — they document completed work as of when they were checked off — but include inline parenthetical notes where the current framing has evolved (e.g. "(reframed in May 2026 Cluster A merge as sovereignty-as-runtime-policy on Scenario A — see `docs/architecture.md` §22)"). The two reconciliation docs that drove the Phase IM-1..IM-6 consolidation are now at `docs/archived/backlog_consolidation_report.md` and `docs/archived/backlog_reconciliation.md`.
 
 **Last updated:** 2026-05-08 (federation Track 1 + Track 2-seam scaffold landed; regen_schema in-repo with whitespace normalization; gac pre-fix step)
-**Baseline:** **1591 tests passing, 2 skipped** (verified 2026-05-06 via `uv run pytest --no-cov -q` against `r3-doc-and-tracking-hygiene` based at `2609a1f`). Coverage 87.85% per PR #28 closeout (re-measure with `uv run pytest --cov` if needed; CI threshold 80%). PR #28 (P0g G-3+G-4) reported 1527 passing post-merge; subsequent R-1 security fixes (PR #31) brought the count to its current state. drift-ok
-**Sessions 21+ deliverables:** PR #21 (P0g G-1+G-2: `ExecutionProfile` + `PipelineDefaultProfile` schema + migration with `default-local` seed; merged 2026-05-04 at `a682788`). PR #22 (P1: `/api/v1/auth/refresh` endpoint with single-use rotation, `refresh_tokens` table, replay detection with bulk-revoke, rotation-aware login/logout, daily cleanup job, six error codes; merged 2026-05-05 at `ba03143` — closes the I-track entirely). PR #23 (docs: bundle refresh to v4.0 covering Session 20 I-track close). PR #25 (chore: pin ruff at 0.11.6 across pre-commit, backend, cli, uv.lock — permanent fix for the recurring CI ruff-version mismatch that bit PRs #21 and #22 on first runs). PR #26 (docs: governance README + coi-disclosures stub on top of the 8 substantive governance docs already on origin from `f46f7ee`; merged 2026-05-05 at `2dbb839` along with an accidentally-bundled Sessions 21+ doc refresh that came along from local development state). PR #27 (docs: post-Session-21 housekeeping — `uv run pre-commit` prefix, **Critical Rule 61** worktree+branch verification, spec.md §4.1 fix #5 resolution; merged at `c7df002`). PR #28 (P0g G-3+G-4: profile templates + `nextflow.config` renderer + `pipeline_config/` package refactor + 35 new tests; merged at `544c98c` — 1527 tests, 87.85% coverage). PR #29 (docs: defer Phase 24.5 external collaborator review per option β / scope c — NPAIHB/Northwest TEC/B-CARE-6 references stripped from `todo.md` + session summary + `cdc_dmi_stlt` overview). **This session (2026-05-08):** Federation Track 1 + Track 2-seam scaffold landed at `backend/backend/federation/` (FED-A — `models.py`, `client.py`, `push.py`, `access.py`, `_ais_hooks.py` Protocol seam, README; operator-agnostic). `scripts/regen_schema.py` moved into the repo with trailing-whitespace normalization for both Python and JSON outputs (T-1). `.pre-commit-config.yaml` `schema-regen-check` hook added, fires only on schema YAML changes (T-2). `gac()` zsh function pre-fix step added (T-3, personal config in `~/.zshrc`). Federation router + tests + migration (FED-B/C/D/E) plus privacy and crypto scaffold counterparts (PRV-A, CRY-A) tracked in the new "Federation / Privacy / Crypto Scaffolds" section below. See Sessions 21+ entries in `jackpot_session_summary_and_backlog.md` and the recovery saga learnings in `learnings.md` ("Worktree contamination — Sessions 20-21" entry).
+**Baseline:** **1591 tests passing, 2 skipped** (verified 2026-05-06 via `uv run pytest --no-cov -q` against `r3-doc-and-tracking-hygiene` based at `517d0c8`). Coverage 87.85% per PR #28 closeout (re-measure with `uv run pytest --cov` if needed; CI threshold 80%). PR #28 (P0g G-3+G-4) reported 1527 passing post-merge; subsequent R-1 security fixes (PR #31) brought the count to its current state. drift-ok
+**Sessions 21+ deliverables:** PR #21 (P0g G-1+G-2: `ExecutionProfile` + `PipelineDefaultProfile` schema + migration with `default-local` seed; merged 2026-05-04 at `fe00767`). PR #22 (P1: `/api/v1/auth/refresh` endpoint with single-use rotation, `refresh_tokens` table, replay detection with bulk-revoke, rotation-aware login/logout, daily cleanup job, six error codes; merged 2026-05-05 at `65500b1` — closes the I-track entirely). PR #23 (docs: bundle refresh to v4.0 covering Session 20 I-track close). PR #25 (chore: pin ruff at 0.11.6 across pre-commit, backend, cli, uv.lock — permanent fix for the recurring CI ruff-version mismatch that bit PRs #21 and #22 on first runs). PR #26 (docs: governance README + coi-disclosures stub on top of the 8 substantive governance docs already on origin from `1afe176`; merged 2026-05-05 at `119800a` along with an accidentally-bundled Sessions 21+ doc refresh that came along from local development state). PR #27 (docs: post-Session-21 housekeeping — `uv run pre-commit` prefix, **Critical Rule 61** worktree+branch verification, spec.md §4.1 fix #5 resolution; merged at `2c9c77a`). PR #28 (P0g G-3+G-4: profile templates + `nextflow.config` renderer + `pipeline_config/` package refactor + 35 new tests; merged at `511cbfb` — 1527 tests, 87.85% coverage). PR #29 (docs: defer Phase 24.5 external collaborator review per option β / scope c — NPAIHB/Northwest TEC/B-CARE-6 references stripped from `todo.md` + session summary + `cdc_dmi_stlt` overview). **This session (2026-05-08):** Federation Track 1 + Track 2-seam scaffold landed at `backend/backend/federation/` (FED-A — `models.py`, `client.py`, `push.py`, `access.py`, `_ais_hooks.py` Protocol seam, README; operator-agnostic). `scripts/regen_schema.py` moved into the repo with trailing-whitespace normalization for both Python and JSON outputs (T-1). `.pre-commit-config.yaml` `schema-regen-check` hook added, fires only on schema YAML changes (T-2). `gac()` zsh function pre-fix step added (T-3, personal config in `~/.zshrc`). Federation router + tests + migration (FED-B/C/D/E) plus privacy and crypto scaffold counterparts (PRV-A, CRY-A) tracked in the new "Federation / Privacy / Crypto Scaffolds" section below. See Sessions 21+ entries in `jackpot_session_summary_and_backlog.md` and the recovery saga learnings in `learnings.md` ("Worktree contamination — Sessions 20-21" entry).
 **Session 21 deliverables (2026-05-07 → 2026-05-12):** E-1 + full P0h Slurm campaign + FIX-1/FIX-2 closeout + Phase 24.5 sovereignty-deletion design lockdown shipped. Nine PRs merged: PR #34 (E-1 end-to-end laptop UAT artifacts: ~620-line `docs/e2e_uat_plan.md`, 8 helper scripts under `tests/e2e/scripts/`, synthetic fixtures, `POST /api/v1/auth/dev-login` endpoint with 8 tests); PR #35 H-1 (Slurm template extensions); PR #36 H-2 (apptainer image manifests + per-pipeline manifests + audit doc); PR #37 H-3 (`launch_account` override + `SLURM_LAUNCH_ACCOUNT_OVERRIDE` audit row + P0c stub); PR #38 H-4 (sidecar Nextflow log poller); PR #39 PRV-A (maintainer-authored privacy scaffold, mid-campaign); PR #40 H-5 (`work_dir` validation predicate + `jackpot doctor slurm` CLI); PR #41 H-6 (pre-launch `sinfo` reachability check with 60s TTL cache); PR #42 H-10 (`docs/slurm_executor.md` operator guide + Critical Rule 60 alignment); PR #43 (FIX-1/FIX-2 doc closeout + audit-rollback regression test); PR #20 (Phase 24.5 sovereignty-deletion design lockdown, rebased + reviewed + merged); PRs #44/#45/#46/#47 (session-summary v3.4 / v3.4.1 / v3.4.2 / v3.4.3 — version-bump cadence captures the worktree-pattern post-mortems and the empirically-verified canonical merge sequence). **P0h status:** six of ten H-blocks landed (H-1, H-2, H-3, H-4, H-5, H-6, H-10); H-7 (GCP Batch staging) and H-8 (real-cluster smoke test) deferred to Phase 25 with named dependencies (F-7 STAGED staging logic, G-8 cost hook, real cluster access); H-9 (tests) interleaved per-PR throughout — 84 net new tests across the campaign. **Phase 24.5 status:** sovereignty-deletion lockdown locked solo per option β; sister BYOP/eukaryotic lockdown (`docs/byop_and_eukaryotic_design.md`) already exists and is the remaining 24.5 artifact before P0b unblocks. **Operational pattern codified:** worktree-per-PR (Session 21 §6 in session summary) plus the empirically-verified canonical merge sequence (worktree-remove FIRST, then `gh pr merge --delete-branch` — see session summary v3.4.3). Full suite at session end: **1714 passed, 2 skipped.**
 
 **Active sprint:** Next phase is the maintainer's call. With I-track + P0g G-1 through G-4 + P1 + R-1/R-2/R-3 closeout done, the natural candidates are: (a) **Phase P0g G-5** (profiles CRUD endpoints — operators can use the renderer/resolver from PR #28 but can't manage profiles via API yet; closing this gap unblocks the legacy GCP-Batch path deletion); (b) **Phase 24.5 design lockdown (solo, option β)** — finalize sovereignty-deletion design without external review since collaborator review was deferred 2026-05-05; once locked, P0b unblocks; (c) **Performance and cleanup follow-ups from /ultrareview Batch D** — see the dedicated section below; (d) **Phase 24.7 / P0f BYOP infrastructure** for B-BYOP-1 through B-BYOP-10; (e) **Federation wire-up (FED-B/C/D/E)** — schema migration, tests, router, and `main.py` wiring on top of the FED-A scaffold delivered 2026-05-08; (f) **Privacy scaffold (PRV-A)** at `backend/backend/privacy/` — same pattern as FED-A with FL/DP/HE/MPC AIS hook seams; (g) **Crypto scaffold (CRY-A)** at `backend/backend/crypto/` — same pattern with HE/threshold/attestation AIS hook seams. Architectural sequence remains: Phase 24.5 (sovereignty + BYOP design lockdown) → P0f (BYOP infrastructure) → P0b (Schema v5.0) → P0c (multi-tenancy middleware + sovereignty deletion) → P1 broader auth-architecture review (rest of P1 — session-management UI, refresh-token-family tracking, etc.) → P2+. The Federation/Privacy/Crypto scaffold work is ahead-of-schedule relative to B-FED-1 / B-PRV-1 / B-CRY-1 — see "Federation / Privacy / Crypto Scaffolds" section below.
@@ -123,8 +123,8 @@ unblocked item.
 
   | PR  | Title                                                                                                        | Merged at  | Type    |
   |-----|---|---|---|
-  | #21 | P0g G-1+G-2: execution profiles foundation (schema + migration)                                              | `a682788`  | feature |
-  | #22 | P1: Auth refresh endpoint with single-use refresh-token rotation                                             | `ba03143`  | feature |
+  | #21 | P0g G-1+G-2: execution profiles foundation (schema + migration)                                              | `fe00767`  | feature |
+  | #22 | P1: Auth refresh endpoint with single-use refresh-token rotation                                             | `65500b1`  | feature |
   | #23 | docs: bump session backlog to v4.0 covering Session 20 (I-track complete)                                    | (squashed) | docs    |
   | #25 | chore: pin ruff at 0.11.6 across pre-commit, member pyproject.tomls, and uv.lock                             | (squashed) | chore   |
 
@@ -221,11 +221,11 @@ The P1 + P0g G-1+G-2 + ruff-pin work surfaced these small follow-up items. None 
 
 - [ ] **Audit and delete obsolete local feature branches.** `p0f-f8-pre-launch-verification` and others may still be present locally. Quick `git branch --merged development | grep -v development | xargs git branch -d` after each merge would keep this hygienic.
 
-- [x] **Recovery saga learnings — add verification ritual to all worktree-based Claude Code sessions.** First thing every parallel-track session should run is a guard that asserts `pwd` matches the expected worktree path AND `git branch --show-current` matches the expected branch; refuse to proceed if either fails. Prevents the cross-tree contamination that happened in Sessions 20-21. Logged in `learnings.md`; codified as **Critical Rule 61** in `docs/CLAUDE.md` (PR #27, commit `c7df002`).
+- [x] **Recovery saga learnings — add verification ritual to all worktree-based Claude Code sessions.** First thing every parallel-track session should run is a guard that asserts `pwd` matches the expected worktree path AND `git branch --show-current` matches the expected branch; refuse to proceed if either fails. Prevents the cross-tree contamination that happened in Sessions 20-21. Logged in `learnings.md`; codified as **Critical Rule 61** in `docs/CLAUDE.md` (PR #27, commit `2c9c77a`).
 
-- [x] **Fix `uv run pre-commit` prefix in CLAUDE.md ruff section.** Closed in PR #27 (`c7df002`) along with Critical Rule 61.
+- [x] **Fix `uv run pre-commit` prefix in CLAUDE.md ruff section.** Closed in PR #27 (`2c9c77a`) along with Critical Rule 61.
 
-- [x] **Spec.md follow-up: drop the ⚠️ note from §13 fix #5.** Closed in PR #27 (`c7df002`).
+- [x] **Spec.md follow-up: drop the ⚠️ note from §13 fix #5.** Closed in PR #27 (`2c9c77a`).
 
 ---
 
@@ -293,7 +293,7 @@ These were the blocking bugs resolved before any router session began.
     alongside the broader auth-architecture review (refresh-token
     rotation, refresh-token revocation list, etc.). Spec.md §13 fix #5
     now carries a ⚠️ note documenting the gap.
-  - **RESOLVED 2026-05-05 in P1 (PR #22, commit `ba03143`):** the
+  - **RESOLVED 2026-05-05 in P1 (PR #22, commit `65500b1`):** the
     explicit `POST /api/v1/auth/refresh` endpoint shipped with
     single-use refresh-token rotation, server-side `refresh_tokens`
     table tracking JTIs, replay detection (rotated-token reuse triggers
@@ -731,7 +731,7 @@ Upload page triage". Two real backend bugs found and fixed at root.
 
 ## Phase 21.5 — Interstitial During-P0d Quick Wins
 
-**Status (2026-05-01):** all items below COMPLETE. Phase 21.5 docs landed during P0d execution (commit `2d340af docs(p0d): Phase 21.5 quick-wins — STLT guides, FHIR mapping, README, spec edits` plus `f46f7ee docs(p0d): governance/ directory — 8 charter + policy documents`).
+**Status (2026-05-01):** all items below COMPLETE. Phase 21.5 docs landed during P0d execution (commit `633db0b docs(p0d): Phase 21.5 quick-wins — STLT guides, FHIR mapping, README, spec edits` plus `1afe176 docs(p0d): governance/ directory — 8 charter + policy documents`).
 
 **Why this phase existed:** P0d was already touching the docs tree, the repo structure, the README, and the directory layout. These items were pure-documentation or near-pure-documentation work that rode along naturally with the monorepo migration. Doing them as part of P0d was more efficient than scheduling them as separate phases — the alternative was reopening the same files later. None added engineering scope; they all added clarity / governance / grant-narrative quality.
 
@@ -808,15 +808,15 @@ If any of these slip past P0d, that's fine — they're not gating. But if you're
 
 ## Phase 21.6 — P0d.1 Post-Execution Cleanup (COMPLETE 2026-05-01)
 
-Four structural follow-ups surfaced AFTER P0d's `p0d-complete` tag landed (commit `d32f40a`) but before the local dev stack actually ran. None were caught by P0d's own success criteria — those covered tests-pass and /ultrareview-clean and gh-archive-done, but didn't include "`docker compose up` brings the full stack up." Documented in detail in `learnings.md` ("P0d.1 — Post-execution cleanup" entry) and `jackpot_session_summary_and_backlog.md` Session 12.
+Four structural follow-ups surfaced AFTER P0d's `p0d-complete` tag landed (commit `2efc6ba`) but before the local dev stack actually ran. None were caught by P0d's own success criteria — those covered tests-pass and /ultrareview-clean and gh-archive-done, but didn't include "`docker compose up` brings the full stack up." Documented in detail in `learnings.md` ("P0d.1 — Post-execution cleanup" entry) and `jackpot_session_summary_and_backlog.md` Session 12.
 
 Items, all complete:
 
 - [x] **docker-compose.yml moved from `backend/` to monorepo root.** P0d's filter-repo carried it along with backend's other root-level files; relative paths broke in the new layout.
 - [x] **Dockerfile.api and Dockerfile.ui rewritten for workspace-aware paths.** Now copy full uv workspace (root pyproject + all member directories) before `uv sync --frozen` so workspace resolution sees all member metadata.
 - [x] **entrypoint.sh updated for new layout.** `cd /app/backend` before alembic (script_location=db/migrations), `cd /app` before uvicorn (backend.main:app import).
-- [x] **Frontend canonicalization.** P0d's design kept canonical Streamlit at `backend/frontend/`; chat-side analysis incorrectly deleted it as a "stale shadow" (commit `5dd4806`). Recovery: filter-repo merge of archived gotero/jackpot-frontend brought in a half-finished uv-init stub (not useful); canonical files restored from `5dd4806^` and relocated to `frontend/` at monorepo root (more aligned with P0d's "each component at top level" intent than its actual `backend/frontend/` placement).
-- [x] **`p0d-validated` tag added** at the commit where the stack genuinely runs end-to-end. `p0d-complete` kept at d32f40a for historical record.
+- [x] **Frontend canonicalization.** P0d's design kept canonical Streamlit at `backend/frontend/`; chat-side analysis incorrectly deleted it as a "stale shadow" (commit `7f4157c`). Recovery: filter-repo merge of archived gotero/jackpot-frontend brought in a half-finished uv-init stub (not useful); canonical files restored from `7f4157c^` and relocated to `frontend/` at monorepo root (more aligned with P0d's "each component at top level" intent than its actual `backend/frontend/` placement).
+- [x] **`p0d-validated` tag added** at the commit where the stack genuinely runs end-to-end. `p0d-complete` kept at 2efc6ba for historical record.
 - [x] **End-to-end smoke validated:** API healthy with all 17 alembic migrations applied, Streamlit on 8501 with 9 researcher pages, /health returns 200, 55 OpenAPI paths registered.
 
 **Lessons folded back into learnings.md:**
@@ -835,8 +835,8 @@ Items, all complete:
 
 Four-agent parallel review (Critical Rules, spec drift, coverage, TODOs)
 followed by four sequential security/deploy commits. Findings synthesized
-into `docs/review_log.md` (commit `8cbb993`) — that file was the canonical
-output and carries the 19-item action list. (That file was deleted on 2026-05-08 as collateral in `06e67ee`, a schema-regeneration commit; recover it with `git show 06e67ee^:docs/review_log.md`. `docs/learnings.md` is the log going forward.) Session 13 in
+into `docs/review_log.md` (commit `9578d36`) — that file was the canonical
+output and carries the 19-item action list. (That file was deleted on 2026-05-08 as collateral in `f250f2e`, a schema-regeneration commit; recover it with `git show f250f2e^:docs/review_log.md`. `docs/learnings.md` is the log going forward.) Session 13 in
 `jackpot_session_summary_and_backlog.md` and the Phase 22 entry in
 `learnings.md` carry the play-by-play.
 
@@ -844,30 +844,30 @@ Named deliverables, all done:
 
 - [x] **SEC-1: Tighten CORS methods/headers in `backend/backend/main.py`** —
       replaced `allow_methods=["*"]` / `allow_headers=["*"]` with explicit
-      lists. Commit `cea62b6`.
+      lists. Commit `5bea155`.
 - [x] **SEC-2: Add rate limiting** — `slowapi==0.1.9` on
       `/api/v1/auth/google/login` (5/min) and `/api/v1/ingest/{upload,csv,globus}`
       (60/min); env-tunable; envelope-conforming 429 handler; 3 new tests.
-      Commit `a1ed4ab`.
+      Commit `4a7d9c1`.
 - [x] **DEPLOY-1: Document staging→production gate** — new
       `.github/workflows/deploy-production.yml` declaring
       `environment: name: production` (Required Reviewers configured in
       GitHub UI, per-instance); workflow_dispatch only with mandatory
       `image_tag` + `reason` inputs; runbook at
-      `docs/deploy/production-deploy.md`. Commit `f7680ea`.
+      `docs/deploy/production-deploy.md`. Commit `378b058`.
 - [x] **DEPLOY-2: PITR restore drill procedure** —
       `docs/deploy/pitr-restore-drill.md` with permissions, 6-step drill,
       explicit pass criteria, cleanup. README.md gained an "Operations
       runbooks" index. Live drill execution deferred to per-instance
-      go-live (procedure-only here). Commit `6d35d20`.
+      go-live (procedure-only here). Commit `3ff1afe`.
 
 Action items deferred to later phases (numbered per `docs/review_log.md`):
 
 - **P0e (next sprint) absorbs:**
-  - 5: ~~Fix coverage docs~~ — RESOLVED post-Phase-22 by commit `863fd18` once
+  - 5: ~~Fix coverage docs~~ — RESOLVED post-Phase-22 by commit `c0f702e` once
     the real measurement bug was identified (the framing was wrong, not the docs).
   - 6: ~~Change `--cov=backend` → `--cov=backend/backend`~~ — RESOLVED post-Phase-22
-    by commit `863fd18` with the correct fix (`--cov` bare + explicit
+    by commit `c0f702e` with the correct fix (`--cov` bare + explicit
     `--cov-config=pyproject.toml` + `source_pkgs = ["backend"]`).
   - 7: Remove 9 stale CLI TODO comments
   - 8: Wire 3 SDK methods (`Sample.download_fastq`, `SamplesModule.search/get`)
@@ -883,7 +883,7 @@ Action items deferred to later phases (numbered per `docs/review_log.md`):
     email, `JACKPOT_API_URL`, `CORS_ORIGINS`, dead `ADHS_ORGANIZATION_NAME`)
     flagged by UR pass-3 — `jackpot init` is the natural operator-bootstrap
     point for all of these.
-  - 12: ~~Implement `POST /api/v1/auth/refresh` OR remove the spec claim that it exists~~ — **RESOLVED 2026-05-05 in P1 (PR #22, commit `ba03143`)** with full rotation, replay detection, and `refresh_tokens` server-side table.
+  - 12: ~~Implement `POST /api/v1/auth/refresh` OR remove the spec claim that it exists~~ — **RESOLVED 2026-05-05 in P1 (PR #22, commit `65500b1`)** with full rotation, replay detection, and `refresh_tokens` server-side table.
   - 13: Resolve `backend/backend/storage/*.py` SPDX `Apache-2.0` vs project AGPL-3.0
     (needs human decision on whether storage module was adapted from Apache source)
   - 14: Update spec — drop the 60% coverage claim conflict (post-fix: real coverage
@@ -964,7 +964,7 @@ This is a **design + schema-spec phase**. Implementation of the deletion logic l
 
 ### Design tasks
 
-- [x] **B-CARE-3-DESIGN** ✅ PR #20 (merged 2026-05-11 at `cca556a`). `docs/architecture/sovereignty-compliant-deletion.md` shipped covering all the design points below. Locked solo per option β; external collaborator review deferred per PR #29 framing. Patched in PR #20's review pass (v3.4.3 era) for option-β framing alignment and a privacy-module cross-reference. Schema constraints in §12 are the build spec for P0b's deletion-related migration items; implementation handoff in §13 enumerates `B-CARE-3a..g` for P0c.
+- [x] **B-CARE-3-DESIGN** ✅ PR #20 (merged 2026-05-11 at `e322c79`). `docs/architecture/sovereignty-compliant-deletion.md` shipped covering all the design points below. Locked solo per option β; external collaborator review deferred per PR #29 framing. Patched in PR #20's review pass (v3.4.3 era) for option-β framing alignment and a privacy-module cross-reference. Schema constraints in §12 are the build spec for P0b's deletion-related migration items; implementation handoff in §13 enumerates `B-CARE-3a..g` for P0c.
   - [x] `samples.deletion_status` enum: `ACTIVE | DELETION_REQUESTED | TOMBSTONED | VACUUMED` (§2)
   - [x] State machine — who can request, who can approve, what triggers vacuum (§3, §10)
   - [x] Tombstone vs vacuum distinction — tombstone seals derivative rows, vacuum physically removes content (§4)
@@ -1366,7 +1366,7 @@ enum is introduced (would create two sources of truth).
       FileStorageState` works in api container; all 5 enum values and
       12 new fields present.
 - [x] Test suite still 891 passing, 1 skipped, 0 failed.
-- [x] Merged via PR #1 (squash commit `4504c21`).
+- [x] Merged via PR #1 (squash commit `1adab65`).
 - [ ] Defer: `samples.fastq_r1_uri`/`fastq_r2_uri`/`long_read_uri`/
       `assembly_uri` deprecation — moved to a follow-up after F-3 lands
       and the convenience columns can be safely repointed.
@@ -1596,7 +1596,7 @@ lands in P0h; this phase makes that work possible.
 
 ### G-1: Schema design — `execution_profiles` class (COMPLETE 2026-05-04)
 
-Shipped in PR #21 (commit `a682788`).
+Shipped in PR #21 (commit `fe00767`).
 
 - [x] Add `execution_profiles` class to
       `schema/schema/jackpot_schema.yaml` with fields: `profile_id`
@@ -1615,7 +1615,7 @@ Shipped in PR #21 (commit `a682788`).
 ### G-2: Alembic migration (COMPLETE 2026-05-04)
 
 Shipped as `bac8dbb11c0b_add_execution_profiles_and_.py` in PR #21
-(commit `a682788`), chained after I-3a's head (`3644749bf4c6`).
+(commit `fe00767`), chained after I-3a's head (`3644749bf4c6`).
 
 - [x] New revision chained after I-3a head (P0f's revision was
       not chosen as the chain anchor — I-3a was the actual head at
@@ -1636,7 +1636,7 @@ Shipped as `bac8dbb11c0b_add_execution_profiles_and_.py` in PR #21
 
 ### G-3: Profile templates (COMPLETE 2026-05-05)
 
-Shipped in PR #28 (commit `544c98c`).
+Shipped in PR #28 (commit `511cbfb`).
 
 - [x] New directory `backend/pipeline_config/profile_templates/` with
       Jinja2 templates for each executor type:
@@ -1660,7 +1660,7 @@ Shipped in PR #28 (commit `544c98c`).
 
 ### G-4: `nextflow.config` generation at launch (COMPLETE 2026-05-05)
 
-Shipped in PR #28 (commit `544c98c`).
+Shipped in PR #28 (commit `511cbfb`).
 
 - [x] New module `backend/pipeline_config/profile_renderer.py` with
       function `render_nextflow_config(profile, pipeline, run_id) -> str`.
@@ -2046,7 +2046,7 @@ docker-cluster`) for unit-level testing.
 
 ## Phase P1 — Auth refresh endpoint with single-use rotation (COMPLETE 2026-05-05)
 
-Shipped in PR #22 (commit `ba03143`). Closes the gap surfaced in Phase 22 review item 12 / spec.md §13 fix #5: the refresh-token cookie was issued at login but no `POST /api/v1/auth/refresh` route existed for explicit rotation. Browser-cookie clients worked fine without it; CLI/SDK clients couldn't refresh without re-authenticating end-to-end.
+Shipped in PR #22 (commit `65500b1`). Closes the gap surfaced in Phase 22 review item 12 / spec.md §13 fix #5: the refresh-token cookie was issued at login but no `POST /api/v1/auth/refresh` route existed for explicit rotation. Browser-cookie clients worked fine without it; CLI/SDK clients couldn't refresh without re-authenticating end-to-end.
 
 **Source recovery saga:** P1 went through significant worktree contamination during execution (Sessions 20-21 — see `learnings.md`). Final state on development is clean; recovery learnings logged.
 
@@ -2078,7 +2078,7 @@ The "broader auth-architecture review" mentioned in P0e C.5 is intentionally not
 
 ### Phase P1 success criterion
 
-- [x] PR #22 merged into development at `ba03143`
+- [x] PR #22 merged into development at `65500b1`
 - [x] All P1 tests pass; CI green across Backend + workspace, CLI, Pipelines parser jobs
 - [x] No regressions in I-track behavior
 - [x] Audit log records refresh / replay / logout events
@@ -2873,7 +2873,7 @@ Additive columns; existing peers default to HTTPS, no behavior change.
       (`backend/backend/federation/models.py`) as
       `Literal["HTTPS","DTN","SNEAKERNET","LORA"]` defaulting to HTTPS, plus
       `transport_config: dict | None`. Source-of-truth (models.py) kept in
-      sync in the same commit `3134bda`.
+      sync in the same commit `4b908e0`.
 - [x] Migration round-trips (up / down / up clean); `\d federated_instances`
       confirms text+CHECK, jsonb, constraint.
 - [x] `spec.md` §1 updated: transport is a runtime config on A/B/C, not a

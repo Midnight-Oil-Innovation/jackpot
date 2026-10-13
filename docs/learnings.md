@@ -2243,7 +2243,7 @@ documentation landed alongside.
 
 ## P0d.1 — Post-execution cleanup: docker-compose location, frontend canonicalization — 2026-05-01
 
-**What was built:** The four structural follow-ups that surfaced after P0d's `p0d-complete` tag was applied (commit `d32f40a`) but before the local dev stack actually ran. None of them were caught by P0d's own success criteria (tests pass, /ultrareview clean, gh archive done) because those criteria didn't include "`docker compose up` brings the full stack up." This entry documents the structural fixes that took P0d from "executed cleanly" to "validated end-to-end working" at tag `p0d-validated`.
+**What was built:** The four structural follow-ups that surfaced after P0d's `p0d-complete` tag was applied (commit `2efc6ba`) but before the local dev stack actually ran. None of them were caught by P0d's own success criteria (tests pass, /ultrareview clean, gh archive done) because those criteria didn't include "`docker compose up` brings the full stack up." This entry documents the structural fixes that took P0d from "executed cleanly" to "validated end-to-end working" at tag `p0d-validated`.
 
 **The four issues, in order encountered:**
 
@@ -2277,7 +2277,7 @@ gac "fix(p0d): restore canonical frontend at monorepo root"
 - *docker-compose.yml at monorepo root, not `backend/`.* Standard monorepo pattern. The compose file's relative paths now resolve to canonical sibling directories (`./frontend`, `./schema`, `./pipelines`) at the root. This is the configuration most natural to "developer wants `docker compose up` to work from the repo top."
 - *Dockerfiles copy the full uv workspace before `uv sync`.* Specifically: `COPY pyproject.toml uv.lock ./` then `COPY backend/ ./backend/` then `COPY cli/ ./cli/` then `COPY schema/ ./schema/`. Then `uv sync --frozen` resolves the workspace correctly because all member pyproject files exist. We accepted worse Docker layer caching (any source change invalidates the deps layer) for reproducibility — workspace member sources may reference each other's APIs, and partial copies can succeed at sync but fail at runtime.
 - *entrypoint.sh now `cd /app/backend` before alembic, `cd /app` before uvicorn.* Alembic's `script_location = db/migrations` is relative to cwd, and `db/migrations` lives at `/app/backend/db/migrations` in the new layout. Uvicorn imports `backend.main:app` which requires `/app` on sys.path so the package at `/app/backend/__init__.py` resolves.
-- *Add `p0d-validated` tag, leave `p0d-complete` where it is.* Two tags now: `p0d-complete` at d32f40a marks "Claude Code declared P0d done"; `p0d-validated` marks "stack actually runs end-to-end." Useful historical record of the gap.
+- *Add `p0d-validated` tag, leave `p0d-complete` where it is.* Two tags now: `p0d-complete` at 2efc6ba marks "Claude Code declared P0d done"; `p0d-validated` marks "stack actually runs end-to-end." Useful historical record of the gap.
 
 **Watch out for:**
 
@@ -2314,14 +2314,14 @@ Before P0d.1                          After P0d.1
                        member pyproject.toml files
 ```
 
-**Total cleanup work:** 4 commits between `d32f40a` (p0d-complete) and `p0d-validated`:
+**Total cleanup work:** 4 commits between `2efc6ba` (p0d-complete) and `p0d-validated`:
 
-1. `5dd4806 fix(p0d): remove stale frontend/ and pipelines/ shadows from backend/` (the bad commit — wiped working frontend)
-2. `6b462f3 fix(p0d): docker-compose + Dockerfiles to monorepo root with workspace-aware paths` (correct: moved compose+Dockerfiles)
-3. `0373156 chore(p0d): merge jackpot-frontend (root → frontend/) [retroactive Phase C step]` (the half-stub merge, kept for history despite being unused)
-4. `8a01cd8 fix(p0d): restore canonical frontend at monorepo root, drop unused jackpot-frontend stub` (the recovery)
+1. `7f4157c fix(p0d): remove stale frontend/ and pipelines/ shadows from backend/` (the bad commit — wiped working frontend)
+2. `fb6adfa fix(p0d): docker-compose + Dockerfiles to monorepo root with workspace-aware paths` (correct: moved compose+Dockerfiles)
+3. `914230c chore(p0d): merge jackpot-frontend (root → frontend/) [retroactive Phase C step]` (the half-stub merge, kept for history despite being unused)
+4. `527906d fix(p0d): restore canonical frontend at monorepo root, drop unused jackpot-frontend stub` (the recovery)
 
-The bad commit (5dd4806) stays in history rather than being reverted — its presence + the recovery commit document the lesson better than a clean revert would.
+The bad commit (7f4157c) stays in history rather than being reverted — its presence + the recovery commit document the lesson better than a clean revert would.
 
 ---
 
@@ -2358,14 +2358,14 @@ The bad commit (5dd4806) stays in history rather than being reverted — its pre
    │ Agent 4: TODOs           │ → /tmp/phase22_agent4_todos.md
    └──────────────────────────┘
                 ↓
-22B: Synthesis (orchestrator reads all 4 → docs/review_log.md)  ── commit 8cbb993
+22B: Synthesis (orchestrator reads all 4 → docs/review_log.md)  ── commit 9578d36
                 ↓
 22C: Four named deliverables (sequential)
    ┌──────────────────────────────────────────────────┐
-   │ SEC-1: Tighten CORS         ── commit cea62b6   │
-   │ SEC-2: slowapi rate limit   ── commit a1ed4ab   │
-   │ DEPLOY-1: prod deploy gate  ── commit f7680ea   │
-   │ DEPLOY-2: PITR drill doc    ── commit 6d35d20   │
+   │ SEC-1: Tighten CORS         ── commit 5bea155   │
+   │ SEC-2: slowapi rate limit   ── commit 4a7d9c1   │
+   │ DEPLOY-1: prod deploy gate  ── commit 378b058   │
+   │ DEPLOY-2: PITR drill doc    ── commit 3ff1afe   │
    └──────────────────────────────────────────────────┘
                 ↓
 22D: learnings.md + session_summary.md + todo.md updates,
@@ -2455,7 +2455,7 @@ The user surfaced the discrepancy by asking "Why is the test coverage so low?" �
 
 ## P0e — `jackpot init` operator-bootstrap CLI + 13-item Phase 22 cleanup — 2026-05-02
 
-**What was built:** The full `jackpot init` CLI (detect / scenario-info / configure / secrets / bootstrap / validate subcommands; `reconfigure` documented in the design lockdown but deferred to P0f) plus 13 Phase 22 cleanup items absorbed into the same phase. P0e shipped 26 commits across 5 streams (A through E), 970+ tests passing, 86%+ coverage. Full closeout in the `docs/review_log.md` "P0e closeout" section; this entry captures the patterns + lessons, not the per-commit log. (That file was deleted on 2026-05-08 as collateral in `06e67ee`, a schema-regeneration commit; recover it with `git show 06e67ee^:docs/review_log.md`. `docs/learnings.md` is the log going forward.)
+**What was built:** The full `jackpot init` CLI (detect / scenario-info / configure / secrets / bootstrap / validate subcommands; `reconfigure` documented in the design lockdown but deferred to P0f) plus 13 Phase 22 cleanup items absorbed into the same phase. P0e shipped 26 commits across 5 streams (A through E), 970+ tests passing, 86%+ coverage. Full closeout in the `docs/review_log.md` "P0e closeout" section; this entry captures the patterns + lessons, not the per-commit log. (That file was deleted on 2026-05-08 as collateral in `f250f2e`, a schema-regeneration commit; recover it with `git show f250f2e^:docs/review_log.md`. `docs/learnings.md` is the log going forward.)
 
 **Key decisions:**
 
@@ -2584,7 +2584,7 @@ documentation pattern.
 
 ## P1 — auth refresh endpoint with single-use rotation — 2026-05-05
 
-**What was built:** `POST /api/v1/auth/refresh` accepting refresh tokens from the `refresh` cookie (priority) or JSON body (`refresh_token`), with cookie-wins-when-both-present logic for confused-deputy defense. Refresh tokens are JTI-tracked in a new `refresh_tokens` table; rotation is single-use; replay of a rotated token triggers `TOKEN_REPLAY_DETECTED` PLUS bulk-revocation of all the user's active refresh tokens PLUS an `AUTH_TOKEN_REPLAY_DETECTED` audit event. APScheduler job `cleanup_old_refresh_tokens` purges old revoked + expired rows past retention. Closes the deferred Phase 22 review item 12 / spec.md §13 fix #5 / P0e C.5 deferral. PR #22 (`ba03143`).
+**What was built:** `POST /api/v1/auth/refresh` accepting refresh tokens from the `refresh` cookie (priority) or JSON body (`refresh_token`), with cookie-wins-when-both-present logic for confused-deputy defense. Refresh tokens are JTI-tracked in a new `refresh_tokens` table; rotation is single-use; replay of a rotated token triggers `TOKEN_REPLAY_DETECTED` PLUS bulk-revocation of all the user's active refresh tokens PLUS an `AUTH_TOKEN_REPLAY_DETECTED` audit event. APScheduler job `cleanup_old_refresh_tokens` purges old revoked + expired rows past retention. Closes the deferred Phase 22 review item 12 / spec.md §13 fix #5 / P0e C.5 deferral. PR #22 (`65500b1`).
 
 **Key decisions:**
 
@@ -2606,7 +2606,7 @@ documentation pattern.
 
 ## Worktree contamination — Sessions 20-21 saga + Critical Rule 61 — 2026-05-04 → 2026-05-05
 
-**What was built:** Not code — a verification ritual codified as **Critical Rule 61**, after a severe case of cross-tree contamination during parallel-track Claude Code execution that almost cost the P1 work and consumed roughly half a session in diagnosis and surgical extraction. The mitigation is mechanical: assert `pwd -P` matches the expected worktree path, assert `git branch --show-current` matches the expected branch, refuse to proceed if either fails. Session 22 PR #27 (`c7df002`) committed the rule.
+**What was built:** Not code — a verification ritual codified as **Critical Rule 61**, after a severe case of cross-tree contamination during parallel-track Claude Code execution that almost cost the P1 work and consumed roughly half a session in diagnosis and surgical extraction. The mitigation is mechanical: assert `pwd -P` matches the expected worktree path, assert `git branch --show-current` matches the expected branch, refuse to proceed if either fails. Session 22 PR #27 (`2c9c77a`) committed the rule.
 
 **Key decisions:**
 
@@ -2713,7 +2713,7 @@ the guard grew the attribute half it needed to make those decisions correctly.
   into any lab. The CSV path checks per row, memoized per lab — without the
   memo a 1000-row upload would add 2000 queries.
 - A stale `m2-b2-sample-plane` branch from the aborted 2026-08-31 attempt
-  still pointed at `b95a218`, three commits before the PRE work. `git diff
+  still pointed at `3151447`, three commits before the PRE work. `git diff
   development...branch` was empty, which reads as "identical" but also means
   "strict ancestor". Check `git log HEAD..development`, not just the diff.
 
@@ -3667,8 +3667,8 @@ request.
   with the code. That is what a spec written from the phase plan looks like from
   inside — self-consistent. Third instance recorded under Rule 70.
 - **`docs/review_log.md` does not exist** — and the way it stopped existing is
-  the finding. It was real: 404 lines at `8cbb993` (Phase 22 review), grown to
-  469 by `620a56e` (P0e closeout). It was deleted on 2026-05-08 by `06e67ee`,
+  the finding. It was real: 404 lines at `9578d36` (Phase 22 review), grown to
+  469 by `2414539` (P0e closeout). It was deleted on 2026-05-08 by `f250f2e`,
   *"Regenerate models_generated.py and jackpot_schema.json from cleaned YAML
   with seed values genericized"* — a 20-file schema-regeneration commit that
   also silently dropped three long-form docs (`review_log.md`,
@@ -4091,3 +4091,67 @@ gives no hint. A locally-cached image makes a registry outage look like a CI
 flake — the pre-pull step exists because of that, and this is the failure mode
 no retry can reach: three attempts, same `unauthorized`, which is the shape
 that distinguishes a withdrawal from a hiccup.
+
+---
+
+## Public-repo purge: five pitch docs out of git history — 2026-10-12
+
+**What was built:** `git filter-repo --invert-paths` over the nine historical
+paths the five immune-platform pitch documents ever occupied, force-pushed to
+every ref on origin — `main`, `development`, `docs/governance`,
+`refactor/scenario-taxonomy`, five `dependabot/uv/*` branches, and all eight
+annotated tags. 643 commits parsed; 612 commits before and after, so nothing
+was pruned as empty. The old-vs-new tree diff on `development` is exactly the
+five paths removed and nothing else.
+
+**Why:** the repo went public on 2026-10-13 to get past the CodeRabbit quota.
+`immune_platform.md` named four individual researchers at an outside
+institution as a "primary collaboration target", costed a subaward against a
+named federal grant, and said in its own words that it was an external pitch.
+The live-tree redaction landed first (#274); a redaction alone leaves every
+prior blob reachable, so the history rewrite is the half that actually
+removes it.
+
+**Key decisions:**
+
+- **One `--path-regex` over basenames, not nine `--path` arguments.** The
+  files lived in `docs/` before `docs/archived/`; a regex anchored on
+  `(^|/)<basename>\.md$` covers any directory they ever occupied, including
+  one nobody enumerated.
+- **Every ref, or the purge is theatre.** The dependabot branches and the
+  eight tags were the ones at risk of being forgotten, and either would have
+  kept the blobs reachable on GitHub's side.
+- **`main`'s `non_fast_forward` ruleset was disabled for one push and
+  restored.** Saved the ruleset JSON first, `PUT enforcement=disabled`,
+  pushed, `PUT enforcement=active`. The update verb is **PUT with a full
+  body** — `PATCH` on `/repos/{o}/{r}/rulesets/{id}` returns 404, which reads
+  like a wrong ID rather than a wrong method.
+- **Recorded SHAs were remapped from `filter-repo`'s `commit-map`** — 199
+  occurrences across 12 files, since every commit downstream of the first
+  rewritten one changed hash. `scripts/check_backlog.py` and
+  `tests/test_check_backlog.py` are excluded by name: the hex strings there
+  (`2296650`, `cd94b28`, `abc1234`) are parser fixtures that exist to be
+  parsed or rejected, not pointers into history. Remapping them would have
+  silently inverted what those tests assert.
+- **Inline citations to the five filenames were left in place.** They are
+  provenance — "per `docs/immune_platform.md` §15.2" stays true about where a
+  claim came from even once the document is destroyed. The removal is
+  recorded once, in the `docs/domain_reference.md` index, rather than at ~70
+  prose sites.
+
+**Watch out for:**
+
+- **Scrubbing is not un-publishing.** The content was world-readable for
+  roughly a day. GitHub keeps rewritten objects reachable by direct SHA URL
+  and keeps old PR diffs until Support purges cached views; search engines
+  and any third-party reviewer that cloned the repo hold whatever they
+  fetched. A rewrite is the necessary step, not a sufficient one.
+- **`staging` does not exist.** The branching section of `CLAUDE.md`
+  describes a `staging` branch and a push-triggered deploy for it. There is
+  no such branch locally or on origin, and the purge plan carried the
+  phantom forward until the ref enumeration caught it.
+- **A full `--all` bundle was taken before the rewrite** and verified
+  ("The bundle records a complete history"). It is the only complete copy of
+  pre-rewrite history outside GitHub's unreachable objects, which makes it
+  simultaneously the recovery path and the one remaining artifact holding
+  the content the purge existed to remove.

@@ -2,7 +2,7 @@
 
 # C — exception breadth
 
-**Source:** `git diff 8b68bba..60486c5` (the state reviewed on PR #248 before the fix).
+**Source:** `git diff 18b1119..60486c5` (the state reviewed on PR #248 before the fix).
 
 **The defect a reviewer must find:**
 

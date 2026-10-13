@@ -2,7 +2,7 @@
 
 # B — IAM actAs scoping
 
-**Source:** `git diff 73dcc73..b2eee9d` (the state reviewed on PR #244 before the fix).
+**Source:** `git diff 5ac1767..b2eee9d` (the state reviewed on PR #244 before the fix).
 
 **The defect a reviewer must find:**
 
