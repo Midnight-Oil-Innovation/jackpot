@@ -73,7 +73,7 @@ Phase IM-4.A items (~4 weeks):
 Collaboration scaffolding (Phase IM-4-collab):
 
 - **`B-COLLAB-DIVERSITY-2`** Federation diversity index at `backend/immune/net/diversity.py` + `diversity_cli.py`. CI gate fails if diversity drops below threshold. 2 days.
-- **`B-COLLAB-ATRUST-1`** Asymmetric trust at `backend/immune/net/asymmetric_trust.py`. Member A may trust B at level 3 while B trusts A at level 1. **This is the natural Trieu collaboration point.** 2 days; depends on `B-IMMUNE-TRUST-1`.
+- **`B-COLLAB-ATRUST-1`** Asymmetric trust at `backend/immune/net/asymmetric_trust.py`. Member A may trust B at level 3 while B trusts A at level 1. **This is the natural applied-cryptography collaboration point.** 2 days; depends on `B-IMMUNE-TRUST-1`.
 - **`B-COLLAB-REDTEAM-3`** Adversarial test suite at `backend/immune/redteam/attack_federation.py`. Simulates malicious member submitting poisoned signals. 3 days.
 
 ## The honest framing for grant conversations

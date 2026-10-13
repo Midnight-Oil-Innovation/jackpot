@@ -12,7 +12,7 @@ This document is the source-of-truth for how the cryptWWDB framework maps onto J
 
 **Audience.**
 
-- **Collaborators on the cryptWWDB integration thread** — primarily R.U. Halden and the Driver/Trieu paper authors. The "where can JACKPOT host the cryptWWDB framework today, and what is still needed?" question.
+- **Collaborators on the cryptWWDB integration thread** — primarily the cryptWWDB paper's authors. The "where can JACKPOT host the cryptWWDB framework today, and what is still needed?" question.
 - **Operators deploying the cryptWWDB-track** — Scenario E (federation member) and Scenario C (multi-lab agency) operators wiring up the wastewater overlay. The "what knobs and roles do I configure?" question.
 - **Future JACKPOT maintainers** — the "why is the AIS-hook seam pre-allocated for HE, and what shape does the cryptWWDB framework expect on the other side of it?" question.
 
@@ -28,7 +28,7 @@ This document is the source-of-truth for how the cryptWWDB framework maps onto J
 
 ## 2. The cryptWWDB protocol
 
-cryptWWDB (Driver, Ahsan, Piske, Lee, Forrest, Halden, Trieu — *Sci Total Environ* 2024, NSF 2115075) is a privacy-preserving wastewater-based-epidemiology (WBE) framework that computes the standard mass-balance equation over data the participating municipalities never share in the clear. The framework is target-agnostic — the paper exercises it against heroin and 6-acetylmorphine, but the same math runs for SARS-CoV-2, opioids, indicator chemicals, or any other quantitative wastewater target.
+cryptWWDB (Driver et al. — *Sci Total Environ* 2024, NSF 2115075) is a privacy-preserving wastewater-based-epidemiology (WBE) framework that computes the standard mass-balance equation over data the participating municipalities never share in the clear. The framework is target-agnostic — the paper exercises it against heroin and 6-acetylmorphine, but the same math runs for SARS-CoV-2, opioids, indicator chemicals, or any other quantitative wastewater target.
 
 **Use Case 1 — segment mass-load.** For two sampling points in a shared sewershed (one upstream, one downstream), compute the mass-load contribution of the segment between them:
 
@@ -152,7 +152,7 @@ The full treatment — what single-key HE protects against, what it does not, wh
 
 ## 7. References
 
-**Driver, A., Ahsan, A., Piske, M., Lee, K., Forrest, S., Halden, R.U., Trieu, N.H.** (2024). Encrypted data-sharing for preserving privacy in wastewater-based epidemiology. *Science of the Total Environment*, 940, 173315. https://doi.org/10.1016/j.scitotenv.2024.173315. Funded by NSF award 2115075. — The cryptWWDB framework, three-party non-collusion threat model, Use Cases 1 and 2, TenSEAL / CKKS instantiation.
+**Driver et al.** (2024). Encrypted data-sharing for preserving privacy in wastewater-based epidemiology. *Science of the Total Environment*, 940, 173315. https://doi.org/10.1016/j.scitotenv.2024.173315. Funded by NSF award 2115075. — The cryptWWDB framework, three-party non-collusion threat model, Use Cases 1 and 2, TenSEAL / CKKS instantiation.
 
 **López-Alt, A., Tromer, E., Vaikuntanathan, V.** (2012). On-the-fly multiparty computation on the cloud via multikey fully homomorphic encryption. In *Proceedings of the 44th Annual ACM Symposium on Theory of Computing* (STOC '12), pp. 1219–1234. https://doi.org/10.1145/2213977.2214086. — The multi-key HE construction that lets each federation entity hold its own secret key; the basis for `B-IMMUNE-HE-2`.
 
@@ -166,4 +166,4 @@ The full treatment — what single-key HE protects against, what it does not, wh
 
 **Choi, P.M.** et al. (2018). Wastewater-based population biomarkers. — Time-varying population estimate methodology underlying `B-CWB-SCHEMA-3`'s `sample_population_estimate` typed table.
 
-**Feng, S.** et al. (2021) and **Zuccato, E.** et al. (2008) and **Hart, O.E., Halden, R.U.** (2020). — Source references for the fecal-normalization (`B-CWB-SCHEMA-4`) and excretion / in-sewer-degradation factor (`B-CWB-SCHEMA-5`) lookup tables.
+**Feng, S.** et al. (2021) and **Zuccato, E.** et al. (2008) and **Hart & Halden** (2020). — Source references for the fecal-normalization (`B-CWB-SCHEMA-4`) and excretion / in-sewer-degradation factor (`B-CWB-SCHEMA-5`) lookup tables.

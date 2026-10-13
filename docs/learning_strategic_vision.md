@@ -12,7 +12,7 @@
 
 ## 0. Why this doc exists
 
-JACKPOT has an emerging "fifth pillar" — the workforce/training layer — that has been sketched in fragments across what are now `docs/archived/jackpot_ais_legacy.md` (the earliest four-faces / Academy / sustainability sketch, archived as superseded by the Cluster B merge), `docs/immune_platform.md` (the consolidated immune-platform plan, which carries the Pillar IV Academy and Pillar V Gaming strategic content in §§7-8), and the original collaboration scaffolding §7 Forrest framing (now folded into `docs/immune_platform.md` Part 2). The fragments were written at different times under different framings (sometimes as a single "Academy", sometimes as four games, sometimes as a Forrest-framing meta-module).
+JACKPOT has an emerging "fifth pillar" — the workforce/training layer — that has been sketched in fragments across what are now `docs/archived/jackpot_ais_legacy.md` (the earliest four-faces / Academy / sustainability sketch, archived as superseded by the Cluster B merge), `docs/immune_platform.md` (the consolidated immune-platform plan, which carries the Pillar IV Academy and Pillar V Gaming strategic content in §§7-8), and the original collaboration scaffolding §7 AIS framing (now folded into `docs/immune_platform.md` Part 2). The fragments were written at different times under different framings (sometimes as a single "Academy", sometimes as four games, sometimes as an AIS-framing meta-module).
 
 This document consolidates those fragments into one coherent vision and — per the design instruction — **designs the shared spine first**, so the four faces don't end up as four parallel projects that drift apart.
 
@@ -30,11 +30,11 @@ That single sentence is the load-bearing claim. Everything below either justifie
 
 ## 2. The integration thesis — workforce IS the platform
 
-Stephanie Forrest's framing for the Biodesign Center, quoted in `docs/immune_platform.md` §18.5 (the collaboration scaffolding integration, originally from the standalone scaffolding doc):
+The partner research center's framing, quoted in the archived immune-platform plan §18.5 (the collaboration scaffolding integration, originally from the standalone scaffolding doc):
 
 > Translating insights between computer science and biology, with a focus on understanding and mitigating malicious behavior in complex systems.
 
-And her warning, paraphrased: technologists "isolated from those who actually use or are affected by it on a daily basis" build the wrong tooling.
+And its warning, paraphrased: technologists "isolated from those who actually use or are affected by it on a daily basis" build the wrong tooling.
 
 JACKPOT Learn operationalizes that warning into a structural commitment:
 
@@ -203,11 +203,11 @@ CDC's Data Academy already exists and ran 1,170 learners through 15 instructor-l
 
 ### 6.4 University R1 capstone programs
 
-Pre-existing infrastructure: ASU SBHSE / IMPACT MS / BME Capstone (per `School of Technology for Public Health copy.md`), Stanford Biodesign, similar elsewhere. Capstone teams already pay industry partners to host capstone projects. JACKPOT Learn becomes a high-quality capstone host.
+Pre-existing infrastructure: university biomedical-engineering and public-health capstone programs, similar elsewhere. Capstone teams already pay industry partners to host capstone projects. JACKPOT Learn becomes a high-quality capstone host.
 
-### 6.5 Forrest / Biodesign academic partnership
+### 6.5 Academic partnership
 
-Per `docs/immune_platform.md` §15.4 — collaborative grants with Biodesign use ASU-as-lead + Linux Prophet as subaward. The Academy modules become the teaching material for whichever Biodesign course aligns. The empirical-evaluation paper ("Are JACKPOT Academy graduates better prepared?") is a natural co-authored output.
+Collaborative grants with a partner university use university-as-lead with a subaward. The Academy modules become the teaching material for whichever partner course aligns. The empirical-evaluation paper ("Are JACKPOT Academy graduates better prepared?") is a natural co-authored output.
 
 ### 6.6 Tribal authority training (NPAIHB, TECs)
 
@@ -356,7 +356,7 @@ Honest list of what could go wrong:
 | **Cases adjacent to ongoing outbreaks** | High — gamifying a real, ongoing pandemic is an ethics violation. | Editorial moratorium policy on cases that map to active outbreaks. 12-month cooling-off period; sensitivity review before publication. |
 | **Adversarial content drift** | Medium — WILDFIRE community could push into edgelord territory if unmoderated. | Code of Conduct from day one; case licensing terms require non-harmful framing; live-ops can pull cases. |
 | **AGPL-vs-derivative-license tension on cases** | Low — cases are content, not code. | Cases are CC-BY-SA, code is AGPL; documented clearly in `LICENSE-cases.md`. Resolves any ambiguity. |
-| **Forrest framing tied to one researcher** | Medium — Forrest's lab is a partnership, not a dependency. If the partnership doesn't materialize, the framing should still hold. | The integration thesis works without Forrest specifically. Cite the framing's origin; the framing's substance is JACKPOT-internal. |
+| **AIS framing tied to one researcher** | Medium — that lab is a partnership, not a dependency. If the partnership doesn't materialize, the framing should still hold. | The integration thesis works without any one researcher. Cite the framing's origin; the framing's substance is JACKPOT-internal. |
 | **The Cell tier doesn't generate enough revenue to justify hosting costs** | Medium — typical small-niche-subscription failure mode. | Cell tier is *not* the revenue engine. Partner tier is. Cell tier is a community/marketing surface. Price it to roughly break even on hosting, not to fund development. |
 | **Case content becomes stale faster than we can replace it** | High — every season needs fresh cases; the maintenance treadmill is the dominant long-run cost. | Open contributor model (PR-driven case authoring) is mandatory, not optional. Community generates ≥50% of cases by Year 2 or the model fails. |
 
@@ -396,7 +396,7 @@ Things that need answers before real implementation but don't need them now:
 | How does this make money? | This doc §7 |
 | When does this ship? | This doc §8 |
 | What partnerships matter? | This doc §6 |
-| Original Forrest framing | `docs/immune_platform.md` §18.5 (was: standalone collaboration scaffolding §7, now merged in) |
+| Original AIS framing | `docs/immune_platform.md` §18.5 (was: standalone collaboration scaffolding §7, now merged in) |
 | Original four-faces sketch | `docs/archived/jackpot_ais_legacy.md` Part 4 (Quick Reference) |
 | Original Academy curriculum | `docs/immune_platform.md` §7 (Pillar IV — Training as First-Class Citizen) |
 | Original privacy-preserving track | `docs/archived/jackpot_ais_legacy.md` "Module Lineup" section |
@@ -409,7 +409,7 @@ This document synthesizes:
 
 - `docs/archived/jackpot_ais_legacy.md` (was `Jackpot_AIS copy.md`) — Parts 1–8, especially the four-faces framing in Part 4 and the costing/agency pitches in Parts 8–9
 - `docs/immune_platform.md` (was `jackpot_immune_platform_plan copy.md`) — §7 (Academy as pillar IV) and §8 (Gaming as pillar V)
-- `docs/immune_platform.md` Part 2 (was `jackpot_immune_collaboration_scaffolding_orig copy.md` §7) — the Forrest framing meta-module
+- `docs/immune_platform.md` Part 2 (was `jackpot_immune_collaboration_scaffolding_orig copy.md` §7) — the AIS-framing meta-module
 - `jackpot_strategic_vision_may_2026 copy.md` — adopter-segment analysis and peacetime-utility framing
 - `docs/platform_landscape.md` — Pathoplexus governance pattern, AGPL strategic asset rationale, sustainability-funding archetypes
 - `Attributesential.pdf` — WHO/IPSN Attribute 12 (Sustainability) framework

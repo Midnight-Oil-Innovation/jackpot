@@ -98,7 +98,7 @@ Comprehensive inventory of everything we've discussed as potential additions to 
 ## Schema additions from earlier roadmap (already planned)
 
 - **Schema v5.0** — major version that consolidates the additions above plus the existing P0b roadmap items.
-- **ICTV-aligned taxonomy refactor** — controlled vocabulary alignment with ICTV (International Committee on Taxonomy of Viruses) for virus taxonomy, motivated by the Varsani / Cenote-Taker 3 collaboration angle.
+- **ICTV-aligned taxonomy refactor** — controlled vocabulary alignment with ICTV (International Committee on Taxonomy of Viruses) for virus taxonomy, motivated by the Cenote-Taker 3 collaboration angle.
 - **US states controlled vocabulary** — for `collection_location_state` when country is "United States" (already in your Month 2 plan).
 - **Multi-tenancy middleware** — P0c, separate from schema but affects how all tables are queried.
 

@@ -34,16 +34,14 @@ When in doubt about what's tracked, these are the sources. The chat introduced n
 
 EPISTORM (Center for Epidemic Modeling and Outbreak Analysis through the use of Real-time Data) is one of two CDC Insight Net flagship modeling centers (2023-2028). The other is at UT Austin.
 
-| Center | Lead institution | PI | Award | Note |
-|---|---|---|---|---|
-| EPISTORM | Northeastern University | Vespignani; Scarpino Co-PI | $17.5M | AI + Life Sciences focus |
-| UT Outbreak Analytics + Disease Modeling | UT Austin | Lauren Ancel Meyers | $27.5M | Sister center, larger budget, broader scope |
+| Center | Lead institution | Award | Note |
+|---|---|---|---|
+| EPISTORM | Northeastern University | $17.5M | AI + Life Sciences focus |
+| UT Outbreak Analytics + Disease Modeling | UT Austin | $27.5M | Sister center, larger budget, broader scope |
 
 Both centers coordinate. Outreach to one is visible to the other.
 
-Other EPISTORM faculty: Alessandro Vespignani (Director), David Lazer, Matteo Chinazzi, Mauricio Santillana. Scarpino is the operationally-relevant contact for JACKPOT given his pathogen-surveillance domain.
-
-## Sam Scarpino — active grants in JACKPOT footprint
+## Epidemic-modeling grants in the JACKPOT footprint
 
 Per public records as of late 2025:
 
@@ -51,13 +49,12 @@ Per public records as of late 2025:
 - **Pathogen Detection through Aircraft and WES** (Gates 2025-26). Aircraft wastewater + wastewater epidemiological surveillance.
 - **AI-enabled Measles Forecasting** (Gates 2024-25). Maps to potential Phase 35 epydemix simulation use cases.
 
-Career arc: Rockefeller Foundation VP Pathogen Surveillance (departed 2023) → co-founded Global.health → Northeastern (current) + SFI External Faculty since 2020. Methodological strengths: Bayesian inference for epidemics, message-passing in epidemic models (Shrestha/Scarpino/Moore 2015 Phys Rev E), federated learning for surveillance.
 
 ## SFI structural facts
 
 - **Not a deployment target.** No labs, no IT infrastructure. Workshop-driven, methodological, theoretical.
 - **External Faculty vs Resident Faculty distinction.** External Faculty are affiliated researchers who visit periodically. Resident Faculty live in Santa Fe.
-- **Right engagement format for JACKPOT.** 2027 workshop on federated genomic surveillance methods, co-organized with Scarpino, JACKPOT as one of multiple platforms presented. Peer-review and theoretical-grounding venue, not pitch venue.
+- **Right engagement format for JACKPOT.** 2027 workshop on federated genomic surveillance methods, JACKPOT as one of multiple platforms presented. Peer-review and theoretical-grounding venue, not pitch venue.
 
 ## WhiteLabRt method details
 
@@ -108,11 +105,11 @@ This is consolidated into `backend/backend/privacy/` (PRV-A scaffold, merged Ses
 
 The Jin et al. 2025 *Lancet Regional Health–Americas* Valley fever LSTM paper:
 
-**Jin X, Wei F, Kandala SS, Umesh T, Steele K, Galgiani JN, Laubichler MD. (2025). Time series forecasting of Valley fever infection in Maricopa County, AZ using LSTM. *The Lancet Regional Health – Americas* 43:101010.**
+**Jin et al. (2025). Time series forecasting of Valley fever infection in Maricopa County, AZ using LSTM. *The Lancet Regional Health – Americas* 43:101010.**
 
-This is the operational anchor for Galgiani + Laubichler + Sunenshine intersection. JACKPOT's strain-resolved Coccidioides forecasting would be a direct extension. Authorship overlap potential for a JACKPOT-extension paper. Operational contacts: Jin and Wei (Decision Theater); methodological contact: Galgiani (Valley Fever COE); institutional contact: Laubichler (DT Director + SCAS).
+This is the operational anchor for the Valley fever program intersection. JACKPOT's strain-resolved Coccidioides forecasting would be a direct extension. Authorship overlap potential for a JACKPOT-extension paper. Operational, methodological and institutional contacts span Decision Theater, the Valley Fever COE and the complex-adaptive-systems school.
 
-Older but methodologically relevant: **Bettencourt LM, Ribeiro RM, Chowell G, Lant T, Castillo-Chavez C. (2007). Towards real time epidemiology: data assimilation, modeling and anomaly detection of health surveillance data streams. NSF Workshop on Intelligence and Security Informatics.** Tim Lant authorship — the prospective epi-modeling Rt estimation work maps to this 2007 anomaly-detection framing.
+Older but methodologically relevant: **Bettencourt et al. (2007). Towards real time epidemiology: data assimilation, modeling and anomaly detection of health surveillance data streams. NSF Workshop on Intelligence and Security Informatics.** The prospective epi-modeling Rt estimation work maps to this 2007 anomaly-detection framing.
 
 ## STPH curriculum map
 
@@ -122,11 +119,9 @@ The seven JACKPOT-relevant MS courses in the School of Technology for Public Hea
 - **TPH552** Systems Design and Engineering for Public Health — JACKPOT's schema-first, multi-tier validation, immutable audit, federation design. Textbook case study.
 - **TPH550** Data Science for Public Health — JACKPOT generates the data; schema/quality model is the data-science scaffolding.
 - **TPH554** AI/ML in Public Health — Phase IM-1 + IM-2 work lives here. Plus epi modeling if pursued.
-- **TPH557** Public Health Technology Ethics, Policy and Law — RBAC, consent, dual PII gating, audit, federated privacy. Grando + Hodge intersection. CARE Principles (Phase 27).
+- **TPH557** Public Health Technology Ethics, Policy and Law — RBAC, consent, dual PII gating, audit, federated privacy. CARE Principles (Phase 27).
 - **TPH556** Public Health Technology Entrepreneurship, Innovation and Leadership — the AGPL-3 open-source-to-deployment story.
 - **TPH593 / TPH580** Applied Project / Practicum — JACKPOT has a near-infinite backlog of real scoped deployable work.
-
-Marc Adams is the practical contact (assistant dean of education, interim MPH program director). Pathak is the founding Dean (Weill Cornell biomedical informatics background).
 
 ## Public COVID-19 data Socrata endpoints map
 

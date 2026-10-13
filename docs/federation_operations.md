@@ -68,7 +68,7 @@ plaintext from observable outputs, violates the threat model.
 
 ### 2.1 Source
 
-> Driver, E. M., Ahsan, M., Piske, M., Lee, J., Forrest, S., Halden, R. U., & Trieu, C. (2024). Encrypted data-sharing for preserving privacy in wastewater-based epidemiology. *Science of the Total Environment*, **940**, 173315. NSF CICI award 2115075.
+> Driver et al. (2024). Encrypted data-sharing for preserving privacy in wastewater-based epidemiology. *Science of the Total Environment*, **940**, 173315. NSF CICI award 2115075.
 
 The relevant section is **§4 (Threat model and trust assumptions)**. The framework requires that the computation party not collude with either of the data-producing parties; under that requirement, the single-key HE construction preserves each data producer's inputs against a passive observer between parties.
 

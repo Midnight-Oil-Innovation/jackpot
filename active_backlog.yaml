@@ -688,7 +688,7 @@ sessions:
     phase: wastewater
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: "Coalition discussion (Halden/Driver)"
+    blocked_by_external: "External coalition discussion"
     parallel_safe: false
     effort_sessions: 2
     primary_files: []
@@ -697,7 +697,7 @@ sessions:
     pr_title_template:
     branch_name_template:
     role_framing:
-    notes: "Coalition-facing — scope after Halden/Driver discussion."
+    notes: "Coalition-facing — scope after the external coalition discussion."
 
   # ────────────────────────────────────────────────────────────────────────
   # Phase IM-4 — Immune Platform Track 2
@@ -752,7 +752,7 @@ sessions:
     depends_on:
       - B-CWB-MB-1-DB
       - CRY-A
-    blocked_by_external: "Coalition IM-4 kickoff (Driver/Halden/Trieu)"
+    blocked_by_external: "Coalition IM-4 kickoff"
     parallel_safe: false
     effort_sessions: 4
     primary_files:
@@ -913,7 +913,7 @@ sessions:
     title: Asymmetric trust between federation members
     short_description: |
       Trust is directional — A trusts B doesn't imply B trusts A.
-      Natural collaboration with Trieu (osu-crypto PSI work).
+      Natural applied-cryptography collaboration lane (osu-crypto PSI work).
     phase: phase_im_4
     status: tracked_not_scheduled
     depends_on:

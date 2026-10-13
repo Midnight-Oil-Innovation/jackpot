@@ -79,7 +79,7 @@ All Track 1 calls pass through `Null<X>Hooks` no-op defaults by default. Operato
 
 - **`B-FED-PILLARIII-1`** (Phase IM-4) Decide FL framework for Pillar III via FedTADBench benchmark (Liu et al. 2022). Compares DataSHIELD-class vs FedAdapt-CAD vs FedMI vs Conclave-style MPC platforms on representative anomaly-detection workloads. 2 weeks benchmarking + 1 week documentation.
 
-**Use cases.** Trieu's osu-crypto work (MultipartyPSI, BaRK-OPRF, SpOT-PSI) is the natural MPC contribution path — query-time privacy for "do you have a sample matching this signature?" queries. Federated trust score computation where multiple parties contribute without revealing inputs. Federated query joins where no single party sees the full join. Conclave-style multi-party analytics for federation-wide rollups.
+**Use cases.** The osu-crypto PSI toolkit (MultipartyPSI, BaRK-OPRF, SpOT-PSI) is the natural MPC contribution path — query-time privacy for "do you have a sample matching this signature?" queries. Federated trust score computation where multiple parties contribute without revealing inputs. Federated query joins where no single party sees the full join. Conclave-style multi-party analytics for federation-wide rollups.
 
 **Relationship to HE.** Complementary, not redundant. HE answers "compute on my encrypted data"; MPC answers "compute jointly without sharing inputs." cryptWWDB Use Case 2-time-efficient already uses MPC-style delegation — Muni A sends encrypted time to Muni B, who performs plaintext-ciphertext comparison locally rather than the lab performing ciphertext-ciphertext comparison. Both fit under PRV-A's hooks; both could plug into the same Track 2 implementation.
 
@@ -156,7 +156,7 @@ Phase IM-4 success criterion: two JACKPOT instances on one network can (1) share
 
 ## Sequencing and unresolved decisions
 
-**The blocking chain.** Stage 1 (FED-B/C/D/E + CRY-A) is the active-sprint pick — it unblocks both Stage 2 and Stage 3. Stage 2 (cryptWWDB-readiness) requires P0b to ship the schema items. Stage 3 (Phase IM-4) is gated on coalition timing: pulling it forward from "Tracked, Not Scheduled" depends on Trieu/Forrest/Halden/Scarpino conversations and any follow-on grant funding.
+**The blocking chain.** Stage 1 (FED-B/C/D/E + CRY-A) is the active-sprint pick — it unblocks both Stage 2 and Stage 3. Stage 2 (cryptWWDB-readiness) requires P0b to ship the schema items. Stage 3 (Phase IM-4) is gated on coalition timing: pulling it forward from "Tracked, Not Scheduled" depends on external coalition conversations and any follow-on grant funding.
 
 **Decisions open for input.**
 
@@ -170,12 +170,12 @@ Phase IM-4 success criterion: two JACKPOT instances on one network can (1) share
 
 The roadmap maps to coalition conversations as follows:
 
-- **Forrest (Biodesign BSS)** — the AIS framing across all five `AISFederationHooks` and six `AISPrivacyHooks`. `Jackpot_AIS.md` is the conceptual entry point.
-- **Trieu (SCAI)** — PSI work feeds `AISPrivacyHooks.mpc_protocol` Track 2 implementation. `B-COLLAB-ATRUST-1` (asymmetric trust) is a natural collaboration point.
-- **Halden (Biodesign EHE) + Driver et al.** — cryptWWDB integration via `AISPrivacyHooks.he_compute` Track 2. Sequence per `cryptwwdb-integration.md`.
-- **Lee (SCAI + Biodesign)** — featurizer registry across `AISFederationHooks.detect_anomalous_traffic` and `AISPrivacyHooks.synthetic_substitute`. Maps to his TCR-Gen / catELMo attention-based embedding work.
-- **Scarpino (EPISTORM)** — federated wastewater metagenomics overlay. Maps to `B-IMMUNE-FED-PILLARIII-1` FL framework decision plus the wastewater track.
-- **Pathak (STPH)** — the privacy/crypto/federation curriculum mapping to TPH557 (Ethics, Policy, Law) plus TPH552 (Systems Design).
+- **AIS-theoretic expertise** — the AIS framing across all five `AISFederationHooks` and six `AISPrivacyHooks`. `Jackpot_AIS.md` is the conceptual entry point.
+- **Applied cryptography** — PSI work feeds `AISPrivacyHooks.mpc_protocol` Track 2 implementation. `B-COLLAB-ATRUST-1` (asymmetric trust) is a natural collaboration point.
+- **Wastewater engineering (Driver et al. 2024)** — cryptWWDB integration via `AISPrivacyHooks.he_compute` Track 2. Sequence per `cryptwwdb-integration.md`.
+- **Sequence-embedding expertise** — featurizer registry across `AISFederationHooks.detect_anomalous_traffic` and `AISPrivacyHooks.synthetic_substitute`. Maps to the TCR-Gen / catELMo attention-based embedding work.
+- **Epidemic modeling (EPISTORM)** — federated wastewater metagenomics overlay. Maps to `B-IMMUNE-FED-PILLARIII-1` FL framework decision plus the wastewater track.
+- **Public-health informatics curriculum (STPH)** — the privacy/crypto/federation curriculum mapping to TPH557 (Ethics, Policy, Law) plus TPH552 (Systems Design).
 
 ## Source-of-truth navigation
 
