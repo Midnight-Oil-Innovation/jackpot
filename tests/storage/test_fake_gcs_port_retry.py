@@ -59,7 +59,11 @@ def test_retry_recovers_when_the_chosen_port_is_taken(
     fixture: Any = storage_conftest.fake_gcs_container.__wrapped__()
     container, port = next(fixture)
     try:
-        assert len(attempts) == 3, (
+        # Three is the floor, not the count: two misses are injected, so a live
+        # retry allocates at least three times and a swallowed one stops at a
+        # single call. A real collision adds an iteration on top, which `== 3`
+        # reported as "the retry did not fire" — the machine, not the loop.
+        assert len(attempts) >= 3, (
             f"the retry did not fire: the port allocator was called {len(attempts)}x. "
             "A collision must be detected and retried, not swallowed."
         )
@@ -117,7 +121,9 @@ def test_retry_fires_when_the_port_answers_but_is_not_fake_gcs(
     fixture: Any = storage_conftest.fake_gcs_container.__wrapped__()
     container, port = next(fixture)
     try:
-        assert len(attempts) == 3, (
+        # >= for the same reason as the test above: an extra real miss is the
+        # environment, not a regression.
+        assert len(attempts) >= 3, (
             f"the retry did not fire: allocator called {len(attempts)}x. A port that "
             "answers 404 is not fake-gcs-server and must not be accepted as ready."
         )
