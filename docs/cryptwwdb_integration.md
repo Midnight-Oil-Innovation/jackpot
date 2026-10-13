@@ -4,7 +4,7 @@
 
 ## Overview
 
-This document maps the privacy-preserving wastewater epidemiology database framework cryptWWDB (Driver, Ahsan, Piske, Lee, Forrest, Halden, Trieu — *Science of the Total Environment* 940:173315, 2024; NSF award 2115075) onto JACKPOT's integration surface as of development HEAD. cryptWWDB is a homomorphic-encryption-based framework that lets two or more municipalities share wastewater concentration and flow data through a third-party laboratory and a computation coordinator without revealing per-site values to one another. The framework matters to JACKPOT because the platform already commits to operator-agnostic federation and a privacy seam (AIS hooks) into which an MPC/HE backend can plug; cryptWWDB is the first concrete query type that exercises that seam end to end. This file resolves the dangling `docs/cryptwwdb_integration.md` reference from `todo.md` item **B-CWB-DOC-2** and is the canonical entry point for the cryptWWDB workstream.
+This document maps the privacy-preserving wastewater epidemiology database framework cryptWWDB (Driver et al. — *Science of the Total Environment* 940:173315, 2024; NSF award 2115075) onto JACKPOT's integration surface as of development HEAD. cryptWWDB is a homomorphic-encryption-based framework that lets two or more municipalities share wastewater concentration and flow data through a third-party laboratory and a computation coordinator without revealing per-site values to one another. The framework matters to JACKPOT because the platform already commits to operator-agnostic federation and a privacy seam (AIS hooks) into which an MPC/HE backend can plug; cryptWWDB is the first concrete query type that exercises that seam end to end. This file resolves the dangling `docs/cryptwwdb_integration.md` reference from `todo.md` item **B-CWB-DOC-2** and is the canonical entry point for the cryptWWDB workstream.
 
 ## cryptWWDB Framework Summary
 
@@ -80,7 +80,7 @@ Backlog: `B-CWB-DASH-1` (TBD)
 
 ## References
 
-[1] Driver, A., Ahsan, A., Piske, M., Lee, K., Forrest, S., Halden, R.U., Trieu, N.H. (2024). Encrypted data-sharing for preserving privacy in wastewater-based epidemiology. *Science of the Total Environment*, 940, 173315. https://doi.org/10.1016/j.scitotenv.2024.173315 — funded by NSF award 2115075.
+[1] Driver et al. (2024). Encrypted data-sharing for preserving privacy in wastewater-based epidemiology. *Science of the Total Environment*, 940, 173315. https://doi.org/10.1016/j.scitotenv.2024.173315 — funded by NSF award 2115075.
 
 [2] JACKPOT AIS design — `docs/immune_platform.md` Part 1 (post-Cluster-B merge; absorbed `docs/Jackpot_AIS.md`). AIS framing for the JACKPOT immune platform, including the `AISPrivacyHooks` / `AISCryptoHooks` / `AISFederationHooks` Protocol surfaces that host cryptWWDB integration.
 

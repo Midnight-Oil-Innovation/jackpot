@@ -688,7 +688,7 @@ sessions:
     phase: wastewater
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: "Coalition discussion (Halden/Driver)"
+    blocked_by_external: "External coalition discussion"
     parallel_safe: false
     effort_sessions: 2
     primary_files: []
@@ -697,7 +697,7 @@ sessions:
     pr_title_template:
     branch_name_template:
     role_framing:
-    notes: "Coalition-facing — scope after Halden/Driver discussion."
+    notes: "Coalition-facing — scope after the external coalition discussion."
 
   # ────────────────────────────────────────────────────────────────────────
   # Phase IM-4 — Immune Platform Track 2
@@ -752,7 +752,7 @@ sessions:
     depends_on:
       - B-CWB-MB-1-DB
       - CRY-A
-    blocked_by_external: "Coalition IM-4 kickoff (Driver/Halden/Trieu)"
+    blocked_by_external: "Coalition IM-4 kickoff"
     parallel_safe: false
     effort_sessions: 4
     primary_files:
@@ -913,7 +913,7 @@ sessions:
     title: Asymmetric trust between federation members
     short_description: |
       Trust is directional — A trusts B doesn't imply B trusts A.
-      Natural collaboration with Trieu (osu-crypto PSI work).
+      Natural applied-cryptography collaboration lane (osu-crypto PSI work).
     phase: phase_im_4
     status: tracked_not_scheduled
     depends_on:
@@ -996,7 +996,7 @@ sessions:
     title: Featurizer registry
     short_description: |
       Pluggable featurizer registry at backend/backend/immune/algorithms/
-      featurizers/. Track 2 site for Lee's TCR-Gen / catELMo work.
+      featurizers/. Track 2 site for the TCR-Gen / catELMo embedding approach.
     phase: phase_im_4
     status: tracked_not_scheduled
     depends_on: []
@@ -1009,8 +1009,8 @@ sessions:
     pr_title_template:
     branch_name_template:
     role_framing:
-    notes: "Pluggable featurizer registry at backend/backend/immune/algorithms/featurizers/. Track 2 site for Lee's TCR-Gen
-      / catELMo work. Candidate featurizers: AutoXAI4Omics + SHAP per Bansal et al. 2025 (Trends in Food Science & Technology)
+    notes: "Pluggable featurizer registry at backend/backend/immune/algorithms/featurizers/. Track 2 site for the TCR-Gen
+      / catELMo embedding approach. Candidate featurizers: AutoXAI4Omics + SHAP per Bansal et al. 2025 (Trends in Food Science & Technology)
       for explainable anomaly detection; FunGeneTyper adapters per Zhang et al. 2024 (Briefings in Bioinformatics) for privacy-preserving
       AMR/VFG classification (see B-IMMUNE-FUNGENE-1)."
 
@@ -1060,7 +1060,7 @@ sessions:
     branch_name_template:
     role_framing:
     notes: "Per Zhang et al. 2024 (Briefings in Bioinformatics). GitHub: https://github.com/emblab-westlake/FunGeneTyper.
-      Natural collaboration with Lee's TCR-Gen/catELMo work (adjacent PLM-based functional prediction)."
+      Adjacent to the TCR-Gen/catELMo embedding approach (PLM-based functional prediction)."
   - id: B-EUK-1
     title: Eukaryotic schema additions (organism enum + samples columns)
     short_description: |
@@ -5594,18 +5594,20 @@ sessions:
       inherited violations P0e cleaned up did.
 
   - id: PLAN-DOC
-    title: Outreach documents and coalition drafts
+    title: Platform documentation
     short_description: |
-      16 DOC items — Phase 33, plus DOC-16/17/18 (SFI outreach) added in the
-      round-4 pass. Coalition-facing drafts and the release-notes items
-      (DOC-12 documents the DEC-11 typed-table rationale). Action-pending
-      rather than engineering work: these are documents to write and send.
+      Four documentation items — DOC-12 through DOC-15 in Phase 33: release
+      notes, the ML pipeline operator guide, the Federation Layer 1
+      deployment guide, and the federation simulation reproducibility guide.
+      (DOC-12 documents the DEC-11 typed-table rationale.) The eleven
+      per-person outreach drafts this entry also covered were removed under
+      the operator-agnostic naming policy.
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
     blocked_by_external: null
     parallel_safe: true
-    effort_sessions: 6
+    effort_sessions: 4
     primary_files: []
     test_files: []
     source_of_truth_views:
@@ -5614,6 +5616,7 @@ sessions:
     branch_name_template: null
     role_framing: null
     notes: |
-      Named individuals and institutions appear in these items. They are
-      outreach targets recorded in a planning doc, not commitments, and nothing
-      here has been checked against what was actually sent since 2026-05-11.
+      Documentation deliverables only. The outreach items this entry used to
+      carry named individuals and institutions; they were outreach targets
+      recorded in a planning doc, never commitments, and are gone along with
+      the drafts.

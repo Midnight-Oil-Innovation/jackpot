@@ -59,7 +59,7 @@ The historical-to-current methodology change at the May 2024 / November 2024 sea
 
 `wwtp_jurisdiction` is reporting state. Site-level granularity preserved via `key_plot_id` and sewershed-level identifier. Treatment plant names anonymized — you get "AZ_NWSS_FAC_03" with population served, county, approximate location bracket. `county_names` field contains "Maricopa" for sites whose sewershed overlaps the county.
 
-**WastewaterSCAN** — Stanford-led, ASU is a participating site (Halden, Lim). Public dashboard with sample-level data.
+**WastewaterSCAN** — Stanford-led, with participating university sites. Public dashboard with sample-level data.
 
 **City of Tempe Open Data** — the unsung hero for ASU-anchored demos. Tempe's wastewater catchment includes the ASU Tempe campus. Tracks a broader pathogen panel than NWSS — SARS-CoV-2, flu A/B, RSV, mpox, norovirus, plus drugs of abuse. Available via Tempe's ArcGIS Hub at `data.tempe.gov`. If you do nothing else for an ASU-anchored demo, building on Tempe's data is the highest-value move because (a) unusually granular for a public source, (b) covers ASU campus catchment specifically, (c) includes panels NWSS doesn't publish, (d) built-in audience (City of Tempe and ASU facilities team).
 

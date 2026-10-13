@@ -55,7 +55,7 @@ JACKPOT is an open-source, AGPL-3.0, operator-agnostic pathogen genomics platfor
 
 **Thesis 1 — Operator agnosticism.** JACKPOT runs anywhere a pathogen-genomics lab works, from a researcher's laptop to a federated multi-agency cloud deployment. The same codebase, the same schema, the same routers; different deployment scenarios bootstrap different operator configurations via `jackpot init`. This is not "cloud platform that also runs locally" — it is "laptop and on-prem-server platform that also scales to cloud and federation."
 
-**Thesis 2 — The dual-AIS architecture (Phase 26+).** The same family of bio-inspired algorithms that detect anomalous pathogen genomes can also detect anomalous platform behavior. JACKPOT is designed to run both simultaneously, sharing a single algorithmic substrate. This closes the loop on Stephanie Forrest's 1994 negative-selection algorithm — invented for cybersecurity, adapted to biology, brought back to defend a biology platform.
+**Thesis 2 — The dual-AIS architecture (Phase 26+).** The same family of bio-inspired algorithms that detect anomalous pathogen genomes can also detect anomalous platform behavior. JACKPOT is designed to run both simultaneously, sharing a single algorithmic substrate. This closes the loop on the Forrest 1994 negative-selection algorithm — invented for cybersecurity, adapted to biology, brought back to defend a biology platform.
 
 **Thesis 3 — Workforce-as-platform-infrastructure (Phase 26+).** Public-health workforce capacity is the rate-limiting factor in pandemic preparedness, not tooling. JACKPOT Academy and the Outbreak / SENTINEL / WILDFIRE games are not deliverables on top of a platform — they are platform infrastructure that produces the operators, contributors, and adversarial training data that the rest of the system needs.
 
@@ -212,7 +212,7 @@ Pillar IV (Training) and Pillar V (Gaming) together form **JACKPOT Learn** — t
 2. Student work generates labeled data (module exercises produce labeled anomalies that train the production clonal-selection loop; wrong answers in Field Edition / SENTINEL / WILDFIRE become adversarial training data)
 3. Module completions are immune memory (the Academy runs on a tenant; student contributions are versioned, attributable, reusable)
 
-The strategic positioning matters: most pathogen-genomics platforms treat training as a separate help-desk activity. JACKPOT treats training as platform infrastructure — same monorepo, same schema, same governance, same AGPL. This is what makes the WHO IPSN equity story credible (a deployable platform with built-in workforce capacity) and what makes the Forrest-Biodesign partnership coherent (the curriculum teaches the AIS framework Forrest's lab studies).
+The strategic positioning matters: most pathogen-genomics platforms treat training as a separate help-desk activity. JACKPOT treats training as platform infrastructure — same monorepo, same schema, same governance, same AGPL. This is what makes the WHO IPSN equity story credible (a deployable platform with built-in workforce capacity) and what makes the academic AIS partnership coherent (the curriculum teaches the AIS framework that partner lab studies).
 
 The full strategic vision is in `docs/learning_strategic_vision.md` (the why and what). The catalog, module specs, case progressions, and season arcs are in `docs/learning_curriculum_design.md` (the how).
 
@@ -285,7 +285,7 @@ Both papers' seed material is in `docs/immune_platform.md` (post-Cluster-B merge
 
 ### 9.2 Partnership angles
 
-- **Biodesign collaboration target (primary).** Identified in `docs/immune_platform.md` §16.0 as the primary partnership lane (the ASU Biodesign Center for Biocomputing, Security and Society — Forrest / Trieu / Lee / Halden).
+- **Academic collaboration target (primary).** The primary partnership lane: a university research center spanning AIS theory, applied cryptography, sequence embeddings and environmental health engineering.
 - **WHO IPSN.** The two-PII-gate architecture and on-prem-first deployment story align directly with IPSN's stated priorities.
 - **Tribal Epidemiology Centers.** TECs are HIPAA-recognized public health authorities serving 574 Tribes and 9.7 million AI/AN people. A reference deployment at one TEC + one or two member Tribes — running Scenario A with sovereignty-aligned runtime policies enabled — would establish the federation pattern.
 - **University RC teams.** Partner with one institutional RC team for a Scenario B (HPC) reference deployment. Their feedback hardens the Apptainer-first / systemd-unit-file path, the LDAP/SAML auth path, and the Slurm executor profile templates.

@@ -759,7 +759,7 @@ strategic vision docs (`Jackpot_AIS.md`,
 `jackpot_immune_collaboration_scaffolding.md`):
 
 - Replace `TODO(forrest-collab)` markers with `TODO(immune-algorithms-collab)` keyed on directory location and expertise area
-- Replace prose like "Forrest's lane" / "Trieu's bread and butter" / "Lee-specific hooks" with structural descriptions ("AIS-theoretic expertise", "applied cryptography", "adversarial security testing")
+- Replace collaborator-name prose with structural descriptions ("AIS-theoretic expertise", "applied cryptography", "adversarial security testing")
 - Keep technical-paper citations by their conventional name; protocol names like FROST/BLS/DKG are abbreviations and stay; eponymous protocol names like "Bonawitz protocol" should be genericized to "secure aggregation protocol" with the technical concept preserved
 
 The cleanup script `scripts_jackpot/audit_proper_names.py` (sibling to repo)
@@ -974,7 +974,7 @@ strategic vision docs (`Jackpot_AIS.md`,
 `jackpot_immune_collaboration_scaffolding.md`):
 
 - Replace `TODO(forrest-collab)` markers with `TODO(immune-algorithms-collab)` keyed on directory location and expertise area
-- Replace prose like "Forrest's lane" / "Trieu's bread and butter" / "Lee-specific hooks" with structural descriptions ("AIS-theoretic expertise", "applied cryptography", "adversarial security testing")
+- Replace collaborator-name prose with structural descriptions ("AIS-theoretic expertise", "applied cryptography", "adversarial security testing")
 - Keep technical-paper citations by their conventional name; protocol names like FROST/BLS/DKG are abbreviations and stay; eponymous protocol names like "Bonawitz protocol" should be genericized to "secure aggregation protocol" with the technical concept preserved
 
 The cleanup script `scripts_jackpot/audit_proper_names.py` (sibling to repo)

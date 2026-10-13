@@ -111,7 +111,7 @@ These tables enable the ML pipeline work in Phase 29 and the Federated ML Analyt
 
 ### Schema additions for Health Observatory use cases (must land with P0b)
 
-These items extend the existing schema to support the four ASU Health Observatory project areas surfaced by Engelthaler / Sunenshine / Lant (H5N1 statewide surveillance consortium, Valley fever genomic + environmental integration, measles outbreak tracking, multi-pathogen Tempe wastewater) plus the external-context-data integration pattern needed for any of these to work alongside non-genomic public health data sources. All four bundle into a single migration cycle.
+These items extend the existing schema to support the four public-health-observatory project areas surfaced by the coalition (H5N1 statewide surveillance consortium, Valley fever genomic + environmental integration, measles outbreak tracking, multi-pathogen Tempe wastewater) plus the external-context-data integration pattern needed for any of these to work alongside non-genomic public health data sources. All four bundle into a single migration cycle.
 
 - [ ] **OBS-1** Add dairy bulk milk sample support per DEC-5 outcome. If new `DairySample` subclass: under `EnvironmentalSample` with fields `herd_size_head` (integer), `processing_status` enum (`raw` / `pasteurized` / `commingled`), `storage_temperature_c` (float), `collection_point` enum (`bulk_tank` / `pipeline` / `silo`). If extending `Food` source type: same fields but on a `FoodSample` subclass for dairy products. Update `validator.py` for new required-field rules. Needed for H5N1 statewide surveillance consortium dairy sampling. (1-2 sessions, P0b — depends on DEC-5)
 
@@ -119,7 +119,7 @@ These items extend the existing schema to support the four ASU Health Observator
 
 - [ ] **OBS-3** Add `external_data_sources` table per DEC-6: `id` (UUID PK), `source_name` (text), `base_url` (text), `identifier_pattern` (regex or template — e.g. `https://www.ncei.noaa.gov/access/services/data/v1?stations={station_id}`), `license` (text), `allowed_use` enum (`public` / `controlled` / `internal`), `operator_id` (FK if per-operator per DEC-6, otherwise NULL), `contact_email`, `last_validated_at`, `created_at`. Plus a `sample_external_context` join table: `id`, `sample_id` (FK), `external_data_source_id` (FK), `external_identifier` (text — NOAA station ID, ASIIS lot number, etc.), `valid_from`, `valid_to`. Designed so sample-anchored analyses can join to external context (weather, land use, vaccination registry) at query time without ingesting bulk external data. (1-2 sessions, P0b — depends on DEC-6)
 
-- [ ] **OBS-4** ICTV-aligned virus taxonomy refactor. Confirm scope from Varsani collaboration framing before committing. Adds new fields to `OrganismName` records: `ictv_taxonomy_id` (text), `ictv_realm`, `ictv_kingdom`, `ictv_phylum`, `ictv_class`, `ictv_order`, `ictv_family`, `ictv_genus`, `ictv_species`. Source: ICTV Master Species List (latest release). Validate at ingest against the controlled vocabulary. Varsani is on the ICTV Executive Committee — this schema item is intentionally aligned with his domain authority. (1-2 sessions, P0b — confirm scope before commit)
+- [ ] **OBS-4** ICTV-aligned virus taxonomy refactor. Confirm scope from the ICTV collaboration framing before committing. Adds new fields to `OrganismName` records: `ictv_taxonomy_id` (text), `ictv_realm`, `ictv_kingdom`, `ictv_phylum`, `ictv_class`, `ictv_order`, `ictv_family`, `ictv_genus`, `ictv_species`. Source: ICTV Master Species List (latest release). Validate at ingest against the controlled vocabulary. This schema item is intentionally aligned with ICTV domain authority. (1-2 sessions, P0b — confirm scope before commit)
 
 ### Architectural decision: wastewater module refactor (RESOLVED 2026-05-11)
 
@@ -390,7 +390,7 @@ Total estimated: ~22-28 sessions across pipelines, parsers, API, UI, and CLI. Sh
 - **Layer 2 (Year 2 stretch):** True federated learning via Flower with LoRA adapters. Implemented as Track 2 concrete impl of PRV-A's `fl_aggregate` hook in `backend/backend/immune/sec/`. See Year 2 Federation extensions section below.
 - **Layer 3 (Year 2 stretch):** Differential privacy via Opacus, secure aggregation (Bonawitz), TEEs. Implemented as Track 2 concrete impl of PRV-A's `dp_noise`, `track_dp_budget`, `he_compute`, `mpc_protocol` hooks. See Year 2 Federation extensions section below.
 
-The PSI track (Trieu / `osu-crypto` adoption from collaboration discussions) is complementary, not replaced by FML-X work.
+The PSI track (`osu-crypto` adoption from collaboration discussions) is complementary, not replaced by FML-X work.
 
 ### Layer 1 schema (extends Phase 24.5 / P0b)
 
@@ -512,69 +512,25 @@ Total estimated: ~20-26 sessions. TEST-1/4/5/6 are the foundation; TEST-7/8/9 ar
 
 ---
 
-## Phase 33 — Outreach Documents — ASU Coalition Drafts (Tracked, Action-Pending)
+## Phase 33 — Platform Documentation (T-shirt: M)
 
-**Source:** ASU coalition strategy sessions 2026-04-23 through 2026-05-11. After researcher mapping across School of Technology for Public Health, Health Observatory, Decision Theater, Center for Evolution and Medicine, College of Health Solutions, SBHSE, and Shufeldt School of Medicine, a sequenced outreach plan emerged with Health Observatory promoted to earliest contact (Engelthaler will recognize JACKPOT immediately — TGen North director, 30 years pathogen genomics, 175+ papers).
+**Source:** planning sessions 2026-04-23 through 2026-05-11.
 
-**Outreach sequence (revised 2026-05-11):**
-
-1. Engelthaler / Sunenshine / Lant at Health Observatory (earliest contact)
-2. Marc Adams at School of Technology for Public Health (lower-stakes operational contact)
-3. Paaijmans Mozambique vector AMR deployment (highest-value first deployment)
-4. Pathak at STPH (with Adams + Health Observatory references)
-5. Scotch, Grando, LaBaer (CHS/Biodesign coalition members)
-6. Decision Theater operational contacts (Jin/Wei) for Valley fever LSTM extension
-7. Senior figures (Laubichler, Buetow, Yudell, Gabriel) after operational momentum is visible
-
-### Health Observatory introductions (write first)
-
-- [ ] **DOC-1** David Engelthaler intro document — TGen North director, Health Observatory Executive Director, 30 years pathogen genomics, 175+ papers. Lead-in: JACKPOT's NWSS compliance + dual PII gating + One Health schema + first-class wastewater module (Phase 24.5 WW-1..WW-12 + Phase 34 WW-13..WW-26 — multi-pathogen panels, persistent site entity, hAMRonization-anchored resistome with integron sentinel tracking) align with his stated mission. Show schema sufficiency analysis for H5N1 statewide consortium, Valley fever integration, and Tempe multi-pathogen wastewater panel. Reference Southwest One Health Symposium as natural venue.
-
-- [ ] **DOC-2** Rebecca Sunenshine intro document — Health Observatory Medical Director, former Maricopa County DPH CMO, CDC EIS 2006, published on coccidioidomycosis. Lead-in: JACKPOT supports measles outbreak tracking, H5N1 case linkage (including dairy bulk milk via OBS-1), Coccidioides surveillance (including air-filter sampling protocol via OBS-2), and community-level wastewater surveillance (Phase 24.5 wastewater module) — all areas in her published portfolio. Coccidioides angle most resonant for direct work; wastewater opens broader community-health framing.
-
-- [ ] **DOC-3** Tim Lant intro document — Health Observatory Director of Data Analytics, former BARDA Director of Division of Analytic Decision Support, led H7N9/Ebola/Zika forecasting. Lead-in: Phase 29/30 ML and federation work + Phase 35 epidemic modeling and forecasting directly relevant to his portfolio. Forecasting is his core BARDA-era domain. Two distinct angles: (1) Phase 29 ML-7/ML-8 anomaly detection on wastewater target data per McLeod et al. 2026 outlier-detection-in-dPCR pattern; (2) Phase 35 EPY-3 Rt estimation from wastewater concentration via WhiteLabRt / ern (back-calculation method), with cross-link in EPY-15 overlaying Rt on the wastewater dashboard (WW-23/WW-24); plus EPY-1/EPY-2 epydemix calibration + scenario projection for H5N1 / measles / Coccidioides forecasting at the Arizona statewide scale he'd own. JACKPOT is operationally compatible with EPISTORM ($17.5M CDC Insight Net center) which uses the same epydemix stack — direct alignment with his interest in the federal forecasting ecosystem.
-
-### STPH introductions
-
-- [ ] **DOC-4** Marc Adams intro document — STPH interim MPH program director / assistant dean of education. Lead-in: JACKPOT maps to seven STPH courses (TPH551 Public Health Technologies, TPH552 Systems Design, TPH550 Data Science, TPH554 AI/ML, TPH557 Ethics/Policy/Law, TPH556 Entrepreneurship, TPH593/TPH580 Applied Project/Practicum). Lower-stakes operational first contact at STPH.
-
-- [ ] **DOC-5** Jyotishman Pathak intro document — STPH founding Dean, from Weill Cornell biomedical informatics, ACMI Fellow, founded Iris OB Health, published book on genomic and clinical data sharing. Lead-in: JACKPOT's FAIR compliance + ontology anchoring + multi-tenancy architecture matches his data-sharing thought leadership. Send AFTER Adams meeting and Health Observatory contact.
-
-### Decision Theater introductions
-
-- [ ] **DOC-6** Xing Jin or Fang Wei intro document — operational contacts on the Jin/Wei/Kandala/Umesh/Steele/Galgiani/Laubichler 2025 *Lancet Regional Health–Americas* Valley fever LSTM paper. Lead-in: JACKPOT can extend the LSTM model from case-count-only to strain-resolved forecasting (Coccidioides genomic data IS in JACKPOT's schema by ASU/ADHS request). Send before approaching Laubichler.
-
-- [ ] **DOC-7** Manfred Laubichler intro document — Decision Theater Director, Global Futures Professor, School of Complex Adaptive Systems. Lead-in: federation simulation on Sol + JACKPOT's One Health framing aligns with the Global Biosocial Complexity Initiative. Send AFTER Jin/Wei operational contact establishes precedent.
-
-### Coalition technical allies (revisions to prior drafts)
-
-- [ ] **DOC-8** Revised Stephanie Forrest intro with explicit GenProg OSS reference (squareslab/genprog-code). Update from prior draft to recognize her as a Tier 1 OSS author with her own algorithms. Mention Driver et al. 2024 encrypted wastewater paper. Bio-immunity/cybersecurity framing maps to Phase IM-* immune platform work.
-
-- [ ] **DOC-9** Revised Ni Trieu intro with explicit osu-crypto references (MultipartyPSI, BaRK-OPRF, SpOT-PSI). Update from prior draft to recognize Tier 1 OSS author status. Mention Amazon Research Award March 2026. PSI track is complementary to FML-X federation work.
-
-- [ ] **DOC-10** Revised Arvind Varsani intro reframed as Cenote-Taker 3 contributor (not lead author) — Mtisza is the lead. Position: ICTV Executive Committee member, microbiomics, ASU-Halden-Scotch flu collaboration. Schema OBS-4 (ICTV taxonomy refactor) speaks to his ICTV role.
-
-- [ ] **DOC-11** Matthew Scotch intro document — EHE Asst Director / CHS Biomedical Informatics. Highest-leverage technical ally. Author of ZooPhy, NIH R01AI164481, NSF PIPP Phase II ESCAPE Center 2024-2031. Phase 29 ML + Phase 30 federation work + ESCAPE Center mission align tightly.
+**Note.** This phase originally carried eleven per-person outreach drafts naming
+individual academic collaborators. Those were removed under the operator-agnostic
+naming policy (`todo.md` "Operator-agnostic policy") — outreach is not repository
+content. What remains is the platform documentation the phase also scoped.
 
 ### Platform documentation (write after schema/code lands)
 
 - [ ] **DOC-12** Schema v5.0 release notes covering all new tables (ML-1..4, OBS-1..4, FML-1, FED-D additions) and additions (sovereignty deletion columns, BYOP, eukaryotic). Single document for the v5.0 release.
-
 - [ ] **DOC-13** ML pipeline operator guide (training, registration, evaluation, deployment, retirement). Covers Phase 29 ML pipelines + ML-10 training workflow + ML-15 model registry.
-
 - [ ] **DOC-14** Federation Layer 1 deployment guide (FML-2/3 publisher and coordinator deployment, federation key management, summary stats configuration). Builds on existing federation deployment docs from FED-A/B/C/D/E.
-
 - [ ] **DOC-15** Sol federation simulation reproducibility guide (DEMO-10..14 Apptainer builds, SLURM scripts, tc commands, Globus integration, dataset hashes). Companion to Phase 31 demo materials.
-
-- [ ] **DOC-16** Sam Scarpino intro document — Director of AI + Life Sciences at Northeastern University Network Science Institute, External Faculty at Santa Fe Institute since 2020, Co-PI on EPISTORM ($17.5M CDC Insight Net center, 2023-2028), former VP Pathogen Surveillance at Rockefeller Foundation, co-founder of Global.health. Lead-in: JACKPOT integrates the EPISTORM software stack (epydemix + epydemix-data + epyScenario + EpyForecast) per Phase 35; direct architectural alignment with stated EPISTORM mission of integrating wastewater + pathogen genomic + mobility data into operationally relevant forecasting models. Reference his stated work on "AI-Enhanced Wastewater Metagenomics" (Grand Challenges 2024-25), "Pathogen Detection through Aircraft and WES" (Gates 2025-26), federated learning for cross-jurisdictional wastewater surveillance. Pitch: not a deployment ask but architecture review + co-development conversation, particularly on Phase 30 FML federation aggregator hosting (DEC-3), Phase 35 EPY-6 anomaly detection on Rt deviations, and potential upstream PR opportunity (NWSS adapter for epydemix, JACKPOT-format ingest helper). Highest-probability productive SFI-adjacent conversation per 2026-05-11 strategic assessment.
-
-- [ ] **DOC-17** Lauren Ancel Meyers intro document — Cooley Professor of Integrative Biology and Statistics at UT Austin, SFI External Faculty (~25 years), leads the $27.5M CDC Outbreak Analytics and Disease Modeling Center (sister Insight Net center to EPISTORM). Pioneer of network epidemiology applied to outbreak forecasting; designed Austin's COVID staged alert system. Lead-in: JACKPOT provides operational substrate for the kind of network-epi modeling her UT center publishes, with Phase 30 federation extending to multi-jurisdictional collaboration. Best approached via Scarpino intro (DOC-16) since the two CDC Insight Net centers coordinate; uncoordinated outreach risks them comparing notes. Pitch frame: comparison of Arizona Health Observatory (Engelthaler/Sunenshine/Lant) to her Texas Outbreak Analytics center — natural ground for collaboration on multi-state forecasting at the federal Insight Net scale. Send AFTER DOC-16 lands and Scarpino indicates whether he wants to make the introduction.
-
-- [ ] **DOC-18** Cris Moore intro document — SFI Resident Faculty since 2012, physicist/computer scientist working at the phase-transitions-in-statistical-inference boundary. Methodological collaborator, not domain collaborator. Lead-in: Phase 29 ML-6/ML-7/ML-8 anomaly detection across phylogenetic + epidemic + AMR fingerprint signals — his work on phase transitions and message-passing approaches for recurrent-state epidemic models (Shrestha/Scarpino/Moore Phys Rev E 2015; Allard/Moore/Scarpino/Althouse/Hébert-Dufresne SIAM Review 2023) is directly applicable to the statistical regime where these detectors transition from useless to useful. Bonus: Cris is actually in residence in Santa Fe, so in-person coffee is feasible (unlike Scarpino at Northeastern and Meyers at UT Austin). Frame: 45-minute in-person conversation about anomaly detection statistical foundations — no asks beyond his read on the architecture.
 
 ### Phase 33 effort summary
 
-Total estimated: ~11-15 sessions for the 11 outreach drafts (~1 session each, some half-session for the revisions) plus ~4 sessions for the platform documentation. Outreach drafts are bursty work; group them in 2-3 batched sessions per cluster (Health Observatory, STPH, Decision Theater, Coalition).
+Total estimated: ~4-6 sessions for the four documentation items.
 
 ---
 
@@ -630,7 +586,7 @@ Total estimated: ~20-30 sessions across parsers (WW-13..17), Nextflow pipelines 
 
 ## Phase 35 — Epidemic Modeling and Forecasting (Tracked, Not Scheduled)
 
-**Source:** Strategy session 2026-05-11. Integrates the EPISTORM software stack (epydemix, epydemix-data, epyScenario, EpyForecast — Vespignani / Scarpino group at Northeastern, CDC Insight Net center) plus WhiteLabRt for Rt estimation (Laura White lab, Boston University). Schema items live in Phase 24.5 (EPY-S1, EPY-S2, EPY-S3); implementation work lives here as EPY-X items.
+**Source:** Strategy session 2026-05-11. Integrates the EPISTORM software stack (epydemix, epydemix-data, epyScenario, EpyForecast — the EPISTORM group at Northeastern, CDC Insight Net center) plus WhiteLabRt for Rt estimation (Boston University). Schema items live in Phase 24.5 (EPY-S1, EPY-S2, EPY-S3); implementation work lives here as EPY-X items.
 
 **Dependencies:** Phase 24.5 EPY-S1/S2/S3 schema items shipped via P0b (v5.1 per DEC-12). Phase 24.5 ML-1 `model_artifacts`, ML-3 `inference_runs`, OBS-3 `external_data_sources`, WW-1 `wastewater_collection_sites` all shipped — Phase 35 references all four as live FK targets. Phase 29 ML-10 generic training pipeline must ship before EPY-1 (EPY-1 specializes ML-10's pattern with epydemix as engine). Phase 32 TEST-6/TEST-7/TEST-8 testing infrastructure must ship before EPY-16/EPY-17/EPY-18 (Phase 35 tests integrate with Phase 32 harnesses). Phase 34 WW-23/WW-24 must ship before EPY-15 wastewater cross-link. Phase 26 B-EPY-1/B-EPY-2/B-WLR-1/B-RTEVAL-1 adoption verification templates completed before scheduling (per DEC-13). DEC-16 (default Rt method) resolved by B-WLR-1 comparison spike — default value remains configurable post-decision via method-registry pattern in EPY-3.
 

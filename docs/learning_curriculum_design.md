@@ -19,7 +19,7 @@ This is the concrete-content companion to the strategic vision doc. The vision a
 The doc is long. The structure mirrors the four faces themselves, with shared infrastructure pulled into the front:
 
 1. Foundational pedagogical pattern (the spine of all four faces)
-2. Module 0 — Forrest's "why JACKPOT exists" framing (everyone reads this first)
+2. Module 0 — the "why JACKPOT exists" framing (everyone reads this first)
 3. **Academy** — structured modules, tracks, assessments, credentials
 4. **Field Edition** — solo cinematic case catalog
 5. **SENTINEL** — cooperative cell-based season arcs
@@ -59,7 +59,7 @@ The expedient version is "Motivation → Concept → Implement." That's what mos
 - **Implement from Evaluate** — most learners stop at "it works on the demo input" — Evaluate is where they red-team their own work
 - **Evaluate from Contribute** — Evaluate is private; Contribute is public and attribution-preserving
 
-The Contribute stage is what makes JACKPOT Learn Biodesign-grade rather than bootcamp-grade. Foldit got peer-reviewed papers because players' designs landed in the actual research pipeline. JACKPOT modules and cases can do the same.
+The Contribute stage is what makes JACKPOT Learn research-grade rather than bootcamp-grade. Foldit got peer-reviewed papers because players' designs landed in the actual research pipeline. JACKPOT modules and cases can do the same.
 
 ### 1.2 Per-module artifact checklist
 
@@ -120,10 +120,9 @@ Every learner sees this first, regardless of which face they came in through. Re
 JACKPOT is not a product that happens to have a curriculum. It is a workforce
 development platform that happens to also do pathogen genomic surveillance.
 
-This framing comes from Stephanie Forrest's articulation of the Biodesign
-Center mission: "translating insights between computer science and biology,
+This framing comes from the partner research center's stated mission: "translating insights between computer science and biology,
 with a focus on understanding and mitigating malicious behavior in complex
-systems," and her explicit warning against technologists "isolated from those
+systems," and its explicit warning against technologists "isolated from those
 who actually use or are affected by it on a daily basis."
 
 JACKPOT Learn exists because:
@@ -893,7 +892,7 @@ This document synthesizes:
 - `docs/archived/jackpot_ais_legacy.md` (was `Jackpot_AIS copy.md`) — Parts 2–4 (the four-faces sketch, the case catalog, the sustainability model, the cooperative-game design)
 - `docs/immune_platform.md` §§7-8 — current framing of Pillar IV (Academy) and Pillar V (Gaming), including the AIS-mapped curriculum and case progression tables
 - `jackpot_immune_platform_plan copy.md` — §7 (Academy as pillar IV, the 16-module curriculum, partnership angles) and §8 (Gaming as pillar V)
-- `jackpot_immune_collaboration_scaffolding_orig copy.md` — §7 (the Forrest framing meta-module reproduced in §2)
+- `jackpot_immune_collaboration_scaffolding_orig copy.md` — §7 (the AIS-framing meta-module reproduced in §2)
 - `jackpot_learn_strategic_vision.md` — the companion vision doc (referenced throughout)
 
 The 14-module privacy-preserving track in §3.2 stream 3 is reproduced verbatim from `Jackpot_AIS copy.md`'s "Module Lineup" section.

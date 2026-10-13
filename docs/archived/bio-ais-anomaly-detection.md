@@ -97,11 +97,11 @@ The fastest demoable bio-AIS slice on a laptop:
 
 That's a vertical slice — ingest → AMAnD scan → DCA priority score row (stub fusion is fine for laptop demo) → Streamlit Triage UI — without requiring the full multi-modal fusion (IM-2), memory cells (IM-3), or federation (IM-4) to land first. Effort is roughly 2-3 weeks of focused work.
 
-The demo question becomes: "Submit a synthetic sample on the laptop, watch it flow through AMAnD, see it surface in Anomaly Triage with a priority score." That's a credible bio-AIS demo for a coalition conversation with Forrest, even without IM-2/3/4 in place.
+The demo question becomes: "Submit a synthetic sample on the laptop, watch it flow through AMAnD, see it surface in Anomaly Triage with a priority score." That's a credible bio-AIS demo for a coalition conversation, even without IM-2/3/4 in place.
 
 ## What this maps to in the coalition
 
-- **Forrest** — Pillar I bio-AIS work referencing `Jackpot_AIS.md` and the IM-1 plan. AMAnD-as-NSA is a natural conversation entry point.
-- **Lee** — featurizer registry (`B-IMMUNE-FEAT-1`) maps to his catELMo/TCR-Gen attention-based embedding work.
-- **Pathak (STPH)** — Module 9 academy work (`B-ACADEMY-9`) maps to STPH curriculum (TPH554 AI/ML in Public Health).
-- **Scarpino** — AMAnD overlap with his wastewater metagenomics grant; cross-link via `B-IMMUNE-WW-1` (IM-2).
+- **AIS-theoretic expertise** — Pillar I bio-AIS work referencing `Jackpot_AIS.md` and the IM-1 plan. AMAnD-as-NSA is a natural conversation entry point.
+- **Sequence-embedding expertise** — featurizer registry (`B-IMMUNE-FEAT-1`) maps to the catELMo/TCR-Gen attention-based embedding work.
+- **Public-health informatics curriculum (STPH)** — Module 9 academy work (`B-ACADEMY-9`) maps to STPH curriculum (TPH554 AI/ML in Public Health).
+- **Epidemic-modeling collaborators** — AMAnD overlap with wastewater metagenomics grant work; cross-link via `B-IMMUNE-WW-1` (IM-2).
