@@ -1009,3 +1009,25 @@ def test_every_registered_name_is_actually_cited_somewhere():
     )
     orphans = [r.name for r in refs if f"`{r.name}`" not in text]
     assert not orphans, f"registered but cited nowhere -- drop the entry: {orphans}"
+
+
+def test_prose_pins_the_schema_series_not_its_patch(tmp_path):
+    """`Schema v5.0` in prose must satisfy a STATUS of `v5.0.0`.
+
+    The schema's `version:` key is a full version; prose names the series, and
+    39 documents say `schema v5.0`. Comparing all three segments turned the
+    5.0.0 bump into 13 doc failures with nothing actually wrong -- a guard
+    that cries wolf gets suppressed, which is worse than one that compares
+    less. A different minor is still a real disagreement and must still fire.
+    """
+    status = {"schema_version": "v5.0.0"}
+
+    agrees = tmp_path / "agrees.md"
+    agrees.write_text("Schema v5.0 shipped in P0b.\n")
+    assert not check_docs.check_drift(agrees, status)
+
+    disagrees = tmp_path / "disagrees.md"
+    disagrees.write_text("Schema v5.1 shipped in P0b.\n")
+    assert check_docs.check_drift(disagrees, status), (
+        "a minor-version disagreement stopped firing -- the pin now compares nothing"
+    )

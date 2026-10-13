@@ -149,9 +149,15 @@ HEADER_PATTERNS = (
     re.compile(r"^\s*(?:#|<!--)\s*status:\s*([A-Za-z]+)", re.IGNORECASE),
 )
 
+
 # Tracked facts. mode="forbid": any match in a non-exempt doc is a violation
 # (these must never be hardcoded; reference STATUS instead). mode="pin": a match
 # is a violation only if it disagrees with the canonical value in STATUS.
+def _series(version: str) -> str:
+    """`major.minor` of a version string, however many segments it carries."""
+    return ".".join(version.split(".")[:2])
+
+
 TRACKED_FACTS = (
     {
         "name": "test_count",
@@ -172,12 +178,17 @@ TRACKED_FACTS = (
     },
     {
         "name": "schema_version",
-        "regex": re.compile(r"\b[Ss]chema\s+v(\d+\.\d+)\b"),
+        "regex": re.compile(r"\b[Ss]chema\s+v(\d+\.\d+(?:\.\d+)?)\b"),
         "example": "schema v5.0",
         "mode": "pin",
-        "status_key": "schema_version",  # STATUS value like "v5.0"
-        "normalize_doc": lambda m: m.group(1),
-        "normalize_status": lambda v: v.strip().lstrip("vV"),
+        # STATUS value like "v5.0.0", derived from the schema's own `version:`
+        # key. Compared at major.minor: prose names the series ("schema v5.0"
+        # in 39 documents) while the key carries a patch segment, so a
+        # three-segment comparison fails every one of them on a patch bump
+        # with nothing actually wrong. A different minor still fires.
+        "status_key": "schema_version",
+        "normalize_doc": lambda m: _series(m.group(1)),
+        "normalize_status": lambda v: _series(v.strip().lstrip("vV")),
         "message": "schema version disagrees with STATUS",
     },
     # Enable if you want coverage pinned too. Left off by default because the CI

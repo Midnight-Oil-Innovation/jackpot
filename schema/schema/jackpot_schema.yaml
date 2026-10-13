@@ -4,7 +4,7 @@ description: >
   JACKPOT — Pathogen genomics platform for genomic epidemiology,
   bioinformatics, and public health research.
 
-  Schema v4.1 — fully merged. Incorporates:
+  Schema v5.0 — fully merged. Incorporates:
       wildlife_host, companion_animal, livestock, wastewater, water, air,
       soil, surface, food_products, produce_ag, vectors)
     - Reportable communicable diseases organism list (operator-configurable)
@@ -23,7 +23,7 @@ description: >
     - NMDC schema conventions
     - FAIR: JSON-LD serializable via gen-jsonld
 
-version: "4.4"
+version: "5.0.0"
 
 prefixes:
   linkml:  https://w3id.org/linkml/
