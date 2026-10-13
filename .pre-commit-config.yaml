@@ -6,12 +6,25 @@ repos:
         args: [--fix]
       - id: ruff-format
 
-  # Disabled during local dev — re-enable before GCP deployment
-  # - repo: https://github.com/Yelp/detect-secrets
-  #   rev: v1.5.0
-  #   hooks:
-  #     - id: detect-secrets
-  #       args: [--baseline, .secrets.baseline]
+  # Armed 2026-10-13, when the repo went public. It was commented out with
+  # "re-enable before GCP deployment" — a trigger that never fired, while
+  # CLAUDE.md kept telling everyone to write `# pragma: allowlist secret`
+  # pragmas for a hook that had not run in months. A disarmed guard and a
+  # clean repo produce the same output (Critical Rule 74).
+  #
+  # The baseline records 132 findings, every one audited false-positive:
+  # local-dev `jackpot:jackpot`, `CHANGE_ME` placeholders, alembic's own
+  # `driver://user:pass@localhost/dbname`, alembic revision hashes, and the
+  # committed CI JWT key (Critical Rule 56). Its job is to fail on the 133rd.
+  #
+  # `exclude` matches the scan that generated the baseline; they must stay in
+  # step or the hook reports findings the baseline cannot acquit.
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: [--baseline, .secrets.baseline]
+        exclude: '^docs/archived/|^uv\.lock$|models_generated\.py$|\.gz$'
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
