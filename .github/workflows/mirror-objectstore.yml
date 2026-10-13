@@ -10,7 +10,7 @@ name: Mirror object-store images
 # carries the ADR that evaluates replacing MinIO outright.
 #
 # Manual only, and that is the design. A rerun does NOT reproduce the pinned
-# digest -- golang:1.22-alpine and alpine:3.20 are floating tags and layer
+# digest -- golang:1.24-alpine and alpine:3.20 are floating tags and layer
 # timestamps differ -- so every run moves `:<tag>` to a new digest while the
 # repo goes on pinning the old one. On a push trigger, merging a Dockerfile
 # edit would do that silently, from any branch. Run it by hand when a pin
@@ -39,18 +39,26 @@ jobs:
         # exists. Each commit is the tag object dereferenced to its commit --
         # a tag is a movable label and the point of this file is reproducibility.
         #
-        # minio is pinned to the release tests/container_images.py already
-        # pinned. mc had no pin at all (compose used :latest); it gets the
-        # first mc release after that minio tag, so the pair is contemporary.
+        # Both are the FINAL community release before upstream stopped
+        # tagging -- minio 2025-10-15, mc 2025-08-13. mc's is the earlier date
+        # and that is not a mismatch: there is no later mc tag to pair with.
+        #
+        # The earlier 2024 pins were inherited from tests/container_images.py
+        # and are strictly worse: four advisories that the final minio tag
+        # fixes (GHSA-cwq8-g58r-32hg, GHSA-wc79-7x8x-2p58, GHSA-wg47-6jq2-q2hh,
+        # GHSA-jjjj-jwhf-8rgr) were open against them. Seven remain unfixed at
+        # the final tag and will never be fixed; the deptrust waiver that
+        # scopes this image to CI/test only is in docs/dockerfile_strategy.md
+        # and expires with B-INFRA-OBJSTORE-1.
         include:
           - image: minio
             source: minio/minio
-            tag: RELEASE.2024-09-13T20-26-02Z
-            commit: 5bf41aff1702adf2a11fa96a7b68f8651191e24d
+            tag: RELEASE.2025-10-15T17-29-55Z
+            commit: 9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a  # pragma: allowlist secret (git sha)
           - image: mc
             source: minio/mc
-            tag: RELEASE.2024-09-16T17-43-14Z
-            commit: 11ebe952ea30e426e564f66e78d178465ae7c432
+            tag: RELEASE.2025-08-13T08-35-41Z
+            commit: 7394ce0dd2a80935aded936b09fa12cbb3cb8096  # pragma: allowlist secret (git sha)
     steps:
       - name: Check out JACKPOT (for the Dockerfile)
         uses: actions/checkout@v4
@@ -72,12 +80,22 @@ jobs:
         # wrong is the pair: a mistyped SHA, or a tag that moved. Both publish a
         # binary under a tag it is not, which is the one failure this workflow
         # cannot afford.
+        #
+        # Both ref forms are asked for because the two pins differ in kind:
+        # mc's tag is annotated (so refs/tags/<tag> is the tag OBJECT and only
+        # the ^{} peel is the commit) while minio's final tag is lightweight
+        # (no ^{} ref exists at all). Asking for the peel alone resolved mc and
+        # reported minio as "tag not found"; taking the first line of both
+        # would publish mc under its tag object's sha. Prefer the peel, fall
+        # back to the plain ref.
         run: |
-          actual=$(git ls-remote "https://github.com/${{ matrix.source }}" \
-                   "refs/tags/${{ matrix.tag }}^{}" | cut -f1)
+          refs=$(git ls-remote "https://github.com/${{ matrix.source }}" \
+                 "refs/tags/${{ matrix.tag }}" "refs/tags/${{ matrix.tag }}^{}")
+          actual=$(printf '%s\n' "$refs" | grep '\^{}$' | cut -f1)
+          [ -n "$actual" ] || actual=$(printf '%s\n' "$refs" | cut -f1)
           echo "${{ matrix.tag }} -> ${actual:-<not found>}"
           [ -n "$actual" ] || { echo "::error::tag ${{ matrix.tag }} not found"; exit 1; }
-          [ "$actual" = "${{ matrix.commit }}" ] || { echo "::error::expected ${{ matrix.commit }}"; exit 1; }
+          [ "$actual" = "${{ matrix.commit }}" ] || { echo "::error::expected ${{ matrix.commit }}, got $actual"; exit 1; }
 
       - uses: docker/setup-buildx-action@v3
 

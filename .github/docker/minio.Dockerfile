@@ -14,7 +14,10 @@
 # ENTRYPOINT ["minio"] so `command: server /data` works unchanged in
 # docker-compose.yml and tests/storage/conftest.py, and curl present because
 # the compose healthcheck shells out to it.
-ARG GO_VERSION=1.22
+# 1.24 because the pinned minio release declares `go 1.24.0` in go.mod (mc
+# declares 1.23.0); an older toolchain refuses the module outright. Floating
+# minor on purpose -- see the reproducibility note in the workflow header.
+ARG GO_VERSION=1.24
 
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS build
 # Cross-compile from the runner's native arch rather than emulating the target
