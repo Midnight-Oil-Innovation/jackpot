@@ -375,20 +375,40 @@ def test_a_citation_split_across_a_line_wrap_is_matched(tmp_path):
     assert v.line == 3, v.line
 
 
+def _keyed(violations: list, cls: str):
+    """The one violation whose key is of class `cls`.
+
+    Rule 8 reports per condition, so a doc can trip the age rule and the
+    covers rule at once. Selecting by key keeps each test on the rule it
+    names instead of asserting a total that moves whenever a sibling
+    condition is added.
+    """
+    hits = [v for v in violations if v.key.startswith(cls + ":")]
+    assert len(hits) == 1, [v.key.split(":")[0] for v in violations]
+    return hits[0]
+
+
 def test_stale_last_verified_warns(tmp_path):
     doc = _doc(tmp_path / "docs" / "d.md", "# D")
     meta = {"last_verified": "2026-01-01", "verified_by": "backfill"}
 
-    (v,) = check_docs.check_verification(doc, meta, date(2026, 10, 12))
+    v = _keyed(check_docs.check_verification(doc, meta, date(2026, 10, 12)), "verify-age")
     assert v.severity == "WARN"
     assert "284 days old" in v.message
 
 
 def test_fresh_last_verified_is_quiet(tmp_path):
+    """Quiet about the age, and only about the age.
+
+    A fresh date leaves the covers rule still talking, which is the point of
+    rule 8 having two conditions: the date is what a human typed and the
+    covers declaration is the only half a diff can contradict.
+    """
     doc = _doc(tmp_path / "docs" / "d.md", "# D")
     meta = {"last_verified": "2026-10-01", "verified_by": "manual"}
 
-    assert check_docs.check_verification(doc, meta, date(2026, 10, 12)) == []
+    out = check_docs.check_verification(doc, meta, date(2026, 10, 12))
+    assert [v.key.split(":")[0] for v in out] == ["covers-missing"], out
 
 
 def test_missing_last_verified_warns(tmp_path):
@@ -470,7 +490,7 @@ def test_a_future_last_verified_warns(tmp_path):
     doc = _doc(tmp_path / "docs" / "d.md", "# D")
     meta = {"last_verified": "2099-01-01", "verified_by": "manual"}
 
-    (v,) = check_docs.check_verification(doc, meta, date(2026, 10, 12))
+    v = _keyed(check_docs.check_verification(doc, meta, date(2026, 10, 12)), "verify-future")
     assert v.severity == "WARN"
     assert "in the future" in v.message
 
@@ -482,6 +502,37 @@ def test_covers_without_verified_against_warns(tmp_path):
     (v,) = check_docs.check_verification(doc, meta, date.today())
     assert v.severity == "WARN"
     assert "no `verified_against:`" in v.message
+
+
+def test_covers_missing_fires_on_the_real_canon():
+    """Canary for covers-missing, through run() on the real docs tree.
+
+    The condition is worth a canary because of what it found: at the time it
+    landed, NO document in this repo declared `covers:` at all -- the only
+    occurrence of the string anywhere is CLAUDE.md's prose describing rule 75.
+    So covers-noref, covers-unresolved and covers-moved had never once fired on
+    real content, and their tests were all fixtures. A rule whose three live
+    branches are unreachable reads exactly like a rule that passes
+    (Critical Rule 74), and this WARN is what makes that visible.
+
+    The other direction -- that it goes quiet once a doc declares `covers:` --
+    is the next test, because a condition that cannot go quiet is as useless as
+    one that cannot fire.
+    """
+    real = check_docs.run(REPO_ROOT / "docs", REPO_ROOT / "docs" / "STATUS.md")
+    assert [v for v in real if v.key.startswith("covers-missing:")], "the WARN cannot fire"
+
+
+def test_covers_missing_is_silent_when_a_doc_declares_covers(tmp_path):
+    doc = _doc(tmp_path / "docs" / "d.md", "# D")
+    meta = {
+        "last_verified": date.today().isoformat(),
+        "covers": "backend/",
+        "verified_against": "HEAD",
+    }
+
+    out = check_docs.check_verification(doc, meta, date.today())
+    assert not [v for v in out if v.key.startswith("covers-missing:")], out
 
 
 def test_header_meta_is_parsed_from_the_real_canon(tmp_path):
@@ -576,6 +627,62 @@ def test_path_ref_leaves_non_paths_alone(body, tmp_path):
     citing = _doc(docs / "citing.md", body)
 
     assert check_docs.check_path_refs(citing, docs) == []
+
+
+PLANNED = """\
+- [ ] **B-SOON-1** write the thing
+      Output lands in `docs/unwritten.md`.
+"""
+
+
+def test_path_ref_exempts_an_open_item_naming_a_registered_id(tmp_path):
+    """A plan's name for an artifact it has not produced is not a stale path."""
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", PLANNED)
+
+    assert check_docs.check_path_refs(citing, docs, {"B-SOON-1"}) == []
+
+
+def test_path_ref_still_fails_in_an_open_item_with_no_id(tmp_path):
+    """The no-id case. Without an id nothing tracks the claim, so 6b keeps it."""
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", "- [ ] write `docs/unwritten.md` some day\n")
+
+    (v,) = check_docs.check_path_refs(citing, docs, {"B-SOON-1"})
+    assert v.key == f"pathref:{citing.as_posix()} -> docs/unwritten.md"
+
+
+def test_path_ref_still_fails_when_the_items_id_is_in_no_registry(tmp_path):
+    """Writing `B-WHATEVER-9` next to a path is not a way to waive the rule."""
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", PLANNED)
+
+    assert check_docs.check_path_refs(citing, docs, {"B-OTHER-1"}) != []
+
+
+def test_path_ref_still_fails_in_a_completed_item(tmp_path):
+    """Finished work citing a missing doc is the defect, not a plan."""
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", PLANNED.replace("[ ]", "[x]"))
+
+    assert check_docs.check_path_refs(citing, docs, {"B-SOON-1"}) != []
+
+
+def test_path_ref_exemption_ends_with_the_item(tmp_path):
+    """Prose after the item is not covered by it, however near it sits."""
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", PLANNED + "\nSee also `docs/unwritten.md`.\n")
+
+    (v,) = check_docs.check_path_refs(citing, docs, {"B-SOON-1"})
+    assert citing.read_text().splitlines()[v.line - 1].startswith("See also")
+
+
+def test_path_ref_exemption_is_not_load_bearing_by_default(tmp_path):
+    """The default argument exempts nothing: a forgetful caller gets the strict rule."""
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", PLANNED)
+
+    assert check_docs.check_path_refs(citing, docs) != []
 
 
 def test_path_ref_rule_still_fires_on_the_real_docs_tree():

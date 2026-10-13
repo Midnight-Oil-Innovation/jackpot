@@ -322,7 +322,7 @@ no need to read them proactively otherwise.
   migrations after it are historical-no-op on fresh installs.
 - The `jackpot init` CLI (P0e) bootstraps an instance from a fresh clone
   in under 10 minutes — see `docs/architecture/jackpot-init-cli.md`
-  (`docs/install/quickstart.md` never existed; the pointer was dead).
+  (`docs/install/quickstart.md` never existed; the pointer was dead). <!-- drift-ok: the sentence says it never existed -->
   **The taxonomy is four scenarios** (ADR-0002: A self-hosted commodity,
   B HPC, C single-org cloud, D CI test). `jackpot_scenarios` and the CLI
   agree with that as of `B-SCENARIO-TAXONOMY-SPLIT`; ADR-0017 carries the
@@ -1534,7 +1534,7 @@ for the next person.
 Every markdown file under `docs/` and at the repo root carries a status header
 as its first blockquote — `Canonical`, `Reference`, `History`, or `Superseded`.
 That header, not the path, is what `scripts/check_docs.py` reads, which is why
-there is no `docs/canon/` and no second status file: a doc is promoted or
+there is no `docs/canon/` <!-- drift-ok: the sentence says it does not exist --> and no second status file: a doc is promoted or
 demoted by editing one line, with no path rewrite and no inbound-reference
 sweep. `docs/archived/` and `docs/adr/` are the only directories that mean
 anything, and the first means only "frozen — exempt from every drift rule".

@@ -75,29 +75,62 @@ perref:docs/governance_alignment.md -> docs/platform_landscape.md
 perref:docs/learning_strategic_vision.md -> School of Technology for Public Health copy.md
 perref:docs/planning_2026-05-11_deferred_phases.md -> jackpot_immune_collaboration_scaffolding_copy.md
 
-# Rule 6b -- backticked `docs/...` paths that resolve to nothing. Captured
-# when the rule landed, which is what the ratchet is for.
+# Rule 6b -- backticked `docs/...` paths that resolve to nothing. Captured when
+# the rule landed; this is what the ratchet is for.
 #
-# 90 keys, 208 citations, three populations -- measured 2026-10-12 by resolving
-# each key's target against `git ls-files` and then `git log --diff-filter=R`:
+# 95 keys / 229 citations when captured, three populations -- re-measured
+# 2026-10-12 by resolving each key's target against `git ls-files` and
+# `git log --diff-filter=R`:
 #
-#   25 keys /  54 citations  stale PREFIX, target exists elsewhere today
-#                            (`docs/todo.md` at the root, docs/archived/...,
-#                            governance/..., deploy/docs/...) -- B-DOCS-PATHREF-1a
-#   10 keys /  90 citations  `docs/immune_platform.md`, now under docs/archived/
-#                            but repointing at the Canonical successor
-#                            B-DOCS-IMMUNE-SEAM-1 produces -- B-DOCS-PATHREF-1b
-#   55 keys /  64 citations  name a document that exists nowhere in the repo and
-#                            nowhere in its history -- B-DOCS-PATHREF-1c
+#   32 keys  stale PREFIX, the target exists elsewhere today (`docs/todo.md`
+#            for the root file, docs/archived/..., governance/...,
+#            deploy/docs/...) -- B-DOCS-PATHREF-1a
+#    8 keys  `docs/immune_platform.md`, which exists nowhere -- see the capture
+#            note below -- awaiting the Canonical successor
+#            B-DOCS-IMMUNE-SEAM-1 produces -- B-DOCS-PATHREF-1b
+#   55 keys  name a document that exists nowhere in the repo and nowhere in its
+#            history -- B-DOCS-PATHREF-1c
 #
 # Split three ways because the work differs in kind, not just volume: 1a is a
-# prefix rewrite with nothing to decide, 1b has to wait for a target to exist
-# (doing it twice is churn, and a baseline entry is visible while churn is not),
-# and 1c is 55 judgements about whether a planned document is still wanted.
-
+# prefix rewrite with nothing to decide, 1b waits for a target to exist (doing
+# it twice is churn, and a baseline entry keeps the churn visible), and 1c is a
+# pile of judgements about whether a planned document is still wanted.
+#
+# The earlier header said 25 / 10 / 55 over 90 keys. All three were wrong and
+# the error was not arithmetic: 5 of the "nowhere in history" keys are prose
+# that names a path to say it does NOT exist or that an operator writes it,
+# which is a rule 6b false positive rather than work (now carrying `drift-ok`),
+# and 1b's 10 was never measured against the file -- it has always been 8. A
+# count in a comment is a claim with no test behind it, which is why this block
+# now names the command that produced it.
+#
+# The 5 `docs/archived/immune_platform.md` and `docs/archived/jackpot_ais_legacy.md`
+# keys (21 citations) are a CAPTURE COMPLETION, not a new suppression, and the
+# distinction is the only thing that keeps this file a ratchet. The rule that
+# produces them landed in 7d7519d together with this baseline, and its own
+# commit's tree already carried all 21 citations -- `git show
+# 7d7519d:docs/learning_strategic_vision.md | grep -c archived/jackpot_ais_legacy`
+# returns 12 -- so the capture was incomplete against the commit that wrote it
+# and the guard has reported FAIL on every run since. Nothing noticed because
+# .github/workflows/guardrails.yml is `on: [pull_request]` and this branch has
+# had no PR open: the one workflow that runs this guard had never run it. Rule
+# 74, in the shape where the guard is the thing that goes quiet.
+#
+# Neither archived file has ever existed -- `git log --all --diff-filter=A` for
+# both names is empty -- so they are 1c by class, not 1a: the `docs/archived/`
+# prefix was added to prose by hand against a path nobody created, which is also
+# why 1b's eight `docs/immune_platform.md` keys are phantoms rather than moved
+# files. Two halves of one partial repoint, landing in two populations.
+#
+# 26 of the 1c keys have since been deleted rather than fixed, and the
+# distinction matters: 21 were planned artifacts named inside an open task item
+# that now carries a B-ID, so rule 6b exempts them (the claim moved to rule 7,
+# which reports the id as unscheduled until active_backlog.yaml carries it),
+# and 5 are the false positives above. 9 planned keys remain because their
+# owning item names a non-B ledger id (`DEC-13`, `WW-11` shape) that the
+# exemption does not recognise. Live count is reported as `lint_baseline:` in
+# docs/STATUS.md, never restated here.
 pathref:CLAUDE.md -> docs/CLAUDE.md
-pathref:CLAUDE.md -> docs/canon/
-pathref:CLAUDE.md -> docs/install/quickstart.md
 pathref:README.md -> docs/jackpot_byop_and_eukaryotic_design.md
 pathref:README.md -> docs/jackpot_cdc_dmi_stlt_overview.md
 pathref:README.md -> docs/jackpot_pathoplexus_loculus_overview.md
@@ -122,8 +155,7 @@ pathref:docs/cryptwwdb_integration.md -> docs/jackpot_immune_platform_plan.md
 pathref:docs/demo_data_sources.md -> docs/immune_platform.md
 pathref:docs/deploy/stlt/state-health-department.md -> docs/install/quickstart.md
 pathref:docs/deploy/stlt/state-health-department.md -> docs/operator-benefits-sharing.md
-pathref:docs/deploy/stlt/tribal-authority.md -> docs/operator-benefits-sharing.md
-pathref:docs/deploy/stlt/tribal-epidemiology-center.md -> docs/tec-federation-contract.md
+pathref:docs/domain_reference.md -> docs/archived/immune_platform.md
 pathref:docs/domain_reference.md -> docs/immune_platform.md
 pathref:docs/domain_reference.md -> docs/spec.md
 pathref:docs/domain_reference.md -> docs/todo.md
@@ -133,27 +165,21 @@ pathref:docs/federation_operations.md -> docs/architecture/jackpot_architecture.
 pathref:docs/federation_operations.md -> docs/immune_platform.md
 pathref:docs/federation_operations.md -> docs/jackpot_immune_collaboration_scaffolding.md
 pathref:docs/federation_operations.md -> docs/jackpot_immune_platform_plan.md
-pathref:docs/fhir_mapping.md -> docs/jackpot_cdc_dmi_stlt_overview.md
 pathref:docs/governance_alignment.md -> docs/trust.md
+pathref:docs/learning_curriculum_design.md -> docs/archived/jackpot_ais_legacy.md
 pathref:docs/learning_curriculum_design.md -> docs/immune_platform.md
+pathref:docs/learning_strategic_vision.md -> docs/archived/immune_platform.md
+pathref:docs/learning_strategic_vision.md -> docs/archived/jackpot_ais_legacy.md
 pathref:docs/learning_strategic_vision.md -> docs/immune_platform.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/adoption_verification_template.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/decisions/
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/deploy/forecasting-stack.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/dual_use_review.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/encyc-cloacae-comparison.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/forecasting/citation-requirements.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/migrations/ww-refactor-rollback.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/nf-theia-vs-nf-jackpot.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/respipe-vs-funcscan.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/rt-method-comparison.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/trust.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/ui/scenario-explorer-user-guide.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/ui/scenario-explorer-wireframe.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/wastewater-deconvolution-comparison.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/wastewater-probe-capture.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/wastpan-reference-architecture.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/wetside_advisory.md
 pathref:docs/platform_landscape.md -> docs/spec.md
 pathref:docs/platform_landscape.md -> docs/trust.md
 pathref:docs/slurm_executor.md -> docs/CLAUDE.md
@@ -163,25 +189,13 @@ pathref:docs/strategic_vision.md -> docs/spec.md
 pathref:docs/strategic_vision.md -> docs/todo.md
 pathref:docs/wastewater.md -> docs/wetside_advisory.md
 pathref:todo.md -> docs/CLAUDE.md
+pathref:todo.md -> docs/archived/immune_platform.md
 pathref:todo.md -> docs/byop/manifest.md
-pathref:todo.md -> docs/cloud_burst.md
-pathref:todo.md -> docs/decisions/
-pathref:todo.md -> docs/decisions/academy-coordination.md
 pathref:todo.md -> docs/detection_landscape.md
 pathref:todo.md -> docs/dev_workflow.md
-pathref:todo.md -> docs/dual_use_review.md
-pathref:todo.md -> docs/evaluations/cdst.md
-pathref:todo.md -> docs/execution_profiles.md
 pathref:todo.md -> docs/fhir-mapping.md
 pathref:todo.md -> docs/immune_platform.md
-pathref:todo.md -> docs/jackpot_local_dev_setup_guide_macos.md
-pathref:todo.md -> docs/nf-theia-vs-nf-jackpot.md
-pathref:todo.md -> docs/pipelines/eukaryotic/
 pathref:todo.md -> docs/review_log.md
 pathref:todo.md -> docs/spec.md
 pathref:todo.md -> docs/staging_access.md
-pathref:todo.md -> docs/staging_e2e_test.md
-pathref:todo.md -> docs/test_cluster.md
-pathref:todo.md -> docs/trust.md
 pathref:todo.md -> docs/wetside_advisory.md
-pathref:todo.md -> docs/work_directory.md

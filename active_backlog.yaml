@@ -5621,16 +5621,16 @@ sessions:
   - id: B-DOCS-IMMUNE-SEAM-1
     title: Extract the Track 1/Track 2 seam pattern and Pillar structure into a Canonical doc
     short_description: >-
-      docs/archived/immune_platform.md is Superseded for the detection engine but
-      its own status header retains it as authority for two things nothing else
-      documents: the Track 1/Track 2 seam pattern (Protocol seams in each Track 1
-      package's _ais_hooks.py, with AIS-augmented overlays as Track 2) and the
-      five-Pillar structure. Three todo.md items and
-      docs/learning_strategic_vision.md cite it for exactly that half. A citation
-      into docs/archived/ cannot use the `per` form, because rule 6 requires a
-      Canonical target — so the live plan is sourced from a doc the guard will
-      not let anything cite as governing. Extract those two sections into a
-      Canonical doc and repoint the citations back to the `per` form.
+      Three todo.md items and docs/learning_strategic_vision.md source the
+      Track 1/Track 2 seam pattern (Protocol seams in each Track 1 package's
+      _ais_hooks.py, with AIS-augmented overlays as Track 2) and the five-Pillar
+      structure from docs/archived/immune_platform.md. That file does not exist,
+      and never has — see notes. So the first step is not extraction but
+      locating the real source: the material is present in docs/strategic_vision.md,
+      docs/domain_reference.md and docs/archived/bio-ais-anomaly-detection.md,
+      and which of those is the one the citations meant is the open question.
+      Then extract into a Canonical doc and repoint the citations to the `per`
+      form, which rule 6 will accept and which docs/archived/ can never satisfy.
     phase: p0_series
     status: open
     depends_on: []
@@ -5641,9 +5641,10 @@ sessions:
       no migration, no source changes.
     effort_sessions: 1
     primary_files:
-      - docs/archived/immune_platform.md
       - todo.md
       - docs/learning_strategic_vision.md
+      - docs/learning_curriculum_design.md
+      - docs/domain_reference.md
     test_files:
       - tests/test_check_docs.py
     source_of_truth_views:
@@ -5657,7 +5658,22 @@ sessions:
       interim measure, which stops the guard failing without making the content
       citable. Do not repoint them a second time at the archived path — that is
       why B-DOCS-PATHREF-1b is sequenced behind this entry rather than
-      sweeping the 90 immune_platform path citations at the archived path.
+      sweeping the immune_platform path citations (88 when measured) at the
+      archived path.
+
+
+      Corrected later the same day, and the correction is the reason this entry
+      cannot start where it said it would: docs/archived/immune_platform.md does
+      not exist. `ls docs/archived` lists 33 files and neither it nor
+      docs/archived/jackpot_ais_legacy.md is among them, and `git log --all
+      --diff-filter=A` finds no commit that ever added either name. The interim
+      repoint above therefore moved four citations from one missing path to
+      another, and 21 further citations across four files already named the
+      archived paths before this branch. Rule 70, exactly: an entry written from
+      what the citations claim rather than from the tree, and the two read
+      identically until someone runs `ls`. The 5 keys are baselined under
+      B-DOCS-PATHREF-1c as a capture completion — see the header of
+      docs/lint_baseline.txt for why they were missing.
 
   - id: B-DOCS-GRANT-STRATEGY-1
     title: Grant and partnership strategy has no Canonical home
@@ -5695,7 +5711,7 @@ sessions:
   - id: B-DOCS-PATHREF-1a
     title: Stale `docs/` prefixes whose target still exists somewhere
     short_description: >-
-      25 of the 90 baselined rule-6b keys (54 of the 208 citations) name a
+      32 of the 95 baselined rule-6b keys name a
       document that exists, at a different path: docs/todo.md, docs/spec.md and
       docs/CLAUDE.md are at the repo root; docs/detection_landscape.md,
       docs/fhir-mapping.md, docs/architecture/jackpot_architecture.md and
@@ -5733,7 +5749,10 @@ sessions:
 
       Classification measured 2026-10-12 by resolving each key's target
       basename against `git ls-files`, falling back to
-      `git log --all --diff-filter=R`. Deleting a key from
+      `git log --all --diff-filter=R`. It was first written down as 25, and
+      the 7 missing keys were ones a hand pass had put in 1c — the count a
+      comment carries has no test behind it, so re-measure rather than cite
+      it. Deleting a key from
       docs/lint_baseline.txt is mandatory once its violation is fixed —
       tests/test_check_docs.py::test_baseline_entries_are_all_still_reachable
       fails on a key the guard can no longer produce.
@@ -5741,12 +5760,20 @@ sessions:
   - id: B-DOCS-PATHREF-1b
     title: The immune_platform path references, after the seam doc exists
     short_description: >-
-      10 of the 90 baselined rule-6b keys (90 of the 208 citations — the
-      dominant half of the rule by volume) point at docs/immune_platform.md,
-      which is now docs/archived/immune_platform.md. Repointing them at the
-      archived path is the wrong fix: the target is Superseded and says not to
-      cite it. They repoint at the Canonical successor
-      B-DOCS-IMMUNE-SEAM-1 produces.
+      8 of the 95 baselined rule-6b keys point at docs/immune_platform.md,
+      and they were the dominant half of the rule by volume — 88 of the 208
+      citations when the baseline was captured, 54 now that rule 6b exempts
+      a path named inside an open task item carrying a B-ID. The header
+      claimed 10 keys; it was never 10. Five further keys (21 citations) name
+      docs/archived/immune_platform.md and docs/archived/jackpot_ais_legacy.md
+      and were missed by the capture entirely; they are in the baseline now and
+      counted under 1c, because neither archived file has ever existed. That is
+      the correction that matters here: this entry used to say the target "is
+      now docs/archived/immune_platform.md", and it is not — `git log --all
+      --diff-filter=A` finds no commit that ever added either name. The
+      repointing already done by B-DOCS-IMMUNE-SEAM-1 went to a path nobody
+      created, so these 13 keys are two halves of one partial repoint, and both
+      halves wait on the Canonical successor that entry produces.
     phase: p0_series
     status: open
     depends_on:
@@ -5771,14 +5798,26 @@ sessions:
       docs/archived/ as an interim measure, which is why the guard does not
       fail on them today.
 
+      34 of the 88 citations are now suppressed rather than fixed, because
+      they sit inside open task items that name a B-ID. The 8 keys are all
+      still live, so the sweep is unchanged in kind — there is simply less
+      prose to rewrite than the 88 suggested.
+
   - id: B-DOCS-PATHREF-1c
     title: Backticked `docs/` paths that name a document nothing ever wrote
     short_description: >-
-      The remaining 55 baselined rule-6b keys (64 citations) name documents that
-      exist nowhere in the repo and nowhere in its history — docs/trust.md,
-      docs/dual_use_review.md, docs/decisions/, docs/install/quickstart.md,
-      docs/architecture_diagrams.html and 50 more, 36 of them from
-      docs/planning_2026-05-11_deferred_phases.md and todo.md alone. Each one is
+      55 baselined rule-6b keys name documents that exist nowhere in the repo
+      and nowhere in its history — docs/trust.md, docs/dual_use_review.md,
+      docs/decisions/, docs/architecture_diagrams.html and the rest, most of
+      them from docs/planning_2026-05-11_deferred_phases.md and todo.md. 26
+      have since been deleted without a document being written (21 are
+      planned artifacts inside an open task item that now carries a B-ID, so
+      rule 6b exempts them; 5 were false positives, prose naming a path to
+      say it does not exist or that an operator writes it, now carrying
+      drift-ok). 29 remain: 20 phantoms whose citing sentence makes a claim
+      about a document nobody wrote — 15 found by the capture plus the 5
+      docs/archived/ names it missed — and 9 planned artifacts whose owning
+      item names a non-B ledger id the exemption does not recognise. Each is
       either a document to write or a claim to delete, and that is a decision
       per path rather than a sweep.
     phase: p0_series
@@ -5799,11 +5838,14 @@ sessions:
     role_framing: null
     notes: >-
       Split out as a third entry rather than folded into 1a because the work is
-      not the same kind: 1a is a prefix rewrite, this is 55 judgements about
-      whether a planned document is still wanted. Most of these sit in planning
-      docs where the path was the plan's name for an artifact that was never
-      produced — `docs/install/quickstart.md` is the known case, already
-      recorded in CLAUDE.md as a pointer that was dead.
+      not the same kind: 1a is a prefix rewrite, this is 29 remaining
+      judgements about whether a planned document is still wanted. Most of
+      these sit in planning docs where the path was the plan's name for an
+      artifact that was never produced — `docs/install/quickstart.md` is the
+      known case, already recorded in CLAUDE.md as a pointer that was dead,
+      and it is also why 5 of the 50 were never work at all: a sentence that
+      names a path in order to say it is absent satisfies rule 6b's letter
+      and inverts its intent.
 
       Deleting the claim is a legitimate outcome and usually the right one; a
       backtick is not a commitment. What is not legitimate is leaving the key

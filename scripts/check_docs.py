@@ -88,6 +88,21 @@ PER_REF = re.compile(r"\bper\s+`([^`]+\.md)`", re.IGNORECASE)
 # metacharacters turns every quoted pattern in the repo into a FAIL.
 PATH_REF = re.compile(r"`(docs/[\w./-]+)`")
 
+# Rule 6b's planned-work exemption. An OPEN task item -- `- [ ] ...` -- that
+# names a B-ID a registry carries is a plan, so a `docs/...` path inside it is
+# the plan's name for an artifact nobody has written yet. Reporting that as a
+# broken path says "fix the prefix" about a file that does not exist on purpose,
+# and the 30 keys it produced were the bulk of B-DOCS-PATHREF-1c.
+#
+# The circularity is deliberate and bounded: for todo.md the ledger registry IS
+# todo.md, so there the test reduces to "the item names a well-formed B-ID at
+# all". That is not a hole, because the id does not escape scrutiny -- rule 7
+# reports it as unscheduled until active_backlog.yaml carries it. The claim
+# moves from the rule that cannot judge it (a path, which is correctly absent)
+# to the rule that can (an id, which must be scheduled). A CHECKED item gets no
+# exemption: finished work that still cites a missing doc is exactly the defect.
+UNCHECKED_ITEM = re.compile(r"[ \t]*[-*+] \[ \]")
+
 # Header metadata, HTML-comment form, read within HEADER_SCAN_LINES of the top:
 #   <!-- last_verified: 2026-09-14 -->
 #   <!-- verified_by: backfill -->          (backfill | manual)
@@ -403,22 +418,59 @@ def check_per_refs(path: Path, docs_dir: Path) -> list[Violation]:
     return out
 
 
-def check_path_refs(path: Path, docs_dir: Path) -> list[Violation]:
+def planned_spans(text: str, registered: set[str] | frozenset[str]) -> list[tuple[int, int]]:
+    """Spans of open task items that name a B-ID in `registered`. See UNCHECKED_ITEM.
+
+    An item runs from its bullet to the next non-blank line indented no further
+    than the bullet, so wrapped prose and nested bullets stay inside it. Nested
+    open items also get a span of their own; overlap is harmless, every caller
+    only asks whether an offset falls in any of them.
+    """
+    spans: list[tuple[int, int]] = []
+    start: int | None = None
+    indent = 0
+    offset = 0
+
+    def close(end: int) -> None:
+        if start is not None and any(i in registered for _, i in bids_in(text[start:end])):
+            spans.append((start, end))
+
+    for line in text.splitlines(keepends=True):
+        here = len(line) - len(line.lstrip())
+        if start is not None and line.strip() and here <= indent:
+            close(offset)
+            start = None
+        if UNCHECKED_ITEM.match(line):
+            start, indent = offset, here
+        offset += len(line)
+    close(len(text))
+    return spans
+
+
+def check_path_refs(
+    path: Path, docs_dir: Path, registered: set[str] | frozenset[str] = frozenset()
+) -> list[Violation]:
     """Rule 6b: a backticked `docs/...` path must point at something that exists.
 
     A path rule 6 is already reporting as unresolvable is skipped, so a broken
     ``per `docs/x.md` `` gets one key rather than two for one defect. See the
     comment at the skip for why that is narrower than "inside a rule 6 span".
+
+    `registered` defaults to empty, which exempts nothing: a caller that forgets
+    to pass the registries gets the stricter rule, not a silently dead one.
     """
     out: list[Violation] = []
     text = path.read_text(encoding="utf-8", errors="replace")
     owned_by_rule_6 = [(*m.span(), m.group(1)) for m in PER_REF.finditer(text)]
+    planned = planned_spans(text, registered)
     for m in PATH_REF.finditer(text):
         target = m.group(1)
         if _suppressed(text, m.start(), m.end()):
             continue
         hit = docs_dir.parent / target
         if hit.is_file() or hit.is_dir():
+            continue
+        if any(a <= m.start() and m.end() <= b for a, b in planned):
             continue
         # Rule 6 resolves a citation against three directories, this rule
         # against one. Yield to it only when it is about to report the SAME
@@ -542,7 +594,23 @@ def check_verification(path: Path, meta: dict[str, str], today: date) -> list[Vi
         )
     covers = tuple(p.rstrip("/") for p in meta.get("covers", "").split())
     ref = meta.get("verified_against")
-    if covers and not ref:
+    if not covers:
+        # `covers:` is optional, and that is the weakness: `last_verified` is a
+        # date a human typed, so nothing in rule 8 can contradict it. A doc
+        # declaring covers paths gets one thing that can -- a diff since
+        # verified_against. A doc declaring none gets the age rule alone, which
+        # a refreshed date silences forever. WARN, not FAIL: naming the paths a
+        # doc governs is a judgement about the doc, and the guard has no
+        # business asserting a wrong one on 40 files at once.
+        return out + [
+            _verify_warn(
+                path,
+                "covers-missing",
+                "no `<!-- covers: ... -->` paths declared, so only the age rule "
+                "can fire on this doc",
+            )
+        ]
+    if not ref:
         return out + [
             _verify_warn(
                 path,
@@ -550,8 +618,8 @@ def check_verification(path: Path, meta: dict[str, str], today: date) -> list[Vi
                 "declares `covers:` but no `verified_against:` -- nothing to diff against",
             )
         ]
-    changed = _changed_since(ref) if covers and ref else None
-    if covers and ref and changed is None:
+    changed = _changed_since(ref)
+    if changed is None:
         # The silent form of this rule is the dangerous one: a typo'd or
         # abbreviated-beyond-uniqueness SHA, or a shallow CI clone, makes git
         # fail, and treating that as "nothing changed" buys a permanently green
@@ -743,7 +811,7 @@ def run(docs_dir: Path, status_file: Path, paths: list[Path] | None = None) -> l
         if not exempt:
             violations.extend(check_drift(md, status))
             violations.extend(check_per_refs(md, docs_dir))
-            violations.extend(check_path_refs(md, docs_dir))
+            violations.extend(check_path_refs(md, docs_dir, backlog | ledger))
             if md.as_posix() not in not_emitters:
                 violations.extend(check_bid_propagation(md, backlog, ledger))
             if cls == "canonical":

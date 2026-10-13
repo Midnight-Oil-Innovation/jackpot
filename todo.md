@@ -176,7 +176,8 @@ accumulate. Worth a coordinated cleanup pass before P0f F-3 starts.
       only working path; in-container tests fail with
       `docker.errors.DockerException` for every test that needs a
       live Postgres fixture.
-- [ ] **Document `COMPOSE_PROFILES=laptop` requirement.** Add to README
+- [ ] **B-DOCS-COMPOSE-PROFILE-1 — Document `COMPOSE_PROFILES=laptop`
+      requirement.** Add to README
       and `docs/jackpot_local_dev_setup_guide_macos.md` — without it,
       `docker compose up` returns `services: {}` and the next person
       hits the same wall.
@@ -948,7 +949,8 @@ harness), UI-B (Upload page working), UI-F pipelines-page entry.
       pipeline launched → events received → results registered →
       `pangolin_results` + `nextclade_results` tables populated →
       MultiQC report viewable in the UI.
-- [ ] Document the full run in `docs/staging_e2e_test.md`.
+- [ ] **B-DOCS-STAGING-E2E-1** Document the full run in
+      `docs/staging_e2e_test.md`.
 - [ ] Tag: `git tag -a month-2-complete -m "Month 2 complete: pipelines + parsers + sample_access + Streamlit + GCP staging + E2E verified"`
 
 ---
@@ -1716,7 +1718,8 @@ Shipped in PR #28 (commit `511cbfb`).
       directory. Profile renderer reads `Settings.work_dir` and
       injects it into the generated `nextflow.config`. **(Shipped in
       PR #28.)**
-- [ ] Work directory layout documented in `docs/work_directory.md` so
+- [ ] **B-DOCS-WORKDIR-1** Work directory layout documented in
+      `docs/work_directory.md` so
       operators understand what lives there and how to back up or
       clean it.
 - [ ] Cleanup job: APScheduler task `cleanup_old_work_dirs` that
@@ -1784,7 +1787,8 @@ Shipped in PR #28 (commit `511cbfb`).
 
 ### G-11: Docs
 
-- [ ] Add `docs/execution_profiles.md` explaining the profile model
+- [ ] **B-DOCS-EXECPROFILES-1** Add `docs/execution_profiles.md`
+      explaining the profile model
       to operators with concrete examples for each executor type.
 - [ ] Update `spec.md` with the new endpoints and config fields.
 - [ ] Add CLAUDE.md Critical Rule: "Pipeline executor selection is
@@ -1988,7 +1992,8 @@ docker-cluster`) for unit-level testing.
       or `giovtorres/slurm-docker-cluster` in CI.
 - [ ] Test scenarios (single-sample MIRA-NF, weblog-blocked-poller-
       path, 10-sample PHoeNIx with queueSize, BROKEN-input mid-run).
-- [ ] Document the test cluster setup in `docs/test_cluster.md`.
+- [ ] **B-DOCS-TESTCLUSTER-1** Document the test cluster setup in
+      `docs/test_cluster.md`.
 - [x] Deferred — real work in its own right; benefits from a real
       cluster being available to the operator.
 
@@ -2019,7 +2024,8 @@ docker-cluster`) for unit-level testing.
       cache permissions, `--exclusive` masking `queue_size`,
       `--time=1` budgets, `sinfo` rows ≠ valid account/partition),
       reset/recovery procedures.
-- [ ] `docs/cloud_burst.md` for the GCP Batch path. Deferred with
+- [ ] **B-DOCS-CLOUDBURST-1** `docs/cloud_burst.md` for the GCP Batch
+      path. Deferred with
       H-7.
 - [x] README scenario table got a "Compute environment" subsection
       clarifying that scenario codes (A/B/C/D/E/F/T) govern API-
@@ -2485,7 +2491,7 @@ Lower-priority for sequencing-based surveillance (most STH and filarial work is 
 - [ ] All 8 dashboard pages live in Streamlit researcher view
 - [ ] All 8 pipeline-result tables receiving data from real pipeline runs
 - [ ] At least one end-to-end test sample per pathogen group with verified results
-- [ ] Documentation under `docs/pipelines/eukaryotic/` describing each pipeline
+- [ ] **B-DOCS-EUKPIPE-1** Documentation under `docs/pipelines/eukaryotic/` describing each pipeline
 
 **Total effort:** ~10-15 weeks if sequential, ~4-6 weeks if parallelized across 3 contributors. Each pipeline is genuinely independent work.
 
