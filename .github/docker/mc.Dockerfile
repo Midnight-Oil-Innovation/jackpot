@@ -7,7 +7,10 @@
 # mc is used by the `minio_init` compose service, which overrides entrypoint
 # with /bin/sh -c "mc alias set ... && mc mb ...", so this image needs a shell
 # and mc on PATH and nothing else.
-ARG GO_VERSION=1.22
+# 1.24 because the pinned minio release declares `go 1.24.0` in go.mod (mc
+# declares 1.23.0); an older toolchain refuses the module outright. Floating
+# minor on purpose -- see the reproducibility note in the workflow header.
+ARG GO_VERSION=1.24
 
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS build
 ARG TARGETARCH
