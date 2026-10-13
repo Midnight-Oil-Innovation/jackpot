@@ -1,4 +1,7 @@
 > **Status:** Canonical — E-1 laptop UAT plan, 6-role RBAC.
+<!-- last_verified: 2026-09-02 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: dadd39a -->
 
 # JACKPOT end-to-end laptop UAT plan
 

@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Pre-push guard: refuse to push history that reaches a purged pitch document.
+
+Five immune-platform pitch documents were removed from every commit on every
+ref by `git filter-repo --invert-paths` on 2026-10-12 (see the purge entry in
+`docs/learnings.md`). They named individual researchers at an outside
+institution as a collaboration target and costed a subaward against a named
+federal grant; the repo is public.
+
+The blobs are gone from every ref but are still **present and recoverable** in
+local object stores -- unreachable, yet reachable from reflogs for as long as
+`gc.reflogExpireUnreachable` allows, and in the pre-rewrite bundle. A branch
+cut from a reflog entry, a `git reset` to an old tip, or a stale clone pushed
+back to origin would re-publish all of it, and nothing else in the toolchain
+would notice: the content is not a secret, so detect-secrets does not see it,
+and a doc that is absent from the tree cannot trip the docs guard.
+
+Matching is by **basename**, not by the nine historical paths, for the same
+reason the purge used one `--path-regex` over basenames rather than nine
+`--path` arguments: the file moved between `docs/` and `docs/archived/` twice,
+and a tenth directory nobody enumerated must not be a hole.
+
+Invocation. Both shapes work, so the check survives being installed either way:
+
+  * via pre-commit's `pre-push` stage, which exports PRE_COMMIT_FROM_REF and
+    PRE_COMMIT_TO_REF and keeps stdin for itself;
+  * as a plain `.git/hooks/pre-push`, which gets
+    `<local ref> <local sha> <remote ref> <remote sha>` lines on stdin.
+
+Exit 0 when no pushed commit reaches a purged basename, 1 otherwise. Stdlib only.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+
+# The five basenames. A denylist is exempt from Critical Rule 74's anti-rot
+# obligation -- its entries are reachable by construction -- but the canary is
+# not optional, and lives in tests/test_pre_push_hook.py.
+PURGED_BASENAMES = (
+    "immune_platform.md",
+    "jackpot_ais_legacy.md",
+    "jackpot_immune_collaboration_scaffolding.md",
+    "jackpot_immune_collaboration_scaffolding_orig.md",
+    "jackpot_immune_platform_plan.md",
+)
+
+ZERO = "0" * 40
+MAX_REPORTED = 20
+
+
+def git(*args: str, cwd: str | None = None) -> str:
+    """Run git, returning stdout. Empty string on any non-zero exit."""
+    proc = subprocess.run(("git", *args), cwd=cwd, capture_output=True, text=True, check=False)
+    return proc.stdout if proc.returncode == 0 else ""
+
+
+def is_purged(path: str) -> bool:
+    return path.rsplit("/", 1)[-1] in PURGED_BASENAMES
+
+
+def push_ranges(argv: list[str], stdin_text: str) -> list[tuple[str, str]]:
+    """The (from_ref, to_ref) pairs being pushed.
+
+    from_ref is "" for a ref the remote does not have yet, which is not the
+    same as having nothing to check -- see revision_args().
+    """
+    env_to = os.environ.get("PRE_COMMIT_TO_REF", "")
+    if env_to:
+        env_from = os.environ.get("PRE_COMMIT_FROM_REF", "")
+        return [("" if env_from in ("", ZERO) else env_from, env_to)]
+
+    ranges: list[tuple[str, str]] = []
+    for line in stdin_text.splitlines():
+        fields = line.split()
+        if len(fields) != 4:
+            continue
+        _local_ref, local_sha, _remote_ref, remote_sha = fields
+        if local_sha == ZERO:
+            continue  # branch deletion pushes no objects
+        ranges.append(("" if remote_sha == ZERO else remote_sha, local_sha))
+    if ranges:
+        return ranges
+
+    # Nothing parsable: invoked by hand, or handed stdin this parser does not
+    # understand. Fall back to HEAD against whatever the remotes already have
+    # -- the same question with no arguments. Deliberately not `return []`,
+    # which would make an unrecognised stdin shape pass silently, i.e. the
+    # guard-that-cannot-fire failure Critical Rule 74 is about.
+    return [("", "HEAD")]
+
+
+def revision_args(from_ref: str, to_ref: str) -> list[str]:
+    """The commits being published, as revision arguments rather than a list.
+
+    A branch the remote has not seen is `to_ref --not --remotes`: everything
+    reachable from the tip that no remote-tracking ref already holds. Passing
+    revisions instead of an enumerated commit list keeps a 600-commit rebuild
+    off the command line.
+    """
+    if from_ref:
+        return [f"{from_ref}..{to_ref}"]
+    return [to_ref, "--not", "--remotes"]
+
+
+def offenders(from_ref: str, to_ref: str, cwd: str | None = None) -> list[str]:
+    """Reasons this push must be refused, as human-readable lines."""
+    found: list[str] = []
+
+    # Probe 1 -- the tree being published. Catches a resurrected tip whose add
+    # commit the remote somehow already has.
+    for path in git("ls-tree", "-r", "--name-only", to_ref, cwd=cwd).splitlines():
+        if is_purged(path):
+            found.append(f"{to_ref[:12]} publishes {path}")
+
+    # Probe 2 -- the commits being published. Catches an add-then-delete pair
+    # inside the pushed range, where the tip tree is clean and the blob still
+    # travels. --diff-merges=first-parent so a merge that reintroduces one is
+    # not silently diffless, which is how `git log` treats merges by default.
+    out = git(
+        "log",
+        "--diff-merges=first-parent",
+        "--format=%H",
+        "--name-only",
+        "--diff-filter=ACMRD",
+        *revision_args(from_ref, to_ref),
+        cwd=cwd,
+    )
+    commit = ""
+    for line in out.splitlines():
+        if not line:
+            continue
+        if len(line) == 40 and "/" not in line:
+            commit = line
+        elif is_purged(line):
+            found.append(f"{commit[:12]} touches {line}")
+
+    return found
+
+
+def main(argv: list[str]) -> int:
+    stdin_text = "" if sys.stdin.isatty() else sys.stdin.read()
+    reasons: list[str] = []
+    for from_ref, to_ref in push_ranges(argv, stdin_text):
+        reasons.extend(offenders(from_ref, to_ref))
+
+    if not reasons:
+        return 0
+
+    print("Push refused: these commits reach a purged pitch document.", file=sys.stderr)
+    for reason in reasons[:MAX_REPORTED]:
+        print(f"  {reason}", file=sys.stderr)
+    if len(reasons) > MAX_REPORTED:
+        print(f"  ... and {len(reasons) - MAX_REPORTED} more", file=sys.stderr)
+    print(
+        "\nThese five documents were removed from every commit on every ref on\n"
+        "2026-10-12 and the repo is public. A branch cut from a reflog entry or\n"
+        "a reset to a pre-purge tip will re-publish them. Rebuild the branch on\n"
+        "post-purge history instead of forcing this through; the purge entry in\n"
+        "docs/learnings.md has the context.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

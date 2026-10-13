@@ -1,4 +1,7 @@
 > **Status:** Canonical — WHO / GA4GH / FAIR+CARE alignment matrices.
+<!-- last_verified: 2026-09-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 46936df -->
 
 # JACKPOT Governance & Standards Alignment
 

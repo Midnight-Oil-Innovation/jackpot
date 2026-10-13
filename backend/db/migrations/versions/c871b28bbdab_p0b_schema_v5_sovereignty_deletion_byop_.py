@@ -1,7 +1,7 @@
 """P0b (Schema v5.0) — sovereignty deletion + BYOP registry + eukaryotic metadata + cryptWWDB readiness
 
 Phase 24.5 close-out. Single migration off head ``85d92864ed38`` (FED-D).
-Implements the DDL side of ``docs/architecture/p0b_schema_v5_migration_spec.md``
+Implements the DDL side of ``docs/archived/p0b_schema_v5_migration_spec.md``
 §3's ordered operation list. Raw SQL via ``op.execute(sa.text(...))`` with
 ``CREATE TABLE IF NOT EXISTS`` / ``ADD COLUMN IF NOT EXISTS`` per the applied
 house style; ``target_metadata = None`` (this codebase queries via raw SQL,

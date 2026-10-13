@@ -1,4 +1,7 @@
 > **Status:** Canonical — multi-engine BYOP + eukaryotic design.
+<!-- last_verified: 2026-08-28 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 3813b98 -->
 
 # JACKPOT — BYOP and Eukaryotic Pathogen Pipelines
 

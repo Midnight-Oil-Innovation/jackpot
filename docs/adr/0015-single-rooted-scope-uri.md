@@ -1,4 +1,7 @@
 > **Status:** Canonical — architectural decision record.
+<!-- last_verified: 2026-08-31 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 69b64f2 -->
 
 # Scope URIs are one rooted path under `instance://self`
 

@@ -91,7 +91,7 @@ For member Tribes, the TEC-federated pattern means:
    supports this; configure your TEC's approval-of-access SLA.
 
 7. **Document the TEC-Tribe federation contract.** Write a
-   deployment-local `docs/tec-federation-contract.md` describing
+   deployment-local `docs/tec-federation-contract.md` <!-- drift-ok: `docs/tec-federation-contract.md` a doc the operator writes, not one this repo ships --> describing
    the federation terms in plain language. Member Tribes review and
    agree to this before peering.
 

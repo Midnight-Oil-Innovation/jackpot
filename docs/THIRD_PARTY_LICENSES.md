@@ -1,6 +1,9 @@
 # Third-party licenses (JACKPOT wrapped tools and models)
 
 > **Status:** Canonical — source of truth for wrapped-tool and model licenses. Registered in domain_reference.md.
+<!-- last_verified: 2026-09-02 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: b5505c4 -->
 > **Gated by:** `scripts/verify_licenses.py` (B-LICENSE-1).
 
 Every OSS tool, model, or database JACKPOT invokes as a subprocess, container, or

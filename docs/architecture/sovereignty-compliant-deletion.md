@@ -1,4 +1,7 @@
 > **Status:** Canonical — Phase 24.5 design lockdown (PR #20).
+<!-- last_verified: 2026-08-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 457be7b -->
 
 # Sovereignty-compliant deletion — Architecture & Design Lockdown
 
