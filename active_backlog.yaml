@@ -5617,3 +5617,113 @@ sessions:
       carry named individuals and institutions; they were outreach targets
       recorded in a planning doc, never commitments, and are gone along with
       the drafts.
+
+  - id: B-DOCS-IMMUNE-SEAM-1
+    title: Extract the Track 1/Track 2 seam pattern and Pillar structure into a Canonical doc
+    short_description: >-
+      docs/archived/immune_platform.md is Superseded for the detection engine but
+      its own status header retains it as authority for two things nothing else
+      documents: the Track 1/Track 2 seam pattern (Protocol seams in each Track 1
+      package's _ais_hooks.py, with AIS-augmented overlays as Track 2) and the
+      five-Pillar structure. Three todo.md items and
+      docs/learning_strategic_vision.md cite it for exactly that half. A citation
+      into docs/archived/ cannot use the `per` form, because rule 6 requires a
+      Canonical target — so the live plan is sourced from a doc the guard will
+      not let anything cite as governing. Extract those two sections into a
+      Canonical doc and repoint the citations back to the `per` form.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Doc extraction plus citation repointing. No authorization path, no schema,
+      no migration, no source changes.
+    effort_sessions: 1
+    primary_files:
+      - docs/archived/immune_platform.md
+      - todo.md
+      - docs/learning_strategic_vision.md
+    test_files:
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/architecture.md
+    pr_title_template: null
+    branch_name_template: docs/immune-seam-canon
+    role_framing: null
+    notes: >-
+      Found 2026-10-12 while landing the docs governance rules. The four `per`
+      citations were demoted to `see` and repointed into docs/archived/ as an
+      interim measure, which stops the guard failing without making the content
+      citable. Do not repoint them a second time at the archived path — that is
+      why B-DOCS-PATHREF-1 leaves the 88 immune_platform path references
+      baselined rather than sweeping them.
+
+  - id: B-DOCS-GRANT-STRATEGY-1
+    title: Grant and partnership strategy has no Canonical home
+    short_description: >-
+      docs/learning_strategic_vision.md §6.5 sources the grant structure
+      (academic-lead with the operator as subaward, Academy modules as teaching
+      material, a co-authored empirical-evaluation paper) from §15.4 of the
+      archived immune_platform doc, and §15.3 for the workforce manuscript. No
+      Canonical doc states the partnership or grant strategy, so the only
+      written form of it is inside a Superseded document that says not to cite
+      it for the detection engine and says nothing about this half either way.
+      Decide whether the strategy is current, and if so give it a Canonical doc.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Documentation only.
+    effort_sessions: 1
+    primary_files:
+      - docs/learning_strategic_vision.md
+    test_files: []
+    source_of_truth_views:
+      - docs/learning_strategic_vision.md
+    pr_title_template: null
+    branch_name_template: docs/grant-strategy-canon
+    role_framing: null
+    notes: >-
+      Named individuals and institutions appear in the citing sections. Rule 55
+      does not reach docs, but the content is outreach targets recorded in a
+      planning doc, not commitments — same caveat as PLAN-DOC. Whether the
+      strategy still holds is a maintainer decision, not a mechanical fix, which
+      is why this is an entry and not an edit.
+
+  - id: B-DOCS-PATHREF-1
+    title: Stale `docs/` path prefixes across the docs tree
+    short_description: >-
+      check_docs.py rule 6b (added 2026-10-12) finds 208 backticked `docs/...`
+      citations that resolve to nothing, over 90 doc/target pairs. 148 of the
+      208 are a stale PREFIX rather than a missing document — the file is at the
+      repo root (docs/todo.md, docs/spec.md, docs/CLAUDE.md) or moved to
+      docs/archived/ (88 hits on docs/immune_platform.md alone). The remainder
+      name documents that exist nowhere in history and need either a real target
+      or deletion of the claim. All 90 keys are baselined; this is the entry
+      that makes the slack visible rather than permanent.
+    phase: p0_series
+    status: open
+    depends_on:
+      - B-DOCS-IMMUNE-SEAM-1
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Path rewriting in markdown. No source, schema or authorization change.
+    effort_sessions: 1
+    primary_files:
+      - docs/lint_baseline.txt
+    test_files:
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/STATUS.md
+    pr_title_template: null
+    branch_name_template: docs/stale-path-prefixes
+    role_framing: null
+    notes: >-
+      Sequenced after B-DOCS-IMMUNE-SEAM-1 on purpose: the repoint target for the
+      88 immune_platform references is the Canonical successor that entry
+      produces, so doing this first means doing it twice. Deleting a key from
+      docs/lint_baseline.txt is mandatory once its violation is fixed —
+      tests/test_check_docs.py::test_baseline_entries_are_all_still_reachable
+      fails on a key the guard can no longer produce.

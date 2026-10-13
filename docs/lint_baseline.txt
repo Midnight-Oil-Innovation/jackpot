@@ -71,9 +71,108 @@ perref:docs/adr/0017-compose-profiles-are-infrastructure.md -> access_model.md
 perref:docs/deploy/gcp.md -> docs/platform_landscape.md
 perref:docs/deploy/gcp.md -> spec.md
 perref:docs/domain_reference.md -> docs/platform_landscape.md
-perref:docs/federation.md -> cryptwwdb-integration.md
 perref:docs/governance_alignment.md -> docs/platform_landscape.md
 perref:docs/learning_strategic_vision.md -> School of Technology for Public Health copy.md
-perref:docs/learning_strategic_vision.md -> docs/immune_platform.md
 perref:docs/planning_2026-05-11_deferred_phases.md -> jackpot_immune_collaboration_scaffolding_copy.md
-perref:todo.md -> docs/immune_platform.md
+
+# Rule 6b -- backticked `docs/...` paths that resolve to nothing. Captured
+# when the rule landed, which is what the ratchet is for.
+#
+# 148 of these are a stale PREFIX, not a missing document: the file is at the
+# repo root (`docs/todo.md`, `docs/spec.md`, `docs/CLAUDE.md`), or it moved to
+# docs/archived/ (88 hits on `docs/immune_platform.md` alone). The remainder
+# name documents that do not exist anywhere. Scheduled as B-DOCS-PATHREF-1
+# rather than swept here, because the repoint target for the archived set
+# changes again when B-DOCS-IMMUNE-SEAM-1 extracts a Canonical successor --
+# doing it twice is churn, and a baseline entry is visible while churn is not.
+
+pathref:CLAUDE.md -> docs/CLAUDE.md
+pathref:CLAUDE.md -> docs/canon/
+pathref:CLAUDE.md -> docs/install/quickstart.md
+pathref:README.md -> docs/jackpot_byop_and_eukaryotic_design.md
+pathref:README.md -> docs/jackpot_cdc_dmi_stlt_overview.md
+pathref:README.md -> docs/jackpot_pathoplexus_loculus_overview.md
+pathref:docs/agents/issue-tracker.md -> docs/todo.md
+pathref:docs/api/credentials.md -> docs/CLAUDE.md
+pathref:docs/architecture.md -> docs/CLAUDE.md
+pathref:docs/architecture.md -> docs/architecture_diagrams.html
+pathref:docs/architecture.md -> docs/diagrams/
+pathref:docs/architecture.md -> docs/spec.md
+pathref:docs/architecture.md -> docs/strategic-vision.md
+pathref:docs/architecture.md -> docs/todo.md
+pathref:docs/architecture/README.md -> docs/jackpot_byop_and_eukaryotic_design.md
+pathref:docs/architecture/jackpot-init-cli.md -> docs/CLAUDE.md
+pathref:docs/architecture/jackpot-init-cli.md -> docs/governance/care-principles-and-tribal-data-sovereignty.md
+pathref:docs/architecture/jackpot-init-cli.md -> docs/jackpot_cdc_dmi_stlt_overview.md
+pathref:docs/architecture/sovereignty-compliant-deletion.md -> docs/CLAUDE.md
+pathref:docs/architecture/sovereignty-compliant-deletion.md -> docs/jackpot_byop_and_eukaryotic_design.md
+pathref:docs/cryptwwdb_integration.md -> docs/Jackpot_AIS.md
+pathref:docs/cryptwwdb_integration.md -> docs/immune_platform.md
+pathref:docs/cryptwwdb_integration.md -> docs/jackpot_immune_collaboration_scaffolding.md
+pathref:docs/cryptwwdb_integration.md -> docs/jackpot_immune_platform_plan.md
+pathref:docs/demo_data_sources.md -> docs/immune_platform.md
+pathref:docs/deploy/stlt/state-health-department.md -> docs/install/quickstart.md
+pathref:docs/deploy/stlt/state-health-department.md -> docs/operator-benefits-sharing.md
+pathref:docs/deploy/stlt/tribal-authority.md -> docs/operator-benefits-sharing.md
+pathref:docs/deploy/stlt/tribal-epidemiology-center.md -> docs/tec-federation-contract.md
+pathref:docs/domain_reference.md -> docs/immune_platform.md
+pathref:docs/domain_reference.md -> docs/spec.md
+pathref:docs/domain_reference.md -> docs/todo.md
+pathref:docs/e2e_uat_plan.md -> docs/CLAUDE.md
+pathref:docs/federation_operations.md -> docs/Jackpot_AIS.md
+pathref:docs/federation_operations.md -> docs/architecture/jackpot_architecture.md
+pathref:docs/federation_operations.md -> docs/immune_platform.md
+pathref:docs/federation_operations.md -> docs/jackpot_immune_collaboration_scaffolding.md
+pathref:docs/federation_operations.md -> docs/jackpot_immune_platform_plan.md
+pathref:docs/fhir_mapping.md -> docs/jackpot_cdc_dmi_stlt_overview.md
+pathref:docs/governance_alignment.md -> docs/trust.md
+pathref:docs/learning_curriculum_design.md -> docs/immune_platform.md
+pathref:docs/learning_strategic_vision.md -> docs/immune_platform.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/adoption_verification_template.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/decisions/
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/deploy/forecasting-stack.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/dual_use_review.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/encyc-cloacae-comparison.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/forecasting/citation-requirements.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/migrations/ww-refactor-rollback.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/nf-theia-vs-nf-jackpot.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/respipe-vs-funcscan.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/rt-method-comparison.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/trust.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/ui/scenario-explorer-user-guide.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/ui/scenario-explorer-wireframe.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/wastewater-deconvolution-comparison.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/wastewater-probe-capture.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/wastpan-reference-architecture.md
+pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/wetside_advisory.md
+pathref:docs/platform_landscape.md -> docs/spec.md
+pathref:docs/platform_landscape.md -> docs/trust.md
+pathref:docs/slurm_executor.md -> docs/CLAUDE.md
+pathref:docs/strategic_vision.md -> docs/detection_landscape.md
+pathref:docs/strategic_vision.md -> docs/immune_platform.md
+pathref:docs/strategic_vision.md -> docs/spec.md
+pathref:docs/strategic_vision.md -> docs/todo.md
+pathref:docs/wastewater.md -> docs/wetside_advisory.md
+pathref:todo.md -> docs/CLAUDE.md
+pathref:todo.md -> docs/byop/manifest.md
+pathref:todo.md -> docs/cloud_burst.md
+pathref:todo.md -> docs/decisions/
+pathref:todo.md -> docs/decisions/academy-coordination.md
+pathref:todo.md -> docs/detection_landscape.md
+pathref:todo.md -> docs/dev_workflow.md
+pathref:todo.md -> docs/dual_use_review.md
+pathref:todo.md -> docs/evaluations/cdst.md
+pathref:todo.md -> docs/execution_profiles.md
+pathref:todo.md -> docs/fhir-mapping.md
+pathref:todo.md -> docs/immune_platform.md
+pathref:todo.md -> docs/jackpot_local_dev_setup_guide_macos.md
+pathref:todo.md -> docs/nf-theia-vs-nf-jackpot.md
+pathref:todo.md -> docs/pipelines/eukaryotic/
+pathref:todo.md -> docs/review_log.md
+pathref:todo.md -> docs/spec.md
+pathref:todo.md -> docs/staging_access.md
+pathref:todo.md -> docs/staging_e2e_test.md
+pathref:todo.md -> docs/test_cluster.md
+pathref:todo.md -> docs/trust.md
+pathref:todo.md -> docs/wetside_advisory.md
+pathref:todo.md -> docs/work_directory.md

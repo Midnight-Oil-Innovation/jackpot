@@ -34,10 +34,14 @@ from jackpot_scenarios.scenarios import SCENARIO_REGISTRY
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_docs import (  # noqa: E402
+    BACKLOG_FILE,
     BASELINE_FILE,
+    LEDGER_FILE,
+    bids_in,
     load_baseline,
     parse_header_class,
     parse_header_meta,
+    registry_ids,
 )
 
 ACTIVE_STATUSES = ("open", "blocked", "blocked_external")
@@ -132,6 +136,55 @@ def canon_verification(today: date) -> list[str]:
     return rows
 
 
+def unscheduled_ids(limit: int = 10) -> list[str]:
+    """B-IDs the ledger carries that the backlog never scheduled.
+
+    This is the dominant WARN class in check_docs -- 205 of 237 when it was
+    collapsed, one line per (doc, id) pair, which buried the 32 verification
+    warnings that are actionable. The guard now prints a single count and the
+    list lives here, because an age-ranked view is a status report, not a
+    per-commit check.
+
+    Ordered by first appearance in todo.md via `git blame`, so the ids that have
+    sat unscheduled longest come first.
+
+    ponytail: blame attributes a line to its last rewrite, so a reflowed entry
+    reads as newer than it is, and an uncommitted edit reads as today. Good
+    enough for a ranking nobody gates on; if it ever matters, walk
+    `git log --follow -p` instead and pay the minute.
+    """
+    unscheduled = registry_ids(LEDGER_FILE) - registry_ids(BACKLOG_FILE)
+    head = [
+        f"{len(unscheduled)} ids are in `{LEDGER_FILE}` but not `{BACKLOG_FILE}` "
+        "(propagated, not scheduled).",
+        "",
+    ]
+    if not unscheduled:
+        return head + ["(none)"]
+
+    blame = sh(f"git blame --line-porcelain -- {LEDGER_FILE}", "")
+    first: dict[str, int] = {}
+    when = 0
+    for line in blame.splitlines():
+        if line.startswith("author-time "):
+            when = int(line.split()[1])
+        elif line.startswith("\t"):
+            for _, ident in bids_in(line):
+                if ident in unscheduled:
+                    first[ident] = min(when, first.get(ident, when))
+    oldest = sorted(unscheduled, key=lambda i: (first.get(i, 1 << 62), i))[:limit]
+    return head + [
+        f"Oldest {len(oldest)} by first appearance in `{LEDGER_FILE}`:",
+        "",
+        "| id | first seen |",
+        "|---|---|",
+        *(
+            f"| {i} | {date.fromtimestamp(first[i]).isoformat() if i in first else 'unknown'} |"
+            for i in oldest
+        ),
+    ]
+
+
 def body() -> list[str]:
     """The stable half: everything that changes only when a fact changes."""
     return [
@@ -167,6 +220,10 @@ def footer() -> list[str]:
         FOOTER_MARK,
         "",
         *canon_verification(datetime.now(UTC).date()),
+        "",
+        "## Unscheduled backlog ids",
+        "",
+        *unscheduled_ids(),
         "",
     ]
 

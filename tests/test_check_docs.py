@@ -497,3 +497,82 @@ def test_baseline_entries_are_all_still_reachable():
     assert not (baseline - found), (
         f"baselined keys no longer violate anything — delete them: {sorted(baseline - found)}"
     )
+
+
+# ------------------------------------------------------------------- rule 6b
+
+
+def test_path_ref_to_existing_doc_is_accepted(tmp_path):
+    docs = tmp_path / "docs"
+    _doc(docs / "target.md", "# Target")
+    citing = _doc(docs / "citing.md", "Details in `docs/target.md`.")
+
+    assert check_docs.check_path_refs(citing, docs) == []
+
+
+def test_path_ref_to_missing_doc_fails(tmp_path):
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", "Details in `docs/gone.md`.")
+
+    (v,) = check_docs.check_path_refs(citing, docs)
+    assert v.severity == "FAIL"
+    assert v.key == f"pathref:{citing.as_posix()} -> docs/gone.md"
+
+
+def test_path_ref_accepts_a_directory(tmp_path):
+    """`docs/adr/` is a real citation form; requiring a file would fail it."""
+    docs = tmp_path / "docs"
+    (docs / "adr").mkdir(parents=True)
+    citing = _doc(docs / "citing.md", "Decisions live in `docs/adr/`.")
+
+    assert check_docs.check_path_refs(citing, docs) == []
+
+
+def test_path_ref_is_not_double_reported_with_the_per_form(tmp_path):
+    """One defect, one key. Rule 6 owns the `per` spans."""
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", "Scoped per `docs/gone.md` §2.")
+
+    assert check_docs.check_per_refs(citing, docs)  # rule 6 reports it
+    assert check_docs.check_path_refs(citing, docs) == []
+
+
+def test_path_ref_respects_the_suppress_marker(tmp_path):
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", "Was at `docs/gone.md` <!-- drift-ok -->")
+
+    assert check_docs.check_path_refs(citing, docs) == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    (
+        "recover with `git show 2ae9bcf:docs/review_log.md`",  # revision spec
+        "the hook matches `^(docs/.*|[^/]+)\\.md$`",  # regex in a config snippet
+        "cited as `School of Technology for Public Health copy.md`",  # prose
+        "globbed by `docs/**/*.md`",  # glob
+        "see `../docs/gone.md`",  # not repo-root-relative
+    ),
+)
+def test_path_ref_leaves_non_paths_alone(body, tmp_path):
+    """Widening the charclass to admit these turns every quoted pattern into a FAIL."""
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", body)
+
+    assert check_docs.check_path_refs(citing, docs) == []
+
+
+def test_path_ref_rule_still_fires_on_the_real_docs_tree():
+    """Canary, through run(): a rule that matches nothing reads exactly like a pass.
+
+    Asserted against the live tree rather than the pattern object, so unwiring
+    the call in run() — not just typo'ing PATH_REF — goes red (Critical Rule 74).
+    If the stale-prefix cleanup (B-DOCS-PATHREF-1) ever lands in full, replace
+    this with a tmp_path fixture driven through run(); do not delete it.
+    """
+    hits = [
+        v
+        for v in check_docs.run(REPO_ROOT / "docs", REPO_ROOT / "docs" / "STATUS.md")
+        if v.key and v.key.startswith("pathref:")
+    ]
+    assert hits, "rule 6b produced nothing on a tree known to contain stale docs/ paths"

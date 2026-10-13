@@ -13,6 +13,11 @@ Enforces, over the docs tree:
   5. Denylist tripwire Seeded superseded phrases (scenario 7-vs-4, NSA-as-substrate)
                        fail the build wherever they appear in a non-exempt doc.
   6. Per-reference     ``per `x.md` `` must resolve to an existing Canonical doc.
+  6b. Path reference   Any backticked `docs/...` path must resolve to a file or
+                       directory. Existence only -- the Canonical-status demand
+                       stays scoped to the `per` form, because citing a
+                       Superseded doc as history is legitimate and citing one
+                       as authority is not.
   7. B-ID propagation  A backlog id a doc emits must be registered in
                        active_backlog.yaml (FAIL), or at least in todo.md (WARN).
   8. Verification age  Canonical docs declare `last_verified`; missing or stale
@@ -68,6 +73,16 @@ LEDGER_FILE = Path("todo.md")
 # wrap. A case-sensitive line-scoped pattern skipped all 9, and skipping is
 # indistinguishable from a clean pass (Critical Rule 74).
 PER_REF = re.compile(r"\bper\s+`([^`]+\.md)`", re.IGNORECASE)
+
+# Rule 6b: a backticked repo-root-relative `docs/...` path, of any extension, and
+# directories too (`docs/adr/`). Deliberately narrow about what counts as a path:
+# the whole backtick span must be one path-shaped token, so
+#   `git show 2ae9bcf:docs/review_log.md`   (a revision spec, not a path)
+#   `^(docs/.*|[^/]+)\.md$`                 (a regex in a config snippet)
+#   `School of Technology for Public Health copy.md`   (prose)
+# are all left alone. Widening the charclass to admit spaces or glob
+# metacharacters turns every quoted pattern in the repo into a FAIL.
+PATH_REF = re.compile(r"`(docs/[\w./-]+)`")
 
 # Header metadata, HTML-comment form, read within HEADER_SCAN_LINES of the top:
 #   <!-- last_verified: 2026-09-14 -->
@@ -356,6 +371,35 @@ def check_per_refs(path: Path, docs_dir: Path) -> list[Violation]:
                         key=key,
                     )
                 )
+    return out
+
+
+def check_path_refs(path: Path, docs_dir: Path) -> list[Violation]:
+    """Rule 6b: a backticked `docs/...` path must point at something that exists.
+
+    Spans rule 6 already judged are skipped, so a broken ``per `docs/x.md` ``
+    reports once rather than twice with two baseline keys for one defect.
+    """
+    out: list[Violation] = []
+    text = path.read_text(encoding="utf-8", errors="replace")
+    owned_by_rule_6 = [m.span() for m in PER_REF.finditer(text)]
+    for m in PATH_REF.finditer(text):
+        if any(a <= m.start() and m.end() <= b for a, b in owned_by_rule_6):
+            continue
+        if _suppressed(text, m.start(), m.end()):
+            continue
+        target = m.group(1)
+        hit = docs_dir.parent / target
+        if hit.is_file() or hit.is_dir():
+            continue
+        out.append(
+            Violation(
+                str(path),
+                _line_of(text, m.start()),
+                f"`{target}` does not resolve to a file or directory",
+                key=f"pathref:{path.as_posix()} -> {target}",
+            )
+        )
     return out
 
 
@@ -672,6 +716,7 @@ def run(docs_dir: Path, status_file: Path, paths: list[Path] | None = None) -> l
         if not exempt:
             violations.extend(check_drift(md, status))
             violations.extend(check_per_refs(md, docs_dir))
+            violations.extend(check_path_refs(md, docs_dir))
             if md.as_posix() not in not_emitters:
                 violations.extend(check_bid_propagation(md, backlog, ledger))
             if cls == "canonical":
@@ -711,8 +756,20 @@ def main() -> int:
         else:
             hard.append(v)
 
-    for v in (*hard, *warn, *based):
+    # Rule 7's WARN tier is 205 of 237 lines on the current tree -- one per
+    # (doc, id) pair -- which buried the 32 verification warnings that are
+    # actionable today. Collapsed to a count; the age-ranked list lives in
+    # docs/STATUS.md, which is where a standing backlog belongs. The count is
+    # still printed, so the rule going silent is still visible (Critical Rule 74).
+    propagated = [v for v in warn if v.key and v.key.startswith("bid:")]
+    for v in (*hard, *[w for w in warn if w not in propagated], *based):
         print(v)
+    if propagated:
+        print(
+            f"  [WARN] {len(propagated)} ids are in {LEDGER_FILE} but not "
+            f"{BACKLOG_FILE} (propagated, not scheduled) -- "
+            "see 'Unscheduled backlog ids' in docs/STATUS.md"
+        )
 
     print(
         f"\nDocumentation guard: {len(hard)} FAIL, {len(warn)} WARN, "

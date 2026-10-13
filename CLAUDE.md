@@ -1539,12 +1539,13 @@ demoted by editing one line, with no path rewrite and no inbound-reference
 sweep. `docs/archived/` and `docs/adr/` are the only directories that mean
 anything, and the first means only "frozen — exempt from every drift rule".
 
-Four things the guard enforces, and the one obligation each puts on a change:
+Five things the guard enforces, and the one obligation each puts on a change:
 
 | Rule | Obligation |
 |---|---|
 | Status header present | A new doc declares its class in its first commit. |
 | ``per `docs/x.md` `` resolves to a **Canonical** doc | Cite the governing statement, not a Reference doc or a redirect stub. A citation is a claim of authority. <!-- drift-ok: schema example, not a citation -->|
+| A backticked `docs/...` path resolves to a file or directory | Existence only, any extension, directories included. Separate from the row above because a path mentioned in prose is not a citation — the Canonical demand stays on the `per` form, and this rule catches the stale *prefix*, which is the common defect: the document exists, just not where the backtick says. <!-- drift-ok: schema example, not a citation -->|
 | An emitted `B-ID` reaches `active_backlog.yaml` | FAIL when it is in neither registry; WARN when `todo.md` has it and the backlog does not. A design doc that specifies work nothing schedules reads as a plan. |
 | Canonical `last_verified` within 30 days | WARN only — see below. |
 
