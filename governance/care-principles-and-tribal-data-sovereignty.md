@@ -90,7 +90,7 @@ analyze it.
   paper.
 - **Operator-side benefit-sharing policies.** These operators are
   encouraged to publish a deployment-local
-  `docs/operator-benefits-sharing.md` describing how data benefits flow
+  `docs/operator-benefits-sharing.md` <!-- drift-ok: `docs/operator-benefits-sharing.md` a doc the operator writes, not one this repo ships --> describing how data benefits flow
   back to the Tribal community. The platform makes this discoverable
   via the deployment's `/about` page.
 

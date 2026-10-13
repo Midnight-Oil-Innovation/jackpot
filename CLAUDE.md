@@ -321,8 +321,15 @@ no need to read them proactively otherwise.
   admin/Sequencing Lab/Reference Lab directly (P0e A.3); the 3 rename
   migrations after it are historical-no-op on fresh installs.
 - The `jackpot init` CLI (P0e) bootstraps an instance from a fresh clone
-  in under 10 minutes — see `docs/architecture/jackpot-init-cli.md`
-  (`docs/install/quickstart.md` never existed; the pointer was dead). <!-- drift-ok: the sentence says it never existed -->
+  in under 10 minutes — see `docs/architecture/jackpot-init-cli.md`. The
+  pointer this used to carry, to `docs/install/quickstart.md`, was dead <!-- drift-ok: `docs/install/quickstart.md` the sentence is about its deletion -->
+  and this bullet said the file "never existed". It did: added
+  2026-05-01 in `c372960` (121 lines, P0e B.4), deleted 2026-05-16 in
+  `f9260e8` ("reference documentation reorg", 134 lines removed), with
+  no successor and no inbound-reference sweep. Which is the ordinary
+  shape of a stale path and worth one line here, because the claim that
+  a doc never existed is the one claim nobody re-checks — it reads as
+  already investigated.
   **The taxonomy is four scenarios** (ADR-0002: A self-hosted commodity,
   B HPC, C single-org cloud, D CI test). `jackpot_scenarios` and the CLI
   agree with that as of `B-SCENARIO-TAXONOMY-SPLIT`; ADR-0017 carries the

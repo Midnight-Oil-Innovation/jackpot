@@ -150,7 +150,6 @@ pathref:docs/cryptwwdb_integration.md -> docs/Jackpot_AIS.md
 pathref:docs/cryptwwdb_integration.md -> docs/immune_platform.md
 pathref:docs/demo_data_sources.md -> docs/immune_platform.md
 pathref:docs/deploy/stlt/state-health-department.md -> docs/install/quickstart.md
-pathref:docs/deploy/stlt/state-health-department.md -> docs/operator-benefits-sharing.md
 pathref:docs/domain_reference.md -> docs/archived/immune_platform.md
 pathref:docs/domain_reference.md -> docs/immune_platform.md
 pathref:docs/domain_reference.md -> docs/spec.md

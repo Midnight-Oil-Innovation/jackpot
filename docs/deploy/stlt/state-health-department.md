@@ -139,7 +139,7 @@ JACKPOT's value proposition for this operator:
 - **Skipping the operator-side benefits-sharing policy.** The
   governance/benefits-sharing-framework.md is project-side defaults;
   your state should publish its own deployment-local
-  `docs/operator-benefits-sharing.md` for the labs you serve.
+  `docs/operator-benefits-sharing.md` <!-- drift-ok: `docs/operator-benefits-sharing.md` a doc the operator writes, not one this repo ships --> for the labs you serve.
 - **Hardcoding the central-lab name in custom code.** Use the
   `organizations` and `labs` tables; do not fork the codebase to add
   state-specific constants. Critical Rule 55 applies.
