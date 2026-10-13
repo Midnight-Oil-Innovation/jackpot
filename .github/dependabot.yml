@@ -33,3 +33,52 @@ updates:
         update-types:
           - minor
           - patch
+
+  # Workflow actions. Grouped the same way as uv: minor and patch together,
+  # majors on their own. `actions/checkout@v4 -> v5` is a behaviour change the
+  # workflows have to be read against; `v4.2.1 -> v4.2.2` is not.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      actions-security-minor-and-patch:
+        applies-to: security-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  # Base images in Dockerfile.api and Dockerfile.ui, both at the repo root.
+  # docker-compose.yml is deliberately out of scope: two of its three images
+  # are our own GHCR builds pinned by digest (the MinIO/mc source build from
+  # #275), and Dependabot cannot bump a digest it has no tag for.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      docker-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      docker-security-minor-and-patch:
+        applies-to: security-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
