@@ -28,9 +28,11 @@ on:
 permissions:
   contents: read
   # The MinIO and mc images come from the organisation's own GHCR now
-  # (see docs/dockerfile_strategy.md). A GHCR package is private until
-  # someone makes it public, so the pre-pull step logs in; this is the
-  # scope that lets it.
+  # (see docs/dockerfile_strategy.md). Both packages stay private on
+  # purpose -- the MinIO pin carries seven unfixed advisories under a
+  # CI-and-dev-only waiver, and a public package is an image that is
+  # convenient to run where it must not be. So the pre-pull step logs
+  # in; this is the scope that lets it. Do not make them public.
   packages: read
 
 concurrency:
@@ -94,9 +96,10 @@ jobs:
 
       - name: Log in to GHCR
         # tests/container_images.py pins MinIO to a digest in this org's
-        # registry. Harmless when the package is public; required when it
-        # is not, and the failure without it is an unauthorized pull that
-        # reads exactly like the withdrawn-image failure this replaced.
+        # registry, and that package is deliberately private (see the
+        # permissions block above), so this login is required rather than
+        # belt-and-braces. The failure without it is an unauthorized pull
+        # that reads exactly like the withdrawn-image failure this replaced.
         uses: docker/login-action@v3
         with:
           registry: ghcr.io

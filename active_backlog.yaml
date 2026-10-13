@@ -4358,22 +4358,42 @@ sessions:
       Resolved by option (1) on branch ci/minio-from-source: MinIO and mc are
       built from source at the pinned release commit by
       .github/workflows/mirror-objectstore.yml, pushed to
-      ghcr.io/midnight-oil-innovation/, and consumed BY DIGEST (minio
-      sha256:be16274c..., mc sha256:230690b1...) rather than by tag, because a
-      tag in the org's own registry is still a movable label. The software
+      ghcr.io/midnight-oil-innovation/, and consumed BY DIGEST rather than by
+      tag, because a tag in the org's own registry is still a movable label.
+      The digests live in docker-compose.yml and tests/container_images.py and
+      are deliberately not copied here - they have been repointed once already
+      and a copy here would have gone stale without saying so. The software
       under test is unchanged, which is the whole reason option (1) won.
       B-INFRA-OBJSTORE-1 carries the question option (1) does not answer.
 
   - id: B-INFRA-OBJSTORE-1
-    title: ADR — evaluate replacing MinIO as the S3-compatible object store
+    title: >
+      BLOCKING for any scenario shipping object storage — ADR to replace MinIO
+      as the S3-compatible object store
     short_description: |
-      MinIO community edition publishes no container image any more and the
-      source tree is effectively frozen upstream; the GHCR build added by
-      ci/minio-from-source is a bridge, not an answer. Write an ADR comparing
-      candidates - pgsty/silo, RustFS, and whatever else is current when the
-      ADR is written - against the four criteria below, and record the
-      comparison. The ADR does not have to pick a winner; it has to make the
-      next person's choice cheap.
+      BLOCKING. No install scenario may ship object storage until this lands.
+      That is a change of class, not of emphasis: this entry was written as a
+      document-when-convenient while CI was the only consumer, and the facts
+      moved underneath it. MinIO community edition is not merely unpublished
+      as an image - it is END OF LIFE. RELEASE.2025-10-15T17-29-55Z is the last
+      tagged AGPL release, and seven advisories against it are unfixed in every
+      community release, two of them unauthenticated object write (see notes).
+      deptrust returns `block`, risk score 95, no safe version, permanently,
+      because there is no later release for a fix to arrive in.
+
+      So the ADR is no longer the deliverable that matters most; selecting a
+      store is. Write the ADR comparing candidates - pgsty/silo, RustFS, and
+      whatever else is current when it is written - against the four criteria
+      below, and this time it does have to pick one: the previous framing
+      ("does not have to pick a winner") was right when the bridge removed a
+      deadline, and is wrong now that the bridge is the thing carrying seven
+      unfixed CVEs.
+
+      Scope of what this unblocks: Scenario A (self-hosted commodity) and
+      Scenario B (HPC) have no supported object store at all until it lands -
+      filesystem storage (STORAGE_BACKEND=local) is the only honest answer for
+      either today. Scenario C is unaffected, it uses GCS. Scenario D (CI) runs
+      on the waived MinIO pin and is the one place that may.
     phase: p0_series
     status: open
     depends_on: []
@@ -4387,6 +4407,7 @@ sessions:
     source_of_truth_views:
       - docs/dockerfile_strategy.md
       - docs/adr/0002-four-install-scenarios.md
+      - backend/deploy/single-tenant-on-prem-minio/README.md
     pr_title_template:
     branch_name_template: "docs/adr-objectstore-replacement"
     role_framing:
@@ -4405,9 +4426,41 @@ sessions:
       no E - the taxonomy is four and ADR-0017 carries the retirement mapping
       for the old D/E/F/T letters.
 
-      Deliberately not picked here. The bridge removes the deadline, and an
-      ADR written under a red-CI deadline would be a rationalisation of
-      whichever store was easiest that afternoon.
+      "Deliberately not picked here" was the original closing line, on the
+      reasoning that the bridge removed the deadline and an ADR written under
+      a red-CI deadline would rationalise whichever store was easiest that
+      afternoon. Half of that still holds - a rushed pick is still a bad pick -
+      but it is no longer a reason to defer, because what the bridge bought is
+      not time, it is a known-vulnerable image carried under a waiver.
+
+      The seven advisories, unfixed in every community release of MinIO. This
+      list is the justification for the BLOCKING status and is duplicated in
+      docs/dockerfile_strategy.md and
+      backend/deploy/single-tenant-on-prem-minio/README.md, which is
+      deliberate: a reader hitting any one of the three needs the whole list,
+      and a pointer would be a pointer to a file they are not reading.
+
+        GHSA-5cx5-wh4m-82fh / CVE-2026-33322  critical  JWT algorithm confusion in OIDC
+        GHSA-jv87-32hw-hh99 / CVE-2026-33419  critical  LDAP brute-force via user enumeration
+        GHSA-3rh2-v3gr-35p9 / CVE-2026-34204  high      SSE metadata injection
+        GHSA-h749-fxx7-pwpg / CVE-2026-39414  high      DoS in S3 Select CSV parsing
+        GHSA-9c4q-hq6p-c237 / CVE-2026-40344  high      unauthenticated object write
+        GHSA-hv4r-mvr4-25vw / CVE-2026-41145  high      unauthenticated object write
+        GHSA-xh8f-g2qw-gcm7 / CVE-2026-42600  medium    fixed only on master, never released
+
+      Four others the 2024 pin carried are fixed by the final tag, which is the
+      reason for rebuilding rather than leaving it: GHSA-cwq8-g58r-32hg /
+      CVE-2024-55949, GHSA-wc79-7x8x-2p58 / CVE-2025-27414,
+      GHSA-wg47-6jq2-q2hh / CVE-2025-31489, GHSA-jjjj-jwhf-8rgr /
+      CVE-2025-62506. minio/mc at RELEASE.2025-08-13T08-35-41Z has no
+      advisories (`allow`).
+
+      Worth stating plainly, because it is the uncomfortable part: the 2024 pin
+      failed the same deptrust gate and nobody ran it. It was chosen for
+      continuity with what tests/container_images.py already pinned, and it
+      carried all seven of the above plus the four now fixed. The dependency
+      policy was not bypassed, it was never applied - which is the failure mode
+      worth remembering, because it produced no error and no red run.
 
   - id: B-SCENARIO-TAXONOMY-SPLIT
     title: The install-scenario taxonomy is four in the ADR and seven in the code
