@@ -685,7 +685,8 @@ curl -s http://localhost:8000/health | jq
 # Expected output:
 # {
 #   "status": "ok",
-#   "version": "5.0.0",
+#   "app_version": "<see docs/STATUS.md>",
+#   "schema_version": "<the LinkML schema's version: key>",
 #   "project": "JACKPOT",
 #   "database": "connected"
 # }
