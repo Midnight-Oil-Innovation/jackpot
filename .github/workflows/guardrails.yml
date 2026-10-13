@@ -39,6 +39,12 @@ jobs:
             echo "No markdown changed; skipping doc guard."
           fi
 
+      - name: Operator identity guard
+        # Full-tree scan, not just the diff: an operator name can arrive in a
+        # file this PR never touches (a rebase, a subtree merge) and the point
+        # of the guard is that the tree stays clean, not that one diff does.
+        run: uv run python scripts/check_operator_strings.py
+
       - name: Backlog consistency guard
         run: uv run python scripts/check_backlog.py
 

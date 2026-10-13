@@ -420,7 +420,7 @@ Total estimated: ~16-22 sessions. Ships incrementally: schema FML-1 → publishe
 
 ## Phase 31 — Demo + Benchmark Infrastructure (Tracked, Not Scheduled)
 
-**Source:** Strategy session 2026-05-11 COVID-19 public demo plan and Sol cluster federation simulation feasibility analysis. Demo dataset is Arizona-scoped SARS-CoV-2 surveillance window 2021-01 through 2023-12, partitioned into simulated cells for federation testing.
+**Source:** Strategy session 2026-05-11 COVID-19 public demo plan and institutional-cluster federation simulation feasibility analysis. Demo dataset is Arizona-scoped SARS-CoV-2 surveillance window 2021-01 through 2023-12, partitioned into simulated cells for federation testing.
 
 **Dependencies:** Phase 29 ML pipelines operational for the ML-based components of the demo. Phase 30 federation analytics for the federation simulation. Sol allocation confirmed (DEC-9 below).
 
@@ -428,7 +428,7 @@ Total estimated: ~16-22 sessions. Ships incrementally: schema FML-1 → publishe
 
 ### Architectural decision
 
-- [ ] **DEC-9** Confirm Sol cluster allocation: ~18K CPU-hours + 5-10K GPU-hours for 4-cell federation simulation over 2-3 days, ~400GB storage. Verify CHE availability and GPU queue wait times. Alternative: GCP-only simulation using preemptible nodes.
+- [ ] **DEC-9** Confirm institutional HPC cluster allocation: ~18K CPU-hours + 5-10K GPU-hours for 4-cell federation simulation over 2-3 days, ~400GB storage. Verify CHE availability and GPU queue wait times. Alternative: GCP-only simulation using preemptible nodes.
 
 ### Data ingest scripts
 
@@ -452,7 +452,7 @@ Total estimated: ~16-22 sessions. Ships incrementally: schema FML-1 → publishe
 
 - [ ] **DEMO-9** Partitioned datasets for federation simulation. Two partition schemes: geographic (Census region) and lab-effect (synthetic sampling profile differences). Each scheme produces 4 cell-scoped subsets. (1-2 sessions)
 
-### Sol federation simulation infrastructure
+### institutional-cluster federation simulation infrastructure
 
 - [ ] **DEMO-10** JACKPOT Apptainer (.sif) container builds for FastAPI, PostgreSQL 16, MinIO. Built for Sol's container environment. CI workflow target to keep them current. (2-3 sessions)
 
@@ -526,7 +526,7 @@ content. What remains is the platform documentation the phase also scoped.
 - [ ] **DOC-12** Schema v5.0 release notes covering all new tables (ML-1..4, OBS-1..4, FML-1, FED-D additions) and additions (sovereignty deletion columns, BYOP, eukaryotic). Single document for the v5.0 release.
 - [ ] **DOC-13** ML pipeline operator guide (training, registration, evaluation, deployment, retirement). Covers Phase 29 ML pipelines + ML-10 training workflow + ML-15 model registry.
 - [ ] **DOC-14** Federation Layer 1 deployment guide (FML-2/3 publisher and coordinator deployment, federation key management, summary stats configuration). Builds on existing federation deployment docs from FED-A/B/C/D/E.
-- [ ] **DOC-15** Sol federation simulation reproducibility guide (DEMO-10..14 Apptainer builds, SLURM scripts, tc commands, Globus integration, dataset hashes). Companion to Phase 31 demo materials.
+- [ ] **DOC-15** institutional-cluster federation simulation reproducibility guide (DEMO-10..14 Apptainer builds, SLURM scripts, tc commands, Globus integration, dataset hashes). Companion to Phase 31 demo materials.
 
 ### Phase 33 effort summary
 

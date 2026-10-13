@@ -153,9 +153,9 @@ The Track 1 / Track 2 seam pattern (the architectural innovation that the chat p
 
 The FED-A scaffold (`backend/backend/federation/`) implements this pattern in code. The future `backend/backend/immune/` Track 2 overlays will plug in via the five Protocol entry points without modifying Track 1 code.
 
-## Sol cluster details (for future reference)
+## Institutional HPC cluster details (for future reference)
 
-The chat's Sol cluster federation simulation isn't relevant for the maintainer's laptop-Scenario-A demo target, but the facts are still useful reference for future grant-funded work:
+The chat's institutional-cluster federation simulation isn't relevant for the maintainer's laptop-Scenario-A demo target, but the facts are still useful reference for future grant-funded work:
 
 - 178 nodes, 18K AMD EPYC 7713 cores; 60 GPU nodes (224 A100 80GB + 12 A30 24GB).
 - 200Gb/s HDR InfiniBand between nodes.

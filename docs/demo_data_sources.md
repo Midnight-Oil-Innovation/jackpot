@@ -2,7 +2,7 @@
 
 # Demo data sources
 
-Public data sources for the laptop Scenario A demo (i.e. Scenario A in its laptop-case configuration; per `docs/architecture.md` v6.0 §3, Scenario A spans laptop through agency multi-server). The "Sol cluster federation simulation" framing from chat doesn't apply — the maintainer's demo target is laptop deployment, which means two JACKPOT instances on one laptop via Docker Compose for federation; the data sources stay the same.
+Public data sources for the laptop Scenario A demo (i.e. Scenario A in its laptop-case configuration; per `docs/architecture.md` v6.0 §3, Scenario A spans laptop through agency multi-server). The "institutional-cluster federation simulation" framing from chat doesn't apply — the maintainer's demo target is laptop deployment, which means two JACKPOT instances on one laptop via Docker Compose for federation; the data sources stay the same.
 
 ## What the demo is actually for
 
@@ -101,7 +101,7 @@ Sequence FASTA fetch is a separate NCBI Datasets CLI command, not Socrata. Patte
 
 ## What from the chat content isn't tracked
 
-The chat enumerated `DEMO-1..14` items spanning fetch script integration, Pangolin/Nextclade preprocessing, NWSS adapter, HHS context ingest, forecaster baseline, federation partitioning utility, Sol cluster runbook, federation gain measurement harness, Forecast Hub comparison adapter, LAPIS comparison adapter, Tempe integration, demo notebook gallery, reproducibility manifest, end-to-end docs.
+The chat enumerated `DEMO-1..14` items spanning fetch script integration, Pangolin/Nextclade preprocessing, NWSS adapter, HHS context ingest, forecaster baseline, federation partitioning utility, institutional HPC cluster runbook, federation gain measurement harness, Forecast Hub comparison adapter, LAPIS comparison adapter, Tempe integration, demo notebook gallery, reproducibility manifest, end-to-end docs.
 
 None of those item IDs exist in todo.md. The closest tracked work is the E-1 UAT (created Session 21, not yet run) at `docs/e2e_uat_plan.md` + `tests/e2e/scripts/`. That's a six-role RBAC walkthrough using synthetic CSV/XLSX fixtures plus optional real SARS-CoV-2 Arizona-shaped fixtures. It's not a forecasting demo; it's a "does the platform work end-to-end" demo.
 

@@ -87,7 +87,7 @@ Four genuinely open challenges, surfaced for honesty with collaborators:
 
 ## Demo path for laptop Scenario A
 
-The chat's "Sol cluster federation simulation" doesn't apply for a laptop demo. The laptop-feasible federation slice:
+The chat's "institutional-cluster federation simulation" doesn't apply for a laptop demo. The laptop-feasible federation slice:
 
 1. **FED-D + FED-C + FED-B + FED-E** land — federation router exists on `development`, schema migrated, tests passing.
 2. **Two JACKPOT instances on one laptop** via Docker Compose, each running the API + Streamlit + Postgres + MinIO stack on different ports. Each is configured as a peer of the other in `federated_instances`.

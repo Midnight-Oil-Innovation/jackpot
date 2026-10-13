@@ -991,6 +991,25 @@ If you find yourself about to write `if org_name == "Acme Public Health" or `BUC
 
 The `jackpot init` CLI (P0e) is the only place where operator-specific values are *learned* — the CLI prompts for them and writes them into env vars, the database, and operator config. Production code reads from those three sources and stays clean.
 
+**Enforced, not trusted to this rule.** `scripts/check_operator_strings.py` is
+a denylist over every tracked text file — source, tests, migrations, YAML, HTML
+and `docs/archived/` included — wired into `.pre-commit-config.yaml`,
+`guardrails.yml`, and `tests/test_operator_strings.py::test_the_live_repo_is_clean`
+so `--no-verify` does not route around it. It exists because three scrub passes
+(`bfb7827`, `9ee4c39`, `2ad3475`, `795e476`) found one maintainer's name, email,
+GitHub handle, GCP project ID, institutions and HPC cluster spread across 30+
+files, migration `WHERE` clauses included — a rule nothing checks is a rule that
+drifts. `check_docs.py` does not cover this: it governs documentation drift and
+deliberately exempts `docs/archived/`, which is where half of those strings
+lived.
+
+Adding a name to the denylist is the whole change — one entry with a `regex`, a
+`name`, an `example` (the canary; Critical Rule 74) and a `message` naming the
+fix. A line that legitimately names a third party ends with `operator-ok`, and
+`Copyright (c) ...` lines are skipped everywhere as legal attribution. Do not
+prune entries: a denylist's entries are reachable by construction, so deleting
+one silently disarms the check it stands for.
+
 **56. `instances/ci/` is the only committed instance directory; it MUST contain zero secrets, zero PII, and zero real operator-specific values.** All other `instances/*/` paths are gitignored. The `instances/ci/` directory exists as the committed CI-test artifact set (Scenario D, the CI test harness — it was registry letter F until B-SCENARIO-TAXONOMY-SPLIT; ADR-0017 has the mapping): pinned-forever values that produce reproducible green CI runs. It uses synthetic operator names (`CI Test Organization`, `ci@example.org`), `auth_method = "mock"` in jackpot.toml (no real OAuth client), filesystem storage as its *intent* — though see the caveat below — and a randomly-generated-but-fixed JWT signing key (committed; CI is the only scenario where a known-fixed key is acceptable because there's no real auth to compromise). No GCS, no GISAID, no NCBI submission, no federation. The `jackpot init` CLI REFUSES to overwrite `instances/ci/` files; developers reproducing CI locally use `jackpot init --scenario D --instance-name ci-local` (or any name other than `ci`) and `instances/ci-local/` is gitignored.
 
 **Storage caveat (2026-09-03).** This rule used to say the CI instance got filesystem storage via "`STORAGE_ENDPOINT` empty in `.env.local`". That was never true: an empty endpoint selected GCS, because `factory.py` inferred the backend from endpoint emptiness rather than reading a named choice (B-STORAGE-LOCAL-FALLTHROUGH). Selecting local storage now requires `STORAGE_BACKEND=local` plus `LOCAL_STORAGE_ROOT`, and — since the credential predicate was flipped — a presign secret. `instances/ci/.env.local` still carries only the empty `STORAGE_ENDPOINT`, so it continues to resolve through the legacy inference path. Nothing in `.github/workflows/` consumes that file today (only `cli/tests/` reference `instances/ci`), which is why the discrepancy never surfaced as a failure. Making the CI instance genuinely filesystem-backed is tracked, not done here.

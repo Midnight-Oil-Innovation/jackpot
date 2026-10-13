@@ -69,6 +69,15 @@ repos:
         # were exempt from the guard built to catch exactly their drift.
         files: ^(docs/.*|[^/]+)\.md$
         pass_filenames: true
+      - id: operator-identity-guard
+        name: operator identity guard
+        entry: uv run python scripts/check_operator_strings.py
+        language: system
+        # Every staged text file, not just docs: the scrub passes pulled
+        # operator names out of migrations, a deployment diagram and
+        # docs/archived/ as well as docs/. CI (guardrails.yml) and
+        # tests/test_operator_strings.py run the full-tree scan.
+        pass_filenames: true
       - id: backlog-guard
         name: backlog consistency guard
         entry: uv run python scripts/check_backlog.py

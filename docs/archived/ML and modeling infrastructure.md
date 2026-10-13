@@ -94,7 +94,7 @@ Comprehensive inventory of everything we've discussed as potential additions to 
 - Held-out future period (2023-07 through 2023-12) for forecast evaluation
 - Partitioned by simulated cell of origin (geographic by Census region, or lab-effect by sampling profile)
 
-## Sol cluster federation simulation infrastructure
+## institutional-cluster federation simulation infrastructure
 
 - **JACKPOT Apptainer (.sif) container builds** — for FastAPI, PostgreSQL, and MinIO components, built for Sol's container environment.
 - **SLURM submission script for federation simulation** — single allocation, multi-node cell instantiation, hostname-based cell IDs, scratch-directory data isolation per cell. Full script delivered in chat.

@@ -4,7 +4,7 @@
 
 > **Superseded 2026-05-16 by multiple current docs.** This file is preserved as a working snapshot. Do not edit. Do not cite as current architecture.
 >
-> **What this file is.** A "comprehensive inventory of everything we discussed as potential additions to JACKPOT" — produced as a single chat-output snapshot at one point in time. The title says "ML and modeling infrastructure" but the content spans much wider: ML/modeling, federation, schema additions for Health Observatory use cases, the COVID-19 demo infrastructure, Sol cluster federation simulation, testing infrastructure, P0 bug fixes, operator-side infrastructure, and open architectural decisions.
+> **What this file is.** A "comprehensive inventory of everything we discussed as potential additions to JACKPOT" — produced as a single chat-output snapshot at one point in time. The title says "ML and modeling infrastructure" but the content spans much wider: ML/modeling, federation, schema additions for Health Observatory use cases, the COVID-19 demo infrastructure, institutional-cluster federation simulation, testing infrastructure, P0 bug fixes, operator-side infrastructure, and open architectural decisions.
 >
 > **What superseded it, by topic:**
 >
@@ -16,7 +16,7 @@
 > | Federation infrastructure (Layer 1/2/3) | `docs/federation.md` (architecture) + `docs/federation_operations.md` (operations) — the FL framework decision has since resolved to NVIDIA FLARE, not Flower |
 > | Schema additions for Health Observatory (dairy bulk tank, air filter sampling) | `docs/spec.md` Phase P0b Schema v5.0 + `docs/wastewater.md` |
 > | COVID-19 demo infrastructure | Operational scaffolding, lives in `scripts_jackpot/` or a separate `docs/demo/` runbook (not architecture docs) |
-> | Sol cluster federation simulation | Operational scaffolding, lives in a separate `docs/runbooks/sol_federation_simulation.md` |
+> | institutional-cluster federation simulation | Operational scaffolding, lives in a separate `docs/runbooks/cluster_federation_simulation.md` |
 > | Testing infrastructure | `docs/spec.md` §6 Test Requirements |
 > | P0 bug fixes | Resolved in code or tracked in `docs/todo.md` |
 > | Open architectural decisions | Some resolved (FLARE substrate, ONNX format per `docs/architecture.md` §4); others remain open in `docs/todo.md` |
@@ -121,7 +121,7 @@ Comprehensive inventory of everything we've discussed as potential additions to 
 - Held-out future period (2023-07 through 2023-12) for forecast evaluation
 - Partitioned by simulated cell of origin (geographic by Census region, or lab-effect by sampling profile)
 
-## Sol cluster federation simulation infrastructure
+## institutional-cluster federation simulation infrastructure
 
 - **JACKPOT Apptainer (.sif) container builds** — for FastAPI, PostgreSQL, and MinIO components, built for Sol's container environment.
 - **SLURM submission script for federation simulation** — single allocation, multi-node cell instantiation, hostname-based cell IDs, scratch-directory data isolation per cell. Full script delivered in chat.
