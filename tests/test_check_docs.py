@@ -596,3 +596,23 @@ def test_absolute_path_arg_still_matches_baseline_keys(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "0 FAIL" in out
     assert " 0 baselined" not in out, "nothing matched the baseline; keys did not normalise"
+
+
+def test_path_ref_fires_when_rule_6_accepted_a_different_file(tmp_path):
+    """Rule 6 resolves against three directories; rule 6b against one.
+
+    A nested `docs/` beside the citing doc lets rule 6 accept
+    ``per `docs/x.md` `` via its own-directory fallback while the
+    repo-root-relative path is still missing. Skipping by span alone would
+    suppress that miss on the strength of a different file passing.
+    """
+    docs = tmp_path / "docs"
+    nested = docs / "sub" / "docs"
+    nested.mkdir(parents=True)
+    (nested / "x.md").write_text("> **Status:** Canonical — nested.\n")
+    citing = docs / "sub" / "citing.md"
+    citing.write_text("> **Status:** Reference — t.\n\nper `docs/x.md`\n")
+
+    assert check_docs.check_per_refs(citing, docs) == []
+    hits = check_docs.check_path_refs(citing, docs)
+    assert [v.key for v in hits] == [f"pathref:{citing.as_posix()} -> docs/x.md"]

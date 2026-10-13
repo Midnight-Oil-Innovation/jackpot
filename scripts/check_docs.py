@@ -381,20 +381,32 @@ def check_per_refs(path: Path, docs_dir: Path) -> list[Violation]:
 def check_path_refs(path: Path, docs_dir: Path) -> list[Violation]:
     """Rule 6b: a backticked `docs/...` path must point at something that exists.
 
-    Spans rule 6 already judged are skipped, so a broken ``per `docs/x.md` ``
-    reports once rather than twice with two baseline keys for one defect.
+    A path rule 6 is already reporting as unresolvable is skipped, so a broken
+    ``per `docs/x.md` `` gets one key rather than two for one defect. See the
+    comment at the skip for why that is narrower than "inside a rule 6 span".
     """
     out: list[Violation] = []
     text = path.read_text(encoding="utf-8", errors="replace")
-    owned_by_rule_6 = [m.span() for m in PER_REF.finditer(text)]
+    owned_by_rule_6 = [(m.span(), m.group(1)) for m in PER_REF.finditer(text)]
     for m in PATH_REF.finditer(text):
-        if any(a <= m.start() and m.end() <= b for a, b in owned_by_rule_6):
-            continue
+        target = m.group(1)
         if _suppressed(text, m.start(), m.end()):
             continue
-        target = m.group(1)
         hit = docs_dir.parent / target
         if hit.is_file() or hit.is_dir():
+            continue
+        # Rule 6 resolves a citation against three directories, this rule
+        # against one. Yield to it only when it is about to report the SAME
+        # path as unresolvable -- that is one defect, and two keys for it would
+        # mean two baseline entries. When rule 6 accepted the path by finding
+        # it somewhere else (a nested docs/ beside the citing doc), the
+        # repo-root-relative path is still broken and this rule says so.
+        inside_rule_6 = any(
+            a <= m.start() and m.end() <= b and owned == target for (a, b), owned in owned_by_rule_6
+        )
+        if inside_rule_6 and not any(
+            c.is_file() for c in (docs_dir / target, path.parent / target)
+        ):
             continue
         out.append(
             Violation(
