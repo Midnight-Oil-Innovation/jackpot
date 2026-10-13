@@ -319,7 +319,7 @@ Wastewater is the most coalition-ready of the three priorities currently in play
 
 1. **The wastewater-genomics axis is already published.** Fontenele et al. 2021 *bioRxiv* "High-throughput sequencing of SARS-CoV-2 in wastewater provides insights into circulating variants" The collaboration pattern is established.
 2. **Existing infrastructure is real.** `wastewater_lineage_abundance` result type ships now. `B-WW-1` builds on it directly.
-3. **City of Tempe is a tangible demonstration site.** ASU campus catchment, substance-use panel, ArcGIS-published data, no access-control friction.
+3. **City of Tempe is a tangible demonstration site.** University campus catchment, substance-use panel, ArcGIS-published data, no access-control friction.
 4. **Cross-link to IM-2 anomaly detection is natural.** `B-IMMUNE-WW-1` makes wastewater a multi-modal danger signal feeding into bio-AIS triage.
 
 The fast path: ship `B-WW-1` first; demo to the wastewater coalition; based on signal, decide whether to invest design effort in the Level 2 module or push the demo into the IM-2 multi-modal fusion narrative.

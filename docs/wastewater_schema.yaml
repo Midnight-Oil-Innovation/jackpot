@@ -272,7 +272,7 @@ classes:
       catchment_description:
         description: >-
           Free-text description of the catchment area (e.g., "Downtown
-          Phoenix mixed residential/commercial", "ASU Tempe campus
+          Phoenix mixed residential/commercial", "University campus
           dormitory complex")
         range: string
 

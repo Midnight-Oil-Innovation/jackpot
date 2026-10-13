@@ -108,7 +108,7 @@ Comprehensive inventory of everything we've discussed as potential additions to 
 
 - **`fetch_demo_data.py`** — pulls NCBI Virus SARS-CoV-2 metadata, NWSS wastewater metric data, NWSS concentration data, HHS historical hospital data, NHSN HRD current hospital data for Arizona, all via Socrata APIs. Full script delivered in chat.
 - **NCBI Datasets CLI wrapper** — commands for pulling actual FASTA sequences with metadata, scoped to Arizona for the demo period.
-- **Tempe Open Data fetcher** — pulls Tempe's publicly-published wastewater feeds (SARS-CoV-2, influenza, RSV, mpox, norovirus, opioids) via the ArcGIS Hub REST API. Tempe-specific because the catchment includes the ASU campus.
+- **Tempe Open Data fetcher** — pulls Tempe's publicly-published wastewater feeds (SARS-CoV-2, influenza, RSV, mpox, norovirus, opioids) via the ArcGIS Hub REST API. Tempe-specific because the catchment includes a large university campus.
 - **COVID-19 Forecast Hub data fetcher (offered, not delivered)** — for benchmarking JACKPOT's forecasts against historical submissions. The reichlab/covid19-forecast-hub repo or its successor.
 - **CoV-Spectrum LAPIS API fetcher (offered, not delivered)** — lineage frequency time series for comparison.
 
@@ -164,11 +164,11 @@ Comprehensive inventory of everything we've discussed as potential additions to 
 
 ## Operator-side infrastructure not in JACKPOT itself
 
-These came up in the ASU coalition discussions and would be deployed alongside JACKPOT for specific use cases but live outside the JACKPOT repo:
+These came up in coalition discussions and would be deployed alongside JACKPOT for specific use cases but live outside the JACKPOT repo:
 
 - **`jackpot init` CLI** — already in your P0e roadmap, for per-operator bootstrap of operator-specific configuration.
 - **Presidio DLP scanner backend** — for Scenario A laptop deployments where GCP Cloud DLP isn't available. Deferred per the userMemories notes.
-- **Decision Theater visualization layer** — separate frontend that consumes JACKPOT data and renders to the Drum, not part of JACKPOT itself.
+- **Regional visualization layer** — separate frontend that consumes JACKPOT data and renders to its display wall, not part of JACKPOT itself.
 
 ## Open architectural decisions
 

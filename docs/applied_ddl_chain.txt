@@ -1295,7 +1295,7 @@ Revises: 8e963caa3d13
 Create Date: 2026-04-28 13:51:26.516224
 
 Phase 7 — final renaming step in the institutional-cleanup chain. The
-prior c1bd67369a7c renamed ASU → Linux Prophet; e5315db18d40 renamed
+prior c1bd67369a7c renamed the original seeded organisation → Linux Prophet; e5315db18d40 renamed
 Otero Lab → Otero Outpost. Per Critical Rule 55 (production code is
 operator-agnostic), the seeded operator identity now lands on neutral
 'Example Org' / 'Example Lab' / 'admin@example.org' values. The
@@ -1445,34 +1445,34 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.alter_column("samples", "external_case_id", new_column_name="adhs_medsis_id")
-=== c1bd67369a7c (backend/db/migrations/versions/c1bd67369a7c_rename_asu_organization_to_linux_prophet.py) ===
-"""rename asu organization to linux prophet
+=== c1bd67369a7c (backend/db/migrations/versions/c1bd67369a7c_rename_seeded_organisation.py) ===
+"""rename the seeded organisation record (historical no-op)
 
 Revision ID: c1bd67369a7c
 Revises: e5315db18d40
 Create Date: 2026-04-24 22:53:33.792568
 
-Glen's lab "Otero Outpost" lives under the Linux Prophet organisation,
-not ASU. Rename the JACKPOT-internal organisation record + the
-denormalised organisation text on the seeded sequencing lab + the
-domain-whitelist row that gated sign-ups.
+Originally renamed the pre-P0e seeded organisation record, the
+denormalised organisation text on the seeded sequencing lab, and the
+domain-whitelist row that gated sign-ups, from an operator-specific
+institutional name to `Linux Prophet`. Matching was by old value rather
+than by id so the migration stayed portable and idempotent.
 
-WHERE matches by old value rather than by id so the migration is
-portable across forks/clones and idempotent (re-running on an
-already-renamed DB is a no-op). display_name has a UNIQUE constraint
-so the match is unambiguous.
+P0e A.3 (Critical Rule 55): HISTORICAL — no-op. The baseline migration
+`5adf11b77c19` was edited in P0e to seed `Example Org` directly, so no
+reachable database carries the old institutional name and the UPDATE
+statements matched zero rows on every fresh `alembic upgrade head`.
+They have been removed rather than left to carry an operator-specific
+institutional name in source (Critical Rule 55); the rename that is
+still live is `00b4bd99ddee` (`Linux Prophet` → `Example Org`).
+Operator-customized seed data goes through `jackpot init`, not
+migrations.
 
-P0e A.3 (Critical Rule 55): HISTORICAL — no-op on fresh installs.
-The baseline migration `5adf11b77c19` was edited in P0e to seed
-`Example Org` directly, so on a fresh `alembic upgrade head` no row
-named `ASU` exists for this migration to update. The UPDATE statements
-still execute but match zero rows. This file remains in the chain for
-any deployed environment that was at this revision before the P0e edit.
+The file stays in the chain because `8e963caa3d13` names it as its
+`down_revision`.
 """
 
 from collections.abc import Sequence
-
-from alembic import op
 
 revision: str = "c1bd67369a7c"
 down_revision: str | None = "e5315db18d40"
@@ -1481,27 +1481,12 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute("UPDATE organizations SET display_name = 'Linux Prophet' WHERE display_name = 'ASU'")
-    op.execute(
-        "UPDATE sequencing_labs SET organization = 'Linux Prophet' WHERE organization = 'ASU'"
-    )
-    op.execute(
-        "UPDATE domain_whitelist "
-        "SET domain = 'linuxprophet.org', description = 'Linux Prophet' "
-        "WHERE domain = 'asu.edu'"
-    )
+    """No-op — see module docstring."""
 
 
 def downgrade() -> None:
-    op.execute(
-        "UPDATE domain_whitelist "
-        "SET domain = 'asu.edu', description = 'Arizona State University' "
-        "WHERE domain = 'linuxprophet.org'"
-    )
-    op.execute(
-        "UPDATE sequencing_labs SET organization = 'ASU' WHERE organization = 'Linux Prophet'"
-    )
-    op.execute("UPDATE organizations SET display_name = 'ASU' WHERE display_name = 'Linux Prophet'")
+    """No-op — see module docstring."""
+
 === e5315db18d40 (backend/db/migrations/versions/e5315db18d40_rename_otero_seed_lab_to_outpost.py) ===
 """rename otero seed lab to outpost
 
@@ -2627,8 +2612,8 @@ one-time `alembic stamp 5adf11b77c19` flow on environments deployed
 before Q-9 (see docs/staging_access.md §6).
 
 P0e A.3 (Critical Rule 55): the seed-data INSERTs at the bottom of the
-DDL block originally hardcoded operator-specific names (Sonora Quest /
-LabCorp / ASU / ADHS / Otero Lab / gotero@linuxprophet.com). They have
+DDL block originally hardcoded operator-specific lab, organization, admin and
+contact values. They have
 been edited in-place to use operator-agnostic dev-fixture values
 (Example Sequencing Lab / Example Reference Lab / Example Org /
 Example Lab / admin@example.org / Example Admin). The three follow-on

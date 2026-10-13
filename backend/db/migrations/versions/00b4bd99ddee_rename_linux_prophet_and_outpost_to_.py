@@ -5,7 +5,7 @@ Revises: 8e963caa3d13
 Create Date: 2026-04-28 13:51:26.516224
 
 Phase 7 — final renaming step in the institutional-cleanup chain. The
-prior c1bd67369a7c renamed ASU → Linux Prophet; e5315db18d40 renamed
+prior c1bd67369a7c renamed the original seeded organisation → Linux Prophet; e5315db18d40 renamed
 Otero Lab → Otero Outpost. Per Critical Rule 55 (production code is
 operator-agnostic), the seeded operator identity now lands on neutral
 'Example Org' / 'Example Lab' / 'admin@example.org' values. The

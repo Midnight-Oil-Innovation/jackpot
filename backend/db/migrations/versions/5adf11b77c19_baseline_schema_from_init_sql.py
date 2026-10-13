@@ -16,8 +16,8 @@ one-time `alembic stamp 5adf11b77c19` flow on environments deployed
 before Q-9 (see deploy/docs/staging_access.md, "Baseline stamp for environments deployed before Q-9").
 
 P0e A.3 (Critical Rule 55): the seed-data INSERTs at the bottom of the
-DDL block originally hardcoded operator-specific names (Sonora Quest /
-LabCorp / ASU / ADHS / Otero Lab / gotero@linuxprophet.com). They have
+DDL block originally hardcoded operator-specific lab, organization, admin and
+contact values. They have
 been edited in-place to use operator-agnostic dev-fixture values
 (Example Sequencing Lab / Example Reference Lab / Example Org /
 Example Lab / admin@example.org / Example Admin). The three follow-on

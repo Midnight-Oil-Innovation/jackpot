@@ -90,7 +90,7 @@ Phase 35 was the bridge between JACKPOT's existing genomic surveillance and epid
 - **EPISTORM** — adoption of epydemix, citation compliance, NWSS adapter for epydemix as a PR-shaped first contribution. Without epi-modeling integration, the conversation is "we'd like to learn from your work" rather than "we're consuming your tools well."
 - **UT Outbreak Analytics + Disease Modeling Center** — sister CDC Insight Net center to EPISTORM. Adoption of forecast-hub-compatible output format positions JACKPOT for the Forecast Hub network.
 - **Public-health informatics curriculum (STPH)** — TPH554 AI/ML in Public Health curriculum maps to epi modeling + anomaly detection together. Scenario explorer is a teaching artifact.
-- **Decision Theater** — the Lant 2007 anomaly-detection paper and the Jin et al. 2025 Valley fever LSTM are precedent. JACKPOT-as-substrate for forecasting work positions naturally.
+- **Regional visualization facility** — the Lant 2007 anomaly-detection paper and the Jin et al. 2025 Valley fever LSTM are precedent. JACKPOT-as-substrate for forecasting work positions naturally.
 
 ## The honest framing
 

@@ -397,7 +397,7 @@ The `jackpot-iac` repo contains Terraform modules that create the VPC, GKE clust
 ### 7.1 Clone repos
 
 ```bash
-mkdir -p ~/ASU/jackpot && cd ~/ASU/jackpot
+mkdir -p ~/jackpot && cd ~/jackpot
 gh repo clone "${GITHUB_ORG}/jackpot-backend"
 gh repo clone "${GITHUB_ORG}/jackpot-iac"
 gh repo clone "${GITHUB_ORG}/jackpot-nf"
@@ -451,7 +451,7 @@ sql_user          = "jackpot"
 ### 7.4 Initialize and apply
 
 ```bash
-cd ~/ASU/jackpot/jackpot-iac/terraform/staging
+cd ~/jackpot/jackpot-iac/terraform/staging
 
 terraform init
 # Downloads providers, configures GCS backend
@@ -588,7 +588,7 @@ JACKPOT's submodule structure (jackpot-backend pulling jackpot-schema and jackpo
 For each repo (`jackpot-iac`, `jackpot-backend`):
 
 ```bash
-cd ~/ASU/jackpot/jackpot-iac
+cd ~/jackpot/jackpot-iac
 
 gh secret set CROSS_REPO_PAT
 # Paste the fresh PAT when prompted
@@ -617,7 +617,7 @@ Repeat for `jackpot-backend`.
 ### 10.1 Push to staging branch
 
 ```bash
-cd ~/ASU/jackpot/jackpot-backend
+cd ~/jackpot/jackpot-backend
 
 # Ensure submodules are current
 git submodule update --init --recursive
@@ -706,10 +706,10 @@ kubectl -n jackpot get secret jackpot-api-secrets -o yaml
 
 ```bash
 # Pause (scales GKE to 0, stops Cloud SQL)
-~/ASU/jackpot/jackpot-iac/scripts/jackpot_pause.sh
+~/jackpot/jackpot-iac/scripts/jackpot_pause.sh
 
 # Resume (starts Cloud SQL, scales GKE back up, verifies /health)
-~/ASU/jackpot/jackpot-iac/scripts/jackpot_resume.sh
+~/jackpot/jackpot-iac/scripts/jackpot_resume.sh
 ```
 
 The pause script drops the daily run-rate from ~$420/month to ~$80/month. Use it overnight, on weekends, or during long quiet periods.
@@ -917,7 +917,7 @@ These remain rejected for the default JACKPOT stack. Operators who specifically 
 If you're keeping the project but not using it:
 
 ```bash
-~/ASU/jackpot/jackpot-iac/scripts/jackpot_pause.sh
+~/jackpot/jackpot-iac/scripts/jackpot_pause.sh
 ```
 
 This drops costs to ~$80/month while preserving all state.
@@ -927,7 +927,7 @@ This drops costs to ~$80/month while preserving all state.
 If you're keeping the GCP project but tearing down JACKPOT specifically:
 
 ```bash
-cd ~/ASU/jackpot/jackpot-iac/terraform/staging
+cd ~/jackpot/jackpot-iac/terraform/staging
 terraform destroy
 # Type 'yes' when prompted; takes ~15 minutes
 ```
@@ -937,7 +937,7 @@ This removes the GKE cluster, Cloud SQL instance, GCS buckets (after lifecycle r
 ### 14.3 Nuclear option — delete the project entirely
 
 ```bash
-~/ASU/jackpot/jackpot-iac/scripts/jackpot_nuke_project.sh
+~/jackpot/jackpot-iac/scripts/jackpot_nuke_project.sh
 # OR manually:
 # gcloud projects delete "$PROJECT_ID"
 ```
@@ -982,7 +982,7 @@ The `CROSS_REPO_PAT` GitHub secret is missing, expired, or has wrong scope. Recr
 # Scope: Repository access -> Selected repositories -> jackpot-* repos
 # Permissions: Contents (read), Metadata (read)
 
-cd ~/ASU/jackpot/jackpot-iac
+cd ~/jackpot/jackpot-iac
 gh secret set CROSS_REPO_PAT
 # Paste the new PAT
 ```

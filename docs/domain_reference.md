@@ -101,13 +101,13 @@ This is consolidated into `backend/backend/privacy/` (PRV-A scaffold, merged Ses
 
 **Loculus has neither. Pathoplexus has neither.** This is a genuine differentiation and the main "compliance-grade platform" claim.
 
-## Decision Theater key citations
+## Regional forecasting key citations
 
 The Jin et al. 2025 *Lancet Regional Health–Americas* Valley fever LSTM paper:
 
 **Jin et al. (2025). Time series forecasting of Valley fever infection in Maricopa County, AZ using LSTM. *The Lancet Regional Health – Americas* 43:101010.**
 
-This is the operational anchor for the Valley fever program intersection. JACKPOT's strain-resolved Coccidioides forecasting would be a direct extension. Authorship overlap potential for a JACKPOT-extension paper. Operational, methodological and institutional contacts span Decision Theater, the Valley Fever COE and the complex-adaptive-systems school.
+This is the operational anchor for the Valley fever program intersection. JACKPOT's strain-resolved Coccidioides forecasting would be a direct extension. Authorship overlap potential for a JACKPOT-extension paper. Operational, methodological and institutional contacts span the regional visualization facility, the Valley Fever COE and the complex-adaptive-systems school.
 
 Older but methodologically relevant: **Bettencourt et al. (2007). Towards real time epidemiology: data assimilation, modeling and anomaly detection of health surveillance data streams. NSF Workshop on Intelligence and Security Informatics.** The prospective epi-modeling Rt estimation work maps to this 2007 anomaly-detection framing.
 

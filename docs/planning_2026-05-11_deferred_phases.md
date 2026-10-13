@@ -93,7 +93,7 @@ Schema design depends on resolving these decisions first. Each is a Glen-owned d
 
 - [ ] **DEC-6** Decide whether `external_data_sources` is per-operator (RBAC-scoped, `operator_id` FK) or shared globally. Per-operator is more flexible (Arizona NOAA stations differ from Mozambique stations); shared is simpler. Recommendation: per-operator.
 
-- [ ] **DEC-7** Decide whether ASU-specific demo code (Tempe Open Data fetcher, Valley fever LSTM result type, Maricopa-specific examples) lives in (a) a new `jackpot-demos` repo, (b) a new `jackpot-asu` repo, or (c) the core monorepo behind feature flags. Recommendation: (a) `jackpot-demos` repo to keep core operator-agnostic per Critical Rule 55.
+- [ ] **DEC-7** Decide whether site-specific demo code (Tempe Open Data fetcher, Valley fever LSTM result type, Maricopa-specific examples) lives in (a) a new `jackpot-demos` repo, (b) a new `jackpot-site-demos` repo, or (c) the core monorepo behind feature flags. Recommendation: (a) `jackpot-demos` repo to keep core operator-agnostic per Critical Rule 55.
 
 - [ ] **DEC-8** Decide whether federation summary statistics from FML work are stored as typed tables (`federation_lineage_frequencies`, `federation_amr_distributions`, `federation_embedding_centroids`) or as a single JSONB-blob table. Typed is more queryable; JSONB is more flexible for future stat types. Recommendation: typed tables for the three named summary types, JSONB column on each for future extensions.
 
@@ -424,7 +424,7 @@ Total estimated: ~16-22 sessions. Ships incrementally: schema FML-1 → publishe
 
 **Dependencies:** Phase 29 ML pipelines operational for the ML-based components of the demo. Phase 30 federation analytics for the federation simulation. Sol allocation confirmed (DEC-9 below).
 
-**ASU/operator-agnostic split:** Per DEC-7, ASU-specific demo code (Tempe fetcher, Maricopa-specific examples) lives in a separate `jackpot-demos` repo by default. CDC/NWSS/NCBI/NHSN fetchers stay in core because they are operator-agnostic public-data sources.
+**Site-specific/operator-agnostic split:** Per DEC-7, site-specific demo code (Tempe fetcher, Maricopa-specific examples) lives in a separate `jackpot-demos` repo by default. CDC/NWSS/NCBI/NHSN fetchers stay in core because they are operator-agnostic public-data sources.
 
 ### Architectural decision
 
@@ -436,7 +436,7 @@ Total estimated: ~16-22 sessions. Ships incrementally: schema FML-1 → publishe
 
 - [ ] **DEMO-2** NCBI Datasets CLI wrapper for FASTA sequence retrieval. Pulls actual SARS-CoV-2 sequences from NCBI Virus matching the metadata fetched in DEMO-1, scoped to Arizona for the demo window. (1-2 sessions)
 
-- [ ] **DEMO-3** Tempe Open Data fetcher (ArcGIS REST API). Pulls Tempe's publicly-published wastewater feeds (SARS-CoV-2, influenza, RSV, mpox, norovirus, opioids). ASU-specific; lives in `jackpot-demos/asu/` per DEC-7. (1-2 sessions)
+- [ ] **DEMO-3** Tempe Open Data fetcher (ArcGIS REST API). Pulls Tempe's publicly-published wastewater feeds (SARS-CoV-2, influenza, RSV, mpox, norovirus, opioids). Site-specific; lives in `jackpot-demos/site/` per DEC-7. (1-2 sessions)
 
 - [ ] **DEMO-4** COVID-19 Forecast Hub data fetcher (reichlab/covid19-forecast-hub or successor repo). Pulls historical forecast submissions for benchmarking JACKPOT forecasts against the community. (1 session)
 
@@ -462,7 +462,7 @@ Total estimated: ~16-22 sessions. Ships incrementally: schema FML-1 → publishe
 
 - [ ] **DEMO-13** Globus DTN integration for inter-cell data movement on Sol — uses Sol's Globus endpoint as the transport layer. More realistic than direct TCP and matches production federation transport. (2 sessions)
 
-- [ ] **DEMO-14** Compute budget request to ASU Research Computing for the federation simulation. Per DEC-9 outcome. (operator decision, half-session)
+- [ ] **DEMO-14** Compute budget request to the institutional research-computing group for the federation simulation. Per DEC-9 outcome. (operator decision, half-session)
 
 ### Phase 31 effort summary
 

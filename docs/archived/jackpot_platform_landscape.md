@@ -704,7 +704,7 @@ But it's not on the critical path. The four highest-volume legacy formats (APGAP
 
 ### 6.1 JACKPOT just changed rows
 
-Previously, when JACKPOT was an ADHS-contracted state-level deployment, the matrix positioned it as a peer to Pathoplexus, Pathogenwatch, BV-BRC — a *deployment*. With the pivot, JACKPOT is structurally a *software package* designed to power multiple deployments — same row as Loculus.
+Previously, when JACKPOT was a state-health-department-contracted deployment, the matrix positioned it as a peer to Pathoplexus, Pathogenwatch, BV-BRC — a *deployment*. With the pivot, JACKPOT is structurally a *software package* designed to power multiple deployments — same row as Loculus.
 
 The Pathoplexus-as-overlay-on-Loculus pattern is now the directly applicable reference for how `Midnight-Oil-Innovation/jackpot` could be deployed by other operators with overlay configs.
 

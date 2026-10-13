@@ -51,7 +51,7 @@ Source: WHO *Essential attributes of pathogen genomic data-sharing platforms* (A
 | 1 | **Governance** | 🔶 Partial | Single-owner project under Midnight-Oil-Innovation; AGPL-3.0; no published charter, COI policy, or advisory board yet — `B-GOV-1` closes this. |
 | 2 | **Transparency** | 🔶 Partial | Public spec.md + architecture.md + assessment.md + this document; immutable audit log on every state change; governance docs missing — `B-GOV-1`. |
 | 3 | **Infrastructure & Security** | ✅ Met | GCP Workload Identity Federation; encrypted in-transit (TLS) and at-rest (Cloud SQL CMEK + GCS); secrets in Secret Manager; private VPC + Cloud SQL; six-state scrubber lifecycle; Cloud DLP for metadata; six-role RBAC. |
-| 4 | **Data Scope** | ✅ Met | Pathogen-agnostic schema (LinkML v4.4); One Health sectors (human/wildlife/livestock/wastewater/water/air/soil/surface/food/produce/vectors); metagenomic support; ADHS reportable-organism integration. |
+| 4 | **Data Scope** | ✅ Met | Pathogen-agnostic schema (LinkML v4.4); One Health sectors (human/wildlife/livestock/wastewater/water/air/soil/surface/food/produce/vectors); metagenomic support; state reportable-organism integration. |
 | 5 | **Data Submission** | ✅ Met | Four ingest endpoints (GUI/API upload, CSV batch, no-copy URI registration covering cloud and `sra://` accessions, Globus deposit-first); tier-aware validation (PRELIMINARY/ANALYZABLE/SUBMITTABLE); DataHarmonizer templates; CSV harmonizer for legacy formats. |
 | 6 | **Data Curation** | ✅ Met | NCBI SRA Human Scrubber (genomic PII gate, 6-state lifecycle, skip governance); GCP Cloud DLP (metadata PII gate); content-sniffing file detection (Critical Rule 20); tier semantics surface incomplete metadata. |
 | 7 | **Data Provenance** | 🔶 Partial | Audit log on every state change; immutable append-only `pipeline_results`; `PipelineProvenance` table (FAIR R1.2 Month 3); persistent identifiers; gap on input-data version tracking and execution-environment snapshot — `B-FDP-1`. |
@@ -110,7 +110,7 @@ Source: *Blueprint for Success: CDC's North Star Architecture* (`North_Star_CDCS
 |---|---|---|---|
 | **Principle 1: Reduce burden and friction** | Flexible, standardized, replicable tools | ✅ Met | LinkML schema generates DataHarmonizer templates; four low-friction ingest endpoints; tier-aware validation accepts partial submissions; `jackpot init` for one-command operator bootstrap. |
 | **Principle 2: Increase interoperability** | Secure cloud environments + standards | ✅ Met | Full ontology stack (PHA4GE/GenEpiO/MIxS/ENVO/GA4GH/LOINC/SNOMED/ELR/NWSS); GCP-native; standards-based brokering (TOSTADAS, planned LAPIS); HL7 v2.5.1 ELR mappings on `HumanSample`. |
-| **Principle 3: Remove siloes** | End-to-end public health approaches | 🔶 Partial | One Health sectors in single platform; surveillance_relevant computation routes reportable organisms to ADHS-style oversight; cross-org dataset sharing model. STLT-CDC ReportStream / DEX integration not implemented. |
+| **Principle 3: Remove siloes** | End-to-end public health approaches | 🔶 Partial | One Health sectors in single platform; surveillance_relevant computation routes reportable organisms to state-health-department-style oversight; cross-org dataset sharing model. STLT-CDC ReportStream / DEX integration not implemented. |
 | **Principle 4: Get relevant data quickly** | Range of support to STLT partners | 🔶 Partial | Tier-aware ingest enables immediate value from PRELIMINARY data; planned NCBI Pathogen Detection BigQuery JOIN (`B-NCBI-1`) for cross-platform context; CDC ReportStream / AIMS direct integration not implemented. |
 | **Principle 5: Be responsive** | User-centric design and development | 🔶 Partial | Four ingest endpoints optimize for different operator workflows; Streamlit UI iterates quickly; Lab Director / Platform Admin / Governance Board roles map to STLT realities; user-research framework not formalized. |
 | **Component: STLT Workspaces (private)** | STLT operator-controlled environments | ✅ Met | Operator-agnostic deployment model — STLT operators get their own JACKPOT instance with full data sovereignty; `min_sharing_level_for_federation` controls outbound flow. |
@@ -465,7 +465,7 @@ This is a significant piece of work (multi-week). Suggested backlog item:
               Periodic push of surveillance-relevant case data formatted
               as HL7 v2.5.1 ELR per ReportStream schema. Auth via
               ReportStream account model. Effort: 3-4 weeks. Phase: Year 2,
-              when first STLT operator (e.g. ADHS) deploys.
+              when first STLT operator deploys.
 ```
 
 ---

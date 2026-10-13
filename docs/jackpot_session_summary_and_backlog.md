@@ -373,7 +373,7 @@ Three spawner profiles:
 
 **jackpot-sdk** Python package pre-installed in all pods. Session class with samples, pipelines, datasets, sra, references, workspace modules. register_from_notebook() closes the loop back to JACKPOT. R equivalent package. Compute-target agnostic.
 
-Sol HPC integration via batchspawner — Bioinformatician profile can spawn notebook kernel as Slurm job on Sol. Lower priority, specific to one institutional HPC cluster.
+Institutional HPC integration via batchspawner — Bioinformatician profile can spawn notebook kernel as Slurm job on the cluster. Lower priority, specific to one institutional HPC cluster.
 
 ### 13. Scrubber skip governance
 
@@ -470,7 +470,7 @@ jackpot config set --api-url ... --token ...
 jackpot auth login          # OAuth browser flow, stores 1-year token
 jackpot upload --r1 ... --r2 ... --organism ... --project 42
 jackpot upload-dir /data/ --metadata-csv metadata.csv --project 42
-jackpot upload-globus --metadata-csv ... --source-endpoint asu-sol \
+jackpot upload-globus --metadata-csv ... --source-endpoint hpc-cluster \
     --source-path /scratch/ --project 42
 jackpot samples list --project 42 --status PENDING
 jackpot pipelines list --project 42
@@ -958,7 +958,7 @@ Level 2 (Year 2, later) — Tool-augmented RAG. LLM given access to curated read
 6. EnteroBase cgMLST/HierCC federation for Salmonella/E. coli (Warwick)
 7. Hub-and-spoke multi-instance federation
 8. Snakemake/WDL/CWL pipeline engine support
-9. Sol HPC batchspawner integration
+9. Institutional HPC batchspawner integration
 10. GISAID EpiFlu and EpiPox support (currently EpiCoV only)
 11. **LLM support assistant — Level 1 (documentation RAG)** — pgvector extension on Cloud SQL, documentation chunking and embedding pipeline (Cloud Scheduler job triggered on doc updates), POST /api/v1/assistant/chat endpoint with context injection (current_page, user_role, lab_id), slide-out help panel UI widget. Anthropic API (claude-haiku-4-5) as default backend, Ollama as alternative. System prompt with mandatory hallucination controls: grounded responses only, source citations, explicit capability boundary. ASSISTANT_ENABLED env var (false until deployed). Knowledge base: user guide, pipeline docs, metadata tier docs, governance summaries, role descriptions, FAQ.
 12. **LLM support assistant — Level 2 (tool-augmented RAG)** — extend Level 1 with read-only JACKPOT API tool use. LLM can call GET /api/v1/samples/{id}, GET /api/v1/pipelines/{id}/status, and other read-only endpoints on behalf of the logged-in user. Tool calls authenticated with user session token — never a privileged service account. Covers data-specific questions ("why is my sample stuck?").
@@ -1318,7 +1318,7 @@ Last updated: April 2026 (session 2 — final pre-coding revision) Status: Livin
 | jackpot-sdk                          | Workspace | none           | New jackpot-sdk repo (or jackpot-cli repo). Session class with samples, pipelines, datasets, sra, references, workspace modules. register_from_notebook(), register_from_workspace(), add_package(), references.download(). R equivalent. | Pre-installed in all pods                                    | Compute-target agnostic.                                     |
 | jackpot-cli                          | Workspace | none           | New jackpot-cli repo. Commands: config set, auth login (1-year token), upload, upload-dir (file_detector pairing, --metadata-csv, filename stem inference), upload-globus, samples list, pipelines list/launch | pip install jackpot-cli                                      | Thin REST API wrapper. Enables bash script bulk uploads.     |
 | Workspace session management         | Workspace | none           | GET /api/v1/workspaces/, DELETE /api/v1/workspaces/{id}      | Global nav — active session link, session manager dropdown   |                                                              |
-| Sol HPC integration                  | Workspace | none           | batchspawner config for Slurm job spawning                   | Spawner profile option                                       | Specific to one institutional HPC cluster. Lower priority.   |
+| Institutional HPC integration                  | Workspace | none           | batchspawner config for Slurm job spawning                   | Spawner profile option                                       | Specific to one institutional HPC cluster. Lower priority.   |
 | Globus endpoint infrastructure       | Workspace | none           | jackpot-iac: GCS v5 deployment under university subscription, mapped staging collection (/incoming/ per lab), guest results collection (read-only). Globus Groups per lab mirroring JACKPOT lab membership. Globus Flows definition registered. Credential rotation job for external sequencing lab client credentials. | none (infra)                                                 | Coordinate with university Research Computing team early — they control GCS v5 install and subscription. |
 | Local minikube workspace environment | Workspace | none           | jackpot-iac: minikube setup guide and manifests for local JupyterHub testing. minikube start --driver=docker --cpus=4 --memory=4096. Enable ingress and gcp-auth addons. JupyterHub Helm chart deployed to minikube. minikube tunnel connects JupyterHub to FastAPI running in Docker Compose. | none (infra)                                                 | Added in Month 2 when workspace work begins. Docker Compose remains primary dev environment for all Month 1 work. minikube is for JupyterHub only — do not migrate the full stack. Apple Silicon note: nf-core and bioinformatics tool containers are often x86-only — use --platform linux/amd64 in local Nextflow config or use GCP Batch for pipeline test runs even in dev. kind cluster added to jackpot-iac for CI testing of Kubernetes manifests. |
 
@@ -1458,7 +1458,7 @@ Last updated: April 2026 (session 2 — final pre-coding revision) Status: Livin
 | EnteroBase federation — Salmonella/E. coli   | Typing      | none                                                         | EnteroBase API client (Warwick endpoint)                     | "Look up in EnteroBase" link                                 | 1.7M public strains for context.                             |
 | EnteroBase federation — TB                   | Typing      | none                                                         | EnteroBase TB API client (DSMZ endpoint, enterobase.dsmz.de) | "Look up in EnteroBase" link on TB samples                   | Separate API config from Warwick.                            |
 | Hub-and-spoke federation                     | Platform    | none                                                         | Multi-instance de-identified data sharing                    | none                                                         | IPSN-aligned. Rockefeller hub model.                         |
-| Sol HPC batchspawner                         | Workspace   | none                                                         | batchspawner config                                          | Spawner profile option                                       | Specific to one institutional HPC cluster.                   |
+| Institutional HPC batchspawner                         | Workspace   | none                                                         | batchspawner config                                          | Spawner profile option                                       | Specific to one institutional HPC cluster.                   |
 | GISAID EpiFlu and EpiPox                     | Submissions | none                                                         | Extend GISAID router and export for influenza and mpox schemas | gisaid_export.py — pathogen selector                         | Currently EpiCoV only.                                       |
 | LLM assistant — Level 1 (documentation RAG)  | AI/UX       | assistant_queries log table, pgvector extension on Cloud SQL | POST /api/v1/assistant/chat — embed query, retrieve top-k chunks, call LLM API with system context + retrieved chunks, return response + citations. Doc embedding pipeline (chunker + embedder + upsert). ASSISTANT_ENABLED, ASSISTANT_BACKEND, ASSISTANT_MODEL, ASSISTANT_VECTOR_DB, ASSISTANT_MAX_CHUNKS, ASSISTANT_CACHE_TTL env vars. | Slide-out help panel in nav, chat widget with message history and source citation display. | Covers orientation and how-to questions. No live data access. PRIDE/EBI chatbot is direct precedent. Write user docs first — assistant quality depends on doc quality. |
 | LLM assistant — Level 2 (tool-augmented RAG) | AI/UX       | none beyond Level 1                                          | Extend chat endpoint with tool definitions for read-only API endpoints. LLM decides when to call tools vs. retrieve docs. Tool calls use user session token — never service account. Covers data-specific questions. | none beyond Level 1                                          | Never give assistant write access. Level 2 only after Level 1 is stable and user-tested. |
@@ -2999,7 +2999,7 @@ P0e shipped the `jackpot init` operator-bootstrap CLI plus 13 cleanup items the 
 - A.3: baseline migration (`5adf11b77c19`) now seeds `Example Org`/`Example Lab`/`admin@example.org`/`Example Sequencing Lab`/`Example Reference Lab` directly. Three rename migrations marked historical-no-op (functional for any existing DB; zero-rows-matched on fresh installs). Glen confirmed the (a)+(c) hybrid approach.
 - A.4: `Chart.yaml` maintainer → Midnight-Oil-Innovation; icon URL dropped.
 - A.5: `bootstrap_project.sh` takes `<github-org>` as 4th positional arg; runtime WIF restriction parameterized; gotero3 example replaced with placeholder.
-- A.6: `cli/jackpot/cli/upload.py` operator strings (`/scratch/otero/sequences/`, `asu-sol`) genericized.
+- A.6: `cli/jackpot/cli/upload.py` operator strings (`/scratch/otero/sequences/`, `hpc-cluster`) genericized.
 - A.7: `cli/jackpot/cli/main.py` prior-operator URL → `your-jackpot-instance.org`; dead `<PRIOR_OPERATOR>_ORGANIZATION_NAME` env var deleted from 3 deploy files; `AZ-2026` sample IDs in CLI/SDK examples → `EX-2026`.
 - A.8: `values-staging.yaml` parameterized; deploy workflow plumbs `--set env.X=...` from `vars.GCP_PROJECT_ID` etc; staging_access.md and .env.staging.example genericized.
 

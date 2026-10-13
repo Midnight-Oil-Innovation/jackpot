@@ -92,7 +92,7 @@ path to ingest a sample without going through the validator.
 
 **Standards as infrastructure.** GenEpiO, NCBI BioSample, PHA4GE, MIxS, GA4GH DUO/DRS,
 LOINC, SNOMED CT, NWSS, MMWR epiweek — these are the vocabulary that makes data
-exchangeable with ADHS, CDC, NCBI, and GISAID without manual curation.
+exchangeable with the state health department, CDC, NCBI, and GISAID without manual curation.
 
 **Migration-first design.** Every table name, role name, and FK relationship accepts APGAP
 data via `scripts/migrate_from_apgap.py`. The `PermissionGroups` enum values are identical
@@ -153,7 +153,7 @@ more `st.components.v1.html()` than `st.dataframe()`). FastAPI backend is fronte
 ### 4.1 Five repositories
 
 ```
-~/ASU/jackpot/
+~/jackpot/
 ├── jackpot-backend/       # FastAPI API + Alembic + tests (primary codebase)
 │   └── schema/            # git submodule → jackpot-schema
 │   └── setup/             # bootstrap.sh, write_files.py, write_files_2.py
@@ -198,14 +198,14 @@ git config --global alias.schema-update "submodule update --remote schema"
 
 ```bash
 # After any schema change:
-cd ~/ASU/jackpot/jackpot-schema
+cd ~/jackpot/jackpot-schema
 git add -A && git commit -m "feat: description" && git push origin main
 
 # Update both consumers:
-cd ~/ASU/jackpot/jackpot-backend
+cd ~/jackpot/jackpot-backend
 git schema-update && git add schema && git commit -m "chore: update schema submodule"
 
-cd ~/ASU/jackpot/jackpot-frontend
+cd ~/jackpot/jackpot-frontend
 git schema-update && git add schema && git commit -m "chore: update schema submodule"
 ```
 
@@ -216,7 +216,7 @@ private repos created (jackpot-backend, jackpot-frontend, jackpot-schema, jackpo
 
 ```bash
 # 1. Bootstrap dirs, environments, dependencies
-cd ~/ASU/jackpot
+cd ~/jackpot
 chmod +x jackpot-backend/setup/bootstrap.sh
 ./jackpot-backend/setup/bootstrap.sh
 
@@ -226,12 +226,12 @@ uv run python setup/write_files.py
 uv run python setup/write_files_2.py
 
 # 3. Push jackpot-schema FIRST (submodule needs remote commits)
-cd ~/ASU/jackpot/jackpot-schema
+cd ~/jackpot/jackpot-schema
 cp ~/path/to/jackpot_schema_v4_4.yaml schema/schema/jackpot_schema.yaml
 git add -A && git commit -m "feat: add jackpot_schema v4.4" && git push -u origin main
 
 # 4. Wire submodule in jackpot-backend
-cd ~/ASU/jackpot/jackpot-backend
+cd ~/jackpot/jackpot-backend
 git submodule add git@github.com:gotero/jackpot-schema.git schema
 git submodule update --init
 ls schema/schema/    # verify: jackpot_schema.yaml visible
@@ -242,15 +242,15 @@ uv run gen-pydantic schema/schema/jackpot_schema.yaml > backend/models_generated
 uv run gen-json-schema schema/schema/jackpot_schema.yaml > schema/schema/jackpot_schema.json
 
 # 6. Push all repos
-cd ~/ASU/jackpot/jackpot-backend && git push -u origin main
-cd ~/ASU/jackpot/jackpot-frontend
+cd ~/jackpot/jackpot-backend && git push -u origin main
+cd ~/jackpot/jackpot-frontend
 git submodule add git@github.com:gotero/jackpot-schema.git schema
 git submodule update --init && git add .gitmodules schema
 git commit -m "chore: add jackpot-schema submodule" && git push -u origin main
-cd ~/ASU/jackpot/jackpot-iac && git push -u origin main
+cd ~/jackpot/jackpot-iac && git push -u origin main
 
 # 7. Start services and verify
-cd ~/ASU/jackpot/jackpot-backend
+cd ~/jackpot/jackpot-backend
 docker compose up -d
 sleep 5
 curl http://localhost:8000/health
@@ -301,7 +301,7 @@ shows 3.11.x — this is what matters. Ignore the system Python 3.12 in the prom
 pixi manages conda-forge compiled binaries that pip cannot install.
 
 ```bash
-cd ~/ASU/jackpot/jackpot-biotools
+cd ~/jackpot/jackpot-biotools
 pixi add --channel conda-forge --channel bioconda \
     nextflow multiqc samtools fastp pangolin nextclade \
     ncbi-amrfinderplus mlst vadr
@@ -456,7 +456,7 @@ Local dev (ENV=local):
 ### Personal API tokens
 
 Long-lived tokens for CLI/SDK/scripts. Default 1-year lifetime. Scoped — separate tokens
-per use case (laptop, Sol HPC, collaborator). SHA-256 hash stored; raw token shown once.
+per use case (laptop, institutional HPC, collaborator). SHA-256 hash stored; raw token shown once.
 Revocable by owner or Platform Admin. Max lifetime configurable per org via
 `organizations.max_token_lifetime_days`.
 
@@ -521,7 +521,7 @@ The FastAPI API never queries BigQuery.
 
 | Table | Purpose |
 |---|---|
-| `organizations` | Top-level institutions (ASU, ADHS, CDC). Has oversight_access, sharing_level policy, federation settings. |
+| `organizations` | Top-level institutions (a university, a state health department, a federal agency). Has oversight_access, sharing_level policy, federation settings. |
 | `labs` | Research labs within an org. Linked to sequencing facilities via join table. |
 | `projects` | Named sample collections within a lab. Optional at ingest. |
 | `permission_groups` | Lookup table for the six role names. |
@@ -562,7 +562,7 @@ The FastAPI API never queries BigQuery.
 | `sample_access_requests` | Access request lifecycle (PENDING/APPROVED/DENIED/EXPIRED). 90-day passive approval. |
 | `sample_scrub_override_requests` | Skip-scrubber requests. PENDING_APPROVAL → 48h auto-deny if unanswered. |
 | `deletion_requests` | Staged deletion workflow with approver chain. |
-| `reportable_organisms` | ADHS mandatory reportable communicable diseases. Drives `surveillance_relevant` default. |
+| `reportable_organisms` | state-mandated reportable communicable diseases. Drives `surveillance_relevant` default. |
 | `reference_genomes` | Platform-managed reference genome registry. Lab-shared GCS volume. |
 
 **Datasets:**
@@ -675,7 +675,7 @@ year-only ("2025") and month-only ("2025-03") inputs. Tier system accounts for p
 in completeness scoring.
 
 **surveillance_relevant is organism-driven by default.** `reportable_organisms` table
-provides defaults from the ADHS mandatory reportable communicable diseases list.
+provides defaults from the state-mandated reportable communicable diseases list.
 Metagenomics: `target_organisms` list used; untargeted metagenomics defaults TRUE
 conservatively; post-pipeline recompute promotes but never demotes.
 
@@ -690,7 +690,7 @@ approval needed — SYSTEM logs the reason.
 
 ```bash
 # 1. Edit schema
-cd ~/ASU/jackpot/jackpot-schema
+cd ~/jackpot/jackpot-schema
 nvim schema/schema/jackpot_schema.yaml
 
 # 2. Validate
@@ -700,7 +700,7 @@ python3 -c "import yaml; yaml.safe_load(open('schema/schema/jackpot_schema.yaml'
 git add -A && git commit -m "feat: description" && git push origin main
 
 # 4. Update submodule pointer in backend
-cd ~/ASU/jackpot/jackpot-backend
+cd ~/jackpot/jackpot-backend
 git schema-update && git add schema && git commit -m "chore: update schema submodule"
 
 # 5. Regenerate artifacts
@@ -754,12 +754,12 @@ masked until access approved.
 1. Platform Admin?                        → ALLOW
 2. Lab member of owning lab?              → ALLOW (per sharing_level ≥ LAB)
 3. sharing_level = PUBLIC?                → ALLOW
-4. ADHS oversight authority?              → ALLOW if surveillance_relevant=TRUE only
+4. State health department oversight authority?              → ALLOW if surveillance_relevant=TRUE only
 5. Approved access request holder?        → ALLOW
                                           → DENY (403)
 ```
 
-ADHS oversight is scoped to `surveillance_relevant=TRUE` samples only. Academic private
+State health department oversight is scoped to `surveillance_relevant=TRUE` samples only. Academic private
 research on non-reportable organisms is excluded. Oversight authority derives from
 `organizations.has_oversight_access=TRUE` + the user's platform admin or lab director role
 in that org — not from `is_platform_admin` globally.
@@ -768,8 +768,8 @@ in that org — not from `is_platform_admin` globally.
 
 | Org type | `default_sharing_level` | `has_oversight_access` |
 |---|---|---|
-| ADHS | LAB | TRUE |
-| Academic (ASU) | PRIVATE | FALSE |
+| State PH | LAB | TRUE |
+| Academic (university) | PRIVATE | FALSE |
 | Partner PH | LAB | FALSE |
 
 ---
@@ -802,7 +802,7 @@ Personal dataset (PRIVATE, My Work)
 
 | Field | Default | Purpose |
 |---|---|---|
-| `has_oversight_access` | FALSE | Grants ADHS-style oversight access to surveillance_relevant samples |
+| `has_oversight_access` | FALSE | Grants state-health-department-style oversight access to surveillance_relevant samples |
 | `default_sharing_level` | LAB | Sharing level applied to new samples from this org |
 | `access_request_grace_days` | 90 | Days before passive approval |
 | `access_requests_enabled` | TRUE | Can disable for orgs that auto-approve everything |
@@ -1133,7 +1133,7 @@ in `~/.jackpot/config`.
 jackpot auth login
 jackpot upload --r1 ... --r2 ... --organism ... --project 42
 jackpot upload-dir /data/ --metadata-csv metadata.csv --project 42
-jackpot upload-globus --source-endpoint asu-sol --source-path /scratch/ --project 42
+jackpot upload-globus --source-endpoint hpc-cluster --source-path /scratch/ --project 42
 jackpot samples list --project 42 --status PENDING
 jackpot pipelines launch --pipeline viralrecon --project 42
 ```
@@ -1386,7 +1386,7 @@ Two collections:
 - **Staging collection**: `gs://jackpot-staging/{org_slug}/{lab_slug}/incoming/`
   Write-only for external parties. Read-write for lab members.
 - **Results collection**: `gs://jackpot-results/` read-only. Allows lab members to
-  pull pipeline outputs to Sol HPC via Globus.
+  pull pipeline outputs to an institutional HPC via Globus.
 
   **Deposit-first flow:**
 ```
@@ -1661,9 +1661,9 @@ sequencing lab validation, audit log, quality tier, scrub queue.
 - [ ] Billing dashboard
 - [ ] BigQuery ETL pipeline from Cloud SQL (analytics warehouse activation)
 - [ ] APGAP data migration (`scripts/migrate_from_apgap.py` run in production)
-- [ ] Partner onboarding flow (ADHS demo)
+- [ ] Partner onboarding flow (STLT partner demo)
 
-**Month 3 checkpoint:** End-to-end ADHS demo: upload via Globus → viralrecon → MultiQC
+**Month 3 checkpoint:** End-to-end STLT partner demo: upload via Globus → viralrecon → MultiQC
 → TOSTADAS NCBI submission → accession returned → GISAID export.
 
 ### Year 2
@@ -1674,7 +1674,7 @@ sequencing lab validation, audit log, quality tier, scrub queue.
 - [ ] Phylogenomics dashboard (Nextstrain/Auspice embedded)
 - [ ] Hub-and-spoke federation (Level 1 query, then Level 2 push)
 - [ ] EnteroBase federation (Warwick for Salmonella/E. coli; DSMZ for TB)
-- [ ] JupyterHub Sol HPC batchspawner (ASU-specific)
+- [ ] JupyterHub institutional HPC batchspawner (site-specific)
 - [ ] Visual pipeline builder (Data-flo adaptor model reference)
 - [ ] Metagenomic orchestration layer (chain mag + taxprofiler + funcscan)
 - [ ] LLM support assistant Level 1 (documentation RAG, pgvector in Cloud SQL)
@@ -1711,7 +1711,7 @@ records at PRELIMINARY (Tier 1). Labs then complete metadata via JACKPOT UI.
 | `COLLECTION FACILITY` | `collection_facility` |
 | `SOURCE LOCATION COUNTRY` | `collection_location_country` |
 | `SOURCE LOCATION STATE` | `collection_location_state` |
-| `ADHS ISSUED ID` | `adhs_medsis_id` |
+| `STATE ISSUED ID` | `adhs_medsis_id` |
 | `BIOSPECIMEN TYPE` | `biospecimen_type` |
 | `REASON FOR SAMPLE COLLECTION` | `reason_for_collection` |
 | `SEX` | `host_sex` |
@@ -1801,7 +1801,7 @@ with architectural implications.
 
 All diagrams are standalone self-contained HTML files — no internet connection
 required after the initial download. Open any file directly in a browser.
-Store all files in the same directory as this document (`~/ASU/jackpot/docs/`).
+Store all files in the same directory as this document (`~/jackpot/docs/`).
 
 ### Architecture & Governance
 
@@ -1860,5 +1860,5 @@ as examples throughout.
 | `jackpot_github_ci_pipeline.html` | Pre-commit hook flow, CI triggers, the six workflow steps annotated, reading GitHub's ✓/✗/● badges, diagnosing failures, three-tier branch strategy. |
 | `jackpot_environment_variables_and_configuration.html` | `pydantic-settings`, the `Settings` class, `get_settings()` with `@cache`, the `override_settings` fixture, and every env var grouped by local vs. production value. |
 | `jackpot_data_standards_explorer.html` | Interactive mapping of PHA4GE, GA4GH, FAIR, MIxS, NCBI BioSample, GISAID, MMWR, and NWSS to specific JACKPOT schema fields. |
-| `jackpot_directory_structure.html` | Three-layer diagram: `~/ASU/jackpot/` workspace → four git repos → contents of `jackpot-backend/`. Submodule doubling and `git schema-update` alias workflow. |
+| `jackpot_directory_structure.html` | Three-layer diagram: `~/jackpot/` workspace → four git repos → contents of `jackpot-backend/`. Submodule doubling and `git schema-update` alias workflow. |
 | `jackpot_backend_directory_contents.html` | Every file inside `backend/` — top-level modules, `auth/` package, full `routers/` listing. Gray = written by `write_files.py`. Amber = Session 2 additions to be written. |
