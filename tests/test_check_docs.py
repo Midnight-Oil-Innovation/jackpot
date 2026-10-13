@@ -796,3 +796,125 @@ def test_path_ref_fires_when_rule_6_accepted_a_different_file(tmp_path):
     assert check_docs.check_per_refs(citing, docs) == []
     hits = check_docs.check_path_refs(citing, docs)
     assert [v.key for v in hits] == [f"pathref:{citing.as_posix()} -> docs/x.md"]
+
+
+# --- scoped drift-ok -------------------------------------------------------
+
+
+def test_marker_scope_is_the_backticked_paths_it_names():
+    one = check_docs._marker_scopes("text <!-- drift-ok: `docs/a.md` reason -->")
+    assert one == [frozenset({"docs/a.md"})]
+
+    two = check_docs._marker_scopes(
+        "text <!-- drift-ok: `docs/a.md` `docs/b.md` both are lineage -->"
+    )
+    assert two == [frozenset({"docs/a.md", "docs/b.md"})]
+
+
+def test_marker_naming_no_path_waives_the_whole_line():
+    assert check_docs._marker_scopes("x <!-- drift-ok: numbers move -->") == [frozenset()]
+    assert check_docs._line_suppressed("x <!-- drift-ok: numbers move -->")
+
+
+def test_a_filename_in_the_reason_prose_is_not_a_scope():
+    """Unbackticked is not a path.
+
+    Several existing markers mention a filename in prose ("absorbed into
+    immune_platform.md"). Reading those as scopes would silently narrow a
+    marker meant to waive the line -- and a suppression that stops suppressing
+    looks exactly like a doc that got fixed.
+    """
+    line = "x <!-- drift-ok: absorbed into immune_platform.md, see above -->"
+    assert check_docs._marker_scopes(line) == [frozenset()]
+    assert check_docs._line_suppressed(line)
+
+
+def test_a_scoped_marker_does_not_waive_the_line_for_the_pathless_rules():
+    """Numeric drift and B-ID propagation have no path to name.
+
+    A scoped marker says something about one citation, not about the sentence
+    holding it, so it must not answer for rules that cannot be scoped.
+    """
+    assert not check_docs._line_suppressed("x <!-- drift-ok: `docs/a.md` reason -->")
+
+
+def test_two_paths_one_line_only_the_named_one_is_waived(tmp_path):
+    docs = tmp_path / "docs"
+    citing = _doc(
+        docs / "citing.md",
+        "Lineage: `docs/gone.md` and `docs/also-gone.md`. "
+        "<!-- drift-ok: `docs/gone.md` purged, kept for lineage -->",
+    )
+
+    (v,) = check_docs.check_path_refs(citing, docs)
+    assert v.severity == "FAIL"
+    assert "docs/also-gone.md" in v.message
+    assert "docs/gone.md" not in v.message
+
+
+def test_two_paths_one_line_a_marker_may_name_both(tmp_path):
+    docs = tmp_path / "docs"
+    citing = _doc(
+        docs / "citing.md",
+        "Lineage: `docs/gone.md` and `docs/also-gone.md`. "
+        "<!-- drift-ok: `docs/gone.md` `docs/also-gone.md` both purged -->",
+    )
+
+    assert check_docs.check_path_refs(citing, docs) == []
+
+
+def test_an_unscoped_marker_still_waives_every_path_on_its_line(tmp_path):
+    """The pre-scoping meaning of every marker in the repo, kept working."""
+    docs = tmp_path / "docs"
+    citing = _doc(
+        docs / "citing.md",
+        "Lineage: `docs/gone.md` and `docs/also-gone.md`. <!-- drift-ok: purged -->",
+    )
+
+    assert check_docs.check_path_refs(citing, docs) == []
+
+
+def test_a_scope_naming_the_wrong_path_waives_nothing(tmp_path):
+    """Canary for the migration: a stale scope must fail, not pass silently.
+
+    If a scoped marker's path is renamed out from under it, the marker stops
+    matching and the citation goes back to being checked -- which is the whole
+    reason to scope rather than to waive a line (Critical Rule 74).
+    """
+    docs = tmp_path / "docs"
+    citing = _doc(
+        docs / "citing.md",
+        "Cites `docs/gone.md`. <!-- drift-ok: `docs/renamed.md` reason -->",
+    )
+
+    (v,) = check_docs.check_path_refs(citing, docs)
+    assert v.severity == "FAIL"
+
+
+def test_scoped_marker_waives_a_bare_name_per_citation(tmp_path):
+    """Rule 6 targets may be bare names, so a scope must be able to name one."""
+    docs = tmp_path / "docs"
+    citing = _doc(docs / "citing.md", "Scoped per `gone.md`. <!-- drift-ok: `gone.md` -->")
+
+    assert check_docs.check_per_refs(citing, docs) == []
+
+
+def test_every_scoped_marker_in_the_repo_still_names_a_live_violation():
+    """Anti-rot for the migration (Critical Rule 74).
+
+    A scope is keyed to a path OUTSIDE the marker. Once that path resolves --
+    the doc came back, or the citation was repointed -- the scope waives
+    nothing and is dead weight that reads as a live waiver. Drop it then.
+    """
+    dead: list[str] = []
+    for path in sorted(REPO_ROOT.glob("docs/**/*.md")) + sorted(REPO_ROOT.glob("*.md")):
+        if check_docs.EXEMPT_SUBDIR in path.parts:
+            continue
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for scope in check_docs._marker_scopes(line):
+                for target in sorted(scope):
+                    hit = REPO_ROOT / target
+                    bare = REPO_ROOT / "docs" / target
+                    if hit.is_file() or hit.is_dir() or bare.is_file():
+                        dead.append(f"{path.relative_to(REPO_ROOT)}:{n} -> {target}")
+    assert dead == [], f"scoped drift-ok markers waiving nothing: {dead}"

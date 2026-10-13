@@ -108,7 +108,7 @@ default.
    approver list in `jackpot init`.
 
 8. **Document operator-side benefits-sharing.** Write your
-   deployment's `docs/operator-benefits-sharing.md` <!-- drift-ok: a doc the operator writes, not one this repo ships --> describing how
+   deployment's `docs/operator-benefits-sharing.md` <!-- drift-ok: `docs/operator-benefits-sharing.md` a doc the operator writes, not one this repo ships --> describing how
    the Tribe receives benefits from data analyses (citation
    requirements, data-back arrangements, collaboration controls).
 

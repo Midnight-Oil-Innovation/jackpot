@@ -54,6 +54,13 @@ ARCHIVED_ALLOWED = {"superseded", "history"}
 EXEMPT_SUBDIR = "archived"  # relative to docs-dir; also drift-exempt
 HEADER_SCAN_LINES = 15
 SUPPRESS_MARKER = "drift-ok"
+# `drift-ok` plus everything after it up to the end of its HTML comment (or the
+# end of the line, for the bare inline form). Non-greedy so two markers on one
+# line stay two markers.
+MARKER = re.compile(rf"{SUPPRESS_MARKER}(.*?)(?:-->|$)")
+# A path a marker scopes itself to. Same charclass as PATH_REF, minus its
+# docs/ anchor: a marker may waive a bare-name rule-6 citation too.
+MARKER_SCOPE_REF = re.compile(r"`([\w./-]+)`")
 
 # Above this many rule-7 propagation WARNs, print a count instead of the list.
 # Tuned to "a staged-file pre-commit run shows them, a full scan does not".
@@ -370,18 +377,49 @@ def _line_of(text: str, offset: int) -> int:
     return text.count("\n", 0, offset) + 1
 
 
-def _suppressed(text: str, start: int, end: int) -> bool:
-    """True when `drift-ok` appears on any line the match spans.
+def _marker_scopes(line: str) -> list[frozenset[str]]:
+    """The scope of every `drift-ok` marker on one line.
+
+    A marker that backticks one or more paths is SCOPED to exactly those, so
+    `<!-- drift-ok: `docs/a.md` reason -->` waives the citation of docs/a.md and
+    leaves every other path on the same line checked. An empty set means the
+    marker named nothing and waives the whole line, which is what every marker
+    in the repo meant before scoping existed.
+
+    Backticks are what makes a path a path here, not shape: the reason text of
+    several existing markers mentions a filename in prose ("absorbed into
+    immune_platform.md"), and treating those as scopes would silently narrow a
+    marker that was meant to waive the line -- a suppression that stops
+    suppressing looks exactly like a doc that got fixed (Critical Rule 74).
+    """
+    return [frozenset(MARKER_SCOPE_REF.findall(tail)) for tail in MARKER.findall(line)]
+
+
+def _line_suppressed(line: str) -> bool:
+    """True when an UNSCOPED `drift-ok` waives this whole line.
+
+    The rules with no path to name -- numeric drift, the denylist, B-ID
+    propagation -- ask this. A scoped marker deliberately does not answer for
+    them: it says something about one citation, not about the sentence holding
+    it.
+    """
+    return any(not scope for scope in _marker_scopes(line))
+
+
+def _suppressed(text: str, start: int, end: int, target: str | None = None) -> bool:
+    """True when a `drift-ok` on any line the match spans waives `target`.
 
     Line-spanning because PER_REF now matches across a wrap, so the marker may
     sit on either half of a split citation.
     """
     lines = text.splitlines()
-    return any(
-        SUPPRESS_MARKER in lines[n - 1]
-        for n in range(_line_of(text, start), _line_of(text, end) + 1)
-        if 0 < n <= len(lines)
-    )
+    for n in range(_line_of(text, start), _line_of(text, end) + 1):
+        if not 0 < n <= len(lines):
+            continue
+        for scope in _marker_scopes(lines[n - 1]):
+            if not scope or (target is not None and target in scope):
+                return True
+    return False
 
 
 def check_per_refs(path: Path, docs_dir: Path) -> list[Violation]:
@@ -389,9 +427,9 @@ def check_per_refs(path: Path, docs_dir: Path) -> list[Violation]:
     out: list[Violation] = []
     text = path.read_text(encoding="utf-8", errors="replace")
     for m in PER_REF.finditer(text):
-        if not _suppressed(text, m.start(), m.end()):
+        target = m.group(1)
+        if not _suppressed(text, m.start(), m.end(), target):
             i = _line_of(text, m.start())
-            target = m.group(1)
             candidates = (
                 docs_dir.parent / target,  # repo-root-relative, the common `docs/x.md`
                 docs_dir / target,  # bare `x.md` from a sibling doc
@@ -465,7 +503,7 @@ def check_path_refs(
     planned = planned_spans(text, registered)
     for m in PATH_REF.finditer(text):
         target = m.group(1)
-        if _suppressed(text, m.start(), m.end()):
+        if _suppressed(text, m.start(), m.end(), target):
             continue
         hit = docs_dir.parent / target
         if hit.is_file() or hit.is_dir():
@@ -504,7 +542,7 @@ def check_bid_propagation(path: Path, backlog: set[str], ledger: set[str]) -> li
     lines = text.splitlines()
     for offset, ident in bids_in(text):
         i = _line_of(text, offset)
-        if ident in seen or (0 < i <= len(lines) and SUPPRESS_MARKER in lines[i - 1]):
+        if ident in seen or (0 < i <= len(lines) and _line_suppressed(lines[i - 1])):
             continue
         seen.add(ident)
         if ident in backlog:
@@ -676,7 +714,7 @@ def parse_header_class(path: Path) -> str | None:
 def check_drift(path: Path, status: dict[str, str] | None) -> list[Violation]:
     out: list[Violation] = []
     for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-        if SUPPRESS_MARKER in line:
+        if _line_suppressed(line):
             continue
         for fact in TRACKED_FACTS:
             m = fact["regex"].search(line)
@@ -895,7 +933,13 @@ def main() -> int:
     )
     if hard:
         print("\nFix the headers, reference the STATUS block for tracked numbers, or")
-        print(f"suppress a legitimate line with a trailing `{SUPPRESS_MARKER}` marker.")
+        print(f"suppress a legitimate line with a trailing `{SUPPRESS_MARKER}` marker --")
+        print(
+            "    backtick the path to waive only that citation "
+            f"(`<!-- {SUPPRESS_MARKER}: `docs/x.md` reason -->`); a marker naming no"
+        )
+        print("    path waives the whole line, which is what the numeric-drift and")
+        print("    B-ID rules require since they have no path to name.")
         return 1
     return 0
 

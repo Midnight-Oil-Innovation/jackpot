@@ -144,7 +144,7 @@ of this fits in a generated form.
 
 ## Related
 
-- `docs/strategic_vision.md` §3 (post-Cluster-F merge; was `docs/jackpot_cdc_dmi_stlt_overview.md` §5) <!-- drift-ok: names the pre-merge path it no longer is --> — the broader
+- `docs/strategic_vision.md` §3 (post-Cluster-F merge; was `docs/jackpot_cdc_dmi_stlt_overview.md` §5) <!-- drift-ok: `docs/jackpot_cdc_dmi_stlt_overview.md` names the pre-merge path it no longer is --> — the broader
   TEFCA/FHIR positioning rationale.
 - LinkML mapping configs at `schema/schema/mapping_configs/` — the
   inbound mapping (CSV → JACKPOT). FHIR is part of the outbound

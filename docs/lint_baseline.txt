@@ -72,7 +72,6 @@ perref:docs/deploy/gcp.md -> docs/platform_landscape.md
 perref:docs/deploy/gcp.md -> spec.md
 perref:docs/domain_reference.md -> docs/platform_landscape.md
 perref:docs/governance_alignment.md -> docs/platform_landscape.md
-perref:docs/learning_strategic_vision.md -> School of Technology for Public Health copy.md
 perref:docs/planning_2026-05-11_deferred_phases.md -> jackpot_immune_collaboration_scaffolding_copy.md
 
 # Rule 6b -- backticked `docs/...` paths that resolve to nothing. Captured when
@@ -163,7 +162,6 @@ pathref:docs/federation_operations.md -> docs/immune_platform.md
 pathref:docs/governance_alignment.md -> docs/trust.md
 pathref:docs/learning_curriculum_design.md -> docs/archived/jackpot_ais_legacy.md
 pathref:docs/learning_curriculum_design.md -> docs/immune_platform.md
-pathref:docs/learning_strategic_vision.md -> docs/archived/immune_platform.md
 pathref:docs/learning_strategic_vision.md -> docs/archived/jackpot_ais_legacy.md
 pathref:docs/learning_strategic_vision.md -> docs/immune_platform.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/adoption_verification_template.md
