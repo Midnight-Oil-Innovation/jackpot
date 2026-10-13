@@ -15,15 +15,17 @@ on:
     # Branching workflow per docs/CLAUDE.md "Current Baseline":
     # feature PRs target `development` (the integration branch);
     # release PRs target `main` (development → main). Both run CI.
+    #
+    # No `paths:` filter here, unlike the push trigger above. "Backend +
+    # workspace tests" is the one required status check on the `development`
+    # ruleset, with `bypass_actors: []` and strict mode on. A path filter means
+    # a PR touching nothing in the list never produces that check, and GitHub
+    # does not count a check that never ran as satisfied -- it stays pending,
+    # indefinitely. #286 (49 lines of .github/dependabot.yml, nothing else) sat
+    # at MERGEABLE/BLOCKED with every check that did run green and no way to
+    # clear the one that did not. Six minutes of CI on a docs-only PR is
+    # cheaper than a required check the diffs it gates cannot satisfy.
     branches: [development, main]
-    paths:
-      - 'backend/**'
-      - 'cli/**'
-      - 'schema/**'
-      - 'tests/**'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - '.github/workflows/test.yml'
 
 permissions:
   contents: read
@@ -50,7 +52,7 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER:     jackpot
-          POSTGRES_PASSWORD: jackpot
+          POSTGRES_PASSWORD: jackpot  # pragma: allowlist secret
           POSTGRES_DB:       jackpot_test
         ports:
           - 5432:5432
@@ -90,7 +92,7 @@ jobs:
 
       - name: Run Alembic migrations against the CI Postgres
         env:
-          DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test
+          DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test  # pragma: allowlist secret
         working-directory: backend
         run: uv run alembic upgrade head
 
@@ -153,7 +155,7 @@ jobs:
 
       - name: Run pytest
         env:
-          DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test
+          DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test  # pragma: allowlist secret
           ENV: local
         run: uv run pytest --cov=backend --cov-report=xml
 
