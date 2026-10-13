@@ -6,17 +6,17 @@ Create Date: 2026-04-24 22:53:33.792568
 
 Originally renamed the pre-P0e seeded organisation record, the
 denormalised organisation text on the seeded sequencing lab, and the
-domain-whitelist row that gated sign-ups, from an operator-specific
-institutional name to `Linux Prophet`. Matching was by old value rather
-than by id so the migration stayed portable and idempotent.
+domain-whitelist row that gated sign-ups, from one operator-specific
+institutional name to another. Matching was by old value rather than by
+id so the migration stayed portable and idempotent.
 
 P0e A.3 (Critical Rule 55): HISTORICAL — no-op. The baseline migration
 `5adf11b77c19` was edited in P0e to seed `Example Org` directly, so no
 reachable database carries the old institutional name and the UPDATE
 statements matched zero rows on every fresh `alembic upgrade head`.
 They have been removed rather than left to carry an operator-specific
-institutional name in source (Critical Rule 55); the rename that is
-still live is `00b4bd99ddee` (`Linux Prophet` → `Example Org`).
+institutional name in source (Critical Rule 55); the follow-on seed
+rename `00b4bd99ddee` is likewise a historical no-op now.
 Operator-customized seed data goes through `jackpot init`, not
 migrations.
 

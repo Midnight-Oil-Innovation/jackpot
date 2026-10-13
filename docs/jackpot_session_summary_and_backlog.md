@@ -2999,7 +2999,7 @@ P0e shipped the `jackpot init` operator-bootstrap CLI plus 13 cleanup items the 
 - A.3: baseline migration (`5adf11b77c19`) now seeds `Example Org`/`Example Lab`/`admin@example.org`/`Example Sequencing Lab`/`Example Reference Lab` directly. Three rename migrations marked historical-no-op (functional for any existing DB; zero-rows-matched on fresh installs). Glen confirmed the (a)+(c) hybrid approach.
 - A.4: `Chart.yaml` maintainer → Midnight-Oil-Innovation; icon URL dropped.
 - A.5: `bootstrap_project.sh` takes `<github-org>` as 4th positional arg; runtime WIF restriction parameterized; gotero3 example replaced with placeholder.
-- A.6: `cli/jackpot/cli/upload.py` operator strings (`/scratch/otero/sequences/`, `hpc-cluster`) genericized.
+- A.6: `cli/jackpot/cli/upload.py` operator strings (a site-specific sequence path, `hpc-cluster`) genericized.
 - A.7: `cli/jackpot/cli/main.py` prior-operator URL → `your-jackpot-instance.org`; dead `<PRIOR_OPERATOR>_ORGANIZATION_NAME` env var deleted from 3 deploy files; `AZ-2026` sample IDs in CLI/SDK examples → `EX-2026`.
 - A.8: `values-staging.yaml` parameterized; deploy workflow plumbs `--set env.X=...` from `vars.GCP_PROJECT_ID` etc; staging_access.md and .env.staging.example genericized.
 
