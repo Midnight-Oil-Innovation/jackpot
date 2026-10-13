@@ -141,10 +141,91 @@ Two consequences worth knowing before touching either image:
   and `curl` is installed because the compose healthcheck shells out to
   it. Upstream's `docker-entrypoint.sh` user-switching is not
   reproduced; nothing here runs the container as a non-root user.
-- A GHCR package starts **private**. CI authenticates with
-  `GITHUB_TOKEN`, so it is unaffected, but a laptop running
-  `docker compose up` pulls anonymously and will 401 until the package
-  is made public (or the developer runs `docker login ghcr.io`). Making
-  it public is a one-time click by whoever owns the org, and it is the
-  right default here: the images are an unmodified AGPL-3.0 build of
-  public source.
+- A GHCR package starts **private** and these two **stay private**. CI
+  authenticates with `GITHUB_TOKEN`, so it is unaffected; a laptop
+  running `docker compose up` pulls anonymously and will 401 until the
+  developer runs `docker login ghcr.io`. Publishing them was the earlier
+  plan — they are an unmodified AGPL-3.0 build of public source, so the
+  licence permits it — and the waiver below is why it is not happening.
+  A public package is a convenient image, and the one thing this image
+  must not be is convenient to run where it should not be.
+
+### The MinIO pin fails deptrust, deliberately
+
+`RELEASE.2025-10-15T17-29-55Z` is the **last** community-edition tag.
+MinIO stopped tagging the AGPL source after it, so this pin is terminal:
+there is no later community release to move to, and `deptrust` on
+`minio/minio` at this tag returns **`block`** (risk score 95, no safe
+version available) — permanently, by construction.
+
+That collides with the dependency policy in `CLAUDE.md`, which admits a
+dependency only when it has "no known blocking vulnerability". **This is
+an explicit, scoped waiver of that gate**, recorded here because the
+alternative is a rule everyone quietly steps over.
+
+**Scope of the waiver — CI and local development only.** The image is
+consumed in exactly two places:
+
+| Consumer | What it is |
+|---|---|
+| `tests/container_images.py` (`MINIO`) | testcontainers fixture for `tests/storage/` |
+| `docker-compose.yml` (`minio`, `minio_init`) | laptop stack, `laptop` and `ci` profiles |
+
+Both are ephemeral, on a developer or runner machine, holding synthetic
+fixture data, with a credential pair (`minioadmin`/`minioadmin`) that is
+published in this repo and is therefore not a secret. For the compose
+stack, localhost-only is enforced rather than assumed: the
+compose mappings are `127.0.0.1:9000:9000` and `127.0.0.1:9001:9001`,
+because `"9000:9000"` publishes on every interface and two of the seven
+advisories below are unauthenticated object write — on a laptop on a
+shared network that pairing *is* the advisory. The testcontainers
+fixture is the looser half and stays that way: `with_exposed_ports`
+publishes a random host port on every interface, for the seconds the
+`tests/storage/` session runs. Narrowing that needs a testcontainers
+knob this pin does not have, and the exposure window is a test run
+rather than an afternoon of laptop work. **No deployment target may ship this image.**
+Scenario C (`single-org cloud`) uses GCS; Scenarios A and B must use a
+supported object store, which is what `B-INFRA-OBJSTORE-1` selects. The
+one on-prem MinIO example that exists —
+`backend/deploy/single-tenant-on-prem-minio/` — is marked UNSUPPORTED
+and carries this same list.
+
+**The seven unfixed advisories.** Each is unfixed in any community
+release, i.e. there is no version of the AGPL source that resolves it:
+
+| GHSA | CVE | Severity | What it is |
+|---|---|---|---|
+| `GHSA-5cx5-wh4m-82fh` | CVE-2026-33322 | critical | JWT algorithm confusion in the OIDC path |
+| `GHSA-jv87-32hw-hh99` | CVE-2026-33419 | critical | LDAP brute-force via user enumeration |
+| `GHSA-3rh2-v3gr-35p9` | CVE-2026-34204 | high | SSE metadata injection |
+| `GHSA-h749-fxx7-pwpg` | CVE-2026-39414 | high | DoS in S3 Select CSV parsing |
+| `GHSA-9c4q-hq6p-c237` | CVE-2026-40344 | high | unauthenticated object write |
+| `GHSA-hv4r-mvr4-25vw` | CVE-2026-41145 | high | unauthenticated object write |
+| `GHSA-xh8f-g2qw-gcm7` | CVE-2026-42600 | medium | fixed only on master (`0.0.0-20260414213245`), never in a release |
+
+Two of them are unauthenticated object write, which is why the "no
+deployment target" line above is a hard boundary and not a preference.
+
+What the new tag *does* buy, which is the reason for rebuilding rather
+than leaving the 2024 pin alone: four advisories that the old pin carried
+are fixed in it — `GHSA-cwq8-g58r-32hg` / CVE-2024-55949,
+`GHSA-wc79-7x8x-2p58` / CVE-2025-27414, `GHSA-wg47-6jq2-q2hh` /
+CVE-2025-31489, and `GHSA-jjjj-jwhf-8rgr` / CVE-2025-62506. `minio/mc` at
+`RELEASE.2025-08-13T08-35-41Z` has no advisories at all (`allow`).
+
+**The prior pin also failed this gate, and nobody checked.**
+`RELEASE.2024-09-13T20-26-02Z` was chosen in the mirror work because it
+was the release `tests/container_images.py` already pinned — a continuity
+decision, not a security one — and it carried all seven of the above plus
+the four now fixed. So this waiver does not newly accept a blocked
+dependency; it writes down one the repo has been carrying unexamined,
+and moves it to the least-bad terminal version. The gate was not
+bypassed, it was never run, which is the failure worth noticing: a
+policy that only applies to dependencies someone remembers to check is
+not a policy.
+
+**Expiry.** This waiver ends when `B-INFRA-OBJSTORE-1` completes. That
+item is now **blocking for any scenario that ships object storage**, and
+carries this CVE list as its justification. It does not expire on a date:
+a date would come due and be extended, while the condition is the thing
+that actually makes the waiver unnecessary.

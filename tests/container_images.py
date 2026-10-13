@@ -27,9 +27,16 @@ from testcontainers.core.config import testcontainers_config
 # .github/workflows/mirror-objectstore.yml, pinned by digest so the pull is
 # not a trust-the-tag operation against a registry anyone in the org can push
 # to. Replacing MinIO altogether is B-INFRA-OBJSTORE-1.
+#
+# RELEASE.2025-10-15T17-29-55Z is the LAST community-edition tag: MinIO stopped
+# tagging the AGPL source after it, so this pin cannot be moved forward to pick
+# up a fix. Seven advisories against it are unfixed in any community release,
+# which deptrust reports as `block` -- waived for CI and local dev only, with
+# the GHSA ids and the reasoning in docs/dockerfile_strategy.md. Nothing an
+# operator runs may use this image; that is what B-INFRA-OBJSTORE-1 resolves.
 MINIO = (
     "ghcr.io/midnight-oil-innovation/minio"
-    "@sha256:be16274c297828fbab855f9239b578041b18b8e6845e033f4c407fbfe2dd9ab6"
+    "@sha256:5c5c3ed732efe2cdfb4e1b7ac19a0a1486935e6405647fff4db5323ae8c51bfd"
 )
 
 # Third-party personal namespace — same class of withdrawal risk as minio/minio
