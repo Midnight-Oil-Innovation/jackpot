@@ -473,66 +473,56 @@ def _changed_since(ref: str) -> set[str] | None:
     return {ln for ln in proc.stdout.splitlines() if ln}
 
 
+def _verify_warn(path: Path, kind: str, msg: str) -> Violation:
+    """One key per condition, not one per rule.
+
+    Rule 8 has seven ways to fire and they are not interchangeable: an unset
+    header, a typo'd date, a future date, plain age, and three `covers:`
+    failures. Keyed by rule alone, baselining any one of them would waive the
+    other six for that document -- including the two that exist because the
+    rule can otherwise go silent (Critical Rule 74).
+    """
+    return Violation(str(path), None, msg, severity="WARN", key=f"{kind}:{path.as_posix()}")
+
+
 def check_verification(path: Path, meta: dict[str, str], today: date) -> list[Violation]:
     """Rule 8: Canonical docs declare when they were last checked against the code."""
     out: list[Violation] = []
     raw = meta.get("last_verified")
     if not raw:
         return [
-            Violation(
-                str(path),
-                None,
+            _verify_warn(
+                path,
+                "verify-unset",
                 "Canonical doc has no `<!-- last_verified: YYYY-MM-DD -->` header",
-                severity="WARN",
-                key=f"verify:{path.as_posix()}",
             )
         ]
     try:
         when = date.fromisoformat(raw)
     except ValueError:
-        return [
-            Violation(
-                str(path),
-                None,
-                f"last_verified is not an ISO date: {raw!r}",
-                severity="WARN",
-                key=f"verify:{path.as_posix()}",
-            )
-        ]
+        return [_verify_warn(path, "verify-baddate", f"last_verified is not an ISO date: {raw!r}")]
     age = (today - when).days
     if age < 0:
         # A future date reads as "freshly verified" and silences the age rule
         # forever. Only a typo or a clock problem produces one.
-        out.append(
-            Violation(
-                str(path),
-                None,
-                f"last_verified {raw} is in the future",
-                severity="WARN",
-                key=f"verify:{path.as_posix()}",
-            )
-        )
+        out.append(_verify_warn(path, "verify-future", f"last_verified {raw} is in the future"))
     elif age > VERIFY_WARN_DAYS:
         out.append(
-            Violation(
-                str(path),
-                None,
+            _verify_warn(
+                path,
+                "verify-age",
                 f"last_verified {raw} is {age} days old "
                 f"(> {VERIFY_WARN_DAYS}; verified_by={meta.get('verified_by', 'unset')})",
-                severity="WARN",
-                key=f"verify:{path.as_posix()}",
             )
         )
     covers = tuple(p.rstrip("/") for p in meta.get("covers", "").split())
     ref = meta.get("verified_against")
     if covers and not ref:
         return out + [
-            Violation(
-                str(path),
-                None,
+            _verify_warn(
+                path,
+                "covers-noref",
                 "declares `covers:` but no `verified_against:` -- nothing to diff against",
-                severity="WARN",
-                key=f"covers:{path.as_posix()}",
             )
         ]
     changed = _changed_since(ref) if covers and ref else None
@@ -542,12 +532,10 @@ def check_verification(path: Path, meta: dict[str, str], today: date) -> list[Vi
         # fail, and treating that as "nothing changed" buys a permanently green
         # check on the one rule meant to catch an unread doc (Critical Rule 74).
         return out + [
-            Violation(
-                str(path),
-                None,
+            _verify_warn(
+                path,
+                "covers-unresolved",
                 f"git could not resolve verified_against {ref!r}; `covers:` not checked",
-                severity="WARN",
-                key=f"covers:{path.as_posix()}",
             )
         ]
     if changed:
@@ -556,13 +544,11 @@ def check_verification(path: Path, meta: dict[str, str], today: date) -> list[Vi
         hits = sorted(c for c in changed if any(c == p or c.startswith(p + "/") for p in covers))
         if hits:
             out.append(
-                Violation(
-                    str(path),
-                    None,
+                _verify_warn(
+                    path,
+                    "covers-moved",
                     f"covers paths moved since {ref}: {', '.join(hits[:4])}"
                     + (f" (+{len(hits) - 4} more)" if len(hits) > 4 else ""),
-                    severity="WARN",
-                    key=f"covers:{path.as_posix()}",
                 )
             )
     return out
