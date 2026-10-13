@@ -2703,10 +2703,10 @@ Following the April 2026 pivot (JACKPOT becomes an independent project under `Mi
 | Domain                    | Before                                             | After                       |
 |---------------------------|----------------------------------------------------|-----------------------------|
 | Organizations             | the prior operator and partner-lab name strings    | Example Org                 |
-| Sequencing labs (org)     | Linux Prophet, Sonora Quest, LabCorp               | Example Org / Example Sequencing Lab / Example Reference Lab |
+| Sequencing labs (org)     | a personal org name, Sonora Quest, LabCorp         | Example Org / Example Sequencing Lab / Example Reference Lab |
 | Sequencing labs (name)    | a personal lab name, Sonora Quest Laboratories, Laboratory Corporation of America | Example Lab / Example Sequencing Lab / Example Reference Lab |
 | Labs (display_name)       | a personal lab name                                | Example Lab                 |
-| Domain whitelist          | linuxprophet.org / Linux Prophet                   | example.org / Example Org   |
+| Domain whitelist          | a personal domain / a personal org name            | example.org / Example Org   |
 | Users                     | a personal email address / a personal name                 | admin@example.org / Admin User |
 
 **Outcome:** the codebase is operator-agnostic. The next phase, **P0d**, is the monorepo migration consolidating `jackpot-backend`, `jackpot-schema`, `jackpot-nf`, `jackpot-cli`, `jackpot-iac` (and possibly `jackpot-biotools`) into a single `Midnight-Oil-Innovation/jackpot` repo with no submodules — a clean entry point for the `jackpot init` work in P0e.
@@ -2969,7 +2969,7 @@ Four commits, all green tests:
 
 - *Coverage measurement IS working.* The "measurement gap" framing in `learnings.md` and `CLAUDE.md` is wrong and should be retired. Real action: write tests for Sessions I–Q routers to lift coverage from 39% back toward 60%. Tracked as action item 15 in review_log.md.
 - *Stub routers should return 501, not 200.* Tracked as action item 10 for P0e. Not in scope for Phase 22.
-- *5 inherited Rule 55 violations stay deferred to P0e.* They block multi-operator deploys (any operator other than the maintainer would inherit `a personal email address`, `linuxprophet` WIF condition, etc.) but don't block local dev or maintainer-only staging. P0e is the natural place since `jackpot init` is the operator-bootstrap mechanism.
+- *5 inherited Rule 55 violations stay deferred to P0e.* They block multi-operator deploys (any operator other than the maintainer would inherit `a personal email address`, a personal-domain WIF condition, etc.) but don't block local dev or maintainer-only staging. P0e is the natural place since `jackpot init` is the operator-bootstrap mechanism.
 - *Rate-limit storage is in-memory.* Adequate for staging single-pod and for local dev; production multi-pod will need Redis storage backend (slowapi supports it via `storage_uri`). Tracked implicitly under SEC-2 follow-ups.
 
 ## Outcome

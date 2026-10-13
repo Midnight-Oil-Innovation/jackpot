@@ -974,7 +974,7 @@ in CI, tests in sandboxes, backend-only docker builds) must work.
 JACKPOT is multi-deployment-target (four install scenarios — ADR-0002). Production code MUST NOT
 hardcode any of these:
 
-- Organization names ("Linux Prophet", "Midnight-Oil-Innovation", any specific lab name)
+- Organization names ("Acme Public Health", "Midnight-Oil-Innovation", any specific lab name)
 - Email domains, contact addresses, or admin handles
 - Jurisdiction-specific reportable-organism lists (the 62-value seed set is a default reference, not a constant)
 - GCP project IDs, region names, bucket names, or any infrastructure identifier
@@ -987,7 +987,7 @@ Anything in the above list comes from one of three runtime sources:
 2. **Database tables** (seeded at install time by `jackpot init`, mutable by Platform Admins via admin UI — `organizations`, `sequencing_labs`, `reportable_organisms`, `lab_pipelines`, etc.)
 3. **Operator config files** (per-deployment YAML/JSON loaded at startup, e.g. `config/operator.yaml`, never committed to the source tree of the operator-agnostic monorepo)
 
-If you find yourself about to write `if org_name == "Linux Prophet" or `BUCKET = "jackpot-raw-prod-1234"` in production source — STOP. That value belongs in env vars, the database, or operator config. Tests can use fixtures with operator-shaped values, but the values themselves stay in the test fixtures, not in production modules.
+If you find yourself about to write `if org_name == "Acme Public Health" or `BUCKET = "jackpot-raw-prod-1234"` in production source — STOP. That value belongs in env vars, the database, or operator config. Tests can use fixtures with operator-shaped values, but the values themselves stay in the test fixtures, not in production modules.
 
 The `jackpot init` CLI (P0e) is the only place where operator-specific values are *learned* — the CLI prompts for them and writes them into env vars, the database, and operator config. Production code reads from those three sources and stays clean.
 

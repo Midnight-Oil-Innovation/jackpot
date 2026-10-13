@@ -2194,7 +2194,7 @@ documentation landed alongside.
   60% → 35% as an interim; CLAUDE.md updated to document this.
   Restore the 60% bar once measurement is fixed.
 - *Inherited Rule 55 violations exist in source code we imported
-  but did NOT author.* Specifically: hardcoded `linuxprophet`
+  but did NOT author.* Specifically: hardcoded personal-domain
   references in `backend/setup/write_files*.py`, the baseline
   Alembic migration `5adf11b77c19...py:618` (seed data),
   `deploy/scripts/bootstrap_project.sh:152`, and
