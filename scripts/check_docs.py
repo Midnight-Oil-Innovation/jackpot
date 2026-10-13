@@ -54,6 +54,10 @@ ARCHIVED_ALLOWED = {"superseded", "history"}
 EXEMPT_SUBDIR = "archived"  # relative to docs-dir; also drift-exempt
 HEADER_SCAN_LINES = 15
 SUPPRESS_MARKER = "drift-ok"
+
+# Above this many rule-7 propagation WARNs, print a count instead of the list.
+# Tuned to "a staged-file pre-commit run shows them, a full scan does not".
+COLLAPSE_ABOVE = 10
 VERIFY_WARN_DAYS = 30
 BASELINE_FILE = Path("docs/lint_baseline.txt")
 
@@ -743,7 +747,17 @@ def main() -> int:
         print(f"error: docs dir not found: {args.docs_dir}", file=sys.stderr)
         return 2
 
-    violations = run(args.docs_dir, args.status_file, args.paths or None)
+    # Baseline keys are repo-relative, and EVERY key class builds itself from
+    # `path.as_posix()` -- so one absolute path on the command line turns every
+    # baselined violation in that file into a fresh FAIL. Normalised here, where
+    # all of them route through, rather than at the eight sites that mint keys.
+    here = Path.cwd()
+    paths = [
+        p.relative_to(here) if p.is_absolute() and p.is_relative_to(here) else p
+        for p in (args.paths or [])
+    ]
+
+    violations = run(args.docs_dir, args.status_file, paths or None)
     baseline = load_baseline(args.baseline)
 
     hard, warn, based = [], [], []
@@ -756,15 +770,22 @@ def main() -> int:
         else:
             hard.append(v)
 
-    # Rule 7's WARN tier is 205 of 237 lines on the current tree -- one per
-    # (doc, id) pair -- which buried the 32 verification warnings that are
-    # actionable today. Collapsed to a count; the age-ranked list lives in
-    # docs/STATUS.md, which is where a standing backlog belongs. The count is
-    # still printed, so the rule going silent is still visible (Critical Rule 74).
+    # Rule 7's WARN tier is 205 of 237 lines on a full scan -- one per (doc, id)
+    # pair -- which buried the 32 verification warnings that are actionable
+    # today. Collapsed to a count past COLLAPSE_ABOVE; the age-ranked list lives
+    # in docs/STATUS.md, which is where a standing backlog belongs.
+    #
+    # Not collapsed when there are few, because pre-commit passes only the
+    # staged files: on that run the ids ARE the finding, and "1 ids are in
+    # todo.md but not active_backlog.yaml" names nothing the author can act on.
+    # Either way the count is visible, so the rule going silent still shows
+    # (Critical Rule 74).
     propagated = [v for v in warn if v.key and v.key.startswith("bid:")]
-    for v in (*hard, *[w for w in warn if w not in propagated], *based):
+    collapse = len(propagated) > COLLAPSE_ABOVE
+    shown = warn if not collapse else [w for w in warn if not (w.key or "").startswith("bid:")]
+    for v in (*hard, *shown, *based):
         print(v)
-    if propagated:
+    if collapse:
         print(
             f"  [WARN] {len(propagated)} ids are in {LEDGER_FILE} but not "
             f"{BACKLOG_FILE} (propagated, not scheduled) -- "

@@ -576,3 +576,23 @@ def test_path_ref_rule_still_fires_on_the_real_docs_tree():
         if v.key and v.key.startswith("pathref:")
     ]
     assert hits, "rule 6b produced nothing on a tree known to contain stale docs/ paths"
+
+
+# ---- main(): argv handling
+
+
+def test_absolute_path_arg_still_matches_baseline_keys(monkeypatch, capsys):
+    """Every baseline key is repo-relative, so argv paths must be normalised.
+
+    docs/federation.md carries baselined violations. Passed absolutely, an
+    un-normalised key reads `/Users/.../docs/federation.md`, matches nothing in
+    the baseline, and the lot of them report as fresh FAILs -- the guard going
+    red on a file nobody touched.
+    """
+    monkeypatch.chdir(REPO_ROOT)
+    monkeypatch.setattr(sys, "argv", ["check_docs.py", str(REPO_ROOT / "docs" / "federation.md")])
+
+    assert check_docs.main() == 0
+    out = capsys.readouterr().out
+    assert "0 FAIL" in out
+    assert " 0 baselined" not in out, "nothing matched the baseline; keys did not normalise"
