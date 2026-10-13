@@ -1,0 +1,130 @@
+name: Mirror object-store images
+
+# MinIO community edition has no published image any more: the Docker Hub
+# namespace was withdrawn (#232, which is why the pin moved to quay.io) and
+# quay.io/minio/minio now returns 401 to an anonymous pull, which is what
+# B-CI-MINIO-IMAGE-GONE describes -- every backend job dying in Pre-pull
+# before pytest starts. The source is still AGPL-3.0 and still tagged, so this
+# workflow builds the pinned release from source and pushes it to the
+# organisation's own registry. Bridge, not a destination: B-INFRA-OBJSTORE-1
+# carries the ADR that evaluates replacing MinIO outright.
+#
+# Manual only, and that is the design. A rerun does NOT reproduce the pinned
+# digest -- golang:1.22-alpine and alpine:3.20 are floating tags and layer
+# timestamps differ -- so every run moves `:<tag>` to a new digest while the
+# repo goes on pinning the old one. On a push trigger, merging a Dockerfile
+# edit would do that silently, from any branch. Run it by hand when a pin
+# below changes, then repoint the consumers to the digest it reports.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: mirror-objectstore-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mirror:
+    name: ${{ matrix.image }} ${{ matrix.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Literals, not `env.`: a matrix is evaluated before the job's env
+        # exists. Each commit is the tag object dereferenced to its commit --
+        # a tag is a movable label and the point of this file is reproducibility.
+        #
+        # minio is pinned to the release tests/container_images.py already
+        # pinned. mc had no pin at all (compose used :latest); it gets the
+        # first mc release after that minio tag, so the pair is contemporary.
+        include:
+          - image: minio
+            source: minio/minio
+            tag: RELEASE.2024-09-13T20-26-02Z
+            commit: 5bf41aff1702adf2a11fa96a7b68f8651191e24d
+          - image: mc
+            source: minio/mc
+            tag: RELEASE.2024-09-16T17-43-14Z
+            commit: 11ebe952ea30e426e564f66e78d178465ae7c432
+    steps:
+      - name: Check out JACKPOT (for the Dockerfile)
+        uses: actions/checkout@v4
+        with:
+          path: jackpot
+
+      - name: Check out ${{ matrix.source }} at ${{ matrix.commit }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.source }}
+          ref: ${{ matrix.commit }}
+          path: src
+
+      - name: Confirm the tag still dereferences to the pinned commit
+        # Against the remote, not the checkout: `ref:` above is the SHA, so
+        # `git rev-parse HEAD` in src returns matrix.commit by construction and
+        # can only ever agree with itself (Critical Rule 74 -- a check that
+        # cannot fail reads exactly like one that passed). What can actually be
+        # wrong is the pair: a mistyped SHA, or a tag that moved. Both publish a
+        # binary under a tag it is not, which is the one failure this workflow
+        # cannot afford.
+        run: |
+          actual=$(git ls-remote "https://github.com/${{ matrix.source }}" \
+                   "refs/tags/${{ matrix.tag }}^{}" | cut -f1)
+          echo "${{ matrix.tag }} -> ${actual:-<not found>}"
+          [ -n "$actual" ] || { echo "::error::tag ${{ matrix.tag }} not found"; exit 1; }
+          [ "$actual" = "${{ matrix.commit }}" ] || { echo "::error::expected ${{ matrix.commit }}"; exit 1; }
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: src
+          file: jackpot/.github/docker/${{ matrix.image }}.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          # Keeps the pushed index a plain two-platform manifest list. With
+          # provenance on, buildx adds attestation manifests and the index
+          # digest covers those too -- pulls still work, but the digest the
+          # repo pins then describes more than the two images.
+          provenance: false
+          # Links the GHCR package to this repository, which is what lets
+          # test.yml's GITHUB_TOKEN read it under `packages: read`. Without the
+          # label the package is unattached and the pre-pull fails with exactly
+          # the 'unauthorized' this branch exists to remove.
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          tags: ghcr.io/midnight-oil-innovation/${{ matrix.image }}:${{ matrix.tag }}
+          build-args: |
+            RELEASE_TAG=${{ matrix.tag }}
+            COMMIT=${{ matrix.commit }}
+
+      - name: Smoke-test the pushed image
+        # Pulls by digest and runs the binary. A build that compiles and an
+        # image that starts are different claims; the fixtures need the second.
+        run: |
+          ref="ghcr.io/midnight-oil-innovation/${{ matrix.image }}@${{ steps.build.outputs.digest }}"
+          docker run --rm "$ref" --version
+
+      - name: Report the digest
+        run: |
+          {
+            echo "### ${{ matrix.image }} ${{ matrix.tag }}"
+            echo ""
+            echo '```'
+            echo "ghcr.io/midnight-oil-innovation/${{ matrix.image }}@${{ steps.build.outputs.digest }}"
+            echo '```'
+            echo ""
+            echo "built from ${{ matrix.source }}@${{ matrix.commit }}"
+          } >> "$GITHUB_STEP_SUMMARY"

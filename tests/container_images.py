@@ -5,10 +5,10 @@
 CI pre-pulls these with retries before running pytest, because testcontainers
 otherwise pulls them lazily mid-run, where a registry hiccup fails the whole
 job with a traceback that has nothing to do with the diff. Two incidents in one
-week prompted it, and they are not the same kind: `minio/minio` disappeared
-when MinIO withdrew the Docker Hub namespace, which no retry can help (that one
-was fixed by moving to quay.io); then quay.io 404'd transiently on a tag that
-had worked an hour earlier, which is the class retries do fix.
+week prompted it, and they are not the same kind: a namespace withdrawal, which
+no retry can help, and a transient 404 on a tag that had worked an hour
+earlier, which is the class retries do fix. The registry history of the MinIO
+image is on the MINIO constant below and told once, there.
 
 The workflow reads this file by running it (`python tests/container_images.py`)
 rather than repeating the names, so the pre-pull list cannot drift away from
@@ -21,8 +21,16 @@ from __future__ import annotations
 
 from testcontainers.core.config import testcontainers_config
 
-# MinIO moved off Docker Hub; quay.io is their own registry. See #232.
-MINIO = "quay.io/minio/minio:RELEASE.2024-09-13T20-26-02Z"
+# MinIO moved off Docker Hub (#232), then quay.io stopped serving anonymous
+# pulls too and no public image of the community edition remained
+# (B-CI-MINIO-IMAGE-GONE). This is the same release built from source by
+# .github/workflows/mirror-objectstore.yml, pinned by digest so the pull is
+# not a trust-the-tag operation against a registry anyone in the org can push
+# to. Replacing MinIO altogether is B-INFRA-OBJSTORE-1.
+MINIO = (
+    "ghcr.io/midnight-oil-innovation/minio"
+    "@sha256:be16274c297828fbab855f9239b578041b18b8e6845e033f4c407fbfe2dd9ab6"
+)
 
 # Third-party personal namespace — same class of withdrawal risk as minio/minio
 # had, with no mirror to move to if it happens.
