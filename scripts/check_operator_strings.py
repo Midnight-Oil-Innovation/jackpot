@@ -126,6 +126,26 @@ DENYLIST = (
         "example": "/scratch/otero/sequences/",
         "message": "operator-specific filesystem path; use a placeholder or an env var",
     },
+    {
+        "name": "state_agency",
+        "regex": re.compile(r"\bArizona\s+DHS\b|\bArizona\s+Department\s+of\s+Health\b"),
+        "example": "Human-readable name (e.g. 'Arizona DHS')",
+        "message": (
+            "named public health agency; use a neutral placeholder "
+            "(`Example Public Health Agency`) or a generic STLT descriptor"
+        ),
+    },
+    {
+        "name": "commercial_lab",
+        "regex": re.compile(
+            r"\bSonora\s+Quest\b|\bLabCorp\b|Laboratory\s+Corporation\s+of\s+America"
+        ),
+        "example": "Seeded values: 'Sonora Quest Laboratories'",
+        "message": (
+            "real commercial sequencing lab; sequencing_lab is not a static enum "
+            "(Critical Rule 5) \u2014 seed values live in the sequencing_labs table"
+        ),
+    },
 )
 
 

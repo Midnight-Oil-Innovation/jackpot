@@ -507,7 +507,7 @@ External sequencing lab or researcher initiates Globus transfer
     (including sequencing_labs.filename_pattern for known facilities)
   → Draft sample records created: scrub_status=PENDING (ALL sample types),
     ingest_method=globus, quality_status=PRELIMINARY
-  → Lab member notified: "17 files detected from Sonora Quest —
+  → Lab member notified: "17 files detected from Example Sequencing Lab —
     8 samples grouped. Please review and complete metadata."
   → Researcher opens metadata completion form:
     sample_id pre-filled from filename stem
@@ -1885,7 +1885,7 @@ Six structural weaknesses identified and resolved:
 
 **Fix 10 — `backend/version.py` created** Single source of truth for version string. Imported in `main.py` for both `FastAPI(version=...)` and the health endpoint.
 
-**Fix 11 — `seed_sequencing_labs.py` created** Seed script for sequencing_labs table — survives `docker compose down -v`. Three labs: Sonora Quest Laboratories, Laboratory Corporation of America, and the seeded local lab.
+**Fix 11 — `seed_sequencing_labs.py` created** Seed script for sequencing_labs table — survives `docker compose down -v`. Three labs: two commercial sequencing facilities and the seeded local lab.
 
 ### 50. Final state at end of Session 3
 
@@ -2703,8 +2703,8 @@ Following the April 2026 pivot (JACKPOT becomes an independent project under `Mi
 | Domain                    | Before                                             | After                       |
 |---------------------------|----------------------------------------------------|-----------------------------|
 | Organizations             | the prior operator and partner-lab name strings    | Example Org                 |
-| Sequencing labs (org)     | a personal org name, Sonora Quest, LabCorp         | Example Org / Example Sequencing Lab / Example Reference Lab |
-| Sequencing labs (name)    | a personal lab name, Sonora Quest Laboratories, Laboratory Corporation of America | Example Lab / Example Sequencing Lab / Example Reference Lab |
+| Sequencing labs (org)     | a personal org name, two commercial lab names      | Example Org / Example Sequencing Lab / Example Reference Lab |
+| Sequencing labs (name)    | a personal lab name, two commercial lab names      | Example Lab / Example Sequencing Lab / Example Reference Lab |
 | Labs (display_name)       | a personal lab name                                | Example Lab                 |
 | Domain whitelist          | a personal domain / a personal org name            | example.org / Example Org   |
 | Users                     | a personal email address / a personal name                 | admin@example.org / Admin User |

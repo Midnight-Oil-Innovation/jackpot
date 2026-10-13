@@ -505,6 +505,10 @@ content = content.replace('\n    True = "True"',   '\n    true = "True"')
 content = content.replace('\n    False = "False"', '\n    false = "False"')
 # Trailing newline — pre-commit end-of-file-fixer requires it
 content = content.rstrip('\n') + '\n'
+# Trailing whitespace — gen-pydantic indents blank lines inside class bodies,
+# which pre-commit's trailing-whitespace hook strips. Without this the diff is
+# ~950 lines of pure whitespace churn on every regen.
+content = "\n".join(line.rstrip() for line in content.split("\n"))
 Path('backend/models_generated.py').write_text(content)
 print('Patched.')
 ```

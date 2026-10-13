@@ -76,9 +76,9 @@ def _sample_row() -> dict:
         "lineage": "BA.2.86",
         "clade": "23I",
         "host_age_range": "30-39",
-        "originating_lab": "Arizona DHS Lab",
-        "submitting_lab": "Arizona DHS Lab",
-        "data_generator": "Arizona DHS Lab",
+        "originating_lab": "Example Agency Lab",
+        "submitting_lab": "Example Agency Lab",
+        "data_generator": "Example Agency Lab",
     }
 
 

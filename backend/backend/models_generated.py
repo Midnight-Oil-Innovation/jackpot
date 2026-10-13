@@ -1403,7 +1403,7 @@ class Sample(ConfiguredBaseModel):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -1587,7 +1587,7 @@ class HumanSample(Sample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -1751,7 +1751,7 @@ class WildlifeSample(Sample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -1917,7 +1917,7 @@ class CompanionAnimalSample(Sample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -2084,7 +2084,7 @@ class LivestockSample(Sample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -2250,7 +2250,7 @@ class VectorSample(Sample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -2408,7 +2408,7 @@ class EnvironmentalSample(Sample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -2600,7 +2600,7 @@ class WastewaterSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -2768,7 +2768,7 @@ class WaterSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -2934,7 +2934,7 @@ class AirSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -3107,7 +3107,7 @@ class SoilSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -3290,7 +3290,7 @@ class SurfaceSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -3457,7 +3457,7 @@ class FoodSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -3625,7 +3625,7 @@ class ProduceAgSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)

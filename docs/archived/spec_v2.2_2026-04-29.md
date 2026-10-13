@@ -1523,7 +1523,7 @@ and asserting `validate_required()` raises with the expected key list.
 notifications.
 
 **Tests:** CRUD, assignment workflow, list returns seed data (Example Reference Lab,
-LabCorp, Example Lab).
+Example Sequencing Lab, Example Lab).
 
 ---
 

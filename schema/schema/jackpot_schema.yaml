@@ -211,7 +211,7 @@ classes:
           ingest against the sequencing_labs database table, which is
           a Platform Admin-managed controlled vocabulary.
           Seeded values: 'Example Reference Lab',
-          'Laboratory Corporation of America'.
+          'Example Sequencing Lab'.
           Unknown values trigger validation error directing Lab Director
           to submit a sequencing lab addition request via the portal
 

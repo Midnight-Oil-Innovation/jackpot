@@ -95,7 +95,7 @@ class FederatedInstance(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    name: str = Field(..., description="Human-readable name (e.g. 'Arizona DHS')")
+    name: str = Field(..., description="Human-readable name (e.g. 'Example Public Health Agency')")
     base_url: HttpUrl = Field(..., description="Root URL of the partner's JACKPOT API")
     role: FederationRole
     federation_enabled: bool = Field(

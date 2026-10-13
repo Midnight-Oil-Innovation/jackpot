@@ -384,7 +384,7 @@ Recommend: align with the B-SL-1 decision. If FHIR-compatible federation is chos
 
 ## 5. CDC North Star Architecture — detailed prose for partials and gaps
 
-This section covers the six 🔶 Partial rows + one ❌ Gap row from matrix 1.4. The CDC North Star is the framework most relevant to STLT operators (Arizona DHS, similar agencies) considering JACKPOT, so the prose here is operator-facing.
+This section covers the six 🔶 Partial rows + one ❌ Gap row from matrix 1.4. The CDC North Star is the framework most relevant to STLT operators (state, tribal, local and territorial health agencies) considering JACKPOT, so the prose here is operator-facing.
 
 ### 5.1 Principle 3 — Remove siloes (🔶 Partial)
 

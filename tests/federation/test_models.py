@@ -57,7 +57,7 @@ def test_federation_role_rejects_unknown_value() -> None:
 def _instance_kwargs(**overrides):
     base = {
         "id": uuid4(),
-        "name": "Arizona DHS",
+        "name": "Example Public Health Agency",
         "base_url": "https://az.example.test/",
         "role": FederationRole.PEER,
         "federation_enabled": True,
@@ -74,7 +74,7 @@ def _instance_kwargs(**overrides):
 
 def test_federated_instance_happy_path() -> None:
     inst = FederatedInstance(**_instance_kwargs())
-    assert inst.name == "Arizona DHS"
+    assert inst.name == "Example Public Health Agency"
     assert inst.role is FederationRole.PEER
     assert inst.federation_enabled is True
     assert str(inst.base_url).startswith("https://az.example.test")
@@ -147,7 +147,7 @@ def _query_result_kwargs(**overrides):
         "quality_tier": "ANALYZABLE",
         "surveillance_relevant": True,
         "source_instance_id": uuid4(),
-        "source_instance_name": "Arizona DHS",
+        "source_instance_name": "Example Public Health Agency",
     }
     base.update(overrides)
     return base
@@ -156,7 +156,7 @@ def _query_result_kwargs(**overrides):
 def test_federation_query_result_happy_path() -> None:
     r = FederationQueryResult(**_query_result_kwargs())
     assert r.sample_id == "AZ-001"
-    assert r.source_instance_name == "Arizona DHS"
+    assert r.source_instance_name == "Example Public Health Agency"
 
 
 def test_federation_query_result_requires_source_attribution() -> None:
@@ -188,9 +188,9 @@ def _push_kwargs(**overrides):
         "lineage": "BA.2.86",
         "clade": "23I",
         "host_age_range": "30-39",
-        "originating_lab": "Arizona DHS Lab",
-        "submitting_lab": "Arizona DHS Lab",
-        "data_generator": "Arizona DHS Lab",
+        "originating_lab": "Example Agency Lab",
+        "submitting_lab": "Example Agency Lab",
+        "data_generator": "Example Agency Lab",
         "pushed_at": datetime.now(UTC),
     }
     base.update(overrides)

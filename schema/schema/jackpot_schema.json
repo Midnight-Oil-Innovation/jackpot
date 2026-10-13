@@ -464,7 +464,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -1152,7 +1152,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -1782,7 +1782,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -2482,7 +2482,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -3085,7 +3085,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -3754,7 +3754,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -4735,7 +4735,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -5371,7 +5371,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -6202,7 +6202,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -6810,7 +6810,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -7469,7 +7469,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -8110,7 +8110,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -8688,7 +8688,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -9275,7 +9275,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {

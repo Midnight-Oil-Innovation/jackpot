@@ -5,5 +5,5 @@ python_version: 3.12
 schema_version: v5.0
 scenario_count: 4
 alembic_head: cab9f75533cb
-test_count: 3171
+test_count: 3173
 
