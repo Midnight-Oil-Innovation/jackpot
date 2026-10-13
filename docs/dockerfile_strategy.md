@@ -109,3 +109,42 @@ is independent of this document and lives with the chart values.
 
 For the avoidance of doubt: this document describes the
 **compose-built laptop and CI image only**.
+
+## Third-party images we mirror
+
+MinIO community edition is **source-only**. The Docker Hub namespace was
+withdrawn (#232 moved the pin to quay.io), quay.io now answers 401 to an
+anonymous pull, `ghcr.io/minio/minio` answers 403, and the upstream tree
+is frozen: the AGPL source is still published and tagged, and nothing
+publishes a binary image from it. The effect on this repo was total — the
+"Backend + workspace tests" job died in *Pre-pull test container images*
+before pytest ran, so CI reported red without having evaluated any diff
+(`B-CI-MINIO-IMAGE-GONE`).
+
+So `.github/workflows/mirror-objectstore.yml` builds `minio` and `mc`
+from source at a pinned release commit and pushes them to
+`ghcr.io/midnight-oil-innovation/`. The repo pins the result **by
+digest**, not by tag — a tag in a registry we control is still a movable
+label, and the point of building it ourselves is to know exactly what the
+fixtures start.
+
+**This is a bridge.** It keeps CI honest while the real question —
+whether JACKPOT should depend on MinIO at all — gets an ADR rather than
+an afternoon's decision. That is `B-INFRA-OBJSTORE-1`; candidates and
+criteria live there, and it deliberately does not pick one.
+
+Two consequences worth knowing before touching either image:
+
+- The images are shaped to their two consumers, not to upstream's
+  layout: `ENTRYPOINT ["minio"]` so `command: server /data` in
+  `docker-compose.yml` and `tests/storage/conftest.py` works unchanged,
+  and `curl` is installed because the compose healthcheck shells out to
+  it. Upstream's `docker-entrypoint.sh` user-switching is not
+  reproduced; nothing here runs the container as a non-root user.
+- A GHCR package starts **private**. CI authenticates with
+  `GITHUB_TOKEN`, so it is unaffected, but a laptop running
+  `docker compose up` pulls anonymously and will 401 until the package
+  is made public (or the developer runs `docker login ghcr.io`). Making
+  it public is a one-time click by whoever owns the org, and it is the
+  right default here: the images are an unmodified AGPL-3.0 build of
+  public source.

@@ -4358,6 +4358,51 @@ sessions:
       the pytest step ran, every other check passed, and the full suite was
       green locally on that SHA.
 
+  - id: B-INFRA-OBJSTORE-1
+    title: ADR — evaluate replacing MinIO as the S3-compatible object store
+    short_description: |
+      MinIO community edition publishes no container image any more and the
+      source tree is effectively frozen upstream; the GHCR build added by
+      ci/minio-from-source is a bridge, not an answer. Write an ADR comparing
+      candidates - pgsty/silo, RustFS, and whatever else is current when the
+      ADR is written - against the four criteria below, and record the
+      comparison. The ADR does not have to pick a winner; it has to make the
+      next person's choice cheap.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "A document. No code, no schema, no authorization path."
+    effort_sessions: 1
+    primary_files:
+      - docs/adr
+    test_files: []
+    source_of_truth_views:
+      - docs/dockerfile_strategy.md
+      - docs/adr/0002-four-install-scenarios.md
+    pr_title_template:
+    branch_name_template: "docs/adr-objectstore-replacement"
+    role_framing:
+    notes: >
+      Four criteria, and the third is the one that decides it: (1) license
+      AGPL-3.0-compatible, screened through scripts/verify_licenses.py
+      (B-LICENSE-1) - a BSL or SSPL store is rejected regardless of technical
+      merit, which is what removed MinIO's commercial edition from
+      consideration before the images disappeared; (2) deptrust clean; (3) the
+      S3 API surface JACKPOT actually uses, which is boto3 against
+      backend/storage/ plus presigned GET/PUT, multipart upload, and bucket
+      creation by mc in the compose init service - measured by grepping
+      backend/storage/ and tests/storage/, not assumed from a feature matrix;
+      (4) works in scenarios A (self-hosted commodity) through D (CI test) per
+      ADR-0002. The request that prompted this said "scenarios A-E"; there is
+      no E - the taxonomy is four and ADR-0017 carries the retirement mapping
+      for the old D/E/F/T letters.
+
+      Deliberately not picked here. The bridge removes the deadline, and an
+      ADR written under a red-CI deadline would be a rationalisation of
+      whichever store was easiest that afternoon.
+
   - id: B-SCENARIO-TAXONOMY-SPLIT
     title: The install-scenario taxonomy is four in the ADR and seven in the code
     short_description: |
