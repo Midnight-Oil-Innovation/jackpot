@@ -5708,6 +5708,47 @@ sessions:
       strategy still holds is a maintainer decision, not a mechanical fix, which
       is why this is an entry and not an edit.
 
+  - id: B-DOCS-CONTRIBUTING-1
+    title: No CONTRIBUTING.md, and the commit mechanism lives in a dotfile
+    short_description: >-
+      The repo documents its conventions in CLAUDE.md, which is addressed to an
+      agent and sits behind no front door a drive-by contributor would find.
+      There is no CONTRIBUTING.md. The gap that matters most is the commit
+      mechanism: the ruff pre-commit hooks auto-fix and then abort the commit
+      with "files were modified by this hook", and the way through that is to
+      run `uv run ruff check --fix --exit-zero` and `uv run ruff format` BEFORE
+      pre-commit, so pre-commit runs as a verification pass over already-fixed
+      code. That mechanism exists only as a `gac` zsh function in the
+      maintainer's ~/.zshrc (todo.md T-3). Every contributor who does not have
+      it hits the abort on their first commit and has no documented reason why.
+      Write CONTRIBUTING.md with the branch flow, the test commands, the
+      pre-commit sequence, and the gac function as a checked-in script or a
+      documented snippet rather than a dotfile.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Documentation only, one new file.
+    effort_sessions: 1
+    primary_files:
+      - CONTRIBUTING.md
+    test_files: []
+    source_of_truth_views:
+      - CLAUDE.md
+      - todo.md
+    pr_title_template: "docs: B-DOCS-CONTRIBUTING-1 — contributor guide and the commit sequence"
+    branch_name_template: docs/contributing
+    role_framing: null
+    notes: >-
+      Scoped by what a contributor cannot discover by reading the code: the
+      pre-commit abort, the development-branch flow, and which test invocation
+      CI actually measures. Not a restatement of CLAUDE.md -- that file is the
+      agent's operating rules and stays where it is. Shipping the gac function
+      as a repo script is the part worth deciding: it is a shell function
+      today, and a script under scripts/ is discoverable where a ~/.zshrc entry
+      is not.
+
   - id: B-DOCS-PATHREF-1a
     title: Stale `docs/` prefixes whose target still exists somewhere
     short_description: >-

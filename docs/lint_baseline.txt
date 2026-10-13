@@ -179,7 +179,6 @@ pathref:docs/strategic_vision.md -> docs/todo.md
 pathref:todo.md -> docs/CLAUDE.md
 pathref:todo.md -> docs/byop/manifest.md
 pathref:todo.md -> docs/detection_landscape.md
-pathref:todo.md -> docs/dev_workflow.md
 pathref:todo.md -> docs/fhir-mapping.md
 pathref:todo.md -> docs/immune_platform.md
 pathref:todo.md -> docs/review_log.md
