@@ -5,8 +5,8 @@
 **Document type:** Standalone strategic synthesis — the elevator-pitch view that lives alongside the canonical reference docs
 **Version:** 2.0 (Cluster F restructure 2026-05-16; was v1.0 of 2026-05-09)
 **Last updated:** 2026-05-16
-**Author:** Glen Otero (gotero@linuxprophet.com), assembled with Claude
-**Audience:** Glen + future contributors first; written so a partner lab, grant reviewer, or RC team could follow along without prior context
+**Author:** the maintainer, assembled with Claude
+**Audience:** the maintainer + future contributors first; written so a partner lab, grant reviewer, or RC team could follow along without prior context
 **Status:** Living strategic summary. Architectural detail lives in the canonical reference docs (see Document Map below); this doc is the strategic narrative arc that ties them together.
 
 ---

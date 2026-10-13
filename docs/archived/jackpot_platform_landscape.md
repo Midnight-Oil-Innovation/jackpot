@@ -1530,7 +1530,7 @@ Nothing from this document blocks Phase 6.1–11. These are operator-name-generi
 
 ### During P0d (monorepo migration)
 
-When the six legacy `gotero/*` repos collapse into `Midnight-Oil-Innovation/jackpot`, add three new top-level directories:
+When the six legacy per-component repos collapse into `Midnight-Oil-Innovation/jackpot`, add three new top-level directories:
 
 | New directory | Purpose | Source |
 |---|---|---|

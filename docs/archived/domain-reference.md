@@ -155,14 +155,14 @@ The FED-A scaffold (`backend/backend/federation/`) implements this pattern in co
 
 ## Sol cluster details (for future reference)
 
-The chat's Sol cluster federation simulation isn't relevant for Glen's laptop-Scenario-A demo target, but the facts are still useful reference for future grant-funded work:
+The chat's Sol cluster federation simulation isn't relevant for the maintainer's laptop-Scenario-A demo target, but the facts are still useful reference for future grant-funded work:
 
 - 178 nodes, 18K AMD EPYC 7713 cores; 60 GPU nodes (224 A100 80GB + 12 A30 24GB).
 - 200Gb/s HDR InfiniBand between nodes.
 - 4PB BeeGFS scratch; 2PB PowerScale.
 - SLURM scheduler; Apptainer containers; Open OnDemand web portal; dedicated DTN with Globus.
 - Split across two datacenters 4 miles apart with high-speed firewalls (real cross-DC latency).
-- CHE (compute-hour equivalent) pricing framework; status for Glen's allocation needs verification with Research Computing before any large run.
+- CHE (compute-hour equivalent) pricing framework; status for the maintainer's allocation needs verification with Research Computing before any large run.
 
 ## Cross-reference matrix for navigation
 

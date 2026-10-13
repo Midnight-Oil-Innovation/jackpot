@@ -169,7 +169,7 @@ This section gives prose detail only for the eight 🔶 Partial rows in matrix 1
 
 **WHO requirement (paraphrased):** The platform has a governance structure with publicly available terms of reference; a multi-stakeholder body oversees decisions; conflict-of-interest policies are in place; the platform is independent from any single state actor.
 
-**JACKPOT current state.** Single-owner project (Midnight-Oil-Innovation, the maintainer Glen). AGPL-3.0 license positions the project against captured-by-a-single-operator outcomes. No published charter, COI, or advisory-board roster yet. Federation architecture (3-level) is the technical answer to "no single operator controls the data," but the governance scaffolding around the project itself is documentation work that hasn't shipped.
+**JACKPOT current state.** Single-owner project (Midnight-Oil-Innovation, the maintainer the maintainer). AGPL-3.0 license positions the project against captured-by-a-single-operator outcomes. No published charter, COI, or advisory-board roster yet. Federation architecture (3-level) is the technical answer to "no single operator controls the data," but the governance scaffolding around the project itself is documentation work that hasn't shipped.
 
 **Fix path.** `B-GOV-1` — create `governance/` directory with seven docs as designed in `docs/platform_landscape.md` Section 13.1c (re-stated here for completeness):
 

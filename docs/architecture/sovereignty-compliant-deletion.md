@@ -4,7 +4,7 @@
 
 **Status:** Locked solo per option β · drafted 2026-05-04 · locked 2026-05-11
 **Phase:** 24.5 — Architectural Design Lockdown Before P0b Schema Work
-**Authors:** Glen Otero (decisions), Claude (synthesis)
+**Authors:** the maintainer (decisions), Claude (synthesis)
 **Implementation phases:** Schema in P0b · Behavior in P0c (`B-CARE-3*`) · Federation propagation in P0c federation phase (`B-CARE-4`)
 **Sister document:** `docs/jackpot_byop_and_eukaryotic_design.md`
 

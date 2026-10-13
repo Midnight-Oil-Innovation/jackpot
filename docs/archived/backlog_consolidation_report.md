@@ -50,12 +50,12 @@ Plus immune plan §14.4 "Quick wins for the next 90 days" — 6 items not formal
 
 ## 2. Naming convention decisions
 
-Per Glen's confirmation:
+Per the maintainer's confirmation:
 
 1. **`todo.md` is the single source of truth for backlog items.**
 2. **Mnemonic IDs only.** No more sequential numerics. The immune plan's `B-001..B-049` get renamed to mnemonic IDs.
 3. **Strategic docs reference `todo.md` items by ID.** They do not redefine items; they explain why items exist (the architecture, theory, and rationale).
-4. **Every item from every source goes into `todo.md` now.** (Per Glen's answer to question 4 — "Everything goes into todo.md now.")
+4. **Every item from every source goes into `todo.md` now.** (Per the maintainer's answer to question 4 — "Everything goes into todo.md now.")
 
 ---
 
@@ -434,7 +434,7 @@ A single new top-level section is added to `todo.md`, sized to ~~~700-900 lines,
 ### Prerequisites
 - Audit transaction-participation bug fix (existing P0; see notes/jackpot_session_summary_and_backlog.md)
 - _handle_workflow_complete() conn= TypeError fix (existing P0)
-- Validator BASE_REQUIRED tier split (Glen-owned domain decision)
+- Validator BASE_REQUIRED tier split (maintainer-owned domain decision)
 
 ### A. Schema, NSA substrate, and immune-bio core (10 items)
 - [ ] B-IMMUNE-SCHEMA-1 ...
@@ -460,7 +460,7 @@ A single new top-level section is added to `todo.md`, sized to ~~~700-900 lines,
 ...
 ```
 
-Per Glen's preference: "Never use placeholders" — every item has its full description, effort estimate, dependencies, and phase placement.
+Per the maintainer's preference: "Never use placeholders" — every item has its full description, effort estimate, dependencies, and phase placement.
 
 ---
 
@@ -471,8 +471,8 @@ Two files emit replacement-text artifacts:
 - `immune_plan_section_14_replacement.md` — drop-in replacement for `jackpot_immune_platform_plan.md` §14
 - `scaffolding_section_9_replacement.md` — drop-in replacement for `jackpot_immune_collaboration_scaffolding_copy.md` §9.1, §9.2, §9.3
 
-These get applied via `cat` / `cp` instructions provided to Glen for terminal application.
+These get applied via `cat` / `cp` instructions provided to the maintainer for terminal application.
 
 ---
 
-*End of consolidation report v1.0. After Glen's review, proceed to step 2 (todo.md edit) and step 3 (strategic doc trims).*
+*End of consolidation report v1.0. After the maintainer's review, proceed to step 2 (todo.md edit) and step 3 (strategic doc trims).*

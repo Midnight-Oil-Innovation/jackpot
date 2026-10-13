@@ -4,7 +4,7 @@
 
 **Version:** 6.0
 **Last updated:** 2026-05-15
-**Audience:** Glen Otero — personal developer reference and operator-facing architecture documentation
+**Audience:** the maintainer — personal developer reference and operator-facing architecture documentation
 **Replaces:** `jackpot_architecture.md` v5.0 (2026-04-10), `JACKPOT_Architecture_Synthesis_May_2026.md`, and `Core_Technical_Pillars_copy.md`
 
 **Companion documents:**

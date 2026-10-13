@@ -81,7 +81,7 @@ predicate + `jackpot doctor slurm` CLI), PR #41 H-6 (pre-launch
 (`docs/slurm_executor.md` operator guide + Critical Rule 60
 alignment to shipped reality). H-7 (GCP Batch profile) and H-8
 (real-cluster smoke test) deferred to Phase 25 per spec; H-9 (tests)
-interleaved per-PR throughout. (3) **PRV-A** (PR #39, Glen-authored,
+interleaved per-PR throughout. (3) **PRV-A** (PR #39, maintainer-authored,
 merged mid-campaign) — `backend/backend/privacy/` scaffold with Track
 1 + Track 2 AIS hook seam. (4) **FIX-1 + FIX-2 closeout** (PR #43)
 — the two P0 bugs from todo.md's old "audit/notification transaction
@@ -243,7 +243,7 @@ phases. (10) Surfaced post-monorepo housekeeping: missing runtime dep
 mounting for testcontainers in-container, `alembic.ini` cwd dependency,
 `/app/.venv` broken symlink, schema mount path inconsistency.
 
-**v2.7 changelog (2026-05-01):** Added Session 12 covering: (1) P0d execution in Claude Code on 2026-04-30 — 6 source repos consolidated into Midnight-Oil-Innovation/jackpot via two-pass git filter-repo, history preserved, p0d-complete tag at 2efc6ba. (2) Post-execution cleanup of four structural issues that prevented `docker compose up` from working: docker-compose.yml + Dockerfiles stayed in backend/, Dockerfiles needed workspace-aware path rewrites, the `backend/frontend/` canonical streamlit code was incorrectly deleted as a "shadow" then partially recovered via filter-repo of the archived gotero/jackpot-frontend (which turned out to be a uv-init stub), and finally restored from the parent of the bad-deletion commit. (3) Frontend now lives at `frontend/` at monorepo root (more aligned with P0d's "each component at top level" intent than P0d's actual `backend/frontend/` placement). (4) Local dev stack validated end-to-end: API healthy with all 17 alembic migrations, Streamlit on 8501 with 9 researcher pages, /health 200, p0d-validated tag added.
+**v2.7 changelog (2026-05-01):** Added Session 12 covering: (1) P0d execution in Claude Code on 2026-04-30 — 6 source repos consolidated into Midnight-Oil-Innovation/jackpot via two-pass git filter-repo, history preserved, p0d-complete tag at 2efc6ba. (2) Post-execution cleanup of four structural issues that prevented `docker compose up` from working: docker-compose.yml + Dockerfiles stayed in backend/, Dockerfiles needed workspace-aware path rewrites, the `backend/frontend/` canonical streamlit code was incorrectly deleted as a "shadow" then partially recovered via filter-repo of the archived legacy-org/jackpot-frontend (which turned out to be a uv-init stub), and finally restored from the parent of the bad-deletion commit. (3) Frontend now lives at `frontend/` at monorepo root (more aligned with P0d's "each component at top level" intent than P0d's actual `backend/frontend/` placement). (4) Local dev stack validated end-to-end: API healthy with all 17 alembic migrations, Streamlit on 8501 with 9 researcher pages, /health 200, p0d-validated tag added.
 
 **v2.6 changelog (2026-04-29):** Added Session 11 covering: (1) CDC Data Modernization Initiative / North Star Architecture / STLT alignment with formal CARE Principles adoption and addition of Scenario T (Tribal-sovereignty deployment) — produced `jackpot_cdc_dmi_stlt_overview.md`, 14-item Phase 27 backlog. (2) Multi-engine BYOP infrastructure design (Nextflow + Snakemake + WDL + manifest-wrapped scripts) plus full-parity eukaryotic pathogen support across 8 pathogen groups — produced `byop_and_eukaryotic_design.md`, 25-item set split across Phase 24.5 / P0f / Phase 28. (3) Phasing rework: schema items moved to Phase 24.5 (lockdown before P0b), BYOP infrastructure becomes new P0f phase between P0e and P0b/c, eukaryotic pipelines stay in Phase 28 with internal tier-prioritization. (4) Claude Code parallel-agents playbook with `/automode` and `/ultrareview` skill designs — produced `jackpot_claude_code_playbook.md`. (5) P0d migration pre-flight: verified all 6 source repos clean and pushed to canonical GitHub state, replaced Apache 2.0 with AGPL-3.0 on destination repo, ready for Claude Code kickoff.
 
@@ -1470,7 +1470,7 @@ Last updated: April 2026 (session 2 — final pre-coding revision) Status: Livin
 
 ## Context
 
-This session was a continuity recovery after the previous chat crashed. Glen uploaded nine documentation files to restore context. The session focused entirely on architectural clarification and open design questions — no code was written.
+This session was a continuity recovery after the previous chat crashed. The maintainer uploaded nine documentation files to restore context. The session focused entirely on architectural clarification and open design questions — no code was written.
 
 ------
 
@@ -1588,10 +1588,10 @@ Document renamed: jackpot_session_summary_and_backlog.md (stable filename). Vers
 
 Workflow:
 
-- End of each session: Glen asks "Save and version the session summary"
+- End of each session: The maintainer asks "Save and version the session summary"
 - Claude reads existing document from uploads/, appends current session summary from context window, increments version, saves to outputs/
-- Glen downloads → saves to ~/jackpot/docs/ on Mac
-- Start of next session: Glen uploads saved document as attachment
+- the maintainer downloads → saves to ~/jackpot/docs/ on Mac
+- Start of next session: The maintainer uploads saved document as attachment
 
 Companion script: scripts/new_session_stub.py — generates a blank session section stub for manual notes between Claude sessions.
 
@@ -1847,7 +1847,7 @@ rclone is a soft dependency — recommended, not required. Lab researchers never
 ```bash
 # Explicit
 jackpot upload --dir ./sequences/ --csv metadata.csv \
-    --lab "Otero Lab" --project "Arizona Flu Surveillance 2026"
+    --lab "Example Lab" --project "Arizona Flu Surveillance 2026"
 
 # Using stored defaults from `jackpot config set`
 jackpot upload --dir ./sequences/ --csv metadata.csv
@@ -1881,11 +1881,11 @@ Six structural weaknesses identified and resolved:
 
 **Fix 8 — Critical Rule 41 added to CLAUDE.md** Documents the `get_db_dep()` + `Depends()` pattern with a complete code example showing the correct router pattern: one transaction covering the write + audit + notification.
 
-**Fix 9 — `Otero Lab` → `Otero Outpost` in test fixture** Updated `valid_human_sample` fixture in `tests/conftest.py`.
+**Fix 9 — seed lab renamed in test fixture** Updated `valid_human_sample` fixture in `tests/conftest.py`.
 
 **Fix 10 — `backend/version.py` created** Single source of truth for version string. Imported in `main.py` for both `FastAPI(version=...)` and the health endpoint.
 
-**Fix 11 — `seed_sequencing_labs.py` created** Seed script for sequencing_labs table — survives `docker compose down -v`. Three labs: Sonora Quest Laboratories, Laboratory Corporation of America, Otero Outpost.
+**Fix 11 — `seed_sequencing_labs.py` created** Seed script for sequencing_labs table — survives `docker compose down -v`. Three labs: Sonora Quest Laboratories, Laboratory Corporation of America, and the seeded local lab.
 
 ### 50. Final state at end of Session 3
 
@@ -1984,7 +1984,7 @@ Six additional issues found in final critical review:
 
 **🔴 Critical — `routers/auth.py` has module-level `settings = get_settings()`** Was fixed in guards.py, oauth.py, storage.py but missed auth router. Causes test isolation failure.
 
-**🔴 Critical — `valid_human_sample` fixture has two "Otero Lab" occurrences** Line 4491 (second conftest or test file) still has old name. Fix: `grep -n "Otero" tests/conftest.py tests/test_samples_api.py`
+**🔴 Critical — `valid_human_sample` fixture has two stale seed-lab occurrences** Line 4491 (second conftest or test file) still has old name. Fix: `grep -n "Lab" tests/conftest.py tests/test_samples_api.py`
 
 **🟡 Important — no JWT refresh endpoint** `issue_refresh_token()` exists and cookie is set on login but no `POST /api/v1/auth/refresh` endpoint exists. 15-minute access tokens expire with no renewal path. Add to `routers/auth.py` before Month 1.
 
@@ -2012,7 +2012,7 @@ Planned fix for Month 2: US-states controlled vocabulary for `collection_locatio
 
 1. Fix `conftest.py` to apply Alembic migrations in test DB setup
 2. Fix `routers/auth.py` module-level `settings = get_settings()`
-3. Fix remaining "Otero Lab" in test fixtures
+3. Fix remaining stale seed-lab name in test fixtures
 4. Add CLAUDE.md note about `active` vs `is_active` for orgs/labs
 5. Add JWT refresh endpoint to `routers/auth.py`
 
@@ -2157,7 +2157,7 @@ Re-evaluated all findings against the current flattened repos (flattened_backend
 
 - P0-1: conftest.py missing Alembic migrations
 - P0-2: routers/auth.py module-level settings
-- P0-3: "Otero Lab" stale reference in fixtures
+- P0-3: stale seed-lab reference in fixtures
 - P0-4: JWT refresh endpoint
 - P0-5: contextlib.suppress(Exception) in conftest
 
@@ -2196,7 +2196,7 @@ Diagram v3 fixes applied in this session (carried over from Session 5):
 
 1. Fix conftest.py — add Alembic migrations (todo.md P0-1)
 2. Fix routers/auth.py — module-level settings (todo.md P0-2)
-3. Fix "Otero Lab" stale reference (todo.md P0-3)
+3. Fix stale seed-lab reference (todo.md P0-3)
 4. Add JWT refresh endpoint (todo.md P0-4)
 5. Fix contextlib.suppress in conftest (todo.md P0-5)
 6. Fix log_audit() — add conn=db_conn (NEW — not in todo.md)
@@ -2381,7 +2381,7 @@ ModuleNotFoundError: No module named 'shared'
 `backend/routers/pipelines.py` does a `sys.path.insert(0, "../nf")` hack
 at import time so `from shared.schemas import RESULT_SCHEMAS` resolves to
 `nf/shared/schemas/__init__.py` in the sibling `jackpot-nf` submodule.
-This works on Glen's Mac. It fails on any machine that doesn't have
+This works on the maintainer's Mac. It fails on any machine that doesn't have
 `jackpot-nf` sitting next to `jackpot-backend`.
 
 Two compounding problems:
@@ -2396,11 +2396,11 @@ Two compounding problems:
 
 Fix was four commits:
 
-- Pushed `jackpot-nf` to `gotero/jackpot-nf` on GitHub (`gh repo create
-  gotero/jackpot-nf --private --source=. --remote=origin` then
+- Pushed `jackpot-nf` to `legacy-org/jackpot-nf` on GitHub (`gh repo create
+  legacy-org/jackpot-nf --private --source=. --remote=origin` then
   `git push -u origin main`). Three commits, `a45fb13` at head.
 - Updated `.gitmodules` in `jackpot-backend` via `git submodule set-url
-  nf git@github.com:gotero/jackpot-nf.git` + `git config -f .gitmodules
+  nf git@github.com:legacy-org/jackpot-nf.git` + `git config -f .gitmodules
   submodule.nf.branch main`. Matches the `schema` submodule pattern.
 - Added `COPY nf/ ./nf/` to `Dockerfile.api` immediately after the
   existing `COPY backend/ ./backend/` line.
@@ -2446,8 +2446,8 @@ stricter than PyYAML.
 
 With the YAML repaired, the workflow started running steps but failed at
 `Checkout jackpot-backend`. Submodule fetches of both
-`gotero/jackpot-nf` and `gotero/jackpot-schema` got
-`403 Forbidden → 128`. The primary repo clone of `gotero/jackpot-backend`
+`legacy-org/jackpot-nf` and `legacy-org/jackpot-schema` got
+`403 Forbidden → 128`. The primary repo clone of `legacy-org/jackpot-backend`
 succeeded.
 
 The existing workflow had `persist-credentials: false`. This is a
@@ -2458,7 +2458,7 @@ nothing and fall back to anonymous HTTPS.
 
 Attempted fix 1: flipped `persist-credentials` to `true`. Didn't resolve
 it — checkout still only persists credentials for the primary repo's URL
-(`github.com/gotero/jackpot-backend`), not for the URLs in `.gitmodules`.
+(`github.com/legacy-org/jackpot-backend`), not for the URLs in `.gitmodules`.
 Submodule fetches still got `128`: `could not read Username for
 'https://github.com': terminal prompts disabled`.
 
@@ -2494,7 +2494,7 @@ Diagnostic step revealed:
 ```
 PAT length: 35
 PAT prefix: GOCSPX-j...
-api.github.com/repos/gotero/jackpot-backend: 401
+api.github.com/repos/legacy-org/jackpot-backend: 401
 ```
 
 `GOCSPX-` is the prefix for a Google OAuth client secret. Real GitHub
@@ -2509,13 +2509,13 @@ earlier runs were all failing before this step executed, so the bad PAT
 was silently riding in `CROSS_REPO_PAT` for hours without being
 exercised.
 
-Fix: `gh secret set CROSS_REPO_PAT --repo gotero/jackpot-iac`, pasted the
+Fix: `gh secret set CROSS_REPO_PAT --repo legacy-org/jackpot-iac`, pasted the
 correct token. The real PAT had been validated directly with `curl` in
 the prior step — all three repos returned `200` on both
-`/repos/gotero/*` and `/repos/gotero/*/contents/README.md`.
+`/repos/legacy-org/*` and `/repos/legacy-org/*/contents/README.md`.
 
 Also revealed that the PAT type is fine-grained (classic PATs with `repo`
-scope would have worked on any new private repo under `gotero/`).
+scope would have worked on any new private repo under `legacy-org/`).
 Fine-grained PATs need their repo access list edited explicitly when new
 repos like `jackpot-nf` are added — another footgun to remember.
 
@@ -2534,7 +2534,7 @@ with STATUS: `deployed`, allowing the next upgrade to proceed.
 Backlog (operational): consider whether the workflow should run
 `helm rollback` or `helm upgrade --atomic` to handle this automatically.
 `--atomic` rolls back on failure, which keeps the release clean but
-means timeouts lose the evidence for debugging. Glen's call, probably a
+means timeouts lose the evidence for debugging. The maintainer's call, probably a
 brief item when the next deploy pain point surfaces.
 
 ### 65. Smoke test placeholder URL — in-cluster port-forward workaround
@@ -2631,7 +2631,7 @@ session, but permanent fixes need follow-up PRs:
 **Deployed:** Staging API live on GKE cluster `jackpot-staging-gke` in
 `us-central1`, namespace `jackpot`. Deployment `jackpot-api`, 2/2 pods
 Ready, ReplicaSet `jackpot-api-6f8b854cf5`, image
-`us-central1-docker.pkg.dev/gotero3-acdp-488517/jackpot/jackpot-api:535dcdb`.
+`us-central1-docker.pkg.dev/jackpot-staging-example/jackpot/jackpot-api:535dcdb`.
 Helm release at revision 12, STATUS: `deployed`.
 
 **Database:** Cloud SQL PostgreSQL 16 instance `jackpot-staging-db`,
@@ -2647,7 +2647,7 @@ RequestID middleware firing.
 **CI/CD:** `deploy-staging.yml` workflow green end-to-end from push-to-
 `staging` through image build, push, migration, rollout, smoke test.
 `CROSS_REPO_PAT` secret contains a real GitHub PAT with Contents: Read
-on `gotero/jackpot-backend`, `gotero/jackpot-nf`, `gotero/jackpot-schema`.
+on `legacy-org/jackpot-backend`, `legacy-org/jackpot-nf`, `legacy-org/jackpot-schema`.
 Submodule auth handled via explicit `insteadOf` injection step.
 
 **Repository state:**
@@ -2658,7 +2658,7 @@ Submodule auth handled via explicit `insteadOf` injection step.
 - `jackpot-iac` on `staging` branch. Changes committed: workflow
   restructure (split checkout, PAT injection, port-forwarded smoke test),
   `values-staging.yaml` (CORS_ORIGINS JSON-array form).
-- `jackpot-nf` new repo at `gotero/jackpot-nf`, `main` branch, HEAD
+- `jackpot-nf` new repo at `legacy-org/jackpot-nf`, `main` branch, HEAD
   `a45fb13`.
 
 **Not yet done:**
@@ -2704,10 +2704,10 @@ Following the April 2026 pivot (JACKPOT becomes an independent project under `Mi
 |---------------------------|----------------------------------------------------|-----------------------------|
 | Organizations             | the prior operator and partner-lab name strings    | Example Org                 |
 | Sequencing labs (org)     | Linux Prophet, Sonora Quest, LabCorp               | Example Org / Example Sequencing Lab / Example Reference Lab |
-| Sequencing labs (name)    | Otero Outpost, Sonora Quest Laboratories, Laboratory Corporation of America | Example Lab / Example Sequencing Lab / Example Reference Lab |
-| Labs (display_name)       | Otero Outpost                                      | Example Lab                 |
+| Sequencing labs (name)    | a personal lab name, Sonora Quest Laboratories, Laboratory Corporation of America | Example Lab / Example Sequencing Lab / Example Reference Lab |
+| Labs (display_name)       | a personal lab name                                | Example Lab                 |
 | Domain whitelist          | linuxprophet.org / Linux Prophet                   | example.org / Example Org   |
-| Users                     | gotero@linuxprophet.com / Glen Otero               | admin@example.org / Admin User |
+| Users                     | a personal email address / a personal name                 | admin@example.org / Admin User |
 
 **Outcome:** the codebase is operator-agnostic. The next phase, **P0d**, is the monorepo migration consolidating `jackpot-backend`, `jackpot-schema`, `jackpot-nf`, `jackpot-cli`, `jackpot-iac` (and possibly `jackpot-biotools`) into a single `Midnight-Oil-Innovation/jackpot` repo with no submodules — a clean entry point for the `jackpot init` work in P0e.
 
@@ -2794,10 +2794,10 @@ Updated phase chain: **Phase 21 (UI close-out) → P0d → P0e → Phase 24.5 (d
 
 ## 4. Claude Code parallel-agents playbook
 
-Glen requested operational guidance for shifting most development to Claude Code with maximum parallelism. Produced `jackpot_claude_code_playbook.md` (693 lines) covering:
+The maintainer requested operational guidance for shifting most development to Claude Code with maximum parallelism. Produced `jackpot_claude_code_playbook.md` (693 lines) covering:
 
 - Two distinct parallelism mechanisms: **subagents within one session** (`Use parallel subagents to do X` prompt) vs **multiple Claude Code instances in separate terminals** (genuinely separate work tracks). Most P0d work is mechanism 1; running Phase 21.5 docs alongside is mechanism 2.
-- Pre-P0d setup: `.claude/settings.json` Option B configuration with scoped allow patterns + explicit deny list (`rm -rf`, force-push, hard reset). Verified Glen's existing `CLAUDE_CODE_SUBAGENT_MODEL: "sonnet"` (top-level Opus + subagent Sonnet) is the right cost/quality split.
+- Pre-P0d setup: `.claude/settings.json` Option B configuration with scoped allow patterns + explicit deny list (`rm -rf`, force-push, hard reset). Verified the maintainer's existing `CLAUDE_CODE_SUBAGENT_MODEL: "sonnet"` (top-level Opus + subagent Sonnet) is the right cost/quality split.
 - Two new skills: **`/automode`** for persistent autonomous execution (skips routine confirmations, only stops for genuine ambiguity / destructive actions / 3-strike test failures / rate limits), **`/ultrareview`** for 6-agent deep multi-perspective review (simplicity, security, performance, test coverage, documentation, architectural consistency) with severity-ranked synthesis.
 - P0d master prompt template, expected output cadence, completion checklist, post-P0d ongoing-development phase-start template, session-handoff pattern.
 
@@ -2812,7 +2812,7 @@ Pre-flight diagnostic discovered:
 - **Schema sibling was 1 commit ahead of GitHub** (a `.DS_Store -> .gitignore` cleanup) — pushed.
 - **Nf sibling was 5 commits *behind* GitHub** (no local-only work) — fast-forwarded with `git pull --ff-only`.
 - **3 repos had unpushed commits** (cli + 1, iac + 1, frontend + 2) — pushed.
-- **Frontend had dirty state** (2 deleted admin pages + .DS_Store) — Glen committed the deletions and gitignored .DS_Store.
+- **Frontend had dirty state** (2 deleted admin pages + .DS_Store) — the maintainer committed the deletions and gitignored .DS_Store.
 - **`jackpot-biotools` is not a git repo** — excluded from P0d, documented in `MIGRATION_TBD.md`.
 - **Submodule pin in jackpot-backend was older than sibling HEAD** for both schema (688..→c74...) and nf (f11...→a45...) — confirmed `git merge-base --is-ancestor` showed sibling was strictly ahead in both cases (case 1 — easy fast-forward).
 
@@ -2857,22 +2857,22 @@ The session that took JACKPOT from "P0d planned" to "P0d running locally end-to-
 
 ## Part A — P0d execution in Claude Code (2026-04-30)
 
-Glen took the P0d master prompt produced in Session 11 and executed it autonomously in Claude Code with parallel agents. The execution was largely successful; full notes live in `learnings.md` at the entry "P0d — Monorepo migration to Midnight-Oil-Innovation/jackpot — 2026-04-29." Highlights:
+The maintainer took the P0d master prompt produced in Session 11 and executed it autonomously in Claude Code with parallel agents. The execution was largely successful; full notes live in `learnings.md` at the entry "P0d — Monorepo migration to Midnight-Oil-Innovation/jackpot — 2026-04-29." Highlights:
 
 - All 6 source repos collapsed into `Midnight-Oil-Innovation/jackpot` via `git filter-repo` subtree merges, history preserved.
-- `jackpot-frontend` GitHub repo was deliberately NOT merged — at execution time the canonical Streamlit code was inside `backend/frontend/` (a regular subdirectory of the source jackpot-backend repo). Per Claude Code's analysis at the time, the gotero/jackpot-frontend repo was a vestigial stub.
+- `jackpot-frontend` GitHub repo was deliberately NOT merged — at execution time the canonical Streamlit code was inside `backend/frontend/` (a regular subdirectory of the source jackpot-backend repo). Per Claude Code's analysis at the time, the legacy-org/jackpot-frontend repo was a vestigial stub.
 - Two-pass filter-repo for the backend (one pass to drop unwanted paths, second pass to promote spec.md/todo.md/LICENSE/NOTICE/COPYRIGHT/docs/tests to top level via a staging-prefix dance).
 - Single uv "virtual workspace" pyproject.toml at root, members `backend`, `cli`, `schema`. Pipelines/deploy/governance/docs/tests excluded by design.
 - Schema as a workspace member required a stub Python package (`schema/jackpot_schema/__init__.py`) exposing `SCHEMA_YAML_PATH`, `SCHEMA_JSON_PATH`, `MAPPING_CONFIGS_DIR`. Backend modules now import paths via this helper rather than computing them with `Path("schema/schema/...")`.
 - CI workflows consolidated under `.github/workflows/` at monorepo root.
 - Phase 21.5 quick wins all landed: governance/ directory with 8 charters, 5 STLT deploy guides, FHIR mapping doc, layer-cake diagram in spec.md, Scenario T explicit in spec.md, top-level monorepo README.
 - /ultrareview ran before tagging, surfaced and fixed several blockers + should-fix items.
-- gotero/* repos all archived per Phase H.
+- legacy-org/* repos all archived per Phase H.
 - p0d-complete tag landed at commit 2efc6ba.
 
 ## Part B — Post-execution cleanup (2026-05-01)
 
-Despite all 8 P0d phases declaring success, `docker compose up` from the new monorepo root failed because four structural issues weren't covered by P0d's success criteria. Glen surfaced this with "I think the docker-compose file is in the wrong place because I can't launch anything. This directory organization seems very redundant."
+Despite all 8 P0d phases declaring success, `docker compose up` from the new monorepo root failed because four structural issues weren't covered by P0d's success criteria. The maintainer surfaced this with "I think the docker-compose file is in the wrong place because I can't launch anything. This directory organization seems very redundant."
 
 ### Issue 1 — docker-compose.yml stayed at backend/
 
@@ -2892,9 +2892,9 @@ This was the costly mistake. From the directory listing, `backend/frontend/` loo
 
 **Fix:** restored the canonical files from `7f4157c^` (parent of the bad deletion) using `git checkout <commit>^ -- <path>`, then `git mv backend/frontend frontend` to put them at the monorepo root. The relocate to `frontend/` (rather than restoring at `backend/frontend/`) honors P0d's stated intent that "each top-level directory is a first-class component." The streamlit imports work because the monorepo root is on sys.path inside the container.
 
-### Issue 4 — Retroactive merge of gotero/jackpot-frontend brought a half-stub
+### Issue 4 — Retroactive merge of legacy-org/jackpot-frontend brought a half-stub
 
-In an attempt to recover the deleted frontend by sourcing the canonical content from the gotero/jackpot-frontend GitHub repo, we filter-repo'd it and merged. It turned out P0d had been right to skip this repo: it contained only a uv-init skeleton (5-line hello-world `main.py`, placeholder `pyproject.toml`, the actual streamlit code copied as an unused subdirectory `frontend/frontend/`, never-initialized `.gitmodules` submodule pointer to gotero/jackpot-schema). Confirmed why P0d had skipped it: there was nothing useful there.
+In an attempt to recover the deleted frontend by sourcing the canonical content from the legacy-org/jackpot-frontend GitHub repo, we filter-repo'd it and merged. It turned out P0d had been right to skip this repo: it contained only a uv-init skeleton (5-line hello-world `main.py`, placeholder `pyproject.toml`, the actual streamlit code copied as an unused subdirectory `frontend/frontend/`, never-initialized `.gitmodules` submodule pointer to legacy-org/jackpot-schema). Confirmed why P0d had skipped it: there was nothing useful there.
 
 **Fix:** the half-stub merge stays in history (commit kept for record), but its content was wiped and replaced by the canonical restoration described in Issue 3.
 
@@ -2917,7 +2917,7 @@ After 4 cleanup commits between `p0d-complete` (2efc6ba) and `p0d-validated`:
 - *Docker workspace pattern: copy full root pyproject.toml + uv.lock + ALL member directories before `uv sync --frozen`.* Workspace resolution needs all member pyproject.toml files present.
 - *entrypoint.sh in workspace-rooted Docker: cd /app/backend for alembic (script_location=db/migrations), cd /app for uvicorn (backend.main:app import path).*
 - *Compose file location matters in monorepo migrations: should be at root so relative paths resolve to canonical sibling directories.*
-- *gotero/jackpot-frontend was a half-finished extraction stub; actual frontend lived inside jackpot-backend.* P0d's choice to skip the gotero repo was correct.
+- *legacy-org/jackpot-frontend was a half-finished extraction stub; actual frontend lived inside jackpot-backend.* P0d's choice to skip the legacy-org repo was correct.
 - *P0d's success criteria didn't include "stack runs."* Future structural-migration phases should add a "fresh-clone smoke test" to the acceptance criteria, not just unit-test pass + lint clean.
 
 ## Tagging
@@ -2969,7 +2969,7 @@ Four commits, all green tests:
 
 - *Coverage measurement IS working.* The "measurement gap" framing in `learnings.md` and `CLAUDE.md` is wrong and should be retired. Real action: write tests for Sessions I–Q routers to lift coverage from 39% back toward 60%. Tracked as action item 15 in review_log.md.
 - *Stub routers should return 501, not 200.* Tracked as action item 10 for P0e. Not in scope for Phase 22.
-- *5 inherited Rule 55 violations stay deferred to P0e.* They block multi-operator deploys (any operator other than Glen would inherit `gotero@linuxprophet.com`, `linuxprophet` WIF condition, etc.) but don't block local dev or Glen-only staging. P0e is the natural place since `jackpot init` is the operator-bootstrap mechanism.
+- *5 inherited Rule 55 violations stay deferred to P0e.* They block multi-operator deploys (any operator other than the maintainer would inherit `a personal email address`, `linuxprophet` WIF condition, etc.) but don't block local dev or maintainer-only staging. P0e is the natural place since `jackpot init` is the operator-bootstrap mechanism.
 - *Rate-limit storage is in-memory.* Adequate for staging single-pod and for local dev; production multi-pod will need Redis storage backend (slowapi supports it via `storage_uri`). Tracked implicitly under SEC-2 follow-ups.
 
 ## Outcome
@@ -2996,16 +2996,16 @@ P0e shipped the `jackpot init` operator-bootstrap CLI plus 13 cleanup items the 
 **Stream A — CRITICAL Rule 55 fixes (7 commits, 6bb842b → b4e2210)**
 
 - A.1+A.2: deleted `backend/setup/` entirely (3,378 lines of pre-P0d scaffold scripts). Net: 5 inherited CRITICAL violations resolved in one commit.
-- A.3: baseline migration (`5adf11b77c19`) now seeds `Example Org`/`Example Lab`/`admin@example.org`/`Example Sequencing Lab`/`Example Reference Lab` directly. Three rename migrations marked historical-no-op (functional for any existing DB; zero-rows-matched on fresh installs). Glen confirmed the (a)+(c) hybrid approach.
+- A.3: baseline migration (`5adf11b77c19`) now seeds `Example Org`/`Example Lab`/`admin@example.org`/`Example Sequencing Lab`/`Example Reference Lab` directly. Three rename migrations marked historical-no-op (functional for any existing DB; zero-rows-matched on fresh installs). The maintainer confirmed the (a)+(c) hybrid approach.
 - A.4: `Chart.yaml` maintainer → Midnight-Oil-Innovation; icon URL dropped.
-- A.5: `bootstrap_project.sh` takes `<github-org>` as 4th positional arg; runtime WIF restriction parameterized; gotero3 example replaced with placeholder.
+- A.5: `bootstrap_project.sh` takes `<github-org>` as 4th positional arg; runtime WIF restriction parameterized; the project-ID example replaced with placeholder.
 - A.6: `cli/jackpot/cli/upload.py` operator strings (a site-specific sequence path, `hpc-cluster`) genericized.
 - A.7: `cli/jackpot/cli/main.py` prior-operator URL → `your-jackpot-instance.org`; dead `<PRIOR_OPERATOR>_ORGANIZATION_NAME` env var deleted from 3 deploy files; `AZ-2026` sample IDs in CLI/SDK examples → `EX-2026`.
 - A.8: `values-staging.yaml` parameterized; deploy workflow plumbs `--set env.X=...` from `vars.GCP_PROJECT_ID` etc; staging_access.md and .env.staging.example genericized.
 
 **Stream B — `jackpot init` design + implementation (10 commits)**
 
-- B.1 design lockdown — Glen confirmed all 9 architectural decisions in chat working sessions. Doc landed as `docs/architecture/jackpot-init-cli.md` (369 lines). Sanity-check found 4 minor implementation-time concerns; none required design revision.
+- B.1 design lockdown — the maintainer confirmed all 9 architectural decisions in chat working sessions. Doc landed as `docs/architecture/jackpot-init-cli.md` (369 lines). Sanity-check found 4 minor implementation-time concerns; none required design revision.
 - B.2.1 (4350fe3): `schema/jackpot_scenarios/` registry — 7 scenarios (A/B/C/D/E/F/T), `ScenarioDefaults` pydantic model with secret/bucket sub-blocks (per the F4 sanity-check finding), CARE-aligned T defaults. 50 unit tests.
 - B.2.2 (a328a37): pure detector in `schema/`, Click wrapper in `cli/`. `jackpot init detect`, `--scenario`, `--non-interactive`, `scenario-info {--json}` all live. 42 tests.
 - B.2.3 (a82e5df): `jackpot init configure` + writers (jackpot.toml, .env.local, values.local.yaml, seed.sql, README.md) + GitHub vars detect-and-confirm hybrid. 53 tests. Critical Rule 56 enforced at the CLI level.
@@ -3047,7 +3047,7 @@ P0e shipped the `jackpot init` operator-bootstrap CLI plus 13 cleanup items the 
 
 ## Outcome
 
-P0e leaves JACKPOT in a substantially-better-deploy-able state. Any non-Glen operator can:
+P0e leaves JACKPOT in a substantially-better-deploy-able state. Any non-maintainer operator can:
 
 1. Clone `Midnight-Oil-Innovation/jackpot`
 2. Run `uv run jackpot init configure --scenario <X> --instance-name local`
@@ -3066,7 +3066,7 @@ Pending architectural follow-ups, in expected order:
 - **B-FED-1** — central CA federation peer authentication (triggered when network exceeds 5 instances or a revocation event happens)
 - **P1** — `POST /api/v1/auth/refresh` (real token-rotation work)
 
-The next session work depends on Glen's call. If P0f-as-next, the design alignment is already there in `byop_and_eukaryotic_design.md`. If something else, P0e leaves the codebase in a state that supports any of the planned phases without prerequisite cleanup.
+The next session work depends on the maintainer's call. If P0f-as-next, the design alignment is already there in `byop_and_eukaryotic_design.md`. If something else, P0e leaves the codebase in a state that supports any of the planned phases without prerequisite cleanup.
 
 
 ------
@@ -3153,7 +3153,7 @@ Full federation-protocol set evaluated. Cheapest wins identified:
 
 The original six scenarios (A laptop, B single-org cloud, C multi-lab agency, D hosted SaaS, E federation member, F CI test) had wrong center of gravity. Public health labs as a category have characteristics that push hard against cloud-first deployment: hardware is already there, data sovereignty concerns are real, procurement cycles for cloud are painful, network constraints, budget reality, and the single-developer-laptop case is more common than the single-server case.
 
-Glen pushed back hard: a single lab on a single on-prem server is more likely than a lab deploying to GCP. And a multi-lab university research-computing-hosted scenario is structurally different from both single-lab and multi-lab-agency scenarios — multi-tenant per-PI trust boundary, RC team operates while labs use, compute on the institution's Slurm cluster, LDAP/SAML auth, grant accounting.
+The maintainer pushed back hard: a single lab on a single on-prem server is more likely than a lab deploying to GCP. And a multi-lab university research-computing-hosted scenario is structurally different from both single-lab and multi-lab-agency scenarios — multi-tenant per-PI trust boundary, RC team operates while labs use, compute on the institution's Slurm cluster, LDAP/SAML auth, grant accounting.
 
 **Decision:** revised scenario list with on-prem first-class:
 
@@ -3190,7 +3190,7 @@ Originally framed as one `jackpot` package; on closer look it's three distinct a
 | `pipelines/` | Cloned at runtime from monorepo `pipelines/` directory | Pulled by Nextflow | Pipeline executor |
 | `deploy/` | Bundled inside `jackpot` CLI as package data | Embedded | Operators |
 
-Glen confirmed `cli/jackpot/sdk/` already exists from earlier work — the SDK directory landed during Session 14's P0e CLI implementation but the SDK content itself is still skeletal. Distributing it as a separate PyPI package (`jackpot-sdk`) rather than dragging it into every `jackpot` install via `pip install jackpot[sdk]`-style extras keeps operator installs lean.
+The maintainer confirmed `cli/jackpot/sdk/` already exists from earlier work — the SDK directory landed during Session 14's P0e CLI implementation but the SDK content itself is still skeletal. Distributing it as a separate PyPI package (`jackpot-sdk`) rather than dragging it into every `jackpot` install via `pip install jackpot[sdk]`-style extras keeps operator installs lean.
 
 `jackpot-schema` is **deferred** until external need (ELIXIR / Pathoplexus / federation member asks for it). Schema artifacts ship inside the SDK for now.
 
@@ -3335,7 +3335,7 @@ The four rules codify the new principles introduced by the synthesis:
 - **59. Pipeline executor selection is per-run, not per-deployment.** Resolution: explicit > pipeline-default > deployment-default > error.
 - **60. Cluster-bound pipeline runs must work whether or not compute nodes can reach the API.** HTTP weblog receiver is best-effort (never raises); log poller is source of truth when `weblog_reachable=false`.
 
-The rules were originally numbered 46-49 in the synthesis output, then renumbered to 57-60 once Glen confirmed CLAUDE.md already had 56 rules (P0e closeout work in Session 14 had added more rules than memory tracked). One-shot Python script handled the renumbering across spec.md and the migration file.
+The rules were originally numbered 46-49 in the synthesis output, then renumbered to 57-60 once the maintainer confirmed CLAUDE.md already had 56 rules (P0e closeout work in Session 14 had added more rules than memory tracked). One-shot Python script handled the renumbering across spec.md and the migration file.
 
 ------
 
@@ -3403,7 +3403,7 @@ P0f F-2 is in. The schema infrastructure for content-hash-keyed file deduplicati
 - **B-FED-1** — central CA federation peer authentication.
 - **P1** — `POST /api/v1/auth/refresh` (real token-rotation work).
 
-The next session work depends on Glen's call. P0f F-3 (`backend/file_fingerprint.py`) is the natural continuation — pure logic, unit-testable, no DB writes, roughly half a day's work. After F-3 lands, F-4 becomes "wrap this in APScheduler and update rows." Alternatively, the post-monorepo housekeeping list could be done as one coordinated cleanup pass before any more new work — depends on whether the gaps are actively biting other workflows.
+The next session work depends on the maintainer's call. P0f F-3 (`backend/file_fingerprint.py`) is the natural continuation — pure logic, unit-testable, no DB writes, roughly half a day's work. After F-3 lands, F-4 becomes "wrap this in APScheduler and update rows." Alternatively, the post-monorepo housekeeping list could be done as one coordinated cleanup pass before any more new work — depends on whether the gaps are actively biting other workflows.
 
 
 ------
@@ -3532,7 +3532,7 @@ The dependency graph allows multiple parallel sessions:
 **End-of-phase:**
 - F-11 (broader test coverage review) — deferred until other items merge
 
-Realistically, four concurrent Claude Code sessions plus reviewer attention is the reasonable upper limit. Two or three is more sustainable. The choice depends on Glen's time budget and reviewer fatigue.
+Realistically, four concurrent Claude Code sessions plus reviewer attention is the reasonable upper limit. Two or three is more sustainable. The choice depends on the maintainer's time budget and reviewer fatigue.
 
 ------
 
@@ -3540,7 +3540,7 @@ Realistically, four concurrent Claude Code sessions plus reviewer attention is t
 
 - *Branching workflow option (c).* Three persistent branches: `development` for integration, `main` for releases, `staging` for staging deploys. Production deploys manual from tagged commits. Documented in `docs/CLAUDE.md` "Current Baseline" via PR #4. F-N work targets `development`.
 - *Six PRs land in main before option (c) takes effect.* F-1, F-2 (Session 15), F-3, F-4, F-5, F-12-docs, plus PR #4 itself, all land against `main` because the option-(c) branching wasn't established yet. After PR #4 merges, all subsequent F-N PRs target `development`.
-- *Parallel-session execution as default for P0f.* Where files are disjoint, running multiple Claude Code sessions in parallel is materially faster than serial work. Glen reviews PRs as they come in rather than blocking on one.
+- *Parallel-session execution as default for P0f.* Where files are disjoint, running multiple Claude Code sessions in parallel is materially faster than serial work. The maintainer reviews PRs as they come in rather than blocking on one.
 - *Squash-merge for all PRs.* Matches the existing repo convention. Linear history on `main` with one commit per PR. Feature branches stay long enough to be reviewable and short enough to merge cleanly.
 - *Defer required status checks in branch protection.* Set up protection without required checks first; add checks after F-6's CI run registers them with GitHub. Avoids chicken-and-egg.
 - *Documents endpoints from spec.md, not implementation.* F-12's API reference doc describes the design as locked in spec.md, regardless of which endpoints are merged at the time the doc lands. Minor corrections after F-6/F-9 implementation merge are normal hygiene.
@@ -3590,7 +3590,7 @@ Suggested launch sequencing: F-6, F-8, F-10, F-12-api-docs in parallel as four c
 - **B-FED-1** — central CA federation peer authentication
 - **P1** — `POST /api/v1/auth/refresh`
 
-The next session work depends on Glen's call. The lowest-friction path is to launch one of the four parallel-eligible F-N sessions (F-6, F-8, F-10, F-12-api-docs), let it run, review the PR, merge, repeat. Higher-risk path is launching all four at once and managing the review pile-up. Most efficient path is probably two concurrent sessions — launch F-6 (the biggest piece) plus one of F-8 / F-10 / F-12 in parallel, then launch the next round as F-6 wraps up.
+The next session work depends on the maintainer's call. The lowest-friction path is to launch one of the four parallel-eligible F-N sessions (F-6, F-8, F-10, F-12-api-docs), let it run, review the PR, merge, repeat. Higher-risk path is launching all four at once and managing the review pile-up. Most efficient path is probably two concurrent sessions — launch F-6 (the biggest piece) plus one of F-8 / F-10 / F-12 in parallel, then launch the next round as F-6 wraps up.
 
 
 ------
@@ -3742,9 +3742,9 @@ A subsection of the conversation explored Indigenous genomic sovereignty (Navajo
 
 The architectural fit is real: AGPL license + sovereignty model + multi-deployment-target architecture (especially Scenario B single on-prem server) match tribal IT realities better than any funded competitor. Loculus is the closest architectural alternative but has operational burden that doesn't fit tribal IT shops.
 
-The honest assessment of difficulty: trust takes years not months in Indigenous research contexts (Havasupai case is in everyone's institutional memory); the right approach is co-development with tribal partners (Native BioData Consortium, SING workshop network, CEIGR), not "platform vendor pitches finished product"; a serious pursuit is a multi-year arc with relationship-building before deployment. Worth doing if Glen is genuinely interested in it as a meaningful project direction; not the right path if interest is mostly in it as a marketing angle.
+The honest assessment of difficulty: trust takes years not months in Indigenous research contexts (Havasupai case is in everyone's institutional memory); the right approach is co-development with tribal partners (Native BioData Consortium, SING workshop network, CEIGR), not "platform vendor pitches finished product"; a serious pursuit is a multi-year arc with relationship-building before deployment. Worth doing if the maintainer is genuinely interested in it as a meaningful project direction; not the right path if interest is mostly in it as a marketing angle.
 
-For the near-term adoption strategy, the spreadsheet-refugee market is the right target. The Indigenous sovereignty work is something that JACKPOT's architecture could support eventually if Glen wants to pursue it seriously.
+For the near-term adoption strategy, the spreadsheet-refugee market is the right target. The Indigenous sovereignty work is something that JACKPOT's architecture could support eventually if the maintainer wants to pursue it seriously.
 
 ### 3. Seqsender / TOSTADAS landscape analysis
 
@@ -3780,7 +3780,7 @@ Backend-driven submission becomes I-3, deferred to a later work item with proper
 
 ### 5. The credential management question
 
-A follow-up to the laptop-connectivity question: when I-3 ships, where do NCBI/GISAID/ENA credentials live? Glen pointed out that not everyone has GCP, ruling out the existing schema's GCP-Secret-Manager-only design.
+A follow-up to the laptop-connectivity question: when I-3 ships, where do NCBI/GISAID/ENA credentials live? The maintainer pointed out that not everyone has GCP, ruling out the existing schema's GCP-Secret-Manager-only design.
 
 The right answer: a pluggable credential backend layer, with multiple implementations (env vars, file-based, OS keychain, GCP Secret Manager, AWS Secrets Manager, Azure Key Vault). v1 of the credential infrastructure ships three backends: env vars (default, works everywhere), file-based YAML (config-management-friendly), GCP Secret Manager (for cloud deployments). The credential abstraction is invisible to the consuming code (submission logic, future LLM features, federation API keys, etc.).
 
@@ -3812,7 +3812,7 @@ Worth re-checking this as the project grows; today it's clear enough.
 ## Decisions
 
 - *Adoption strategy locked: spreadsheet-refugee market, not institutional procurement.* JACKPOT's pitch is "replace your spreadsheets and folder archaeology" not "compete with Pathogenwatch." This affects positioning, marketing, feature priorities, and outreach strategy.
-- *Indigenous genomic sovereignty as longer-arc opportunity, not near-term strategy.* Worth pursuing seriously over multi-year arc if Glen is genuinely interested. Not part of the 90-day adoption push.
+- *Indigenous genomic sovereignty as longer-arc opportunity, not near-term strategy.* Worth pursuing seriously over multi-year arc if the maintainer is genuinely interested. Not part of the 90-day adoption push.
 - *I-track established for adoption-driving features.* Work items use I-N prefix. First four items: I-1 (spreadsheet importer), I-2 (submission package generation), C-1 (credential infrastructure), I-3 (backend-driven submission).
 - *I-2 v1 explicitly excludes credential management.* JACKPOT never holds NCBI/GISAID/ENA credentials in v1. Users run Seqsender themselves with their own credentials. Maximum sovereignty story.
 - *Credential infrastructure (C-1) ships three backends.* Env vars (default), file-based YAML, GCP Secret Manager. AWS / Azure / OS keychain backends ship later as needed.
@@ -3820,7 +3820,7 @@ Worth re-checking this as the project grows; today it's clear enough.
 - *I-1 sequencing decisions locked.* Server-side TTL'd wizard sessions (B2). Per-import value mapping, persistent column mapping (C2 + C3-lite). Path-columns and filename-convention file references (D1 + D2-lite). Soft-fail validation as PRELIMINARY tier (no INCOMPLETE state).
 - *I-2 sequencing decisions locked.* First-class submissions table (C2). All four repositories in v1 (NCBI, GISAID, ENA, DDBJ). Embargo support in v1. Link-first file handling.
 - *Sequence: I-1 → (I-2 || C-1) → I-3.* I-1 ships first as the largest piece. I-2 and C-1 can run in parallel after I-1. I-3 ships after both.
-- *F-11 still relevant.* Test coverage audit for P0f remains pending. Can ship in parallel with I-1 if Glen has bandwidth, or sequentially.
+- *F-11 still relevant.* Test coverage audit for P0f remains pending. Can ship in parallel with I-1 if the maintainer has bandwidth, or sequentially.
 
 ------
 
@@ -3852,7 +3852,7 @@ Strategic direction set. Adoption-driving feature roadmap concrete. I-1 and I-2 
 - B-FED-1 — central CA federation peer authentication
 - P1 — `POST /api/v1/auth/refresh`
 
-The next session work depends on Glen's priorities. Two reasonable paths: (a) finish P0f cleanly by launching F-11 first, then move to I-1; (b) launch I-1 immediately because adoption-driving features are higher-impact than the audit, and run F-11 in parallel as a smaller bandwidth use. Either is defensible. Both end with I-1 merged, F-11 merged, and either I-2 or C-1 launched as the next chunk.
+The next session work depends on the maintainer's priorities. Two reasonable paths: (a) finish P0f cleanly by launching F-11 first, then move to I-1; (b) launch I-1 immediately because adoption-driving features are higher-impact than the audit, and run F-11 in parallel as a smaller bandwidth use. Either is defensible. Both end with I-1 merged, F-11 merged, and either I-2 or C-1 launched as the next chunk.
 
 
 ------
@@ -3915,7 +3915,7 @@ This validates the parallel-safe sequencing for the rest of the I-track: C-1 and
 
 ### 4. The TSV format-spec paste bug
 
-A small but instructive bug surfaced when Glen pasted the I-2 prompt into Claude Code: the accessions.tsv example in the prompt used literal tab characters as column separators. Tab characters survive a Markdown round-trip in some renderers (claude.ai chat) and collapse to single spaces in others (the destination paste context). The same example block rendered correctly in chat and broke when pasted.
+A small but instructive bug surfaced when the maintainer pasted the I-2 prompt into Claude Code: the accessions.tsv example in the prompt used literal tab characters as column separators. Tab characters survive a Markdown round-trip in some renderers (claude.ai chat) and collapse to single spaces in others (the destination paste context). The same example block rendered correctly in chat and broke when pasted.
 
 The fix was to describe the TSV format in prose first (column names, order, meaning), then show the example with `<TAB>` placeholders. This pattern was added to the continuation primer's Markdown formatting section as a locked rule, joining the earlier table-fragment rule from F-6 / F-7 / F-8.
 
@@ -3929,7 +3929,7 @@ I-track (adoption-driving features): 2 of 4 items shipped (I-1, I-2). Remaining:
 
 Adjacent work: P0g (execution profiles), P0h (Slurm executor), Phase 24.5 (sovereignty + BYOP), P0b (schema v5.0), P0c (multi-tenancy), B-FED-1 (federation), P1 (auth refresh) all pending.
 
-The next decision is whether to draft C-1 next (continuing the I-track adoption push) or shift to P0g (advancing core platform capabilities). Both are defensible. C-1 is smaller scope and unblocks I-3; P0g is larger scope and unblocks P0h. Glen's call based on which adoption story is more urgent.
+The next decision is whether to draft C-1 next (continuing the I-track adoption push) or shift to P0g (advancing core platform capabilities). Both are defensible. C-1 is smaller scope and unblocks I-3; P0g is larger scope and unblocks P0h. The maintainer's call based on which adoption story is more urgent.
 
 ------
 
@@ -3938,7 +3938,7 @@ The next decision is whether to draft C-1 next (continuing the I-track adoption 
 - *Parallel execution validated.* F-11 + I-2 ran cleanly in parallel. The pattern of "different files, no shared schema, separate sessions" works for solo-developer-with-Claude-Code workflow. Reasonable upper bound is 2-3 concurrent sessions; reviewer attention is the binding constraint, not git mechanics.
 - *Coverage baseline locked in `tests/coverage_p0f_summary.md`.* Future phases (P0g, P0h, etc.) must not let it slip. F-11 is the reference for "what does end-of-phase coverage look like."
 - *TSV / structured-data format rule locked* in the continuation primer. Joins the table-fragment rule as a Markdown formatting baseline.
-- *I-track sequencing reaffirmed.* Next is either C-1 (drafted in-session, ships before I-3) or pause I-track and shift to P0g. Glen's call. No new work-item ordering decisions needed.
+- *I-track sequencing reaffirmed.* Next is either C-1 (drafted in-session, ships before I-3) or pause I-track and shift to P0g. The maintainer's call. No new work-item ordering decisions needed.
 
 ------
 
@@ -4107,7 +4107,7 @@ P0f complete. I-track at 50%. /ultrareview cycle complete. development is in cle
 - **P1** — already shipped via PR #22 (auth refresh endpoint with single-use refresh-token rotation; R-1 #6 hardened the rotation against concurrent-refresh races)
 - **Batch D items** — 14 small follow-ups in `todo.md`. Ship opportunistically as small PRs.
 
-The next session can either continue I-track (draft C-1) or pivot to P0h. Both are defensible; C-1 is smaller (3 backends + settings refactor + per-provider docs structure). P0h is the larger architectural piece. Glen's call based on adoption-vs-capability priorities.
+The next session can either continue I-track (draft C-1) or pivot to P0h. Both are defensible; C-1 is smaller (3 backends + settings refactor + per-provider docs structure). P0h is the larger architectural piece. The maintainer's call based on adoption-vs-capability priorities.
 
 **Concrete state:**
 - All 26 /ultrareview findings either closed (R-1/R-2/R-3) or backlog-tracked (Batch D)
@@ -4154,7 +4154,7 @@ The work produced four artifacts:
 - **`tests/fixtures/e2e/`** — synthetic CSV/XLSX fixtures for the smoke test (committed) and an Arizona-shaped realistic SARS-CoV-2 sheet plus a deliberately-tricky non-canonical-headers sheet for the UAT (committed); FASTQ data gitignored under `tests/fixtures/e2e/uat/*.fastq*`.
 - **`POST /api/v1/auth/dev-login` endpoint** — investigation-driven addition. Local-mode `get_current_user` reads `settings.mock_user_email` (lru-cached); switching identities via env var change requires backend restart. Six restarts × ~30s during a UAT is workable but breaks the single-backend-run assumption helper scripts depend on. The endpoint 404s when `settings.env != "local"`, accepts `{email, role?, lab_id?, name?}`, creates user / lab-membership rows as needed, mutates the cached `mock_user_email` so subsequent same-process requests resolve as the new identity. 8 endpoint tests; emits an `AUTH_DEV_LOGIN` audit row.
 
-The E-1 spec wanted Glen to run the actual UAT after merge; the agent didn't run it. Glen's "Keep going" pivot to P0h came before UAT validation could happen, which is a real risk: the Slurm campaign added eight more PRs on top of an unvalidated baseline. Worth keeping in mind for whatever follows.
+The E-1 spec wanted the maintainer to run the actual UAT after merge; the agent didn't run it. The maintainer's "Keep going" pivot to P0h came before UAT validation could happen, which is a real risk: the Slurm campaign added eight more PRs on top of an unvalidated baseline. Worth keeping in mind for whatever follows.
 
 ### 2. P0h Slurm campaign — six of ten blocks landed (#35, #36, #37, #38, #40, #41, #42)
 
@@ -4186,7 +4186,7 @@ H-5 was the **first worktree-pattern PR**. After the H-4 incident, the maintaine
 
 ### 3. PRV-A — privacy scaffold (PR #39, maintainer-authored)
 
-Glen authored and merged PR #39 mid-campaign — `backend/backend/privacy/` package with Track 1 + Track 2 AIS hook seam, mirroring the FED-A pattern from 2026-05-08. Not the agent's work, but relevant context: the privacy scaffold lives on `development` and the H-4 silent-branch-switch incident landed an orphan H-4 commit on the `privacy-scaffold-track1-track2-seam` branch that needed cleanup. The PRV-A merge happened after that incident; the agent surfaced the orphan-commit issue to the maintainer with explicit recovery instructions.
+The maintainer authored and merged PR #39 mid-campaign — `backend/backend/privacy/` package with Track 1 + Track 2 AIS hook seam, mirroring the FED-A pattern from 2026-05-08. Not the agent's work, but relevant context: the privacy scaffold lives on `development` and the H-4 silent-branch-switch incident landed an orphan H-4 commit on the `privacy-scaffold-track1-track2-seam` branch that needed cleanup. The PRV-A merge happened after that incident; the agent surfaced the orphan-commit issue to the maintainer with explicit recovery instructions.
 
 The deletion design (Phase 24.5, PR #20 — see below) was patched in this session to cross-reference `backend/backend/privacy/` so future readers searching for "redact PHI in a JSONB blob" land at the privacy module rather than the deletion doc. Two distinct paths sharing auth roles but otherwise orthogonal: privacy preserves the sample's analytical utility, deletion ends its existence.
 

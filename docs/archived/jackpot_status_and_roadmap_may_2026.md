@@ -5,8 +5,8 @@
 **Document type:** Standalone retrospective + status + forward sequencing
 **Version:** 1.0
 **Last updated:** 2026-05-09
-**Author:** Glen Otero (gotero@linuxprophet.com), assembled with Claude
-**Audience:** Glen + future contributors first; written so a partner lab, grant reviewer, or RC team could follow along without prior context
+**Author:** The maintainer, assembled with Claude
+**Audience:** The maintainer + future contributors first; written so a partner lab, grant reviewer, or RC team could follow along without prior context
 **Companion document:** `jackpot_strategic_vision_may_2026.md` (architectural reframings, Immune Platform vision, CDC DMI/STLT/CARE alignment, peer-platform differentiators)
 **Pointer:** For granular session-by-session detail, see `docs/jackpot_session_summary_and_backlog.md` v3.3. This document does not replace that one.
 
@@ -290,7 +290,7 @@ The Federation / Privacy / Crypto scaffold work is **ahead-of-schedule** relativ
 
 - `log_audit()` and `create_notification()` accept `db_conn` but never forward it to `execute_write()` — audit/notification writes always auto-commit in separate transactions regardless of caller context.
 - `_handle_workflow_complete()` calls `execute_query(..., conn=conn)` but `execute_query()` does not accept `conn=` — will throw `TypeError` on Nextflow `workflow.complete` events.
-- Validator `BASE_REQUIRED` tier split is a domain design decision Glen needs to define personally (defines what constitutes a valid Tier-1 PRELIMINARY sample — core business logic).
+- Validator `BASE_REQUIRED` tier split is a domain design decision the maintainer needs to define personally (defines what constitutes a valid Tier-1 PRELIMINARY sample — core business logic).
 
 ### Post-monorepo housekeeping (surfaced during F-2)
 

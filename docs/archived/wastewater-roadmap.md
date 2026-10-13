@@ -70,7 +70,7 @@ There is no `jackpot_wastewater_module_design.md` yet. If Level 2 becomes a prio
 
 ## Strategic framing
 
-Wastewater is the most coalition-ready of the three priorities Glen named. The reasons:
+Wastewater is the most coalition-ready of the three priorities the maintainer named. The reasons:
 
 1. **The wastewater-genomics axis is already published.** Fontenele et al. 2021 *bioRxiv* "High-throughput sequencing of SARS-CoV-2 in wastewater provides insights into circulating variants" The collaboration pattern is established.
 2. **Existing infrastructure is real.** `wastewater_lineage_abundance` result type ships now. `B-WW-1` builds on it directly.

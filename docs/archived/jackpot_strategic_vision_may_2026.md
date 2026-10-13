@@ -5,8 +5,8 @@
 **Document type:** Standalone strategic synthesis
 **Version:** 1.0
 **Last updated:** 2026-05-09
-**Author:** Glen Otero (gotero@linuxprophet.com), assembled with Claude
-**Audience:** Glen + future contributors first; written so a partner lab, grant reviewer, or RC team could follow along without prior context
+**Author:** the maintainer, assembled with Claude
+**Audience:** the maintainer + future contributors first; written so a partner lab, grant reviewer, or RC team could follow along without prior context
 **Companion document:** `jackpot_status_and_roadmap_may_2026.md` (concrete accomplishments, current blockers, sequencing of work in flight)
 **Source synthesis:** `JACKPOT_Architecture_Synthesis___May_2026.md`, `jackpot_immune_platform_plan.md`, `jackpot_cdc_dmi_stlt_overview.md`, `jackpot_pathoplexus_loculus_overview.md`, `Remote_Health_Data_Mesh_Solutions.md`, `Core_Technical_Pillars.md`
 

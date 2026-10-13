@@ -12,7 +12,7 @@ This spec covers the schema, the entry-level companions, and how all three threa
 
 **1. Quality knowledge is category-level, not entry-level.** The M0 review taught us "a `Principal` has `kind`, not `roles`." That is true for M1, M2, M3, M4, M5, and `ACCESS-SEED` too: every entry in the `access_model_redesign` phase. If guardrails lived on individual entries, that lesson would have to be copy-pasted across every authz entry and would drift the moment one copy was edited. The natural key is the `phase` field every entry already carries, so a guardrail attached to a phase applies to all its entries with zero per-entry annotation. Cross-cutting knowledge lives under a `global` key; genuinely one-off knowledge uses an optional per-entry override.
 
-**2. Convention knowledge moves from code to data.** Today `jackpot_fill_prompt.py`'s `SYSTEM_PROMPT` hardcodes domain assumptions (federation scaffold patterns, a 95% coverage figure, `respx`). Those are exactly the assumptions that bled into the M0 authz fill where they did not belong. Moving them out of the script and into `pipeline_knowledge.yaml` as editable data means the propagation loop (point 3) can refine them without a code change, and the fill for an authz session stops inheriting federation conventions it never asked for. The script keeps only invariant instructions (output format, "fill every TODO", Glen's voice); everything domain-shaped becomes data.
+**2. Convention knowledge moves from code to data.** Today `jackpot_fill_prompt.py`'s `SYSTEM_PROMPT` hardcodes domain assumptions (federation scaffold patterns, a 95% coverage figure, `respx`). Those are exactly the assumptions that bled into the M0 authz fill where they did not belong. Moving them out of the script and into `pipeline_knowledge.yaml` as editable data means the propagation loop (point 3) can refine them without a code change, and the fill for an authz session stops inheriting federation conventions it never asked for. The script keeps only invariant instructions (output format, "fill every TODO", the maintainer's voice); everything domain-shaped becomes data.
 
 Together these are why the pipeline becomes self-improving rather than static: knowledge is data, keyed where it applies, edited by the loop that learns it.
 
@@ -139,7 +139,7 @@ Two additions to `build_user_message`, both additive:
    ...
    ````
 
-The `SYSTEM_PROMPT` is simultaneously leaned (point 1b): the hardcoded federation / coverage-figure / `respx` / conftest lines are deleted, leaving only invariant instructions (output format, prompt-quality structure, Glen's voice) plus one line deferring to the injected ground-truth and guardrails. Domain knowledge now lives in the data, versioned and propagated-into.
+The `SYSTEM_PROMPT` is simultaneously leaned (point 1b): the hardcoded federation / coverage-figure / `respx` / conftest lines are deleted, leaving only invariant instructions (output format, prompt-quality structure, the maintainer's voice) plus one line deferring to the injected ground-truth and guardrails. Domain knowledge now lives in the data, versioned and propagated-into.
 
 **Four refinements that landed with the rewrite, worth recording:**
 - **Rule-names, not numbers.** The leaned prompt instructs the filler to reference session-discipline rules by *name* ("the state-verification rule"), never a placeholder number — fixing the `(Critical Rule N)` artifact that the old `SYSTEM_PROMPT` produced. The agent reads `CLAUDE.md` at session start and resolves names to current numbers itself.

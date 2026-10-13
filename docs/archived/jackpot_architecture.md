@@ -6,7 +6,7 @@
 **Version:** 5.0
 **Working title:** JACKPOT
 **Replaces:** jackpot_architecture_v4.md entirely
-**Audience:** Glen Otero — personal developer reference and extended CLAUDE.md
+**Audience:** the maintainer — personal developer reference and extended CLAUDE.md
 **Last updated:** 2026-04-10
 **Companion documents:**
 
@@ -182,7 +182,7 @@ merge to `main` when ready to deploy.
 ### 4.3 Global git config
 
 ```bash
-git config --global user.name "Glen Otero"
+git config --global user.name "Your Name"
 git config --global core.editor "nvim"
 git config --global pull.rebase true
 git config --global push.autoSetupRemote true
@@ -211,7 +211,7 @@ git schema-update && git add schema && git commit -m "chore: update schema submo
 
 ### 4.5 First-run setup (corrected complete sequence)
 
-Prerequisites: uv installed, pixi installed, SSH key linked to `gotero` GitHub, four
+Prerequisites: uv installed, pixi installed, SSH key linked to your GitHub account, four
 private repos created (jackpot-backend, jackpot-frontend, jackpot-schema, jackpot-iac).
 
 ```bash
@@ -232,7 +232,7 @@ git add -A && git commit -m "feat: add jackpot_schema v4.4" && git push -u origi
 
 # 4. Wire submodule in jackpot-backend
 cd ~/jackpot/jackpot-backend
-git submodule add git@github.com:gotero/jackpot-schema.git schema
+git submodule add git@github.com:<your-org>/jackpot-schema.git schema
 git submodule update --init
 ls schema/schema/    # verify: jackpot_schema.yaml visible
 git add .gitmodules schema && git commit -m "chore: add jackpot-schema submodule"
@@ -244,7 +244,7 @@ uv run gen-json-schema schema/schema/jackpot_schema.yaml > schema/schema/jackpot
 # 6. Push all repos
 cd ~/jackpot/jackpot-backend && git push -u origin main
 cd ~/jackpot/jackpot-frontend
-git submodule add git@github.com:gotero/jackpot-schema.git schema
+git submodule add git@github.com:<your-org>/jackpot-schema.git schema
 git submodule update --init && git add .gitmodules schema
 git commit -m "chore: add jackpot-schema submodule" && git push -u origin main
 cd ~/jackpot/jackpot-iac && git push -u origin main

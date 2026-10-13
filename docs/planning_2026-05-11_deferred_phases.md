@@ -79,7 +79,7 @@ These items are from the /ultrareview pass and are real but not blocker-level. T
 
 ### Architectural decisions required for ML/Observatory schema additions (2026-05-11)
 
-Schema design depends on resolving these decisions first. Each is a Glen-owned design call, not an implementation task. ML-1..4 and OBS-1..4 are blocked until the relevant DEC items below are resolved.
+Schema design depends on resolving these decisions first. Each is a maintainer-owned design call, not an implementation task. ML-1..4 and OBS-1..4 are blocked until the relevant DEC items below are resolved.
 
 - [ ] **DEC-1** Choose foundation model for the eventual embedding pipeline (Nucleotide Transformer 2.5B, Evo / Evo 2 7B+, HyenaDNA, DNABERT-2, or ESM-2). Affects whether `embeddings.embedding` column supports multiple dimensionalities or just one. Recommendation: Nucleotide Transformer first; if multiple foundation models will be in flight, `embeddings` needs an FK to `model_artifacts` for dimensionality lookup.
 
@@ -738,7 +738,7 @@ The consolidation rationale, full mapping of source IDs to canonical IDs, and ov
 **Prerequisites (existing P0 bugs that must be fixed before IM-1 starts):**
 - Audit transaction-participation bug — `log_audit()` and `create_notification()` must forward `db_conn` to `execute_write()` (tracked in `jackpot_session_summary_and_backlog.md`)
 - `_handle_workflow_complete()` `conn=` TypeError — Nextflow `workflow.complete` events must not crash the pipelines router
-- Validator `BASE_REQUIRED` tier split — Glen-owned domain decision; defines what Tier-1 PRELIMINARY samples must contain
+- Validator `BASE_REQUIRED` tier split — maintainer-owned domain decision; defines what Tier-1 PRELIMINARY samples must contain
 
 ### A. Schema, NSA substrate, immune-bio core (~3 weeks)
 

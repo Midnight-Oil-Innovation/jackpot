@@ -153,7 +153,7 @@ GCP projects are the top-level container for resources. One project per environm
 ```bash
 # Pick something globally unique; this becomes part of resource URLs forever.
 # Rules: 6-30 chars, lowercase + digits + hyphens, must start with letter.
-export PROJECT_ID="jackpot-staging-$(whoami)"   # e.g. jackpot-staging-gotero
+export PROJECT_ID="jackpot-staging-$(whoami)"   # e.g. jackpot-staging-alice
 export BILLING_ACCOUNT_ID="01XXXX-XXXXXX-XXXXXX"   # find this in GCP Billing console
 ```
 
@@ -738,7 +738,7 @@ For per-lab cost attribution (a planned feature), use `resourceLabels` on Batch 
 
 ```bash
 # Set when launching a Nextflow run
-nextflow run pipeline -profile gcp -resourceLabels "lab_id=otero,project_id=salmonella2026"
+nextflow run pipeline -profile gcp -resourceLabels "lab_id=example-lab,project_id=salmonella2026"
 
 # Query later via the Billing API
 bq query --use_legacy_sql=false "

@@ -211,13 +211,13 @@ The P1 + P0g G-1+G-2 + ruff-pin work surfaced these small follow-up items. None 
 
 - [x] **`.pre-commit-config.yaml` `schema-regen-check` hook (T-2).** Closed 2026-05-08. New `local` hook that runs `python3 scripts/regen_schema.py --check --quiet` whenever `schema/schema/jackpot_schema.yaml` is staged. Catches drift between the LinkML source and the committed `models_generated.py` / `jackpot_schema.json` artifacts before commit. Idempotent — safe to run on every pre-commit invocation since it short-circuits when the YAML wasn't touched.
 
-- [x] **Update `gac` zsh function (T-3).** Closed 2026-05-08; updated function in Glen's `~/.zshrc`. Adds a pre-fix step that runs `uv run ruff check --fix --exit-zero` + `uv run ruff format` BEFORE pre-commit, so the "files were modified by this hook" failure mode no longer fires on auto-fixable issues. Pre-commit then runs as a verification pass against already-fixed code. Fallback branch (direct `ruff` if pre-commit unavailable) retained from the original. Lives in `~/.zshrc`, not the repo — Glen-side change, but the canonical version is worth folding into `docs/dev_workflow.md` so other contributors can pick it up.
+- [x] **Update `gac` zsh function (T-3).** Closed 2026-05-08; updated function in the maintainer's `~/.zshrc`. Adds a pre-fix step that runs `uv run ruff check --fix --exit-zero` + `uv run ruff format` BEFORE pre-commit, so the "files were modified by this hook" failure mode no longer fires on auto-fixable issues. Pre-commit then runs as a verification pass against already-fixed code. Fallback branch (direct `ruff` if pre-commit unavailable) retained from the original. Lives in `~/.zshrc`, not the repo — maintainer-side change, but the canonical version is worth folding into `docs/dev_workflow.md` so other contributors can pick it up.
 
 - [ ] **GitHub branch protection setup.** Now that CI tests are stable across the I-track + P0g + P1, add the test-suite check as a required status check on `main` and `development` in GitHub Settings. Belt-and-suspenders against accidentally-merged broken builds.
 
 - [ ] **Spec.md follow-up: drop the ⚠️ note from §13 fix #5** since P1 (PR #22) shipped the explicit refresh endpoint. Tiny docs PR; fold into the next docs-shaped one.
 
-- [ ] **Drop stale stashes from `git stash list`.** Recovery saga left a pile of leftover stashes from earlier parallel sessions (P0g WIP / I-2 WIP / session-summary WIP / housekeeping-WIP-pre-f4 / etc.). All confirmed obsolete in Session 21 cleanup; can drop with a batch loop. Glen-side, no PR needed.
+- [ ] **Drop stale stashes from `git stash list`.** Recovery saga left a pile of leftover stashes from earlier parallel sessions (P0g WIP / I-2 WIP / session-summary WIP / housekeeping-WIP-pre-f4 / etc.). All confirmed obsolete in Session 21 cleanup; can drop with a batch loop. maintainer-side, no PR needed.
 
 - [ ] **Audit and delete obsolete local feature branches.** `p0f-f8-pre-launch-verification` and others may still be present locally. Quick `git branch --merged development | grep -v development | xargs git branch -d` after each merge would keep this hygienic.
 
@@ -815,7 +815,7 @@ Items, all complete:
 - [x] **docker-compose.yml moved from `backend/` to monorepo root.** P0d's filter-repo carried it along with backend's other root-level files; relative paths broke in the new layout.
 - [x] **Dockerfile.api and Dockerfile.ui rewritten for workspace-aware paths.** Now copy full uv workspace (root pyproject + all member directories) before `uv sync --frozen` so workspace resolution sees all member metadata.
 - [x] **entrypoint.sh updated for new layout.** `cd /app/backend` before alembic (script_location=db/migrations), `cd /app` before uvicorn (backend.main:app import).
-- [x] **Frontend canonicalization.** P0d's design kept canonical Streamlit at `backend/frontend/`; chat-side analysis incorrectly deleted it as a "stale shadow" (commit `7f4157c`). Recovery: filter-repo merge of archived gotero/jackpot-frontend brought in a half-finished uv-init stub (not useful); canonical files restored from `7f4157c^` and relocated to `frontend/` at monorepo root (more aligned with P0d's "each component at top level" intent than its actual `backend/frontend/` placement).
+- [x] **Frontend canonicalization.** P0d's design kept canonical Streamlit at `backend/frontend/`; chat-side analysis incorrectly deleted it as a "stale shadow" (commit `7f4157c`). Recovery: filter-repo merge of archived legacy-org/jackpot-frontend brought in a half-finished uv-init stub (not useful); canonical files restored from `7f4157c^` and relocated to `frontend/` at monorepo root (more aligned with P0d's "each component at top level" intent than its actual `backend/frontend/` placement).
 - [x] **`p0d-validated` tag added** at the commit where the stack genuinely runs end-to-end. `p0d-complete` kept at 2efc6ba for historical record.
 - [x] **End-to-end smoke validated:** API healthy with all 17 alembic migrations applied, Streamlit on 8501 with 9 researcher pages, /health returns 200, 55 OpenAPI paths registered.
 
@@ -826,7 +826,7 @@ Items, all complete:
 - git filter-repo `--to-subdirectory-filter` wraps structure, doesn't flatten it
 - Docker workspace pattern: copy full workspace (root pyproject + all members) before `uv sync`
 - Compose file location matters in monorepo migrations — should be at root
-- `gotero/jackpot-frontend` was a uv-init stub; the canonical streamlit lived inside `jackpot-backend`
+- `legacy-org/jackpot-frontend` was a uv-init stub; the canonical streamlit lived inside `jackpot-backend`
 - Future structural-migration phases should include "fresh-clone smoke test" in the success criteria, not just unit-test pass
 
 ---
@@ -872,13 +872,13 @@ Action items deferred to later phases (numbered per `docs/review_log.md`):
   - 7: Remove 9 stale CLI TODO comments
   - 8: Wire 3 SDK methods (`Sample.download_fastq`, `SamplesModule.search/get`)
     — backend endpoints already live
-  - 9: Fix CLI Rule 55 (Glen-introduced) — `cli/jackpot/cli/upload.py:442,474,478,485`,
+  - 9: Fix CLI Rule 55 (maintainer-introduced) — `cli/jackpot/cli/upload.py:442,474,478,485`,
     `cli/jackpot/cli/main.py:25,47`, remove dead `ADHS_ORGANIZATION_NAME` from Helm values
   - 10: Stub routers return 501 instead of 200 (datasets, notifications,
     archive_requests, saved_searches, billing, dataset_access, ncbi_submissions)
   - 11: Fix 5 inherited Rule 55 CRITICAL violations (`backend/setup/write_files*.py`,
     baseline migration `5adf11b77c19`, `Chart.yaml`, `bootstrap_project.sh`) — these
-    block any non-Glen operator deploys. Also fold in the 6 inherited Rule 55
+    block any non-maintainer operator deploys. Also fold in the 6 inherited Rule 55
     violations in `deploy/helm/jackpot-api/values-staging.yaml` (project ID, SA
     email, `JACKPOT_API_URL`, `CORS_ORIGINS`, dead `ADHS_ORGANIZATION_NAME`)
     flagged by UR pass-3 — `jackpot init` is the natural operator-bootstrap
@@ -2026,7 +2026,7 @@ docker-cluster`) for unit-level testing.
       server placement while compute environment is an orthogonal
       `execution_profiles` choice; links to `docs/slurm_executor.md`.
 - [x] Critical Rule 60 in `docs/CLAUDE.md` updated to align with
-      shipped H-4 reality. Glen drafted Rule 60 ahead of the H-4 PR
+      shipped H-4 reality. The maintainer drafted Rule 60 ahead of the H-4 PR
       landing and described a flag-gated poller (`weblog_reachable=
       false`) under `backend/pipelines/log_poller.py`; reality
       shipped an always-on poller at `backend/backend/log_poller.py`.
@@ -2518,7 +2518,7 @@ The consolidation rationale, full mapping of source IDs to canonical IDs, and ov
 **Prerequisites (existing P0 bugs that must be fixed before IM-1 starts):**
 - ✅ Audit transaction-participation bug — RESOLVED. `log_audit` at `backend/backend/audit.py:160` and `create_notification` at `backend/backend/notifications.py:93` both forward `conn=db_conn` into `execute_write`. Regression test in `tests/test_audit_notification_rollback.py` covers both helpers' rollback + commit contract (4 tests). Fix landed during P0f / R-1+R-2+R-3 work; verified 2026-05-11.
 - ✅ `_handle_workflow_complete()` `conn=` TypeError — RESOLVED. `execute_query` accepts `conn=None` as a kwarg at `backend/backend/database.py:50` (mirrors `execute_write`); call site at `backend/backend/routers/pipelines.py:627-634` resolves cleanly. Exercised by `tests/test_p0h_h4_log_poller.py` (the H-4 log poller invokes the handler synthetically). Verified 2026-05-11.
-- Validator `BASE_REQUIRED` tier split — Glen-owned domain decision; defines what Tier-1 PRELIMINARY samples must contain
+- Validator `BASE_REQUIRED` tier split — maintainer-owned domain decision; defines what Tier-1 PRELIMINARY samples must contain
 
 ### A. Schema, NSA substrate, immune-bio core (~3 weeks)
 
