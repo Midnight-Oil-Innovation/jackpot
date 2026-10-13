@@ -918,3 +918,94 @@ def test_every_scoped_marker_in_the_repo_still_names_a_live_violation():
                     if hit.is_file() or hit.is_dir() or bare.is_file():
                         dead.append(f"{path.relative_to(REPO_ROOT)}:{n} -> {target}")
     assert dead == [], f"scoped drift-ok markers waiving nothing: {dead}"
+
+
+# --- rule 9: registered out-of-repo references -------------------------------
+#
+# Canary and anti-rot per Critical Rule 74. The canary goes through
+# check_external_refs itself, not through the PATH_REF regex, because a regex
+# that still matches while the loop consuming it is dead is exactly the failure
+# this is here to catch.
+
+
+def _ref(name: str, *retired: str) -> check_docs.ExternalRef:
+    return check_docs.ExternalRef(name=name, retired_paths=frozenset(retired))
+
+
+def test_citing_a_retired_path_fails_and_names_the_reference(tmp_path):
+    doc = _doc(tmp_path / "docs" / "d.md", "Lineage: `docs/archived/gone.md` Part 3.")
+
+    (v,) = check_docs.check_external_refs(doc, [_ref("gone", "docs/archived/gone.md")])
+    assert v.severity == "FAIL"
+    assert "`gone`" in v.message
+    assert v.key.startswith("extref:")
+
+
+def test_citing_the_reference_by_name_is_accepted(tmp_path):
+    doc = _doc(tmp_path / "docs" / "d.md", "Lineage: `gone` Part 3.")
+
+    assert check_docs.check_external_refs(doc, [_ref("gone", "docs/archived/gone.md")]) == []
+
+
+def test_rule_9_is_not_waivable(tmp_path):
+    """Deliberate: a per-citation waiver is how a dead path grows back.
+
+    Each new citation of a retired path would get its own "yes, it is gone"
+    marker, and nothing would object to the next one written beside it.
+    """
+    docs = tmp_path / "docs"
+    scoped = _doc(
+        docs / "a.md",
+        "See `docs/archived/gone.md`. <!-- drift-ok: `docs/archived/gone.md` purged -->",
+    )
+    unscoped = _doc(docs / "b.md", "See `docs/archived/gone.md`. <!-- drift-ok: purged -->")
+    refs = [_ref("gone", "docs/archived/gone.md")]
+
+    assert check_docs.check_external_refs(scoped, refs)
+    assert check_docs.check_external_refs(unscoped, refs)
+
+
+def test_an_empty_registry_disables_the_rule_rather_than_crashing(tmp_path):
+    doc = _doc(tmp_path / "docs" / "d.md", "See `docs/archived/gone.md`.")
+
+    assert check_docs.check_external_refs(doc, []) == []
+
+
+def test_rule_6b_yields_the_retired_path_to_rule_9(tmp_path):
+    """One defect, one key. Rule 6b would also call the path unresolvable."""
+    docs = tmp_path / "docs"
+    doc = _doc(docs / "d.md", "See `docs/archived/gone.md`.")
+
+    assert check_docs.check_path_refs(doc, docs, retired={"docs/archived/gone.md"}) == []
+    assert len(check_docs.check_path_refs(doc, docs)) == 1
+
+
+def test_a_per_citation_naming_a_pathless_reference_is_not_a_rule_6_citation(tmp_path):
+    """Rule 6 governs `per <something>.md`, so a registry name falls outside it.
+
+    Worth pinning rather than assuming: it is the reason check_per_refs takes no
+    registry argument. Widen PER_REF to bare names and this goes red, which is
+    the warning that rule 6 just acquired every `per `word`` in the prose.
+    """
+    docs = tmp_path / "docs"
+    doc = _doc(docs / "d.md", "Per `immune_platform` §15.4 the subaward is university-led.")
+
+    assert check_docs.check_per_refs(doc, docs) == []
+
+
+def test_the_real_registry_parses_and_is_not_empty():
+    refs = check_docs.external_refs(REPO_ROOT / check_docs.EXTERNAL_REFS_FILE)
+    assert refs, "docs/external_refs.yaml yielded no entries -- every rule reading it went quiet"
+    assert all(r.name and r.retired_paths for r in refs)
+
+
+def test_every_registered_name_is_actually_cited_somewhere():
+    """Anti-rot. An entry nothing cites reads as a live rule and governs nothing."""
+    refs = check_docs.external_refs(REPO_ROOT / check_docs.EXTERNAL_REFS_FILE)
+    text = "\n".join(
+        p.read_text(encoding="utf-8", errors="replace")
+        for p in [*(REPO_ROOT / "docs").rglob("*.md"), *REPO_ROOT.glob("*.md")]
+        if check_docs.EXEMPT_SUBDIR not in p.parts
+    )
+    orphans = [r.name for r in refs if f"`{r.name}`" not in text]
+    assert not orphans, f"registered but cited nowhere -- drop the entry: {orphans}"

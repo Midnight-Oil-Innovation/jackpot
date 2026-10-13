@@ -150,7 +150,6 @@ pathref:docs/cryptwwdb_integration.md -> docs/Jackpot_AIS.md
 pathref:docs/cryptwwdb_integration.md -> docs/immune_platform.md
 pathref:docs/demo_data_sources.md -> docs/immune_platform.md
 pathref:docs/deploy/stlt/state-health-department.md -> docs/install/quickstart.md
-pathref:docs/domain_reference.md -> docs/archived/immune_platform.md
 pathref:docs/domain_reference.md -> docs/immune_platform.md
 pathref:docs/domain_reference.md -> docs/spec.md
 pathref:docs/domain_reference.md -> docs/todo.md
@@ -159,9 +158,7 @@ pathref:docs/federation_operations.md -> docs/Jackpot_AIS.md
 pathref:docs/federation_operations.md -> docs/architecture/jackpot_architecture.md
 pathref:docs/federation_operations.md -> docs/immune_platform.md
 pathref:docs/governance_alignment.md -> docs/trust.md
-pathref:docs/learning_curriculum_design.md -> docs/archived/jackpot_ais_legacy.md
 pathref:docs/learning_curriculum_design.md -> docs/immune_platform.md
-pathref:docs/learning_strategic_vision.md -> docs/archived/jackpot_ais_legacy.md
 pathref:docs/learning_strategic_vision.md -> docs/immune_platform.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/adoption_verification_template.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/deploy/forecasting-stack.md
@@ -181,7 +178,6 @@ pathref:docs/strategic_vision.md -> docs/spec.md
 pathref:docs/strategic_vision.md -> docs/todo.md
 pathref:docs/wastewater.md -> docs/wetside_advisory.md
 pathref:todo.md -> docs/CLAUDE.md
-pathref:todo.md -> docs/archived/immune_platform.md
 pathref:todo.md -> docs/byop/manifest.md
 pathref:todo.md -> docs/detection_landscape.md
 pathref:todo.md -> docs/dev_workflow.md

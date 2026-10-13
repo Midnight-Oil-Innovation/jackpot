@@ -46,6 +46,7 @@ import subprocess
 import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 # ----------------------------------------------------------------------------- config
 
@@ -72,6 +73,7 @@ BASELINE_FILE = Path("docs/lint_baseline.txt")
 # work; todo.md is the historical ledger (reframed 2026-08-28), so an ID only
 # there is propagated but not scheduled -- WARN, not FAIL.
 BACKLOG_FILE = Path("active_backlog.yaml")
+EXTERNAL_REFS_FILE = Path("docs/external_refs.yaml")
 LEDGER_FILE = Path("todo.md")
 
 # ``per `docs/x.md` `` -- the convention actually used in this repo. Bare-name
@@ -332,6 +334,47 @@ def bids_in(text: str) -> list[tuple[int, str]]:
     return out
 
 
+class ExternalRef(NamedTuple):
+    name: str
+    retired_paths: frozenset[str]
+
+
+def external_refs(path: Path = EXTERNAL_REFS_FILE) -> list[ExternalRef]:
+    """The out-of-repo references, read by regex rather than parsed as YAML.
+
+    Same reason `registry_ids` does: this script is stdlib-only, and the shape
+    it needs is two fields per entry. A malformed file yields fewer entries,
+    which makes the rules STRICTER (an unregistered name stays a violation) --
+    the safe direction for a parser this crude to fail in.
+    """
+    if not path.exists():
+        return []
+    refs: list[ExternalRef] = []
+    name: str | None = None
+    retired: list[str] = []
+    in_retired = False
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.split("#", 1)[0].rstrip() if raw.lstrip().startswith("#") else raw.rstrip()
+        m = re.match(r"\s*-\s+name:\s*(\S+)\s*$", line)
+        if m:
+            if name:
+                refs.append(ExternalRef(name, frozenset(retired)))
+            name, retired, in_retired = m.group(1), [], False
+            continue
+        if re.match(r"\s*retired_paths:\s*$", line):
+            in_retired = True
+            continue
+        m = re.match(r"\s*-\s+(\S+)\s*$", line)
+        if in_retired and m and name:
+            retired.append(m.group(1))
+            continue
+        if line.strip() and not line.startswith((" ", "\t")):
+            in_retired = False
+    if name:
+        refs.append(ExternalRef(name, frozenset(retired)))
+    return refs
+
+
 def registry_ids(path: Path) -> set[str]:
     """Every well-formed B-ID mentioned anywhere in a registry file.
 
@@ -486,7 +529,10 @@ def planned_spans(text: str, registered: set[str] | frozenset[str]) -> list[tupl
 
 
 def check_path_refs(
-    path: Path, docs_dir: Path, registered: set[str] | frozenset[str] = frozenset()
+    path: Path,
+    docs_dir: Path,
+    registered: set[str] | frozenset[str] = frozenset(),
+    retired: set[str] | frozenset[str] = frozenset(),
 ) -> list[Violation]:
     """Rule 6b: a backticked `docs/...` path must point at something that exists.
 
@@ -496,6 +542,8 @@ def check_path_refs(
 
     `registered` defaults to empty, which exempts nothing: a caller that forgets
     to pass the registries gets the stricter rule, not a silently dead one.
+    `retired` likewise -- a retired path left to this rule is still a FAIL, just
+    with a worse message than rule 9 would have given it.
     """
     out: list[Violation] = []
     text = path.read_text(encoding="utf-8", errors="replace")
@@ -503,6 +551,9 @@ def check_path_refs(
     planned = planned_spans(text, registered)
     for m in PATH_REF.finditer(text):
         target = m.group(1)
+        # Rule 9 owns this path and says something more specific about it.
+        if target in retired:
+            continue
         if _suppressed(text, m.start(), m.end(), target):
             continue
         hit = docs_dir.parent / target
@@ -529,6 +580,41 @@ def check_path_refs(
                 _line_of(text, m.start()),
                 f"`{target}` does not resolve to a file or directory",
                 key=f"pathref:{path.as_posix()} -> {target}",
+            )
+        )
+    return out
+
+
+def check_external_refs(path: Path, refs: list[ExternalRef]) -> list[Violation]:
+    """Rule 9: a registered out-of-repo reference is cited by name, never by path.
+
+    Rule 6b already fails a path that resolves to nothing, and a waiver silences
+    it -- which is how a dead path survives: each citation gets its own waiver
+    saying "yes, gone", and nothing then objects when a new citation of the same
+    dead path is written next to one of them.
+
+    So a reference that is deliberately not in the repo gets a name in
+    `docs/external_refs.yaml` and this rule refuses its old paths outright. No
+    waiver applies, because there is nothing to waive: the reference is still
+    citable, just by its name.
+    """
+    out: list[Violation] = []
+    retired = {rp: r.name for r in refs for rp in r.retired_paths}
+    if not retired:
+        return out
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for m in PATH_REF.finditer(text):
+        target = m.group(1)
+        name = retired.get(target)
+        if name is None:
+            continue
+        out.append(
+            Violation(
+                str(path),
+                _line_of(text, m.start()),
+                f"`{target}` is a retired path for the out-of-repo reference "
+                f"`{name}` -- cite it by name, see {EXTERNAL_REFS_FILE}",
+                key=f"extref:{path.as_posix()} -> {target}",
             )
         )
     return out
@@ -794,6 +880,8 @@ def run(docs_dir: Path, status_file: Path, paths: list[Path] | None = None) -> l
     status = load_status(status_file)
     violations: list[Violation] = []
     backlog = registry_ids(BACKLOG_FILE)
+    refs = external_refs()
+    retired = frozenset(rp for r in refs for rp in r.retired_paths)
     ledger = registry_ids(LEDGER_FILE)
     today = datetime.now(UTC).date()
     # The registries and the generated STATUS block MENTION B-IDs rather than
@@ -849,7 +937,8 @@ def run(docs_dir: Path, status_file: Path, paths: list[Path] | None = None) -> l
         if not exempt:
             violations.extend(check_drift(md, status))
             violations.extend(check_per_refs(md, docs_dir))
-            violations.extend(check_path_refs(md, docs_dir, backlog | ledger))
+            violations.extend(check_path_refs(md, docs_dir, backlog | ledger, retired))
+            violations.extend(check_external_refs(md, refs))
             if md.as_posix() not in not_emitters:
                 violations.extend(check_bid_propagation(md, backlog, ledger))
             if cls == "canonical":
