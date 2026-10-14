@@ -2,14 +2,45 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import jwt
 from fastapi import HTTPException
-from jose import jwt
 
 from backend.config import get_settings
 from backend.credentials import credentials
 from backend.database import execute_query, execute_write
 
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+
+JWT_ALGORITHM = "HS256"
+
+# Every claim a self-issued token must carry. PyJWT only validates a claim
+# it finds, so a token minted without ``exp`` would otherwise verify
+# forever; ``require`` turns each absent claim into a hard failure.
+REQUIRED_CLAIMS = ["exp", "iss", "aud", "sub", "type"]
+
+
+def decode_token(raw: str, *, verify_exp: bool = True) -> dict:
+    """Verify a self-issued JWT and return its claims.
+
+    The single seam every verifying decode goes through: the access cookie
+    in ``auth/guards.py``, the refresh endpoint and logout in
+    ``routers/auth.py``. Algorithm, required claims, audience and issuer are
+    pinned here once rather than re-specified at each call site. A rejected
+    token raises a ``jwt.InvalidTokenError`` subclass.
+
+    ``verify_exp=False`` exists for logout, which revokes an
+    expired-but-otherwise-valid refresh token. Signature, issuer, audience
+    and claim presence are still enforced in that mode.
+    """
+    settings = get_settings()
+    return jwt.decode(
+        raw,
+        credentials.get("jwt_signing_key"),
+        algorithms=[JWT_ALGORITHM],
+        audience=settings.jwt_audience,
+        issuer=settings.jwt_issuer,
+        options={"require": REQUIRED_CLAIMS, "verify_exp": verify_exp},
+    )
 
 
 async def exchange_google_code(code: str, redirect_uri: str) -> dict[str, str]:
@@ -28,7 +59,29 @@ async def exchange_google_code(code: str, redirect_uri: str) -> dict[str, str]:
         )
     if resp.status_code != 200:
         raise HTTPException(status_code=400, detail="Failed to exchange Google auth code.")
-    payload = jwt.decode(resp.json()["id_token"], key="", options={"verify_signature": False})
+    # The id_token came straight from Google's token endpoint over TLS in
+    # the call above, so its signature is trusted via the transport rather
+    # than by fetching Google's JWKS. The claims it carries are still
+    # checked: an id_token minted for another client, or an expired one,
+    # must not mint a JACKPOT session.
+    try:
+        payload = jwt.decode(
+            resp.json()["id_token"],
+            audience=settings.google_oauth_client_id,
+            issuer=settings.google_id_token_issuers,
+            options={
+                "verify_signature": False,
+                "verify_exp": True,
+                "verify_aud": True,
+                "verify_iss": True,
+                "require": ["exp", "aud", "iss", "email"],
+            },
+        )
+    except jwt.InvalidTokenError as exc:
+        # A bad id_token is a caller-side failure, same class of problem as
+        # the non-200 above — not a server fault. Without this it would
+        # surface as a 500 from the login route, which awaits this bare.
+        raise HTTPException(status_code=400, detail="Failed to verify Google id_token.") from exc
     return {"email": payload["email"], "name": payload.get("name", "")}
 
 
@@ -54,9 +107,11 @@ def issue_access_token(user_id: int, email: str, *, jti: str | None = None) -> s
             "exp": datetime.now(UTC) + timedelta(seconds=settings.access_token_lifetime_seconds),
             "type": "access",
             "jti": jti or _new_jti(),
+            "iss": settings.jwt_issuer,
+            "aud": settings.jwt_audience,
         },
         credentials.get("jwt_signing_key"),
-        algorithm="HS256",
+        algorithm=JWT_ALGORITHM,
     )
 
 
@@ -86,9 +141,11 @@ def issue_refresh_token(
             "exp": expires_at,
             "type": "refresh",
             "jti": token_jti,
+            "iss": settings.jwt_issuer,
+            "aud": settings.jwt_audience,
         },
         credentials.get("jwt_signing_key"),
-        algorithm="HS256",
+        algorithm=JWT_ALGORITHM,
     )
     return encoded, token_jti, issued_at, expires_at
 

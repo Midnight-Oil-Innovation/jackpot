@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import jwt
 import pytest
-from jose import jwt
 
 from backend.auth.oauth import _new_jti
 from backend.config import get_settings
@@ -62,6 +62,8 @@ def _make_refresh_jwt(
             "exp": exp,
             "type": token_type,
             "jti": jti,
+            "iss": get_settings().jwt_issuer,
+            "aud": get_settings().jwt_audience,
         },
         JWT_KEY,
         algorithm=ALGO,
@@ -391,6 +393,8 @@ async def test_refresh_invalid_subject_claim_returns_401(client):
             "iat": int(now.timestamp()),
             "exp": now + timedelta(seconds=600),
             "type": "refresh",
+            "iss": get_settings().jwt_issuer,
+            "aud": get_settings().jwt_audience,
             "jti": _new_jti(),
         },
         JWT_KEY,
@@ -413,6 +417,8 @@ async def test_refresh_missing_jti_claim_returns_401(client):
             "iat": int(now.timestamp()),
             "exp": now + timedelta(seconds=600),
             "type": "refresh",
+            "iss": get_settings().jwt_issuer,
+            "aud": get_settings().jwt_audience,
             # no jti
         },
         JWT_KEY,
