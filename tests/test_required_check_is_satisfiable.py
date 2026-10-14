@@ -14,6 +14,8 @@ rather than `yaml.safe_load`: PyYAML takes duplicate mapping keys silently
 can still fail at 0s elapsed in Actions.
 """
 
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -21,6 +23,52 @@ import yaml
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "test.yml"
 REQUIRED_CHECK = "Backend + workspace tests"
+
+
+def _git(cwd, *args):
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
+
+
+def _head(repo: Path) -> str:
+    result = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+    )
+    return result.stdout.strip()
+
+
+def _commit(repo: Path, message: str) -> None:
+    _git(repo, "add", ".")
+    _git(repo, "-c", "user.email=t@t.t", "-c", "user.name=t", "commit", "-qm", message)
+
+
+def _run_filter_script(repo: Path, base_sha: str, head_sha: str) -> dict[str, str]:
+    """Run the real `changes` job filter script against a real git repo.
+
+    This is the oracle for the path-filter logic (Critical Rule 73): rather
+    than asserting on the shell text, build an actual repo and let the exact
+    script from the workflow decide, the same way Actions would.
+    """
+    script = next(
+        step["run"]
+        for step in _load(WORKFLOW.read_text())["jobs"]["changes"]["steps"]
+        if step.get("id") == "filter"
+    )
+    output_file = repo / "github_output"
+    output_file.write_text("")
+    subprocess.run(
+        ["bash", "-c", script],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+        env={
+            "PATH": os.environ["PATH"],
+            "BASE_SHA": base_sha,
+            "HEAD_SHA": head_sha,
+            "GITHUB_OUTPUT": str(output_file),
+        },
+    )
+    return dict(line.split("=", 1) for line in output_file.read_text().splitlines() if line)
 
 
 class _NoDuplicateKeys(yaml.SafeLoader):
@@ -70,6 +118,89 @@ def test_pull_request_trigger_has_no_paths_filter(workflow):
     )
 
 
+def _aggregator(workflow: dict) -> dict:
+    return next(job for job in workflow["jobs"].values() if job.get("name") == REQUIRED_CHECK)
+
+
+def test_the_aggregator_runs_unconditionally_and_needs_the_filtered_jobs(workflow):
+    aggregator = _aggregator(workflow)
+    assert aggregator.get("needs"), (
+        f"{REQUIRED_CHECK!r} must `needs:` the filtered jobs, or it reports before "
+        "they run and is not actually gating anything"
+    )
+    assert "changes" in aggregator["needs"], (
+        f"{REQUIRED_CHECK!r} must also `needs: changes` -- if the job computing "
+        "the path filter itself fails, test/cli-test/pipelines-test are all "
+        "`skipped`, and an aggregator that only checks its own direct test jobs "
+        "sees nothing but skips and reports green with zero tests run"
+    )
+    assert "lint" in aggregator["needs"], (
+        f"{REQUIRED_CHECK!r} must also `needs: lint` -- pre-commit runs "
+        "unconditionally (it is repo-wide, not path-filtered) and a failure "
+        "there has to fail the required check same as any other job"
+    )
+    assert "always()" in aggregator.get("if", ""), (
+        f"{REQUIRED_CHECK!r} must run with `if: always()` -- otherwise it is skipped "
+        "(not run) whenever a dependency is skipped, and the required check is "
+        "unreachable again, just with the filter one hop further down"
+    )
+
+
+@pytest.fixture
+def repo(tmp_path) -> Path:
+    path = tmp_path / "repo"
+    path.mkdir()
+    _git(path, "init", "-q")
+    (path / "README.md").write_text("placeholder\n")
+    _commit(path, "init")
+    return path
+
+
+def test_the_filter_script_catches_a_file_that_moves_out_of_backend(repo):
+    """Real-git oracle for the --no-renames fix (Critical Rule 73).
+
+    A file moving out of backend/ into a path no filter covers must still
+    mark `backend` changed -- backend/ lost a file. Default rename detection
+    shows only the new path, which would hide exactly that.
+    """
+    (repo / "backend").mkdir()
+    (repo / "backend" / "thing.py").write_text("line one\nline two\nline three\n")
+    _commit(repo, "add")
+    base = _head(repo)
+
+    (repo / "docs").mkdir()
+    _git(repo, "mv", "backend/thing.py", "docs/thing.py")
+    (repo / "docs" / "thing.py").write_text("line one\nline two\nline three\nline four\n")
+    _commit(repo, "move")
+
+    outputs = _run_filter_script(repo, base, _head(repo))
+    assert outputs["backend"] == "true", (
+        "backend/thing.py moved out of backend/ -- that must count as a "
+        f"backend change. Got outputs={outputs}"
+    )
+
+
+def test_the_filter_script_runs_everything_when_the_base_is_unusable(repo):
+    """Real-git oracle for the conservative-fallback fix (Critical Rule 73).
+
+    A missing/zero base (first push to a branch, or `before` dropped by a
+    force-push) must run every filtered job rather than silently guessing a
+    parent and under-diffing.
+    """
+    outputs = _run_filter_script(repo, "0" * 40, _head(repo))
+    assert outputs == {"backend": "true", "cli": "true", "pipelines": "true"}, outputs
+
+
+def test_the_aggregator_treats_a_cancelled_dependency_as_a_failure(workflow):
+    conditions = " ".join(step.get("if", "") for step in _aggregator(workflow)["steps"])
+    assert "cancelled" in conditions, (
+        f"{REQUIRED_CHECK!r} must fail when a dependency result is 'cancelled', not "
+        "only 'failure' -- contains(needs.*.result, 'failure') alone passes a PR "
+        "whose filtered job was cancelled. A step `name:` mentioning 'cancelled' "
+        "does not count; it must be in a condition that actually runs."
+    )
+
+
 def test_the_check_can_see_a_filter_if_one_is_added():
     """Guard the guard -- Critical Rule 74.
 
@@ -84,3 +215,36 @@ def test_the_check_can_see_a_filter_if_one_is_added():
     assert poisoned != WORKFLOW.read_text(), "anchor line moved; fix this canary"
     with pytest.raises(AssertionError, match="unreachable"):
         test_pull_request_trigger_has_no_paths_filter(_load(poisoned))
+
+
+def test_the_aggregator_canary_catches_a_missing_always():
+    """Guard the guard -- Critical Rule 74.
+
+    test_the_aggregator_runs_unconditionally_and_needs_the_filtered_jobs must
+    reject an aggregator that lost `if: always()` -- that is the exact
+    regression that made the required check unreachable in the first place,
+    just one layer further down.
+    """
+    original = WORKFLOW.read_text()
+    poisoned = original.replace("    if: always()\n", "", 1)
+    assert poisoned != original, "anchor line moved; fix this canary"
+    with pytest.raises(AssertionError, match="always"):
+        test_the_aggregator_runs_unconditionally_and_needs_the_filtered_jobs(_load(poisoned))
+
+
+def test_the_aggregator_canary_catches_a_missing_cancelled_check():
+    """Guard the guard -- Critical Rule 74.
+
+    test_the_aggregator_treats_a_cancelled_dependency_as_a_failure must reject
+    an aggregator step that only checks for 'failure' -- that passes a PR
+    whose filtered job was cancelled rather than failed.
+    """
+    original = WORKFLOW.read_text()
+    poisoned = original.replace(
+        "contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')",
+        "contains(needs.*.result, 'failure')",
+        1,
+    )
+    assert poisoned != original, "anchor line moved; fix this canary"
+    with pytest.raises(AssertionError, match="cancelled"):
+        test_the_aggregator_treats_a_cancelled_dependency_as_a_failure(_load(poisoned))
