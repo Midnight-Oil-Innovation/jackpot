@@ -14,7 +14,7 @@ else:
 
 
 metamodel_version = "None"
-version = "4.4"
+version = "5.0.0"
 
 class ConfiguredBaseModel(BaseModel):
     model_config = ConfigDict(

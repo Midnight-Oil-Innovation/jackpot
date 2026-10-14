@@ -31,6 +31,7 @@ from pathlib import Path
 
 import yaml
 from jackpot_scenarios.scenarios import SCENARIO_REGISTRY
+from jackpot_schema import schema_version
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_docs import (  # noqa: E402
@@ -189,7 +190,7 @@ def body() -> list[str]:
     """The stable half: everything that changes only when a fact changes."""
     return [
         f"python_version: {sys.version_info.major}.{sys.version_info.minor}",
-        "schema_version: v5.0",
+        f"schema_version: v{schema_version()}",
         # Derived, never a literal: it read 'scenario_count: 4' from ADR-0002
         # while the registry held seven, so the one generated artifact that
         # could have surfaced that split was asserting the ADR's number as a

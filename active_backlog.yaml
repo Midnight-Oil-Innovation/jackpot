@@ -4366,6 +4366,69 @@ sessions:
       under test is unchanged, which is the whole reason option (1) won.
       B-INFRA-OBJSTORE-1 carries the question option (1) does not answer.
 
+  - id: B-CI-AGGREGATOR-1
+    title: >
+      Restore the pull_request paths filter in test.yml behind an
+      always-running "Backend + workspace tests" aggregator job
+    short_description: |
+      The `pull_request` trigger in .github/workflows/test.yml runs the full
+      backend, CLI and pipelines matrix on every PR, including docs-only and
+      config-only diffs, because "Backend + workspace tests" is the single
+      required check on the `development` ruleset (bypass_actors: [], strict
+      mode on) and GitHub never counts a check that did not run as satisfied.
+      #286 - 49 lines of .github/dependabot.yml - is the anchor: every check
+      that ran was green and the one that did not stayed pending forever.
+      Removing the filter fixed mergeability and bought it with roughly six
+      minutes of CI on every diff that cannot affect the result.
+
+      Both properties are obtainable at once. Rename the current job that does
+      the work (e.g. `test` -> name "Backend tests (filtered)"), apply the path
+      filter per job rather than on the trigger, and add a new job literally
+      named "Backend + workspace tests" that `needs:` the filtered jobs, runs
+      with `if: always()`, and passes when its dependencies are `skipped` as
+      well as when they are `success`. The required check then always reports,
+      the expensive jobs do not run on an unrelated diff, and a real failure
+      still fails the aggregator.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "One workflow file plus the guard test that reads it. No authorization path, no schema, no migration."
+    effort_sessions: 1
+    primary_files:
+      - .github/workflows/test.yml
+    test_files:
+      - tests/test_required_check_is_satisfiable.py
+    source_of_truth_views:
+      - CLAUDE.md
+    pr_title_template:
+    branch_name_template: "ci/required-check-aggregator"
+    role_framing:
+    notes: >
+      Constraint, not a preference: tests/test_required_check_is_satisfiable.py
+      must still pass. Its
+      test_pull_request_trigger_has_no_paths_filter asserts that neither
+      `paths` nor `paths-ignore` appears under `on.pull_request`, so the filter
+      cannot go back where it was - a filtered trigger skips the whole
+      workflow, the aggregator included, and the check is unreachable again.
+      The filter belongs on the jobs (a `paths-filter` step, or
+      `dorny/paths-filter` feeding each job's `if:`), which is what "behind an
+      aggregator" means here. Its
+      test_the_required_check_is_a_job_name_in_this_workflow asserts some job
+      carries the exact name "Backend + workspace tests"; after the rename that
+      has to be the aggregator, so the name moves and the test keeps passing
+      without being edited.
+
+      Two failure modes to write tests for, because both are green by default:
+      an aggregator whose `if: always()` is missing does not run when a
+      dependency is skipped (same unreachable check, new spelling), and one
+      that only checks `contains(needs.*.result, 'failure')` passes when a
+      dependency is `cancelled`. The third is the gate itself - extend
+      test_the_check_can_see_a_filter_if_one_is_added, or add a sibling canary,
+      so a per-job filter that accidentally lands on the trigger is still
+      caught.
+
   - id: B-INFRA-OBJSTORE-1
     title: >
       BLOCKING for any scenario shipping object storage — ADR to replace MinIO
