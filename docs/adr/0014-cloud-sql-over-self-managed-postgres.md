@@ -1,4 +1,7 @@
 > **Status:** Canonical — architectural decision record.
+<!-- last_verified: 2026-08-28 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 98ae7aa -->
 
 # Cloud SQL for PostgreSQL, not a self-managed VM
 

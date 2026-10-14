@@ -134,10 +134,10 @@ Resource:
     id:          int | str
     scope_ref:   ScopeRef        # where this resource sits in the tree
     attributes:  dict[str, Any]  # everything policies read: sharing_level, surveillance_relevant,
-                                 # contains_pii, organism, deletion_status, owner_id, ...
+                                 # pii_scan_status, organism, deletion_status, owner_id, ...
 ```
 
-A sample's `attributes` carries the fields today's `_base_access` ladder reads (`sharing_level`, `surveillance_relevant`, `owner_id`) plus the new ones the model needs (`deletion_status`, `contains_pii`, `origin_instance` for federated data). The resource's `scope_ref` is what the containment check uses; its `attributes` are what the attribute-policies (§2.5) read.
+A sample's `attributes` carries the fields today's `_base_access` ladder reads (`sharing_level`, `surveillance_relevant`, `owner_id`) plus the new ones the model needs (`deletion_status`, `pii_scan_status`, `origin_instance` for federated data). The column is `pii_scan_status`, not the `contains_pii` this section named until #266 — no such column or attribute ever existed, which is the §2.4 instance of Critical Rule 70: a name written from the plan reads exactly like one written from the code. The resource's `scope_ref` is what the containment check uses; its `attributes` are what the attribute-policies (§2.5) read.
 
 ### 2.5 Policy — the *contextual rules*
 
@@ -311,6 +311,21 @@ Each capability is `domain:action`. Where a capability mutates state, the table 
 | `sample:archive` | Archive a sample | `ARCHIVE_SAMPLE` |
 | `sample:soft_delete` | Soft-delete (recoverable) | `SOFT_DELETE_SAMPLE` |
 | `sample:hard_delete` | Permanent deletion | `HARD_DELETE_SAMPLE` |
+| `sample:pii_override` | Release a sample the DLP scan flagged (Critical Rule 43) — moves `pii_scan_status` from `PII_DETECTED` to `OVERRIDDEN`, unblocking queries, pipelines and export. Confers no read authority of its own | `OVERRIDE_PII_FLAG` |
+
+Rule 43's *query* half is not a capability at all. `PII_DETECTED` suspends the
+three `LADDER_POLICIES` rungs that open a row to a principal with no tie to it
+— PUBLIC (`sample:read`, `sample:read_detail`), DISCOVERABLE (`sample:read`),
+and surveillance-relevance (`sample:read`, `sample:read_detail`) — by carrying
+`{"not": "PII_DETECTED"}` on `pii_scan_status` in each rung's `resource`
+predicate. It is deliberately not a DENY: deny-wins admits no exception, and a
+DENY on `sample:read_detail` would blind the submitter and the Lab Director
+along with everyone else — the two people Rule 43 names as the way out. The
+`owner_id` rungs and the lab-scoped grants are untouched, so the row's own
+people keep seeing it; a stranger, a federated peer (§7.4) and a
+surveillance-relevance reader do not. An individually-approved cross-lab
+access grant is a *grant*, not a policy, so no resource predicate narrows it —
+suspending those would need the DENY this gate refuses to be.
 
 `sample:read_surveillance` is the capability that the immune-platform and federation consuming-workflows depend on (§6, §7). It is the clean replacement for the `is_data_analyst` boolean — instead of a global flag, it is a capability granted at Instance scope to whoever does surveillance oversight.
 
@@ -592,7 +607,7 @@ The cost — occasionally wanting "deny X in general but allow it in this one ca
 
 Per the Q8 decision, sovereignty is **not** a separate subsystem, a veto layer, or a special class of capability. It is a set of **DENY policies in the same engine**, evaluated by the same `permit()` function, riding on the deny-wins rule from §5.4. This section shows how the four sovereignty constraints express as policies.
 
-> **Grounding note.** This section is written against `docs/architecture/sovereignty-compliant-deletion.md` (B-CARE-3-DESIGN, PR #20), read directly — §2 (the four-state lifecycle), §3 (state machine + per-transition authorization), §8 (already-published handling), §9 (federation propagation), §10 (the authorization matrix), and §12 (schema constraints). The policies below are bound to that doc's actual actor model. The one remaining placeholder is `is_tribal_authority_designee_for` (constraint 1): the doc establishes that a "Tribal authority designee" is the consent authority on Scenario T deployments but does not specify how that principal is represented in the schema — that representation is an open modeling question (flagged in §6.4).
+> **Grounding note.** This section is written against `docs/architecture/sovereignty-compliant-deletion.md` (B-CARE-3-DESIGN, PR #20), read directly — §2 (the four-state lifecycle), §3 (state machine + per-transition authorization), §8 (already-published handling), §9 (federation propagation), §10 (the authorization matrix), and §12 (schema constraints). The policies below are bound to that doc's actual actor model. The one remaining placeholder is `is_tribal_authority_designee_for` (constraint 1): the doc establishes that a "Tribal authority designee" is the consent authority on sovereignty-mode deployments but does not specify how that principal is represented in the schema — that representation is an open modeling question (flagged in §6.4).
 
 ### 6.1 Why policies, not a separate layer — and what sovereignty actually keys on
 
@@ -603,11 +618,11 @@ A separate sovereignty veto layer would be a second place where access is decide
 1. **`context.sovereignty_mode`** (§2.6) — a per-instance *runtime policy flag*. A deployment with sovereignty-runtime-policy enabled has `sovereignty_mode = True`. This is the master switch; per `docs/architecture.md` §22, sovereignty is a runtime-policy configuration on Scenario A, not a separate deployment scenario. When off, the sovereignty policies are present but their `rule` predicates short-circuit on `sovereignty_mode == False`.
 2. **`resource.attributes["deletion_status"]`** — the shipped `samples.deletion_status` enum: `ACTIVE | DELETION_REQUESTED | TOMBSTONED | VACUUMED` (B-CARE-3-DESIGN §2). Sovereignty constraints express as transitions through this lifecycle and as guards keyed on which state a sample is in, **not** as a static governance label.
 
-The per-runtime-policy *defaults* that ride on `sovereignty_mode` (also shipped in the design) are configuration, not policy logic: vacuum cadence (sovereignty-enabled deployments default to a 24h vacuum window; sovereignty-disabled default to 30 days), and derivative-analysis policy on deletion (sovereignty-enabled defaults to cluster-recompute; others to mark-stale-and-recompute or cluster-with-asterisk). These defaults are set by the runtime policy; the `permit()` policies below enforce the *access* consequences.
+The per-runtime-policy *defaults* that ride on `sovereignty_mode` (also shipped in the design) are configuration, not policy logic: vacuum cadence (sovereignty-enabled deployments default to a 24h vacuum window; sovereignty-disabled default to 30 days), and derivative-analysis policy on deletion (sovereignty-enabled defaults to cluster-recompute; others to cluster-with-asterisk — designed, not built: `sovereignty-compliant-deletion.md` §7 has the measurement, and what ships today is §13 sealing for every deployment). These defaults are set by the runtime policy; the `permit()` policies below enforce the *access* consequences.
 
 ### 6.2 The constraints as policies
 
-A correction up front, now that the design doc (§3, §10) has been read directly: **most deletion authorization is ordinary structural capability, not a sovereignty override.** The §10 authorization matrix maps deletion privileges onto the *existing* roles — sample submitter (own samples), lab member with `sample_access` (own lab's samples), Lab Director (own-lab), Platform Admin (any) — and every one of those is a normal scope-grant relationship the model already handles via §5's structural check and §8's presets. Sovereignty adds exactly **one** principal to the picture: the Tribal authority designee on sovereignty-mode (Scenario T) deployments. So the sovereignty *policy* surface here is much smaller than the earlier draft implied — it is the Tribal-authority addition plus a separation-of-duties guard, not a wholesale "rights-holder overrides ownership" rule.
+A correction up front, now that the design doc (§3, §10) has been read directly: **most deletion authorization is ordinary structural capability, not a sovereignty override.** The §10 authorization matrix maps deletion privileges onto the *existing* roles — sample submitter (own samples), lab member with `sample_access` (own lab's samples), Lab Director (own-lab), Platform Admin (any) — and every one of those is a normal scope-grant relationship the model already handles via §5's structural check and §8's presets. Sovereignty adds exactly **one** principal to the picture: the Tribal authority designee on sovereignty-mode deployments. So the sovereignty *policy* surface here is much smaller than the earlier draft implied — it is the Tribal-authority addition plus a separation-of-duties guard, not a wholesale "rights-holder overrides ownership" rule.
 
 **1. Deletion-request — mostly structural; sovereignty adds the Tribal authority designee.** The `ACTIVE → DELETION_REQUESTED` transition needs `deletion:request`. For the ordinary actors this is a plain capability granted at the relevant scope (owner→sample, lab member→lab, Lab Director→lab, Platform Admin→instance) — **no policy required; the §5 structural check covers it.** The only sovereignty-specific grant is an ALLOW that gives the Tribal authority designee `deletion:request` (and, per §10, `deletion:approve`) over samples scoped to their authority, available only under sovereignty mode:
 
@@ -658,7 +673,7 @@ Policy:
                  publish-moments-before-deletion-approval failure mode."
 ```
 
-This is universal (no `sovereignty_mode` clause) — the same shape as the federation tombstone-guard below, applied to the external-submission path. The *sovereignty-specific* part of §8 is not a `permit()` rule at all: it is the **Scenario-T consent-affirmation checklist**, a UI gate that requires the submitter to affirm the consent form authorizes external publication, recorded in the audit log. That is a human-in-the-loop workflow requirement (handled in the submission UI + audit, B-CARE-3e), not an authorization predicate — so it does not belong in `permit()`. The earlier draft's "no-auto-publish under non-LOCAL origin" framing was an over-reading of the todo.md summary; the doc does not gate publishing on request origin.
+This is universal (no `sovereignty_mode` clause) — the same shape as the federation tombstone-guard below, applied to the external-submission path. The *sovereignty-specific* part of §8 is not a `permit()` rule at all: it is the **the sovereignty-mode consent-affirmation checklist**, a UI gate that requires the submitter to affirm the consent form authorizes external publication, recorded in the audit log. That is a human-in-the-loop workflow requirement (handled in the submission UI + audit, B-CARE-3e), not an authorization predicate — so it does not belong in `permit()`. The earlier draft's "no-auto-publish under non-LOCAL origin" framing was an over-reading of the todo.md summary; the doc does not gate publishing on request origin.
 
 **3. Federation-off-by-default — the shipped floors plus a tombstone guard.** Federation is already gated by *shipped* structural mechanisms, not by this policy alone: `federated_instances.federation_enabled` defaults to `false`, `organizations.federation_enabled` defaults to `false`, and **`min_sharing_level_for_federation` exists on both** (`organizations` default `'PRIVATE'`, `federated_instances` default `'DISCOVERABLE'`). A sovereignty-active instance ships with federation disabled and zero sharing agreements (§7), so nothing federates until an operator both enables it and writes an agreement — default-deny plus these floors handle the common case structurally. The policy below is the belt-and-suspenders DENY that guards the one thing the floors don't: data already in the deletion lifecycle must never federate out, even if an agreement matches:
 
@@ -688,12 +703,12 @@ Because sovereignty is policies in the one engine, keyed on the shipped `deletio
 
 ### 6.4 Open modeling question — representing the Tribal authority designee
 
-Constraint 1 binds the sole sovereignty-specific grant to a predicate `is_tribal_authority_designee_for(principal) == resource.scope_ref`. The design doc (§10) establishes *that* a Tribal authority designee exists and is the consent authority on Scenario T deployments — able to both request and approve deletion over samples "scoped to their authority," outside the operational Lab-Director/Platform-Admin chain — but it does not specify *how* that principal and that scoping are represented. Two questions for the implementation (P0c, with B-CARE-3a):
+Constraint 1 binds the sole sovereignty-specific grant to a predicate `is_tribal_authority_designee_for(principal) == resource.scope_ref`. The design doc (§10) establishes *that* a Tribal authority designee exists and is the consent authority on sovereignty-mode deployments — able to both request and approve deletion over samples "scoped to their authority," outside the operational Lab-Director/Platform-Admin chain — but it does not specify *how* that principal and that scoping are represented. Two questions for the implementation (P0c, with B-CARE-3a):
 
-1. **Is the designee a HUMAN principal holding a capability at a scope, or a distinct principal kind?** The cleanest fit with §2.1 is: a HUMAN principal granted `deletion:request` + `deletion:approve` at the Org (or a dedicated authority) scope, via a Scenario-T-only preset. Then "scoped to their authority" is just the scope of the grant, and no special predicate is needed — it collapses into the ordinary structural check. That would make even this sovereignty addition structural rather than a policy, shrinking §6.2 constraint 1 to a preset (§8) plus the separation-of-duties carve-out the doc grants Scenario T (the designee *may* self-approve, unlike the general rule in 1b).
-2. **What is "their authority" as a scope?** If a Tribal authority maps cleanly onto an Org, this is free. If a single authority spans multiple orgs, or a subset of one org's samples by some attribute (e.g. consent-cohort), it needs either a new scope level or an attribute-policy. This should be resolved against a real Scenario T deployment's structure before P0c implements it, not guessed at now.
+1. **Is the designee a HUMAN principal holding a capability at a scope, or a distinct principal kind?** The cleanest fit with §2.1 is: a HUMAN principal granted `deletion:request` + `deletion:approve` at the Org (or a dedicated authority) scope, via a sovereignty-mode-only preset. Then "scoped to their authority" is just the scope of the grant, and no special predicate is needed — it collapses into the ordinary structural check. That would make even this sovereignty addition structural rather than a policy, shrinking §6.2 constraint 1 to a preset (§8) plus the separation-of-duties carve-out the doc grants under sovereignty mode (the designee *may* self-approve, unlike the general rule in 1b).
+2. **What is "their authority" as a scope?** If a Tribal authority maps cleanly onto an Org, this is free. If a single authority spans multiple orgs, or a subset of one org's samples by some attribute (e.g. consent-cohort), it needs either a new scope level or an attribute-policy. This should be resolved against a real sovereignty-mode deployment's structure before P0c implements it, not guessed at now.
 
-The recommendation: **model the designee as a HUMAN principal with a Scenario-T preset at Org scope** (option 1), and revisit only if a real deployment shows authority and org don't coincide. That keeps the sovereignty policy surface minimal — the separation-of-duties DENY (1b) and the two deletion-lifecycle guards (2, 3) are then the *entire* sovereignty-specific authorization surface, and even the Tribal-authority path becomes structural. Until a Scenario T pilot exists, this stays an explicit open question rather than an invented mechanism.
+The recommendation: **model the designee as a HUMAN principal with the sovereignty-mode preset at Org scope** (option 1), and revisit only if a real deployment shows authority and org don't coincide. That keeps the sovereignty policy surface minimal — the separation-of-duties DENY (1b) and the two deletion-lifecycle guards (2, 3) are then the *entire* sovereignty-specific authorization surface, and even the Tribal-authority path becomes structural. Until a sovereignty-mode pilot exists, this stays an explicit open question rather than an invented mechanism.
 
 ---
 
@@ -846,7 +861,7 @@ Preset "Instance Administrator":
                 deletion:read_report, deletion:reverse_tombstone,
                 deletion:vacuum
   note: Does NOT implicitly include deletion:approve over sovereignty-governed
-        samples on Scenario T — that path is gated by the separation-of-duties
+        samples under sovereignty mode — that path is gated by the separation-of-duties
         DENY (§6.2 1b) and, where a Tribal authority exists, sits with that
         authority. Instance Administrator is operational, not a consent authority.
         deletion:self_approve is consistent with that: it lifts §6.2-1b's
@@ -877,7 +892,7 @@ Preset "Lab Lead":
                 pipeline:read, pipeline:register_custom, org:manage,
                 lab:read, org:read, import:read, import:manage,
                 sample:read_unscrubbed, deletion:read_report,
-                submission:retract, user:manage
+                submission:retract, user:manage, sample:pii_override
   note: deletion:approve here is the ordinary intra-lab path; the §6.2 1b
         separation-of-duties DENY still forbids approving one's own request.
         The three M2-DROP-PRE verbs land here because the routes they name all
@@ -952,12 +967,12 @@ Preset "Surveillance Officer":
         sample:read_detail @ instance.
 ```
 
-### 8.3 The Scenario-T sovereignty preset
+### 8.3 The sovereignty-mode preset
 
-§6.4 left an open question — how to represent the Tribal authority designee — and recommended modeling it as a HUMAN principal with a Scenario-T preset at Org scope, which would collapse the one remaining sovereignty *policy* (constraint 1) into a structural grant. That preset is:
+§6.4 left an open question — how to represent the Tribal authority designee — and recommended modeling it as a HUMAN principal with the sovereignty-mode preset at Org scope, which would collapse the one remaining sovereignty *policy* (constraint 1) into a structural grant. That preset is:
 
 ```
-Preset "Tribal Authority Designee"  (Scenario T deployments only):
+Preset "Tribal Authority Designee"  (sovereignty-mode deployments only):
   scope-template: Org (or a dedicated authority scope, pending §6.4 resolution)
   capabilities: deletion:request, deletion:approve, submission:approve,
                 submission:retract
@@ -1015,7 +1030,7 @@ The six APGAP roles map onto presets without information loss, which is what mak
 | Bioinformatics User | *(folded into Lab Member RW)* | `pipeline:run` is an independent capability, not a role, and §8.2 puts it in the Lab Member RW preset — so a Bioinformatics User simply *is* a Lab Member RW. An earlier "Lab Member RW + `pipeline:run`" phrasing here read as though RW lacked it, and the reseed followed that reading until M2-B3 found the contradiction |
 | Data Analyst | Surveillance Officer | now a scoped capability-bundle, not a global boolean; genuinely narrower (surveillance-relevant only) |
 
-Two APGAP roles dissolve rather than map: **Bioinformatics User** was really "Lab Member who runs pipelines," and `pipeline:run` being its own capability (§4.2) means that is just a Lab Member RW with one extra capability — no separate preset needed. And the **`is_data_analyst` global boolean** becomes the Surveillance Officer preset applied at a wide scope, which is both more expressive (it can be Org-scoped, not only instance-global) and narrower (gated to `surveillance_relevant`). The net: six roles become four lab/instance presets plus two federation presets plus one Scenario-T preset, no capability that APGAP granted is lost, and several that APGAP *over*-granted (global data-analyst read; role-implied pipeline access) are now scoped down.
+Two APGAP roles dissolve rather than map: **Bioinformatics User** was really "Lab Member who runs pipelines," and `pipeline:run` being its own capability (§4.2) means that is just a Lab Member RW with one extra capability — no separate preset needed. And the **`is_data_analyst` global boolean** becomes the Surveillance Officer preset applied at a wide scope, which is both more expressive (it can be Org-scoped, not only instance-global) and narrower (gated to `surveillance_relevant`). The net: six roles become four lab/instance presets plus two federation presets plus one the sovereignty-mode preset, no capability that APGAP granted is lost, and several that APGAP *over*-granted (global data-analyst read; role-implied pipeline access) are now scoped down.
 
 ---
 
@@ -1035,7 +1050,7 @@ Four end-to-end traces, one per deployment shape. Each follows a concrete princi
 
 **What this shows.** The simplest deployment touches none of the federation, sovereignty, or multi-tenancy machinery — those policies are *present* but inert. The single-admin laptop behaves exactly like the old `is_platform_admin == True` short-circuit, but it gets there through the same `permit()` every other deployment uses. No special "single-user mode" code path. This is the §6.3 "turning sovereignty on is one flag" claim in its off position.
 
-### 9.2 Single-org SaaS (Scenario D) — many humans, one tenant, sovereignty off
+### 9.2 Single-org SaaS (Scenario C) — many humans, one tenant, sovereignty off
 
 **Setup.** A hosted instance for one public-health lab. One Org (the tenant), several Labs under it, ~30 human principals: one Instance Administrator (the platform operator), several Lab Leads, many Lab Members RW/RO, two people additionally holding the Surveillance Officer preset at Org scope.
 
@@ -1054,7 +1069,7 @@ Four end-to-end traces, one per deployment shape. Each follows a concrete princi
 
 **What this shows.** Tenant isolation and the surveillance-read split both work without any federation or sovereignty machinery. The Org-as-tenant boundary (§3.2) is enforced purely by the scope-containment check — Lab 3's member can't reach Lab 7 because containment fails, not because a policy forbids it. Default-deny does the isolation work.
 
-### 9.3 Two-state federation (Scenario E) — peering + a sharing agreement, hub-and-spoke
+### 9.3 Two-state federation (federation enabled on Scenario C) — peering + a sharing agreement, hub-and-spoke
 
 **Setup.** State A (a SPOKE) and State B (a HUB). Each is its own Instance with its own Org tree. At each end, a principal holding the **Instance Administrator** preset (via its `federation:configure_peer` / `org:manage` capabilities, §8.2) has registered the other in `federated_instances` (`POST /instances`) and set `federation_enabled = TRUE`. *(In the shipped router that endpoint is still guarded by the legacy `require_platform_admin` check; §10 migration rewrites that guard to the capability the Instance Administrator preset grants.)* A **sharing agreement** (Layer 2, §7.3) exists: State B holds an INBOUND agreement granting State-A-as-principal `federation:push` at `B's surveillance Project`; State A holds the OUTBOUND counterpart.
 
@@ -1075,7 +1090,7 @@ Four end-to-end traces, one per deployment shape. Each follows a concrete princi
 - On match: in the wired design, B creates an internal `sample_access` row tagged with the external requester (`access.py` `receive_inbound`), and B's Lab Lead approves it through the ordinary internal UI. The post-approval grant to State-A is a Sample-scope `CapabilityGrant` with `source=agreement`.
 - **What this shows:** L3 reuses the existing access workflow entirely; the federation layer only brokers the request in and the grant out. The agreement gates whether B *entertains* the request; the existing `access:approve_request` capability (held by B's Lab Lead) gates whether it's *granted*.
 
-### 9.4 cryptWWDB three-party (Scenario E + data_source_lab) — computes without seeing
+### 9.4 cryptWWDB three-party (federation + data_source_lab) — computes without seeing
 
 **Setup.** The Driver et al. 2024 three-party model: **Muni A** and **Muni B** each hold wastewater sample data; the **Lab** runs the homomorphic computation but must never see either municipality's plaintext. The Lab is registered as a `federated_instances` row with `role = data_source_lab`, authenticated by `X-Pipeline-Token`, holding the **Data Source Lab** preset (§8.4): `pipeline:write_results` + `compute:*` at the cryptWWDB Project scope, and explicitly **not** `sample:read_detail`.
 
@@ -1176,7 +1191,7 @@ The model is large; it lands in dependency order, not all at once. Each phase is
 
 **Phase M2 — the reseed + cutover.** Write the §10.2 reseed script and the §10.3 endpoint→capability guard map. Then the cutover migration, in one change: run the reseed, rewrite every guard from role-check to `require_capability`, switch list endpoints to the `visibility_sql_clause` companion, and drop the old booleans/enum/`permissions.py` ladder. This is the one irreversible step; M0/M1 having proven the engine and companion is what makes it safe. Greenfield (§10) means no rollback-to-dual-running — the safety comes from M0/M1, not from a shim.
 
-**Phase M3 — sovereignty policies.** Land the §6 policies (the deletion-lifecycle guards, the Scenario-T Tribal-authority preset and its separation-of-duties carve-out). These ride on the engine from M0 and the `deletion_status` lifecycle that already shipped, so M3 is additive — register policies, no decision-path change. Gated with `sovereignty_mode`; off-deployments are unaffected.
+**Phase M3 — sovereignty policies.** Land the §6 policies (the deletion-lifecycle guards, the sovereignty-mode Tribal-authority preset and its separation-of-duties carve-out). These ride on the engine from M0 and the `deletion_status` lifecycle that already shipped, so M3 is additive — register policies, no decision-path change. Gated with `sovereignty_mode`; off-deployments are unaffected.
 
 **Phase M4 — federation Layer 2 (`sharing_agreements`).** Add the `sharing_agreements` table (§7.6 Q3 — net-new schema, hand-written migration) and wire agreement-sourced grants into the engine. At this point federated L1 visibility stops being "PUBLIC/DISCOVERABLE only" and starts honoring per-peer agreements. The shipped FED-A/B flow code is unchanged; what changes is that the peer principal now has agreement grants for `permit()`/`visibility_sql_clause` to find. Sequences with or just after P0c.
 
@@ -1201,7 +1216,7 @@ M0 and M1 can be developed concurrently by the same person in either order (they
 
 Collected from the inline flags, so they aren't lost:
 
-- **§6.4** — how the Tribal authority designee is represented (HUMAN principal + Scenario-T preset at Org scope is the recommendation; confirm against a real Scenario T deployment before M3).
+- **§6.4** — how the Tribal authority designee is represented (HUMAN principal + the sovereignty-mode preset at Org scope is the recommendation; confirm against a real sovereignty-mode deployment before M3).
 - **§7.6 Q1** — the `min_sharing_level_for_federation` org/peer floor composition, to pin when L2 push IO is wired (within M4 or the separate FED L2-IO work).
 - **§7.7** — cross-instance consumer sub-scope is not carried today (B can confine which of B's labs A reaches, but cannot condition on which of A's labs consumes). A design extension only if a deployment needs B to *enforce* recipient-lab restrictions; the `X-JACKPOT-Federation-Origin` header is the natural carrier if so. Not needed for M4's lab-to-lab support, which works on the data-holder's side.
 - **§7.6 Q4 / §4.6** — the exact `HEOperation` enum membership, read from `backend/backend/crypto/_ais_hooks.py`, to finalize the `compute:*` capability set at M5.

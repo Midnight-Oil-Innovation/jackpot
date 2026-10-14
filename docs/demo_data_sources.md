@@ -2,7 +2,7 @@
 
 # Demo data sources
 
-Public data sources for the laptop Scenario A demo (i.e. Scenario A in its laptop-case configuration; per `docs/architecture.md` v6.0 §3, Scenario A spans laptop through agency multi-server). The "Sol cluster federation simulation" framing from chat doesn't apply — Glen's demo target is laptop deployment, which means two JACKPOT instances on one laptop via Docker Compose for federation; the data sources stay the same.
+Public data sources for the laptop Scenario A demo (i.e. Scenario A in its laptop-case configuration; per `docs/architecture.md` v6.0 §3, Scenario A spans laptop through agency multi-server). The "institutional-cluster federation simulation" framing from chat doesn't apply — the maintainer's demo target is laptop deployment, which means two JACKPOT instances on one laptop via Docker Compose for federation; the data sources stay the same.
 
 ## What the demo is actually for
 
@@ -59,9 +59,9 @@ The historical-to-current methodology change at the May 2024 / November 2024 sea
 
 `wwtp_jurisdiction` is reporting state. Site-level granularity preserved via `key_plot_id` and sewershed-level identifier. Treatment plant names anonymized — you get "AZ_NWSS_FAC_03" with population served, county, approximate location bracket. `county_names` field contains "Maricopa" for sites whose sewershed overlaps the county.
 
-**WastewaterSCAN** — Stanford-led, ASU is a participating site (Halden, Lim). Public dashboard with sample-level data.
+**WastewaterSCAN** — Stanford-led, with participating university sites. Public dashboard with sample-level data.
 
-**City of Tempe Open Data** — the unsung hero for ASU-anchored demos. Tempe's wastewater catchment includes the ASU Tempe campus. Tracks a broader pathogen panel than NWSS — SARS-CoV-2, flu A/B, RSV, mpox, norovirus, plus drugs of abuse. Available via Tempe's ArcGIS Hub at `data.tempe.gov`. If you do nothing else for an ASU-anchored demo, building on Tempe's data is the highest-value move because (a) unusually granular for a public source, (b) covers ASU campus catchment specifically, (c) includes panels NWSS doesn't publish, (d) built-in audience (City of Tempe and ASU facilities team).
+**City of Tempe Open Data** — the unsung hero for university-anchored demos. Tempe's wastewater catchment includes a large university campus. Tracks a broader pathogen panel than NWSS — SARS-CoV-2, flu A/B, RSV, mpox, norovirus, plus drugs of abuse. Available via Tempe's ArcGIS Hub at `data.tempe.gov`. If you do nothing else for a university-anchored demo, building on Tempe's data is the highest-value move because (a) unusually granular for a public source, (b) covers the university campus catchment specifically, (c) includes panels NWSS doesn't publish, (d) built-in audience (City of Tempe and the university facilities team).
 
 The chat's `DEMO-11` (City of Tempe wastewater feed integration) was a phantom item — not in todo.md. If Tempe data ingest becomes a real priority, it would be a net-new backlog item that depends on `B-WW-1` ship or extends `B-IMMUNE-WW-1`.
 
@@ -81,7 +81,7 @@ NHSN HRD facility-level data isn't easily accessible without credentials. Public
 
 ## Recommended laptop demo dataset
 
-For a focused ASU-resonant laptop demo:
+For a focused university-resonant laptop demo:
 
 1. NCBI Virus sequences with `country:USA` and `state:Arizona` for 2021-01 through 2023-06. Tens of thousands of sequences.
 2. Pango lineage assignments via Pangolin or Nextclade (pre-computed or via JACKPOT's existing viralrecon pipeline).
@@ -89,7 +89,7 @@ For a focused ASU-resonant laptop demo:
 4. Arizona hospitalization data from HHS (historical) + NHSN HRD (current).
 5. Held-out future period 2023-07 through 2023-12 for forecast evaluation if doing the forecasting demo.
 6. Comparison forecasts from COVID-19 Forecast Hub for same period and location.
-7. City of Tempe wastewater feeds for ASU-campus-specific signal.
+7. City of Tempe wastewater feeds for campus-specific signal.
 
 For federation demo: partition the same dataset by simulated cell-of-origin across two laptop instances. Geographic partition (e.g. Maricopa County to one cell, rest of Arizona to the other) is the simplest meaningful split.
 
@@ -101,7 +101,7 @@ Sequence FASTA fetch is a separate NCBI Datasets CLI command, not Socrata. Patte
 
 ## What from the chat content isn't tracked
 
-The chat enumerated `DEMO-1..14` items spanning fetch script integration, Pangolin/Nextclade preprocessing, NWSS adapter, HHS context ingest, forecaster baseline, federation partitioning utility, Sol cluster runbook, federation gain measurement harness, Forecast Hub comparison adapter, LAPIS comparison adapter, Tempe integration, demo notebook gallery, reproducibility manifest, end-to-end docs.
+The chat enumerated `DEMO-1..14` items spanning fetch script integration, Pangolin/Nextclade preprocessing, NWSS adapter, HHS context ingest, forecaster baseline, federation partitioning utility, institutional HPC cluster runbook, federation gain measurement harness, Forecast Hub comparison adapter, LAPIS comparison adapter, Tempe integration, demo notebook gallery, reproducibility manifest, end-to-end docs.
 
 None of those item IDs exist in todo.md. The closest tracked work is the E-1 UAT (created Session 21, not yet run) at `docs/e2e_uat_plan.md` + `tests/e2e/scripts/`. That's a six-role RBAC walkthrough using synthetic CSV/XLSX fixtures plus optional real SARS-CoV-2 Arizona-shaped fixtures. It's not a forecasting demo; it's a "does the platform work end-to-end" demo.
 

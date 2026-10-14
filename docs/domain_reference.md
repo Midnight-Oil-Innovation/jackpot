@@ -1,4 +1,7 @@
 > **Status:** Canonical - anchor doc defining the canonical corpus.
+<!-- last_verified: 2026-08-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 66479c4 -->
 
 # Domain reference notes
 
@@ -12,10 +15,10 @@ The actual anchor documents in the repo (referenced throughout the other 8 docs 
 |---|---|
 | `docs/spec.md` | Build spec, scenario definitions (per the May 2026 Cluster A merge: A self-hosted commodity / B HPC / C single-org cloud / D CI test; federation / multi-tenancy / Indigenous data sovereignty as runtime configurations), architectural layer cake |
 | `docs/todo.md` | Backlog (active sprint + tracked-not-scheduled phases) |
-| `docs/jackpot_session_summary_and_backlog.md` | Session history + retrospective |
+| `docs/archived/jackpot_session_summary_and_backlog.md` | Session history + retrospective |
 | `docs/architecture.md` v6.0 | System architecture (post-Cluster-A merge; absorbed `jackpot_architecture.md`, `JACKPOT_Architecture_Synthesis_May_2026.md`, `Core_Technical_Pillars.md`); §20 covers the federation 3-gate qualification logic (was §22 pre-merge) |
 | `docs/immune_detection_core_redesign.md` | Frozen detection-core redesign spec. Supersedes `immune_platform.md` §§9.4/10.1/10.2 and `detection_landscape.md` on the detection engine. Establishes the `AnomalyDetector` Protocol, DeepSVDD-over-FM-embeddings engine, and danger-signal fusion architecture |
-| `docs/archived/immune_platform.md` | *Archived* (pre-redesign). Retained for historical context on Track 1/Track 2 seam pattern and Pillar structure. Do not cite for the detection engine |
+| `immune_platform`, `jackpot_ais_legacy` (out-of-repo) | **Removed from the repo 2026-10-12**, with `jackpot_immune_platform_plan` and the two collaboration-scaffolding drafts — purged from git history because they named individual researchers at an outside institution as collaboration targets and costed a subaward against a named grant. They are now private references held outside this repo and registered in `docs/external_refs.yaml`, which is why the citations throughout `docs/` name them rather than giving a path: a name stays true, a path to a deleted file reads as a broken link and invites someone to recreate it. Cite them for lineage only — nothing canonical depends on them, and nothing in the detection engine ever did |
 | `docs/archived/detection_landscape.md` | *Archived* (pre-redesign). Component-tier adoption catalog written before the FM-embedding engine was frozen. Adoption items still valid; framing is stale |
 | `docs/platform_landscape.md` | Comparative analysis with open-source pathogen-genomics ecosystem (post-Cluster-E consistency pass; was `jackpot_pathoplexus_loculus_overview.md` superseded by `jackpot_platform_landscape.md`) |
 | `docs/strategic_vision.md` | Strategic synthesis covering CDC DMI / North Star / STLT alignment (post-Cluster-F merge; absorbed the `jackpot_cdc_dmi_stlt_overview.md` content) |
@@ -34,16 +37,14 @@ When in doubt about what's tracked, these are the sources. The chat introduced n
 
 EPISTORM (Center for Epidemic Modeling and Outbreak Analysis through the use of Real-time Data) is one of two CDC Insight Net flagship modeling centers (2023-2028). The other is at UT Austin.
 
-| Center | Lead institution | PI | Award | Note |
-|---|---|---|---|---|
-| EPISTORM | Northeastern University | Vespignani; Scarpino Co-PI | $17.5M | AI + Life Sciences focus |
-| UT Outbreak Analytics + Disease Modeling | UT Austin | Lauren Ancel Meyers | $27.5M | Sister center, larger budget, broader scope |
+| Center | Lead institution | Award | Note |
+|---|---|---|---|
+| EPISTORM | Northeastern University | $17.5M | AI + Life Sciences focus |
+| UT Outbreak Analytics + Disease Modeling | UT Austin | $27.5M | Sister center, larger budget, broader scope |
 
 Both centers coordinate. Outreach to one is visible to the other.
 
-Other EPISTORM faculty: Alessandro Vespignani (Director), David Lazer, Matteo Chinazzi, Mauricio Santillana. Scarpino is the operationally-relevant contact for JACKPOT given his pathogen-surveillance domain.
-
-## Sam Scarpino — active grants in JACKPOT footprint
+## Epidemic-modeling grants in the JACKPOT footprint
 
 Per public records as of late 2025:
 
@@ -51,13 +52,12 @@ Per public records as of late 2025:
 - **Pathogen Detection through Aircraft and WES** (Gates 2025-26). Aircraft wastewater + wastewater epidemiological surveillance.
 - **AI-enabled Measles Forecasting** (Gates 2024-25). Maps to potential Phase 35 epydemix simulation use cases.
 
-Career arc: Rockefeller Foundation VP Pathogen Surveillance (departed 2023) → co-founded Global.health → Northeastern (current) + SFI External Faculty since 2020. Methodological strengths: Bayesian inference for epidemics, message-passing in epidemic models (Shrestha/Scarpino/Moore 2015 Phys Rev E), federated learning for surveillance.
 
 ## SFI structural facts
 
 - **Not a deployment target.** No labs, no IT infrastructure. Workshop-driven, methodological, theoretical.
 - **External Faculty vs Resident Faculty distinction.** External Faculty are affiliated researchers who visit periodically. Resident Faculty live in Santa Fe.
-- **Right engagement format for JACKPOT.** 2027 workshop on federated genomic surveillance methods, co-organized with Scarpino, JACKPOT as one of multiple platforms presented. Peer-review and theoretical-grounding venue, not pitch venue.
+- **Right engagement format for JACKPOT.** 2027 workshop on federated genomic surveillance methods, JACKPOT as one of multiple platforms presented. Peer-review and theoretical-grounding venue, not pitch venue.
 
 ## WhiteLabRt method details
 
@@ -104,15 +104,15 @@ This is consolidated into `backend/backend/privacy/` (PRV-A scaffold, merged Ses
 
 **Loculus has neither. Pathoplexus has neither.** This is a genuine differentiation and the main "compliance-grade platform" claim.
 
-## Decision Theater key citations
+## Regional forecasting key citations
 
 The Jin et al. 2025 *Lancet Regional Health–Americas* Valley fever LSTM paper:
 
-**Jin X, Wei F, Kandala SS, Umesh T, Steele K, Galgiani JN, Laubichler MD. (2025). Time series forecasting of Valley fever infection in Maricopa County, AZ using LSTM. *The Lancet Regional Health – Americas* 43:101010.**
+**Jin et al. (2025). Time series forecasting of Valley fever infection in Maricopa County, AZ using LSTM. *The Lancet Regional Health – Americas* 43:101010.**
 
-This is the operational anchor for Galgiani + Laubichler + Sunenshine intersection. JACKPOT's strain-resolved Coccidioides forecasting would be a direct extension. Authorship overlap potential for a JACKPOT-extension paper. Operational contacts: Jin and Wei (Decision Theater); methodological contact: Galgiani (Valley Fever COE); institutional contact: Laubichler (DT Director + SCAS).
+This is the operational anchor for the Valley fever program intersection. JACKPOT's strain-resolved Coccidioides forecasting would be a direct extension. Authorship overlap potential for a JACKPOT-extension paper. Operational, methodological and institutional contacts span the regional visualization facility, the Valley Fever COE and the complex-adaptive-systems school.
 
-Older but methodologically relevant: **Bettencourt LM, Ribeiro RM, Chowell G, Lant T, Castillo-Chavez C. (2007). Towards real time epidemiology: data assimilation, modeling and anomaly detection of health surveillance data streams. NSF Workshop on Intelligence and Security Informatics.** Tim Lant authorship — the prospective epi-modeling Rt estimation work maps to this 2007 anomaly-detection framing.
+Older but methodologically relevant: **Bettencourt et al. (2007). Towards real time epidemiology: data assimilation, modeling and anomaly detection of health surveillance data streams. NSF Workshop on Intelligence and Security Informatics.** The prospective epi-modeling Rt estimation work maps to this 2007 anomaly-detection framing.
 
 ## STPH curriculum map
 
@@ -122,11 +122,9 @@ The seven JACKPOT-relevant MS courses in the School of Technology for Public Hea
 - **TPH552** Systems Design and Engineering for Public Health — JACKPOT's schema-first, multi-tier validation, immutable audit, federation design. Textbook case study.
 - **TPH550** Data Science for Public Health — JACKPOT generates the data; schema/quality model is the data-science scaffolding.
 - **TPH554** AI/ML in Public Health — Phase IM-1 + IM-2 work lives here. Plus epi modeling if pursued.
-- **TPH557** Public Health Technology Ethics, Policy and Law — RBAC, consent, dual PII gating, audit, federated privacy. Grando + Hodge intersection. CARE Principles (Phase 27).
+- **TPH557** Public Health Technology Ethics, Policy and Law — RBAC, consent, dual PII gating, audit, federated privacy. CARE Principles (Phase 27).
 - **TPH556** Public Health Technology Entrepreneurship, Innovation and Leadership — the AGPL-3 open-source-to-deployment story.
 - **TPH593 / TPH580** Applied Project / Practicum — JACKPOT has a near-infinite backlog of real scoped deployable work.
-
-Marc Adams is the practical contact (assistant dean of education, interim MPH program director). Pathak is the founding Dean (Weill Cornell biomedical informatics background).
 
 ## Public COVID-19 data Socrata endpoints map
 
@@ -162,16 +160,16 @@ The Track 1 / Track 2 seam pattern (the architectural innovation that the chat p
 
 The FED-A scaffold (`backend/backend/federation/`) implements this pattern in code. The future `backend/backend/immune/` Track 2 overlays will plug in via the five Protocol entry points without modifying Track 1 code.
 
-## Sol cluster details (for future reference)
+## Institutional HPC cluster details (for future reference)
 
-The chat's Sol cluster federation simulation isn't relevant for Glen's laptop-Scenario-A demo target, but the facts are still useful reference for future grant-funded work:
+The chat's institutional-cluster federation simulation isn't relevant for the maintainer's laptop-Scenario-A demo target, but the facts are still useful reference for future grant-funded work:
 
 - 178 nodes, 18K AMD EPYC 7713 cores; 60 GPU nodes (224 A100 80GB + 12 A30 24GB).
 - 200Gb/s HDR InfiniBand between nodes.
 - 4PB BeeGFS scratch; 2PB PowerScale.
 - SLURM scheduler; Apptainer containers; Open OnDemand web portal; dedicated DTN with Globus.
 - Split across two datacenters 4 miles apart with high-speed firewalls (real cross-DC latency).
-- CHE (compute-hour equivalent) pricing framework; status for Glen's allocation needs verification with Research Computing before any large run.
+- CHE (compute-hour equivalent) pricing framework; status for the maintainer's allocation needs verification with Research Computing before any large run.
 
 ## Cross-reference matrix for navigation
 
@@ -179,7 +177,7 @@ The chat's Sol cluster federation simulation isn't relevant for Glen's laptop-Sc
 |---|---|
 | What's actually committed and tracked | `todo.md` + `jackpot_session_summary_and_backlog.md` |
 | Why the detection engine is designed the way it is | `docs/immune_detection_core_redesign.md` §§1-3 (`AnomalyDetector` Protocol, FM-embedding engine, danger-signal fusion) |
-| How external collaborators plug in | `docs/architecture.md` v6.0 (Track 1/Track 2 seam pattern; historical context in `docs/archived/immune_platform.md` Part 2) |
+| How external collaborators plug in | `docs/architecture.md` v6.0 (Track 1/Track 2 seam pattern) |
 | Pipeline-zoo adoption rationale | `docs/archived/detection_landscape.md` (adoption items still valid, framing pre-redesign) |
 | Sovereignty / CARE / STLT context | `docs/strategic_vision.md` §§3-4 + `docs/architecture.md` v6.0 §22 (sovereignty-as-runtime-policy) + `docs/architecture/sovereignty-compliant-deletion.md` |
 | Federation architecture (Track 1 + Track 2 seam) | `backend/backend/federation/README.md` + `docs/immune_platform.md` Part 1 (post-Cluster-B merge; was `Jackpot_AIS.md`) |

@@ -5,7 +5,7 @@
 **Module:** `wastewater.yaml`
 **Version:** 0.1.0
 **Status:** Draft for review
-**Author:** Glen (ASU) + Claude synthesis from literature review
+**Author:** maintainer + Claude synthesis from literature review
 **Date:** 2026-05-10
 
 ---

@@ -14,7 +14,7 @@ else:
 
 
 metamodel_version = "None"
-version = "4.4"
+version = "5.0.0"
 
 class ConfiguredBaseModel(BaseModel):
     model_config = ConfigDict(
@@ -484,6 +484,8 @@ class PIIScanStatusEnum(str, Enum):
     PII_DETECTED = "PII_DETECTED"
 
     FAILED = "FAILED"
+    # Flagged for PII, then released by a Lab Director holding sample:pii_override. Distinct from COMPLETE, which means the scan found nothing
+    OVERRIDDEN = "OVERRIDDEN"
 
 
 
@@ -1401,7 +1403,7 @@ class Sample(ConfiguredBaseModel):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -1488,7 +1490,7 @@ class Sample(ConfiguredBaseModel):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -1585,7 +1587,7 @@ class HumanSample(Sample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -1672,7 +1674,7 @@ class HumanSample(Sample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -1749,7 +1751,7 @@ class WildlifeSample(Sample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -1836,7 +1838,7 @@ class WildlifeSample(Sample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -1915,7 +1917,7 @@ class CompanionAnimalSample(Sample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -2002,7 +2004,7 @@ class CompanionAnimalSample(Sample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -2082,7 +2084,7 @@ class LivestockSample(Sample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -2169,7 +2171,7 @@ class LivestockSample(Sample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -2248,7 +2250,7 @@ class VectorSample(Sample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -2335,7 +2337,7 @@ class VectorSample(Sample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -2406,7 +2408,7 @@ class EnvironmentalSample(Sample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -2493,7 +2495,7 @@ class EnvironmentalSample(Sample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -2598,7 +2600,7 @@ class WastewaterSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -2685,7 +2687,7 @@ class WastewaterSample(EnvironmentalSample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -2766,7 +2768,7 @@ class WaterSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -2853,7 +2855,7 @@ class WaterSample(EnvironmentalSample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -2932,7 +2934,7 @@ class AirSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -3019,7 +3021,7 @@ class AirSample(EnvironmentalSample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -3105,7 +3107,7 @@ class SoilSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -3192,7 +3194,7 @@ class SoilSample(EnvironmentalSample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -3288,7 +3290,7 @@ class SurfaceSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -3375,7 +3377,7 @@ class SurfaceSample(EnvironmentalSample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -3455,7 +3457,7 @@ class FoodSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -3542,7 +3544,7 @@ class FoodSample(EnvironmentalSample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -3623,7 +3625,7 @@ class ProduceAgSample(EnvironmentalSample):
 """)
     sequencing_instrument: Optional[str] = Field(None, description="""Specific instrument model. Examples: NextSeq 2000, MinION, Sequel IIe, Ion S5.
 """)
-    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
+    sequencing_lab: str = Field(..., description="""performed the sequencing. NOT a static enum — validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal
 """)
     date_collected: date = Field(..., description="""Validation: flag if >5 years in past; reject if future date.
 """)
@@ -3710,7 +3712,7 @@ class ProduceAgSample(EnvironmentalSample):
     ncbi_submitted_at: Optional[datetime ] = Field(None)
     gisaid_submission_status: Optional[SubmissionStatusEnum] = Field(None, description="""GISAID EpiCoV/EpiFlu/EpiPox submission status""")
     gisaid_submitted_at: Optional[datetime ] = Field(None)
-    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
+    fastq_r1_uri: Optional[str] = Field(None, description="""Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.
 """)
     fastq_r2_uri: Optional[str] = Field(None, description="""Convenience field: URI of the R2 FASTQ for simple paired runs. NULL for single-end, multi-lane, or nanopore samples. Query sample_files for the complete file list.
 """)
@@ -3807,7 +3809,7 @@ Supported extensions (case-insensitive):
   .fasta, .fa, .fna            with optional .gz
 
     """
-    uri: str = Field(..., description="""gs:// or drs:// URI of the scrubbed file. UNIQUE — the same physical file cannot be registered twice.
+    uri: str = Field(..., description="""gs:// or s3:// URI of the scrubbed file. UNIQUE — the same physical file cannot be registered twice.
 """)
     raw_uri: Optional[str] = Field(None, description="""Pre-scrub URI. NULL after raw deletion (30-day lifecycle). Accessible to Lab Directors only.
 """)

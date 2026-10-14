@@ -1,4 +1,7 @@
 > **Status:** Canonical — binding operating rules and Critical Rules for this repo.
+<!-- last_verified: 2026-10-11 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: e70585b -->
 
 # CLAUDE.md — jackpot-backend
 
@@ -25,7 +28,7 @@ field on each entry (`shipped` / `open` / `blocked` / `tracked_not_scheduled`)
 is the only answer to "what is done". **Do not restate phase status here.**
 
 This paragraph used to, carrying an as-of date. It was **accurate when
-written** and expired four days later: at commit `4bb9e86` (2026-08-28) the
+written** and expired four days later: at commit `015e26f` (2026-08-28) the
 backlog had `p0f` at 3 shipped / 10 open and `P0c` blocked, exactly as the
 prose said; the ten BYOP entries then shipped and nobody re-read a sentence
 that had been true. Note which commit that was — the one that made
@@ -109,6 +112,54 @@ If the session crosses from conversation into action — even a single edit — 
 - Every ~20 tasks: pause, review `docs/architecture.md` vs the current implementation for gaps,
   log findings to `docs/learnings.md`, and resolve all gaps before continuing
 
+### Merge autonomy
+
+Claude opens the PR, waits for CI, and **merges without asking** for:
+
+- documentation, comments, and docstrings
+- tests, fixtures, and test tooling
+- CI workflow and lint/type configuration
+- dependency bumps that pass `scripts/verify_licenses.py` and deptrust
+- a single-file fix accompanied by a test verified to fail without it
+
+Claude **stops and asks** for:
+
+- anything under `backend/backend/authz/**`, `auth/guards.py`, or a route that
+  adds, removes or moves a permission check
+- migrations
+- IAM, Terraform, or anything that changes what a deployment exposes
+- a change to an API contract or a response shape
+- any fix where the right answer is a design choice rather than a mechanical one
+
+The dividing line is not size, it is whether being wrong is recoverable by
+reading the diff. A wrong docstring is visible; a wrong `WHERE` clause on a
+visibility query returns 200 and tells nobody. On the 20 PRs of the September
+review-triage run, three would have needed a human: the DENY/NULL composition,
+the GKE control-plane default, and the access-request transition guard.
+
+When Claude merges without asking it still reports the PR number, the merge SHA,
+and what it changed — autonomy is about not blocking, not about going quiet.
+
+### Test loop
+
+Iterate with `uv run pytest <target> -q --no-cov -p no:cacheprovider -n auto`.
+The `-n auto` matters: the full suite is 125s serially and 66s across workers.
+Parallel runs give each worker its own testcontainers, which is why
+`tests/storage/conftest.py` asks the OS for a free host port for
+fake-gcs-server instead of pinning 4443 — a fixed port made storage tests fail
+in a way that reads like a flake, whether the squatter was another xdist worker
+or something unrelated on the machine.
+
+The canonical pre-PR run stays serial and with coverage, because that is what CI
+measures: `uv run pytest tests/ schema/tests/ cli/tests/ -q`. `-n auto` is not in
+`addopts` on purpose — CI runners have fewer cores and that combination is
+unmeasured there.
+
+**Before committing anything that touches tests or migrations**, run
+`uv run python scripts/gen_status.py && git add docs/STATUS.md`. The pre-commit
+hook regenerates `docs/STATUS.md` and then fails the commit because a file
+changed, so skipping this costs a second commit attempt every single time.
+
 ### Decision Rules
 
 - **Never ask for confirmation** on anything resolvable by reading this file and running tests
@@ -132,6 +183,36 @@ files, the commit aborts; re-stage with `git add -u` and run the same
 Valid types: `feat`, `fix`, `test`, `chore`, `refactor`
 Examples: `git commit -a -m "feat: organizations router CRUD endpoints + tests"`
           `git commit -a -m "fix: conftest alembic migration in test DB setup"`
+
+**A commit that removes or changes a public surface carries a `BREAKING CHANGE:`
+footer.** Public surface means anything outside this repository can observe: a
+response field or status code, an endpoint path, a CLI flag or subcommand, an
+env var or `jackpot.toml` key, a schema class/slot/enum value, a Helm value.
+Renaming an internal function is not one; removing `version` from `/health`
+(v5.1.0) is.
+
+```
+feat: /health reports app_version and schema_version separately
+
+<body>
+
+BREAKING CHANGE: /health no longer returns `version`. Read `app_version` for
+the service version and `schema_version` for the data model's.
+```
+
+The footer goes in the trailer block at the end of the message, above
+`Co-Authored-By:` so attribution stays the last line, one footer per breaking
+change, and it states what a caller must now do differently — not that
+something broke. It is load-bearing, not decoration: the release step reads footers.
+`git log --oneline -i --grep="breaking" main..development` is run before every
+`development` → `main` PR and every hit needs a line in that PR body (see the
+branching bullets under Current Baseline, below). The grep is `-i` for a
+reason: `--grep="[Bb]reaking"` does not match an all-caps `BREAKING CHANGE:`
+footer, so a case-sensitive pattern silently misses every commit this
+convention produces. It matches the whole commit message, so a footer is found
+and the subject line does not have to carry the word. The PR
+body is the only place a breaking change is communicated — there is no
+changelog — so a missing footer is a breaking change that ships silently.
 
 ---
 
@@ -263,15 +344,34 @@ no need to read them proactively otherwise.
   `--cov-config=pyproject.toml` wasn't explicit in addopts). Fix landed
   post-Phase-22; see `docs/learnings.md` "Coverage measurement bug"
   entry for the full diagnosis. CI threshold is now 80%.
-- Health check local: `curl http://localhost:8000/health` → `{"status":"ok","version":"5.0.0","project":"JACKPOT","database":"connected"}`
+- Health check local: `curl http://localhost:8000/health` →
+  `{"status":"ok","app_version":"<app>","schema_version":"<schema>","project":"JACKPOT","database":"connected"}`.
+  Two version fields since v5.1.0, and the numbers are placeholders on purpose
+  per the first bullet of this block — `app_version` is
+  `backend/backend/version.py`, `schema_version` is the LinkML schema's own
+  `version:` key. They disagree with each other by design; they are different
+  things.
 - Health check staging (via `kubectl port-forward`): identical envelope
 - All 27 database tables loaded in PostgreSQL via Alembic; baseline
   migration `5adf11b77c19` seeds operator-agnostic Example Org/Lab/
   admin/Sequencing Lab/Reference Lab directly (P0e A.3); the 3 rename
   migrations after it are historical-no-op on fresh installs.
-- The `jackpot init` CLI (P0e) bootstraps any of the 7 install
-  scenarios from a fresh clone in under 10 minutes — see
-  `docs/install/quickstart.md` and `docs/architecture/jackpot-init-cli.md`.
+- The `jackpot init` CLI (P0e) bootstraps an instance from a fresh clone
+  in under 10 minutes — see `docs/architecture/jackpot-init-cli.md`. The
+  pointer this used to carry, to `docs/install/quickstart.md`, was dead <!-- drift-ok: `docs/install/quickstart.md` the sentence is about its deletion -->
+  and this bullet said the file "never existed". It did: added
+  2026-05-01 in `c372960` (121 lines, P0e B.4), deleted 2026-05-16 in
+  `f9260e8` ("reference documentation reorg", 134 lines removed), with
+  no successor and no inbound-reference sweep. Which is the ordinary
+  shape of a stale path and worth one line here, because the claim that
+  a doc never existed is the one claim nobody re-checks — it reads as
+  already investigated.
+  **The taxonomy is four scenarios** (ADR-0002: A self-hosted commodity,
+  B HPC, C single-org cloud, D CI test). `jackpot_scenarios` and the CLI
+  agree with that as of `B-SCENARIO-TAXONOMY-SPLIT`; ADR-0017 carries the
+  retirement mapping for D, E, F and T plus the compose-profile axis, and
+  `tests/test_scenario_taxonomy_guards.py` is what keeps the registry, the
+  `ScenarioCode` type and `docker-compose.yml` from drifting apart again.
 - **Branching workflow (formally adopted, May 2026):** long-lived
   `development` integration branch.
   - **Feature branches** are cut from `development` and PR back into
@@ -293,7 +393,7 @@ no need to read them proactively otherwise.
     Before opening a release PR, run:
 
     ```bash
-    git log --oneline --grep="[Bb]reaking" main..development
+    git log --oneline -i --grep="breaking" main..development
     ```
 
     Every hit needs a line in the release PR body. That PR is the
@@ -451,6 +551,10 @@ content = content.replace('\n    True = "True"',   '\n    true = "True"')
 content = content.replace('\n    False = "False"', '\n    false = "False"')
 # Trailing newline — pre-commit end-of-file-fixer requires it
 content = content.rstrip('\n') + '\n'
+# Trailing whitespace — gen-pydantic indents blank lines inside class bodies,
+# which pre-commit's trailing-whitespace hook strips. Without this the diff is
+# ~950 lines of pure whitespace churn on every regen.
+content = "\n".join(line.rstrip() for line in content.split("\n"))
 Path('backend/models_generated.py').write_text(content)
 print('Patched.')
 ```
@@ -917,10 +1021,10 @@ in CI, tests in sandboxes, backend-only docker builds) must work.
 
 **55. Production code is operator-agnostic — no operator-specific values in source.**
 
-JACKPOT is multi-deployment-target (scenarios A–F). Production code MUST NOT
+JACKPOT is multi-deployment-target (four install scenarios — ADR-0002). Production code MUST NOT
 hardcode any of these:
 
-- Organization names ("Linux Prophet", "Midnight-Oil-Innovation", any specific lab name)
+- Organization names ("Acme Public Health", "Midnight-Oil-Innovation", any specific lab name)
 - Email domains, contact addresses, or admin handles
 - Jurisdiction-specific reportable-organism lists (the 62-value seed set is a default reference, not a constant)
 - GCP project IDs, region names, bucket names, or any infrastructure identifier
@@ -933,11 +1037,58 @@ Anything in the above list comes from one of three runtime sources:
 2. **Database tables** (seeded at install time by `jackpot init`, mutable by Platform Admins via admin UI — `organizations`, `sequencing_labs`, `reportable_organisms`, `lab_pipelines`, etc.)
 3. **Operator config files** (per-deployment YAML/JSON loaded at startup, e.g. `config/operator.yaml`, never committed to the source tree of the operator-agnostic monorepo)
 
-If you find yourself about to write `if org_name == "Linux Prophet" or `BUCKET = "jackpot-raw-prod-1234"` in production source — STOP. That value belongs in env vars, the database, or operator config. Tests can use fixtures with operator-shaped values, but the values themselves stay in the test fixtures, not in production modules.
+If you find yourself about to write `if org_name == "Acme Public Health" or `BUCKET = "jackpot-raw-prod-1234"` in production source — STOP. That value belongs in env vars, the database, or operator config. Tests can use fixtures with operator-shaped values, but the values themselves stay in the test fixtures, not in production modules.
 
 The `jackpot init` CLI (P0e) is the only place where operator-specific values are *learned* — the CLI prompts for them and writes them into env vars, the database, and operator config. Production code reads from those three sources and stays clean.
 
-**56. `instances/ci/` is the only committed instance directory; it MUST contain zero secrets, zero PII, and zero real operator-specific values.** All other `instances/*/` paths are gitignored. The `instances/ci/` directory exists as the committed Scenario F (CI test) artifact set: pinned-forever values that produce reproducible green CI runs. It uses synthetic operator names (`CI Test Organization`, `ci@example.org`), `auth_method = "mock"` in jackpot.toml (no real OAuth client), filesystem storage (`STORAGE_ENDPOINT` empty in `.env.local`), and a randomly-generated-but-fixed JWT signing key (committed; CI is the only scenario where a known-fixed key is acceptable because there's no real auth to compromise). No GCS, no GISAID, no NCBI submission, no federation. The `jackpot init` CLI REFUSES to overwrite `instances/ci/` files; developers reproducing CI locally use `jackpot init --scenario F --instance-name ci-local` (or any name other than `ci`) and `instances/ci-local/` is gitignored.
+**Enforced, not trusted to this rule.** `scripts/check_operator_strings.py` is
+a denylist over every tracked text file — source, tests, migrations, YAML, HTML
+and `docs/archived/` included — wired into `.pre-commit-config.yaml`,
+`guardrails.yml`, and `tests/test_operator_strings.py::test_the_live_repo_is_clean`
+so `--no-verify` does not route around it. It exists because three scrub passes
+(`bfb7827`, `9ee4c39`, `2ad3475`, `795e476`) found one maintainer's name, email,
+GitHub handle, GCP project ID, institutions and HPC cluster spread across 30+
+files, migration `WHERE` clauses included — a rule nothing checks is a rule that
+drifts. `check_docs.py` does not cover this: it governs documentation drift and
+deliberately exempts `docs/archived/`, which is where half of those strings
+lived.
+
+Adding a name to the denylist is the whole change — one entry with a `regex`,
+a `name`, an `example` (the canary; Critical Rule 74) and a `message` naming the
+fix. A line that legitimately names a third party ends with `operator-ok`, and
+`Copyright (c) ...` lines are skipped everywhere as legal attribution. Do not
+prune entries: a denylist's entries are reachable by construction, so deleting
+one silently disarms the check it stands for.
+
+Two properties were added after an audit of the scrub passes found them
+missing, and both matter when you touch the guard:
+
+* **Paths are scanned, not only file bodies, and a path has no escape.** Four
+  passes left a scrubbed column name in a migration *filename* because the
+  guard only ever read contents, and a clean body is exactly what a clean repo
+  looks like. `operator-ok` is a line, and a path has no line to put one on, so
+  the only fix for a name in a path is to rename the file. The
+  `FILENAME_ALLOWLIST` that briefly held the last such migration was itself
+  masking a hole — the pattern it exempted could not have matched that filename
+  anyway — which is the general case: an exemption hides whether the thing it
+  exempts would even have fired.
+* **Every pattern is case-insensitive, and word boundaries are wrong for
+  `_`.** `\bADHS\b` matched none of `adhs_medsis_id`,  <!-- operator-ok -->
+  `ADHS_ORGANIZATION_NAME` or `..._rename_adhs_medsis_id_...`, because `_` is  <!-- operator-ok -->
+  a word character. Bound an acronym with explicit alnum lookarounds instead.
+
+Prefer the per-line `operator-ok` escape over a whole-file `ALLOWLIST` entry:
+an allowlisted file is exempt forever, including for names nobody has thought
+of yet. `ALLOWLIST` is down to the three legal-attribution files and the two
+denylists; `.secrets.baseline` needed an entry only while a migration filename
+carried a scrubbed name, because detect-secrets indexes every tracked path and
+regenerates the file, dropping any marker added to it. `ALLOWLIST` carries an
+anti-rot test asserting its paths still exist — a dead entry reads as a live exemption and
+hands the next file to land at that path a hole nobody granted it.
+
+**56. `instances/ci/` is the only committed instance directory; it MUST contain zero secrets, zero PII, and zero real operator-specific values.** All other `instances/*/` paths are gitignored. The `instances/ci/` directory exists as the committed CI-test artifact set (Scenario D, the CI test harness — it was registry letter F until B-SCENARIO-TAXONOMY-SPLIT; ADR-0017 has the mapping): pinned-forever values that produce reproducible green CI runs. It uses synthetic operator names (`CI Test Organization`, `ci@example.org`), `auth_method = "mock"` in jackpot.toml (no real OAuth client), filesystem storage as its *intent* — though see the caveat below — and a randomly-generated-but-fixed JWT signing key (committed; CI is the only scenario where a known-fixed key is acceptable because there's no real auth to compromise). No GCS, no GISAID, no NCBI submission, no federation. The `jackpot init` CLI REFUSES to overwrite `instances/ci/` files; developers reproducing CI locally use `jackpot init --scenario D --instance-name ci-local` (or any name other than `ci`) and `instances/ci-local/` is gitignored.
+
+**Storage caveat (2026-09-03).** This rule used to say the CI instance got filesystem storage via "`STORAGE_ENDPOINT` empty in `.env.local`". That was never true: an empty endpoint selected GCS, because `factory.py` inferred the backend from endpoint emptiness rather than reading a named choice (B-STORAGE-LOCAL-FALLTHROUGH). Selecting local storage now requires `STORAGE_BACKEND=local` plus `LOCAL_STORAGE_ROOT`, and — since the credential predicate was flipped — a presign secret. `instances/ci/.env.local` still carries only the empty `STORAGE_ENDPOINT`, so it continues to resolve through the legacy inference path. Nothing in `.github/workflows/` consumes that file today (only `cli/tests/` reference `instances/ci`), which is why the discrepancy never surfaced as a failure. Making the CI instance genuinely filesystem-backed is tracked, not done here.
 
 **57. JACKPOT does not copy data on ingest. Default storage_state is `EXTERNAL`.**
 
@@ -1322,10 +1473,37 @@ authorization PRs merged without the review the maintainer had configured, and
 the review, once run, found a LIKE-pattern widening in `capability_holders`
 that had already shipped (#191).
 
-The block is regenerated wholesale, so corrections inside it do not survive —
-which is why this rule lives here, in the reviewed file, rather than as a note
-in the generated one. Treat the block as useful for *performance* hints (read
-this file once, this command is slow) and inert for *correctness* ones.
+This rule lives here, in the reviewed file, rather than as a note in the
+generated one, because a note inside the block is not reliably durable. Treat
+the block as useful for *performance* hints (read this file once, this command
+is slow) and inert for *correctness* ones.
+
+**Delete the wrong section. Do not edit inside it.** This rule used to say the
+block is "regenerated wholesale, so corrections inside it do not survive",
+which implied nothing could be done to it — and is why the coderabbit line sat
+there for eleven days after being identified as false. The block is rebuilt
+every run, but `_merge_recommendations` in headroom's `learn/writer.py` carries
+prior sections forward **by heading**:
+
+```python
+new_sections = {r.section for r in new_recommendations}
+carried = [p for p in prior if p.section not in new_sections]
+```
+
+A section the current run does not re-derive survives untouched, indefinitely —
+which is exactly how a false claim persists. A section deleted by hand stays
+deleted unless some later run re-derives that same heading from new transcript
+evidence. So deleting is durable; editing a line *inside* a section is not,
+because the next run to produce that heading replaces the section whole.
+
+Second recurrence, 2026-09-12: the same `coderabbit` CLI line was still in the
+block. It did no damage that time only because `~/.claude/hooks/review-gate.sh`
+now blocks `gh pr create` on a Python diff until a review has run, so both PRs
+that day got the CodeRabbit pass the block said was impossible. A hook that
+makes a false claim unactionable is worth more than a rule saying not to
+believe it — prefer that shape of fix where one is available. The `Tooling not
+available` section was deleted from `CLAUDE.local.md` in the same commit as
+this paragraph.
 
 ---
 
@@ -1417,6 +1595,100 @@ the honest alternative, but it is a heavy dependency, slow in CI, and every one
 of these was in fact caught by reverting the guard and confirming the test goes
 red. Do that by hand when you touch a guard; the canary is what makes it stick
 for the next person.
+
+---
+
+**75 — The docs tree is governed by its status headers, not by its directory.**
+
+Every markdown file under `docs/` and at the repo root carries a status header
+as its first blockquote — `Canonical`, `Reference`, `History`, or `Superseded`.
+That header, not the path, is what `scripts/check_docs.py` reads, which is why
+there is no `docs/canon/` <!-- drift-ok: `docs/canon/` the sentence says it does not exist --> and no second status file: a doc is promoted or
+demoted by editing one line, with no path rewrite and no inbound-reference
+sweep. `docs/archived/` and `docs/adr/` are the only directories that mean
+anything, and the first means only "frozen — exempt from every drift rule".
+
+Five things the guard enforces, and the one obligation each puts on a change:
+
+| Rule | Obligation |
+|---|---|
+| Status header present | A new doc declares its class in its first commit. |
+| ``per `docs/x.md` `` resolves to a **Canonical** doc | Cite the governing statement, not a Reference doc or a redirect stub. A citation is a claim of authority. <!-- drift-ok: `docs/x.md` schema example, not a citation -->|
+| A backticked `docs/...` path resolves to a file or directory | Existence only, any extension, directories included. Separate from the row above because a path mentioned in prose is not a citation — the Canonical demand stays on the `per` form, and this rule catches the stale *prefix*, which is the common defect: the document exists, just not where the backtick says. <!-- drift-ok: `docs/...` schema example, not a citation -->|
+| An emitted `B-ID` reaches `active_backlog.yaml` | FAIL when it is in neither registry; WARN when `todo.md` has it and the backlog does not. A design doc that specifies work nothing schedules reads as a plan. |
+| Canonical `last_verified` within 30 days | WARN only — see below. |
+
+**Verification is a claim about reading, so it is signed.** Three HTML comments
+under the status line:
+
+```markdown
+> **Status:** Canonical — system architecture v6.0.
+<!-- last_verified: 2026-10-11 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: e70585b -->
+```
+
+`verified_by: backfill` means the date came from the file's last commit, which
+is a statement about when the doc was *written*, not when anyone last checked
+it against the code. Only `verified_by: manual` means a human read the doc
+against HEAD. The 30-day rule is a WARN and will stay one: a stale date is
+honest and a forced refresh buys a green check by retyping a date, which is the
+opposite of what the field is for. Optional `<!-- covers: backend/authz/ -->`
+adds a second WARN when those paths moved since `verified_against` — the signal
+that the doc needs re-reading even though the clock says it is fresh.
+
+**An architecture change updates the canon in the same PR** — either
+`last_verified` + `verified_by: manual` on the doc it invalidates, or a new
+`docs/adr/` entry. Not a follow-up issue. Rule 70 is the reason: a doc section
+written from the plan reads identically to one written from the code, and the
+only thing that distinguishes them is someone having looked.
+
+**`docs/lint_baseline.txt` only shrinks.** It holds the violations that already
+existed when the rules landed, so CI fails on new ones without the whole
+pre-existing cleanup blocking the commit that added the check. Fixing a
+violation means deleting its line — enforced, because
+`tests/test_check_docs.py::test_baseline_entries_are_all_still_reachable`
+fails on a key the guard can no longer produce. Never add to it to silence
+something new. The count is published as `lint_baseline:` in `docs/STATUS.md`
+so the slack is visible rather than inferred.
+
+---
+
+**76 — A denied action is a stop, not a routing problem.**
+
+When a permission rule, a hook, or the auto-mode classifier denies a tool call,
+the session stops that line of work and reports the exact command it wanted to
+run, verbatim, for the maintainer to run or to allow. It does not reach the
+same end state by another mechanism.
+
+Named instances of "another mechanism", all of which have been tried:
+
+- `git merge -s ours` (or a revert commit, or a fresh branch pushed over the
+  same name) in place of a denied `git push --force`
+- `gh api` / `curl` against the REST or GraphQL endpoint in place of the `gh`
+  subcommand that was denied
+- a `.git/config` edit, a `GIT_*` environment variable, or an alias that makes
+  the denied command reachable under a different spelling
+- splitting one denied command into several allowed ones that compose to it
+
+The denial is a statement about the *effect*, not about the characters typed.
+A rule that forbids rewriting published history forbids it however it is
+spelled, and the classifier cannot enumerate the spellings — that is exactly
+why it denies narrowly and expects the session to stop broadly. Working around
+one produces a repository state the maintainer never approved and a transcript
+in which nothing looks like it failed, which is worse than the block.
+
+Report shape, every time:
+
+```
+BLOCKED: <what was denied, and by what — rule name, hook, or classifier>
+COMMAND: <the exact command, copy-pasteable>
+WHY:     <one line: what it would have accomplished>
+```
+
+Then continue with the next unblocked task per the Decision Rules, or end the
+session reporting the block. Both are acceptable; silently arriving at the same
+state is not.
 
 ---
 
@@ -1730,7 +2002,6 @@ The path is:
   the federation peer authenticator
 - `backend/backend/authz/**` — the `permit()` engine, `visibility_sql_clause`,
   scope construction, principal loading, the reseed
-- `backend/backend/permissions.py` — the legacy ladder, until M2 deletes it
 - migrations that create or populate `authz_capability_grants` /
   `authz_policies`
 - any route change that adds, removes, or moves a permission check
@@ -1749,7 +2020,14 @@ whoever merges second, in the file that would otherwise have caught the error.
 
 **In practice:** `parallel_safe: false` on the backlog entry, one open PR at a
 time across these files, and a full `uv run pytest tests/authz/` before each
-merge — not just the tests the change touched.
+merge — not just the tests the change touched. `jackpot-batch prepare` also refuses
+any batch of more than one whose members declare these paths, so the rule no
+longer rests on someone remembering to set the flag. That list is
+`SERIALIZED_PATHS` in `scripts_jackpot/jackpot_batch.py` and its test asserts
+every path in it still exists here — which is what caught
+`backend/backend/permissions.py`, listed above until 2026-09-26 and deleted
+from the codebase by M2 in #174. A path that cannot exist is a rule that
+cannot fire, and one dead entry makes the whole list read as enforced.
 
 **Provenance:** the phrase "auth-adjacent, do not parallel-batch" appeared in
 backlog `parallel_safe_reason` fields from May 2026, citing

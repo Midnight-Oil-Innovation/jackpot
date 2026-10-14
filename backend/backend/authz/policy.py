@@ -17,6 +17,37 @@ if TYPE_CHECKING:
 _DB_NOT_WIRED = "DB-backed policy loading not wired in M0 — inject policies= in tests"
 
 
+_PREDICATE_FORMS = ("in", "not")
+
+
+def check_predicate_form(attr: str, expected: object) -> None:
+    """Reject a predicate that names more than one form.
+
+    ``{"in": [...], "not": v}`` is not a defined form, and the two halves
+    resolved it differently: this module tested ``in`` first, visibility.py
+    tested ``not`` first, so such a dict compiled to a different rule than it
+    evaluated — in one direction, SQL admitting a row permit() refuses.
+
+    Raising is the fail-closed answer and matches how an unmapped attribute is
+    already handled ("an attribute with no column mapping RAISES rather than
+    being silently skipped"). No seeded policy uses two keys, so this refuses
+    only predicates nobody has written yet — which is the point: the next
+    person to write one gets an error instead of a silent disagreement
+    between the Python and SQL halves.
+
+    Both halves call this, rather than each checking for itself. A second
+    copy is how the orders drifted apart in the first place.
+    """
+    if not isinstance(expected, dict):
+        return
+    named = [form for form in _PREDICATE_FORMS if form in expected]
+    if len(named) > 1:
+        raise ValueError(
+            f"resource predicate for {attr!r} names more than one form ({named}); "
+            "use exactly one of 'in' or 'not'."
+        )
+
+
 PRINCIPAL_ID = {"principal_id": True}
 """Sentinel for a resource predicate comparing an attribute to the principal.
 
@@ -37,6 +68,7 @@ def _attr_matches(predicate: dict[str, Any], resource: "Resource", principal: "P
     failure M1 exists to prevent.
     """
     for attr, expected in predicate.items():
+        check_predicate_form(attr, expected)
         actual = resource.attributes.get(attr)
         if expected == PRINCIPAL_ID:
             # Compare as strings: principal ids are strings, row ids are ints.
@@ -148,6 +180,23 @@ def evaluate_deny(
 
 _ROOT = "instance://self"
 
+#: Critical Rule 43's query gate, carried by every rung that opens a row to a
+#: principal with no tie to it. The rule is "a flagged sample is blocked from
+#: queries until a Lab Director overrides or the submitter fixes the flagged
+#: fields", and both of those exits require *reading* the sample first — so it
+#: cannot be a DENY. Deny-wins admits no exception, and a DENY on
+#: sample:read_detail would blind the submitter and the Lab Director along with
+#: everyone else. Suspending the open rungs leaves ownership and the lab-scoped
+#: grants untouched, which is exactly the population Rule 43 names as the way
+#: out.
+#:
+#: ``{"not": ...}`` against the flagged value rather than ``{"in": [...]}`` of
+#: the good ones: PENDING means the scan job has not reached the row yet, and
+#: an allowlist would make every freshly ingested PUBLIC sample invisible for
+#: one job interval — a narrowing nobody asked for, in a gate about PII that
+#: has not been found.
+_NOT_FLAGGED = {"not": "PII_DETECTED"}
+
 LADDER_POLICIES: list[dict[str, Any]] = [
     # PUBLIC is readable by anyone — §5 names this as THE example of an ALLOW
     # policy granting a path the scope-grants alone would not.
@@ -155,13 +204,19 @@ LADDER_POLICIES: list[dict[str, Any]] = [
         "effect": "ALLOW",
         "capability": "sample:read",
         "scope_ref": _ROOT,
-        "resource": {"sharing_level": "PUBLIC"},
+        "resource": {
+            "sharing_level": "PUBLIC",
+            "pii_scan_status": _NOT_FLAGGED,
+        },
     },
     {
         "effect": "ALLOW",
         "capability": "sample:read_detail",
         "scope_ref": _ROOT,
-        "resource": {"sharing_level": "PUBLIC"},
+        "resource": {
+            "sharing_level": "PUBLIC",
+            "pii_scan_status": _NOT_FLAGGED,
+        },
     },
     # DISCOVERABLE is list-visible only. can_see_sample allows it;
     # can_access_sample explicitly does not ("DISCOVERABLE alone is NOT
@@ -171,7 +226,10 @@ LADDER_POLICIES: list[dict[str, Any]] = [
         "effect": "ALLOW",
         "capability": "sample:read",
         "scope_ref": _ROOT,
-        "resource": {"sharing_level": "DISCOVERABLE"},
+        "resource": {
+            "sharing_level": "DISCOVERABLE",
+            "pii_scan_status": _NOT_FLAGGED,
+        },
     },
     # Surveillance oversight: the legacy rung was `is_data_analyst AND
     # surveillance_relevant`. The flag becomes a held capability, so the rule
@@ -182,14 +240,20 @@ LADDER_POLICIES: list[dict[str, Any]] = [
         "effect": "ALLOW",
         "capability": "sample:read",
         "scope_ref": _ROOT,
-        "resource": {"surveillance_relevant": True},
+        "resource": {
+            "surveillance_relevant": True,
+            "pii_scan_status": _NOT_FLAGGED,
+        },
         "requires_capability": "sample:read_surveillance",
     },
     {
         "effect": "ALLOW",
         "capability": "sample:read_detail",
         "scope_ref": _ROOT,
-        "resource": {"surveillance_relevant": True},
+        "resource": {
+            "surveillance_relevant": True,
+            "pii_scan_status": _NOT_FLAGGED,
+        },
         "requires_capability": "sample:read_surveillance",
     },
     # Ownership. §5's mapping table calls this "a Sample-scope grant", but

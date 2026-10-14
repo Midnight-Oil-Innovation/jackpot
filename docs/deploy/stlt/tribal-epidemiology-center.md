@@ -8,11 +8,15 @@ The 12 Tribal Epidemiology Centers (TECs) recognized by the Indian
 Health Service. TECs serve member Tribes within their region with
 public-health surveillance, data analysis, and epidemiology capacity.
 
-The natural deployment shape for a TEC running JACKPOT is **Scenario
-E (federation member)** with sovereignty-aware Scenario T defaults
-applied — i.e., the TEC instance acts as a federation hub, and member
-Tribes that want to participate run their own Scenario T instances
-that peer with the TEC.
+The natural deployment shape for a TEC running JACKPOT is **Scenario A
+or C** (whichever matches the TEC's own infrastructure) with
+**federation enabled** and the **sovereignty policy** applied — i.e.,
+the TEC instance acts as a federation hub, and member Tribes that want
+to participate run their own sovereignty-policy instances that peer with
+the TEC. Neither federation nor sovereignty is a scenario of its own:
+both are runtime configuration of whichever infrastructure shape the TEC
+installs (ADR-0002, ADR-0017). They were registry letters E and T until
+2026-10.
 
 This pattern is documented in detail in
 `docs/jackpot_cdc_dmi_stlt_overview.md §8` ("The TEC federation
@@ -39,7 +43,7 @@ federation hub:
 For member Tribes, the TEC-federated pattern means:
 
 - A Tribe can decide to participate or not, on a per-sample basis,
-  with controls in their own Scenario T instance.
+  with controls in their own instance.
 - The Tribe's data lives in the Tribe's infrastructure; the TEC sees
   what the Tribe shares.
 - Deletion at the Tribe's instance propagates to the TEC's view via
@@ -60,11 +64,15 @@ For member Tribes, the TEC-federated pattern means:
    state-deployment sizing is a reasonable starting point, scaled
    by member Tribe count.
 
-3. **Run `jackpot init` and select Scenario E with Scenario T
-   sovereignty defaults applied.** This is a hybrid; the install
-   flow has explicit support. The TEC instance configures itself as
-   federation-receiving capable but federation-discoverable only
-   to manually-approved Tribal peers.
+3. **Run `jackpot init`, pick the infrastructure shape, then turn
+   federation on and set the sovereignty policy.** Answer `[t]` to the
+   operator-type question and pick `[s]` (self-hosted) or `[c]` (cloud
+   Kubernetes) at the deployment-target question. There is no
+   single-selection hybrid: federation peers and each sovereignty
+   setting are configured individually, and the one-selection preset is
+   tracked (`B-SOVEREIGNTY-POLICY-PRESET`) rather than built. The TEC
+   instance ends up federation-receiving capable but
+   federation-discoverable only to manually-approved Tribal peers.
 
 4. **Configure the federation peer-approval workflow.** Each member
    Tribe that wants to participate must be manually approved; the
@@ -83,13 +91,13 @@ For member Tribes, the TEC-federated pattern means:
    supports this; configure your TEC's approval-of-access SLA.
 
 7. **Document the TEC-Tribe federation contract.** Write a
-   deployment-local `docs/tec-federation-contract.md` describing
+   deployment-local `docs/tec-federation-contract.md` <!-- drift-ok: `docs/tec-federation-contract.md` a doc the operator writes, not one this repo ships --> describing
    the federation terms in plain language. Member Tribes review and
    agree to this before peering.
 
 ## Governance and data handling
 
-- **TEC instance defaults:** Scenario E with Scenario T overlays.
+- **TEC instance defaults:** federation on, sovereignty policy on.
   Sample auto-publish OFF; deletion-on-request honored from any
   peer; pre-publish checklist required.
 - **Federation peer model:** Manual whitelist only. New peer

@@ -1,6 +1,9 @@
 # JACKPOT session prompt template
 
 > **Status:** Canonical — source-of-truth template for every session prompt that produces a code commit.
+<!-- last_verified: 2026-08-17 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 40dd2e5 -->
 
 **Canonical structure for every JACKPOT session prompt that produces a code commit.** Referenced by Critical Rule N+5. All future session prompts must follow this template; chat-Claude drafting prompts and Claude Code executing them both treat this as the source of truth.
 

@@ -1,4 +1,7 @@
 > **Status:** Canonical — frozen detection-core redesign spec.
+<!-- last_verified: 2026-08-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 457be7b -->
 
 # JACKPOT Bio-AIS Detection Core — Redesign Spec
 
@@ -382,7 +385,7 @@ class BioDendriticCell:
 
 **Why.** "Detects unknown pathogens" currently has no measurement plan. The red-team track
 (§27) covers adversarial robustness and baseline representativeness, not detection sensitivity.
-This is the first question a Forrest / DARPA / NSF reviewer asks. No proposal or paper may carry
+This is the first question a DARPA / NSF reviewer asks. No proposal or paper may carry
 the unknown-detection claim until this passes a pre-registered bar.
 
 **Spec.** `backend/immune/bio/validation/` plus a Nextflow eval workflow and a report artifact.
@@ -511,14 +514,14 @@ REVISED
 
 1. **Fusion flood-control = trajectory, not function.** This is the defensible call for an early-warning system (a novel agent with unrecognized function must not be gated out), but it means single-timepoint deployments lose the main discriminator and lean on `known_benign_match` suppression. Confirm you want trajectory as the core multiplier, and that single-timepoint mode defaulting `trajectory=0.5` is acceptable.
 2. **Booster weights and the trajectory default are provisional.** They cannot be set from a desk; `B-IMMUNE-VAL-1` calibrates them. Do not ship the defaults as final.
-3. **Cyber NSA bake-off.** Keep literal NSA for the cyber pillar only if it beats a one-class SVM on held-out traces; otherwise cyber also goes one-class and "negative selection" is conceptual on both sides. Your call whether the Forrest talking-point value of a literal NSA somewhere justifies keeping it even at a small performance cost.
+3. **Cyber NSA bake-off.** Keep literal NSA for the cyber pillar only if it beats a one-class SVM on held-out traces; otherwise cyber also goes one-class and "negative selection" is conceptual on both sides. Your call whether the AIS-lineage talking-point value of a literal NSA somewhere justifies keeping it even at a small performance cost.
 4. **Synthetic-motif positioning.** Claim submission screening, flag read-level as research. Confirm this is the grant-language posture you want.
 
 Verdict: do not adopt current alibi-detect. The file is Business Source License 1.1, which states in its own text that it is not an open source license, and it conflicts with both AGPL-3.0 and JACKPOT's distribution model. The dependency-free numpy/scipy path in `B-IMMUNE-DRIFT-1` is now the decision, not a contingent fallback.
 
 The reasoning, precisely:
 
-BSL 1.1 grants only non-production use by default. Production use requires either the Additional Use Grant or a paid commercial license. The Additional Use Grant does cover non-profit educational institutions for production use, but it explicitly excludes incorporating the work into any product or service that is sold, licensed, marketed, or offered to third parties. That exclusion is exactly JACKPOT's case: it is operator-agnostic, built to be deployed by other operators (federation, multi-agency, SaaS scenario D), and on an SBIR/STTR commercialization path through Midnight-Oil-Innovation, which is a commercial entity and not an educational institution at all. ASU-internal use would stop qualifying the moment the thing you ship to another operator includes alibi-detect.
+BSL 1.1 grants only non-production use by default. Production use requires either the Additional Use Grant or a paid commercial license. The Additional Use Grant does cover non-profit educational institutions for production use, but it explicitly excludes incorporating the work into any product or service that is sold, licensed, marketed, or offered to third parties. That exclusion is exactly JACKPOT's case: it is operator-agnostic, built to be deployed by other operators (federation, multi-agency, SaaS scenario D), and on an SBIR/STTR commercialization path through Midnight-Oil-Innovation, which is a commercial entity and not an educational institution at all. University-internal use would stop qualifying the moment the thing you ship to another operator includes alibi-detect.
 
 Separate-process aggregation does not rescue it. Even if you ran it out of process to sidestep the AGPL derivative-work question, the BSL production-use restriction bites independently for any distributed or commercial deployment. The only BSL-compliant use is internal, non-commercial, and non-distributed, which JACKPOT is not. And on the AGPL side, you cannot relicense BSL code under AGPL-3.0, while §13 network-use means SaaS and federation operators would be owed source under AGPL terms that BSL forbids.
 
@@ -594,11 +597,11 @@ Three separate literatures moved, and they push in the same direction.
 
 **The feature space changed entirely.** AMAnD's k=3-to-5 k-mers are 2018-era composition features. The current substrate is genomic foundation models. Evo 2 (Arc Institute, Feb 2025), trained on 9.3 trillion base pairs across all domains of life at single-nucleotide resolution with a 1M-token context, predicts functional impact of variation zero-shot, from noncoding pathogenic mutations to BRCA1 variants, without task-specific fine-tuning. Embedding-probes on Evo 2 hit state-of-the-art pathogenicity prediction (0.997 AUROC on 833k ClinVar variants, 0.991 zero-shot on indels), beating protein models and prior foundation-model approaches. Evo 2 embeddings outperform Nucleotide Transformer and Evo 1 on held-out classification tasks. For your purposes the relevant property is that one-class novelty detection in a learned embedding that encodes function is meaningful in a way that distance in 3-to-5-mer composition space is not. NT v2 and DNABERT-2 are the lighter alternatives.
 
-The framing implication for the Forrest collaboration: position negative selection and danger theory as the conceptual scaffold and the fundable narrative, and be explicit that the engine is modern deep OOD on foundation-model embeddings, global sequence search, and functional priors, fused with a danger-inspired contextual layer. That is the honest and the stronger story. The AIS community, including its founders, lived through this reckoning; a proposal that pretends 2005 is current invites exactly the reviewer who watched it happen.
+The framing implication for the AIS-theory collaboration: position negative selection and danger theory as the conceptual scaffold and the fundable narrative, and be explicit that the engine is modern deep OOD on foundation-model embeddings, global sequence search, and functional priors, fused with a danger-inspired contextual layer. That is the honest and the stronger story. The AIS community, including its founders, lived through this reckoning; a proposal that pretends 2005 is current invites exactly the reviewer who watched it happen.
 
 ## 2. Is AMAnD the best choice?
 
-No. It is a good citable MVP baseline and a reasonable ensemble member, not the production target. Its value is that it is published, validated (on body-site discrimination), has a working repo, and gives the Forrest narrative a concrete anchor. Its weaknesses are the dated feature spaces (k=3-5 and a 2018 PanGIA database) and a generic detector. Keep it; don't anchor on it. Review and borrow by layer:
+No. It is a good citable MVP baseline and a reasonable ensemble member, not the production target. Its value is that it is published, validated (on body-site discrimination), has a working repo, and gives the AIS narrative a concrete anchor. Its weaknesses are the dated feature spaces (k=3-5 and a 2018 PanGIA database) and a generic detector. Keep it; don't anchor on it. Review and borrow by layer:
 
 | Layer            | AMAnD now                      | Better / complementary to review                             | Why                                                          | Deployment note                                              |
 | ---------------- | ------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |

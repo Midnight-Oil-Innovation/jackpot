@@ -107,7 +107,9 @@ def check_health(
             return HealthCheckResult(
                 ok=True,
                 detail=(
-                    f"healthy after {_now() - start:.1f}s (version={payload.get('version', '?')})"
+                    f"healthy after {_now() - start:.1f}s "
+                    f"(app_version={payload.get('app_version', '?')}, "
+                    f"schema_version={payload.get('schema_version', '?')})"
                 ),
                 elapsed_seconds=_now() - start,
             )

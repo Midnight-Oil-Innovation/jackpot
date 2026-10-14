@@ -15,18 +15,27 @@ on:
     # Branching workflow per docs/CLAUDE.md "Current Baseline":
     # feature PRs target `development` (the integration branch);
     # release PRs target `main` (development → main). Both run CI.
+    #
+    # No `paths:` filter here, unlike the push trigger above. "Backend +
+    # workspace tests" is the one required status check on the `development`
+    # ruleset, with `bypass_actors: []` and strict mode on. A path filter means
+    # a PR touching nothing in the list never produces that check, and GitHub
+    # does not count a check that never ran as satisfied -- it stays pending,
+    # indefinitely. #286 (49 lines of .github/dependabot.yml, nothing else) sat
+    # at MERGEABLE/BLOCKED with every check that did run green and no way to
+    # clear the one that did not. Six minutes of CI on a docs-only PR is
+    # cheaper than a required check the diffs it gates cannot satisfy.
     branches: [development, main]
-    paths:
-      - 'backend/**'
-      - 'cli/**'
-      - 'schema/**'
-      - 'tests/**'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - '.github/workflows/test.yml'
 
 permissions:
   contents: read
+  # The MinIO and mc images come from the organisation's own GHCR now
+  # (see docs/dockerfile_strategy.md). Both packages stay private on
+  # purpose -- the MinIO pin carries seven unfixed advisories under a
+  # CI-and-dev-only waiver, and a public package is an image that is
+  # convenient to run where it must not be. So the pre-pull step logs
+  # in; this is the scope that lets it. Do not make them public.
+  packages: read
 
 concurrency:
   group: test-${{ github.ref }}
@@ -36,13 +45,14 @@ jobs:
   test:
     name: Backend + workspace tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     services:
       postgres:
         image: postgres:16
         env:
           POSTGRES_USER:     jackpot
-          POSTGRES_PASSWORD: jackpot
+          POSTGRES_PASSWORD: jackpot  # pragma: allowlist secret
           POSTGRES_DB:       jackpot_test
         ports:
           - 5432:5432
@@ -54,6 +64,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # test_real_git_resolves_a_real_ref diffs HEAD~1, which the default
+          # depth of 1 cannot resolve -- the canary then reports that
+          # _changed_since is unable to succeed, which on a shallow clone it
+          # is. The guard itself resolves arbitrarily old verified_against
+          # SHAs and so runs at fetch-depth 0 in guardrails.yml; this job
+          # needs only the one parent.
+          fetch-depth: 2
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -74,13 +92,70 @@ jobs:
 
       - name: Run Alembic migrations against the CI Postgres
         env:
-          DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test
+          DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test  # pragma: allowlist secret
         working-directory: backend
         run: uv run alembic upgrade head
 
+      - name: Log in to GHCR
+        # tests/container_images.py pins MinIO to a digest in this org's
+        # registry, and that package is deliberately private (see the
+        # permissions block above), so this login is required rather than
+        # belt-and-braces. The failure without it is an unauthorized pull
+        # that reads exactly like the withdrawn-image failure this replaced.
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pre-pull test container images
+        # testcontainers pulls lazily, inside the test run, so a registry blip
+        # reds the job with a traceback unrelated to the diff under review.
+        #
+        # What this does and does not fix, because the distinction matters:
+        # the RETRY is the fix, and pre-pulling is only the place to hang it
+        # (testcontainers exposes no retry hook). It helps the transient class
+        # — a quay.io 404 on a tag that had worked an hour earlier, seen on
+        # PR #236's run and green on a bare re-run. It does NOT help when an
+        # image is withdrawn, as minio/minio was when MinIO dropped the Docker
+        # Hub namespace (fixed by moving to quay.io in #232); no retry
+        # resurrects a deleted tag, and there this step only relocates the
+        # error somewhere more legible.
+        #
+        # postgres:16 is already pulled by GitHub for the `services:` container
+        # before any step runs, so listing it here is a no-op kept for the sake
+        # of one list rather than two.
+        #
+        # That list comes from tests/container_images.py, which the fixtures
+        # import — a copy here would drift silently, still green while pulling
+        # images nothing uses.
+        run: |
+          pull() {
+            for attempt in 1 2 3; do
+              docker pull "$1" && return 0
+              echo "pull failed: $1 (attempt $attempt)"
+              # No backoff after the final attempt — it would burn 15s to
+              # reach a failure already decided.
+              [ "$attempt" = 3 ] || sleep $((attempt * 5))
+            done
+            return 1
+          }
+          # Command substitution, not a pipe into `while`: the loop body must
+          # be able to fail the step, and a pipeline would both swallow `exit`
+          # in a subshell and mask a failure of the list command itself.
+          images=$(uv run python tests/container_images.py)
+          # Guard the guard (Rule 74). An empty list makes the loop body never
+          # run and the step pass having pulled nothing — silence that looks
+          # exactly like success, which is the failure this step's own comment
+          # warns about for a drifted copy.
+          [ -n "$images" ] || { echo "::error::image list came back empty"; exit 1; }
+          for image in $images; do
+            pull "$image" || { echo "::error::could not pull $image after 3 attempts"; exit 1; }
+          done
+
       - name: Run pytest
         env:
-          DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test
+          DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test  # pragma: allowlist secret
           ENV: local
         run: uv run pytest --cov=backend --cov-report=xml
 
@@ -92,6 +167,7 @@ jobs:
   cli-test:
     name: CLI tests (separate coverage scope)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -113,6 +189,7 @@ jobs:
   pipelines-test:
     name: Pipelines parser tests (jackpot-nf)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # pipelines/ keeps its own pyproject.toml outside the workspace per
     # the P0d plan. Run its tests in their own job so a parser change
     # does not need to flow through the backend test matrix.

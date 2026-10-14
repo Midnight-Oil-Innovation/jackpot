@@ -45,7 +45,7 @@ def test_configure_rejects_path_traversal_instance_name(
         [
             "configure",
             "--scenario",
-            "F",
+            "D",
             "--instance-name",
             bad_name,
             "--instances-dir",
@@ -81,7 +81,7 @@ def test_configure_accepts_well_formed_instance_name(
         [
             "configure",
             "--scenario",
-            "F",
+            "D",
             "--instance-name",
             good_name,
             "--instances-dir",
@@ -150,7 +150,7 @@ def test_bootstrap_rejects_path_traversal_instance_name(runner: CliRunner, tmp_p
 def _seed_instance_for_bootstrap(tmp_path: Path, name: str) -> Path:
     instance_dir = tmp_path / name
     (instance_dir / "secrets").mkdir(parents=True)
-    (instance_dir / "jackpot.toml").write_text('[scenario]\ncode = "F"\nname = "CI"\n')
+    (instance_dir / "jackpot.toml").write_text('[scenario]\ncode = "D"\nname = "CI"\n')
     (instance_dir / ".env.local").write_text(
         # An attacker-supplied .env.local with a malicious PATH AND a
         # legitimate DATABASE_URL.

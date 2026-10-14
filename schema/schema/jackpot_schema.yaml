@@ -4,7 +4,7 @@ description: >
   JACKPOT — Pathogen genomics platform for genomic epidemiology,
   bioinformatics, and public health research.
 
-  Schema v4.1 — fully merged. Incorporates:
+  Schema v5.0 — fully merged. Incorporates:
       wildlife_host, companion_animal, livestock, wastewater, water, air,
       soil, surface, food_products, produce_ag, vectors)
     - Reportable communicable diseases organism list (operator-configurable)
@@ -23,7 +23,7 @@ description: >
     - NMDC schema conventions
     - FAIR: JSON-LD serializable via gen-jsonld
 
-version: "4.4"
+version: "5.0.0"
 
 prefixes:
   linkml:  https://w3id.org/linkml/
@@ -211,7 +211,7 @@ classes:
           ingest against the sequencing_labs database table, which is
           a Platform Admin-managed controlled vocabulary.
           Seeded values: 'Example Reference Lab',
-          'Laboratory Corporation of America'.
+          'Example Sequencing Lab'.
           Unknown values trigger validation error directing Lab Director
           to submit a sequencing lab addition request via the portal
 
@@ -688,7 +688,7 @@ classes:
         description: >
           Convenience field: URI of the primary (R1 or first) scrubbed read file.
           Populated automatically for simple 2-file paired runs.
-          Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes.
+          Supports gs:// (GCS) and s3:// (S3-compatible) schemes.
           Accepted extensions: .fastq, .fq, .fasta, .fa, .fna
           with optional .gz or .bz2 compression.
           For all other cases (multi-lane, nanopore, multiple unpaired),
@@ -726,7 +726,7 @@ classes:
 
       # ── Sovereignty deletion lifecycle (P0b; sovereignty §12) ─────────────
       # DDL stores deletion_status as TEXT + CHECK; the LinkML enum drives the
-      # Pydantic/JSON layer. See docs/architecture/p0b_schema_v5_migration_spec.md §2.1.
+      # Pydantic/JSON layer. See docs/archived/p0b_schema_v5_migration_spec.md §2.1.
       deletion_status:               { range: DeletionStatusEnum }
       deletion_requested_at:
       deletion_requested_by_user_id:
@@ -1604,7 +1604,7 @@ classes:
         required: true
         identifier: true
         description: >
-          gs:// or drs:// URI of the scrubbed file. UNIQUE — the same
+          gs:// or s3:// URI of the scrubbed file. UNIQUE — the same
           physical file cannot be registered twice.
       raw_uri:
         description: >
@@ -2434,6 +2434,7 @@ enums:
       COMPLETE:     {}
       PII_DETECTED: {}
       FAILED:       {}
+      OVERRIDDEN:   { description: "Flagged for PII, then released by a Lab Director holding sample:pii_override. Distinct from COMPLETE, which means the scan found nothing" }
 
   VADRStatusEnum:
     permissible_values:

@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from jackpot_schema import schema_version
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -19,6 +20,7 @@ from backend.jobs import (
     propagate_federation_deletion_events_job,
     release_embargoed_submissions,
     run_access_request_job,
+    run_pii_scan_job,
     run_scrubber_queue_job,
     vacuum_tombstoned_samples_job,
     verify_file_references,
@@ -98,6 +100,7 @@ async def lifespan(app: FastAPI):
             "interval",
             seconds=60,
             id="scrubber_queue",
+            replace_existing=True,
         )
         scheduler.add_job(
             run_access_request_job,
@@ -105,12 +108,21 @@ async def lifespan(app: FastAPI):
             hour=2,
             minute=0,
             id="access_request_expiry",
+            replace_existing=True,
         )
         scheduler.add_job(
             compute_full_content_hash,
             "interval",
             seconds=get_settings().full_hash_interval_seconds,
             id="compute_full_content_hash",
+            replace_existing=True,
+            max_instances=1,
+        )
+        scheduler.add_job(
+            run_pii_scan_job,
+            "interval",
+            seconds=get_settings().pii_scan_interval_seconds,
+            id="pii_scan",
             replace_existing=True,
             max_instances=1,
         )
@@ -180,9 +192,17 @@ async def lifespan(app: FastAPI):
         # pipelines (design doc §5.4 — upstream-rot detection).
         register_byop_revalidation(scheduler)
         scheduler.start()
-    yield
-    if scheduler.running:
-        scheduler.shutdown()
+
+    try:
+        yield
+    finally:
+        # finally, not a bare trailing statement: an exception raised by
+        # anything holding the lifespan open -- a later startup hook, a
+        # server-level error, a cancelled serving task -- used to propagate
+        # straight past the shutdown call and leave the scheduler running
+        # with its jobs still firing against a half-torn-down process.
+        if scheduler.running:
+            scheduler.shutdown()
 
 
 app = FastAPI(
@@ -325,8 +345,72 @@ async def _request_validation_to_envelope(
     )
 
 
+@app.get("/service-info")
+def service_info() -> dict:
+    """GA4GH service-info v1.0.0 (P0i).
+
+    Served unauthenticated at the root, like /health, because the point of
+    the endpoint is discovery by a peer that has no credentials yet. It is
+    deliberately outside the /api/v1 prefix of Critical Rule 6 — the spec
+    fixes the path relative to the service base, and a JACKPOT-specific
+    path would advertise nothing a GA4GH client knows how to read.
+
+    Publishing `host_organization_name` here is a deliberate divergence
+    from tests/test_i3c_public_settings.py, which forbids that same value
+    on the unauthenticated /api/v1/settings/public response under "no
+    operator identity". GA4GH requires `organization.name`, and being
+    identifiable to an unauthenticated peer is the entire function of this
+    endpoint. The I-3c rule is about a settings dump, not about identity.
+
+    `type.artifact` names JACKPOT, not a GA4GH standard API — rationale
+    and the assertion that holds it live in tests/test_service_info.py.
+
+    This is the only home for the neutral defaults of the GA4GH-required
+    fields; Settings holds them blank. Why, and what breaks without them,
+    is pinned by test_service_info_stays_conformant_when_env_vars_are_blank.
+    """
+    settings = get_settings()
+    body = {
+        "id": settings.service_id or "org.example.jackpot",
+        "name": "JACKPOT",
+        "type": {"group": "io.jackpot", "artifact": "jackpot", "version": "1"},
+        "organization": {
+            "name": settings.host_organization_name or "Example Organization",
+            "url": settings.host_organization_url or "https://example.org",
+        },
+        "version": __version__,
+        "description": (
+            "JACKPOT pathogen genomics platform for genomic epidemiology, "
+            "bioinformatics, and public health research."
+        ),
+        "environment": settings.env,
+    }
+    if settings.service_contact_url:
+        body["contactUrl"] = settings.service_contact_url
+    return body
+
+
 @app.get("/health")
 def health() -> JSONResponse:
+    """Liveness plus the two versions that identify what is running.
+
+    `app_version` and `schema_version` are separate fields because they move
+    for different reasons: the first when the service changes, the second when
+    the data model does. They were one `version` field through v5.0.0, which
+    made "which schema does that deployment speak?" unanswerable without
+    reading its source tree -- the number it reported was the app's.
+
+    Replacing `version` is a breaking change to a public surface; the commit
+    carries the `BREAKING CHANGE:` footer the release step greps for. The old
+    field is gone rather than kept as an alias: per CLAUDE.md, JACKPOT is
+    pre-production by deliberate decision and compatibility shims are refused
+    rather than written.
+
+    `schema_version()` reads the schema package and is deliberately not
+    wrapped: a missing or versionless schema is a broken image, and a liveness
+    probe that 500s is the correct signal for one. Only the database degrades
+    to a 503-with-body here.
+    """
     try:
         execute_query("SELECT 1")
         db_status = "connected"
@@ -338,7 +422,8 @@ def health() -> JSONResponse:
         status_code=status_code,
         content={
             "status": body_status,
-            "version": __version__,
+            "app_version": __version__,
+            "schema_version": schema_version(),
             "project": "JACKPOT",
             "database": db_status,
         },

@@ -1,4 +1,7 @@
 > **Status:** Canonical — wastewater surveillance schema.
+<!-- last_verified: 2026-08-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 457be7b -->
 
 # Wastewater
 
@@ -53,7 +56,7 @@ Three wastewater-touching items, in differently-positioned phases:
 
 - **`B-IMMUNE-WW-1` Wastewater signal ingestion adapter** (Phase IM-2, Tracked Not Scheduled). Adapter for at least one feed (NWSS or local STAB). Polls feed periodically; produces `DangerSignal` rows tagged `wastewater_concordance` for the BioDendriticCell engine's multi-modal fusion. 3-4 sessions. **This is the wastewater-meets-anomaly-detection cross-link.** Sits inside Phase IM-2 because it's part of multi-modal danger fusion, not just a wastewater visualization.
 
-- **`B-WW-ADV-1` Wet-side advisory doc** at `docs/wetside_advisory.md`. 1 day. Documents current assumptions about wastewater sampling cadence, sample preservation, sequencing-prep failure modes, known limitations of the input pipeline. Reference: `jackpot_immune_collaboration_scaffolding.md` §9.2.
+- **Wet-side assumptions — now `B-WW-ADV-2`.** Current assumptions about wastewater sampling cadence, sample preservation, sequencing-prep failure modes and known limitations of the input pipeline. This line used to name a path for the doc, and `B-WW-ADV-1` used to be the ID; neither survived — the ID was re-used for the multi-target panel and the path was never written, so naming it here only told readers to look for a file nobody had agreed to create. The material is `B-WW-ADV-2` scope and lands wherever that entry says. Reference: scaffolding §9.2.
 
 - **`B-WW-ADV-2` Pre-register questions for the wet-side advisor's group.** 2-3 sessions, depends on advisor identification.
 
@@ -285,7 +288,7 @@ The forward-looking schema in §4 describes a substantial refactor where `wastew
 - **Sites as first-class entities** with their own lifecycle. Sites get unique IDs at the operator level; samples reference site_id as FK. `wastewater_sites` table with `population_served`, `sewershed_geojson`, treatment plant info, `owning_lab_id` for RBAC.
 - **Sample event as a thin wrapper** linking site + collection metadata. `wastewater_samples` table with `site_id` FK, `collection_datetime`, `collection_method` enum (grab / composite / auto-sampler), volume, transport conditions.
 - **Per-target result rows** rather than a flat result blob. `wastewater_target_results` table with `sample_id` FK, `target_pathogen_id` FK, `assay_type` enum, `detection_status` enum, concentration with confidence intervals, normalization target (PMMoV / crAssphage / flow-normalized / none).
-- **Metagenomic profiles separately** from lineage deconvolution. `wastewater_metagenomic_profiles` for Lim-style metagenomic deconvolution work. `wastewater_lineage_deconvolution_results` as typed evolution of the existing `wastewater_lineage_abundance` result type, with explicit fields for tool (Freyja / cojac / lcs), tool version, reference barcode version, lineage fractions JSONB.
+- **Metagenomic profiles separately** from lineage deconvolution. `wastewater_metagenomic_profiles` for reference-based metagenomic deconvolution work. `wastewater_lineage_deconvolution_results` as typed evolution of the existing `wastewater_lineage_abundance` result type, with explicit fields for tool (Freyja / cojac / lcs), tool version, reference barcode version, lineage fractions JSONB.
 
 Plus enums, indexes, RBAC integration, audit forwarding (the existing `log_audit` / `create_notification` pattern), pgvector embeddings for metagenomic profile similarity, the migration script with site dedupe + county_names array preservation + Freyja-data migration to typed table.
 
@@ -301,7 +304,7 @@ Two viable demo levels, depending on appetite:
 
 **Level 2 — Ship `B-WW-1` + add net-new module design + first slice.** Many sessions. Anchor doc + Phase 24.5 schema items + initial implementation. Demo extends to multi-pathogen panel (flu A/B, RSV, mpox, norovirus from Tempe data) with site-anchored longitudinal views, target-specific concentration time series with confidence intervals, normalization-target awareness.
 
-**Recommendation: ship Level 1, defer Level 2 design effort behind the immune platform and federation roadmap.** The reason: `B-WW-1` is small, unblocked, and demoable in under a week of focused work. It validates the wastewater story to coalition members (Halden, Lim, Scotch, Lant) without committing to the larger refactor. If Level 1 shipping triggers real coalition movement, that's the signal to invest in Level 2. If it doesn't, Level 1 stands on its own as a useful platform feature.
+**Recommendation: ship Level 1, defer Level 2 design effort behind the immune platform and federation roadmap.** The reason: `B-WW-1` is small, unblocked, and demoable in under a week of focused work. It validates the wastewater story to coalition members without committing to the larger refactor. If Level 1 shipping triggers real coalition movement, that's the signal to invest in Level 2. If it doesn't, Level 1 stands on its own as a useful platform feature.
 
 ### §5.3 The 9 chat-invented adoption items — actual reconciliation
 
@@ -317,14 +320,14 @@ For the catalog of upstream wastewater platforms that could be evaluated (waterm
 
 Wastewater is the most coalition-ready of the three priorities currently in play. The reasons:
 
-1. **Halden / Lim / Scotch axis is already published.** Fontenele et al. 2021 *bioRxiv* "High-throughput sequencing of SARS-CoV-2 in wastewater provides insights into circulating variants" — coauthors include Halden, Scotch, Varsani, Lim. The collaboration pattern is established.
+1. **The wastewater-genomics axis is already published.** Fontenele et al. 2021 *bioRxiv* "High-throughput sequencing of SARS-CoV-2 in wastewater provides insights into circulating variants" The collaboration pattern is established.
 2. **Existing infrastructure is real.** `wastewater_lineage_abundance` result type ships now. `B-WW-1` builds on it directly.
-3. **City of Tempe is a tangible demonstration site.** ASU campus catchment, substance-use panel, ArcGIS-published data, no access-control friction.
+3. **City of Tempe is a tangible demonstration site.** University campus catchment, substance-use panel, ArcGIS-published data, no access-control friction.
 4. **Cross-link to IM-2 anomaly detection is natural.** `B-IMMUNE-WW-1` makes wastewater a multi-modal danger signal feeding into bio-AIS triage.
 
-The fast path: ship `B-WW-1` first; demo to Halden / Lim / Scotch; based on signal, decide whether to invest design effort in the Level 2 module or push the demo into the IM-2 multi-modal fusion narrative.
+The fast path: ship `B-WW-1` first; demo to the wastewater coalition; based on signal, decide whether to invest design effort in the Level 2 module or push the demo into the IM-2 multi-modal fusion narrative.
 
-The cryptWWDB coalition track (Halden + Trieu + Forrest + Driver et al.) is treated separately — see `docs/cryptwwdb_integration.md` for the encrypted-mass-balance computation path that builds directly on Driver et al. 2024.
+The cryptWWDB coalition track is treated separately — see `docs/cryptwwdb_integration.md` for the encrypted-mass-balance computation path that builds directly on Driver et al. 2024.
 
 ## §7. Cross-references to other JACKPOT docs
 

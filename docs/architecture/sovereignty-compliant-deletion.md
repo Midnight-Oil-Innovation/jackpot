@@ -1,10 +1,13 @@
 > **Status:** Canonical — Phase 24.5 design lockdown (PR #20).
+<!-- last_verified: 2026-08-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 457be7b -->
 
 # Sovereignty-compliant deletion — Architecture & Design Lockdown
 
 **Status:** Locked solo per option β · drafted 2026-05-04 · locked 2026-05-11
 **Phase:** 24.5 — Architectural Design Lockdown Before P0b Schema Work
-**Authors:** Glen Otero (decisions), Claude (synthesis)
+**Authors:** the maintainer (decisions), Claude (synthesis)
 **Implementation phases:** Schema in P0b · Behavior in P0c (`B-CARE-3*`) · Federation propagation in P0c federation phase (`B-CARE-4`)
 **Sister document:** `docs/jackpot_byop_and_eukaryotic_design.md`
 
@@ -27,7 +30,7 @@ This is the design that reconciles three competing constraints:
 
 JACKPOT's two-stage approach (TOMBSTONE then VACUUM) reconciles these. Tombstone makes the sample non-queryable and seals derivative rows but leaves content on disk. Vacuum physically destroys content. The window between them is the operator's reversal window, configurable per scenario.
 
-This design is **informed by but not the same as** GDPR Article 17 (right to erasure), HIPAA de-identification rules, and Indigenous Data Sovereignty frameworks (CARE Principles for Indigenous Data Governance — Carroll et al. 2020 — and the broader Indigenous Data Sovereignty Movement). The doc cites those frameworks where they map cleanly, but it does not try to be GDPR-compliance documentation, HIPAA paperwork, or a substitute for the Tribal-authority data-governance agreements that Scenario T deployments will negotiate per pilot. Those are different artifacts for different audiences. The design here is the **technical contract** the platform offers; the legal and ethical contract is layered on top of it by operator policy.
+This design is **informed by but not the same as** GDPR Article 17 (right to erasure), HIPAA de-identification rules, and Indigenous Data Sovereignty frameworks (CARE Principles for Indigenous Data Governance — Carroll et al. 2020 — and the broader Indigenous Data Sovereignty Movement). The doc cites those frameworks where they map cleanly, but it does not try to be GDPR-compliance documentation, HIPAA paperwork, or a substitute for the Tribal-authority data-governance agreements that sovereignty-runtime-policy deployments will negotiate per pilot. Those are different artifacts for different audiences. The design here is the **technical contract** the platform offers; the legal and ethical contract is layered on top of it by operator policy.
 
 The CARE Principle most directly served is **Authority to Control**: Indigenous communities (and, by analogous extension in JACKPOT's design, all data submitters) retain the right to govern data derived from their members or jurisdictions, including the right to withdraw it. JACKPOT's job is to make that right operationally meaningful — not just procedural language in a consent form, but a button in the system that, when pressed by an authorized actor, leads to data actually leaving.
 
@@ -94,9 +97,9 @@ Each transition has an authorization model and a set of preconditions:
 
 ### `ACTIVE → DELETION_REQUESTED`
 
-- **Who can request:** sample submitter (their own samples), lab member with access to the sample (per `sample_access`), lab director (lab's samples), platform admin (any sample), Tribal authority designee (Scenario T deployments only).
+- **Who can request:** sample submitter (their own samples), lab member with access to the sample (per `sample_access`), lab director (lab's samples), platform admin (any sample), Tribal authority designee (sovereignty-runtime-policy deployments only).
 - **Preconditions:** sample is `ACTIVE`. Reason text is required (free-text; surfaces in audit log and approval UI).
-- **Effect:** populates `deletion_requested_at`, `deletion_requested_by_user_id`, `deletion_reason`. Notifies the approval pathway (lab director for own-lab; platform admin for cross-lab; Tribal authority designee for Scenario T).
+- **Effect:** populates `deletion_requested_at`, `deletion_requested_by_user_id`, `deletion_reason`. Notifies the approval pathway (lab director for own-lab; platform admin for cross-lab; Tribal authority designee under sovereignty runtime policy).
 - **Edge cases:** if the sample is in an active outbreak investigation, the request is recorded but flagged with `OUTBREAK_INVESTIGATION_HOLD` and the approver is informed; see §11.
 
 ### `DELETION_REQUESTED → ACTIVE` (cancel)
@@ -107,7 +110,7 @@ Each transition has an authorization model and a set of preconditions:
 
 ### `DELETION_REQUESTED → TOMBSTONED` (approve)
 
-- **Who can approve:** lab director (own-lab samples), platform admin (cross-lab or override), Tribal authority designee (Scenario T). The approver must be a different actor than the requester unless the requester is also a platform admin and explicitly self-approves with `--platform-admin-self-approve` flag (audited).
+- **Who can approve:** lab director (own-lab samples), platform admin (cross-lab or override), Tribal authority designee (sovereignty runtime policy). The approver must be a different actor than the requester unless the requester is also a platform admin and explicitly self-approves with `--platform-admin-self-approve` flag (audited).
 - **Preconditions:** sample is `DELETION_REQUESTED`. No pending submission to external repositories (or the submission is concurrently transitioned to `WITHDRAWN` — see §11).
 - **Effect:** sets `deletion_status = TOMBSTONED`, populates `tombstoned_at`, seals derivative rows (`pipeline_results.tombstoned = true` for all rows where `sample_id = $1`; sample removed from dataset memberships; `sample_access` rows deactivated). Federation peers are notified (see §9).
 
@@ -164,13 +167,13 @@ Vacuum is the irreversible step. Its scope is defined exhaustively here so the P
 
 ## 6. Vacuum cadence
 
-The retention window between tombstone and vacuum is operator policy, configurable per scenario. Defaults shipped in `jackpot init`'s scenario presets:
+The retention window between tombstone and vacuum is operator policy. It is keyed to governance posture, not to an install scenario — the one exception is CI, where the window exists only to keep fixtures from accumulating. Defaults shipped in `jackpot init`:
 
-| Scenario | Default retention window | Rationale |
+| Posture | Default retention window | Rationale |
 |---|---|---|
-| **T** (Tribal-sovereignty) | **24 hours** | Indigenous Data Sovereignty principles require consent withdrawal to be honored quickly. The reversal window exists for accidents, not for second-guessing the withdrawing authority. |
-| **A, B, C, D, E** (all others) | **30 days** | Operators in these scenarios prioritize the reversal window for accidental requests by submitters or sample-management errors. 30 days is long enough to surface a mistake but short enough that storage costs and ethical exposure don't accumulate. |
-| **F** (CI test) | **0 seconds** | CI deterministically vacuums on every test run so test fixtures don't accumulate. |
+| **Sovereignty runtime policy enabled** | **24 hours** | Indigenous Data Sovereignty principles require consent withdrawal to be honored quickly. The reversal window exists for accidents, not for second-guessing the withdrawing authority. |
+| **Default (no sovereignty policy)** | **30 days** | Operators running without a sovereignty policy prioritize the reversal window for accidental requests by submitters or sample-management errors. 30 days is long enough to surface a mistake but short enough that storage costs and ethical exposure don't accumulate. |
+| **Scenario D** (CI test harness) | **0 seconds** | CI deterministically vacuums on every test run so test fixtures don't accumulate. |
 
 The retention window is stored per-instance in operator config (`config/operator.yaml`), not per-sample. A sample can be vacuumed earlier than the retention window via the manual `POST /api/v1/samples/{id}/vacuum-now` endpoint (platform admin or Tribal authority designee, with a justification recorded in the audit log).
 
@@ -185,7 +188,7 @@ ORDER BY tombstoned_at;
 
 For each row, it executes the vacuum sequence in a single transaction (storage deletes are not transactional with the database, so the implementation must order them carefully — see §13). The job is idempotent: a sample already in `VACUUMED` state is silently skipped, so re-running the job after a partial failure is safe.
 
-The 24-hour Scenario T default is conservative. Future Tribal-authority pilot deployments may revise it shorter (e.g. 4 hours) or to zero (vacuum-on-approval) per their data-governance norms; the value is operator policy, not a source constant. See §14 for the open-question framing.
+The 24-hour sovereignty-runtime-policy default is conservative. Future Tribal-authority pilot deployments may revise it shorter (e.g. 4 hours) or to zero (vacuum-on-approval) per their data-governance norms; the value is operator policy, not a source constant. See §14 for the open-question framing.
 
 ---
 
@@ -193,9 +196,16 @@ The 24-hour Scenario T default is conservative. Future Tribal-authority pilot de
 
 When a sample is tombstoned or vacuumed, what happens to derivative analyses (clusterings, phylogenies, cluster-distance reports, outbreak investigations) it was part of?
 
-JACKPOT supports three policies, selected per scenario at install time:
+Three policies are designed. **None of the three is selectable today**, and
+the selector described at the end of this section does not exist: there is no
+`operator.yaml` key and no `jackpot init` prompt for it. What ships is §13's
+sealing — `_seal_derivatives` in `backend/backend/deletion.py` marks every
+`pipeline_results` row for the sample `tombstoned = TRUE` and cancels its
+in-flight runs, which is closest to cluster recompute minus the recompute. The
+three below are the design for the choice, not a description of a shipped
+setting:
 
-### Cluster recompute (Scenario T default)
+### Cluster recompute
 
 Downstream analyses are **immediately re-run without the deleted sample** at the moment of tombstone. This is the strictest interpretation of consent withdrawal: for analytical purposes, the tombstoned sample never existed. A cluster computed from N samples that included the withdrawn one is recomputed from N-1 samples, and the old cluster is replaced.
 
@@ -203,19 +213,25 @@ This policy aligns with the strongest reading of CARE Principle "Authority to Co
 
 The policy also surfaces a privacy concern of its own: recomputed clusters can sometimes re-derive deleted information from neighbors (a phylogeny missing a leaf still encodes its position via topological constraints). Operators choose this policy with eyes open, and the doc explicitly flags it for collaborator review (§14).
 
-### Cluster-with-asterisk (Scenarios D, E, F default)
+### Cluster-with-asterisk
 
 Downstream analyses retain the historical result with a metadata flag noting "this analysis included data that has since been withdrawn; results may not represent current authorized data." UI surfaces the asterisk on every report, dashboard widget, and exported file that includes the affected analysis.
 
 This is honest about historical state: the cluster was computed when the sample was authorized, the result reflects that state, and viewers know that the underlying data has since changed. It does not retroactively rewrite history — which is itself an audit-friendly property.
 
-### Mark-stale-and-recompute-on-schedule (Scenarios A, B default)
+### Mark-stale-and-recompute-on-schedule
 
 Downstream analyses are flagged as `stale = true`; the next regularly-scheduled pipeline run for the dataset re-computes them naturally. Between deletion and the next scheduled run, the dashboard surfaces a "stale" indicator on the analysis.
 
 This is the lightest-weight policy: no immediate recompute, no permanent asterisk. It assumes the operator runs pipelines on a regular cadence and that stale-window exposure is acceptable. It is the wrong choice for any deployment with a strict consent-withdrawal SLA; it is the right choice for academic-lab deployments where compute is constrained and the cadence is naturally regular.
 
-The policy is per-instance, settable in `operator.yaml` and surfaced in `jackpot init` prompts. Scenario T defaults to cluster recompute; the others default per the table above; the operator can override.
+When the selector is built, the policy is per-instance and the intended
+defaults are: cluster recompute wherever the sovereignty runtime policy is
+enabled, because that is the only one of the three that satisfies a strict
+consent-withdrawal reading, and cluster-with-asterisk everywhere else.
+Mark-stale-and-recompute-on-schedule is an opt-in rather than any scenario's
+default — it is a statement about how regularly the operator runs pipelines,
+which no install scenario implies.
 
 ---
 
@@ -227,7 +243,7 @@ If sample data was submitted to NCBI BioSample/SRA, GISAID, Pathoplexus, or a fe
 
 At submission time, a sample with `deletion_status != ACTIVE` cannot be submitted to external repositories. The submission endpoint blocks with a 422 and a sovereignty-aware error message. The Streamlit UI surfaces the constraint clearly: the "Submit to NCBI" button is disabled and tooltipped with the reason. This prevents the failure mode where a sample is published moments before a pending deletion request is approved.
 
-For Scenario T, the checklist is more involved: in addition to the deletion-status check, the UI requires the submitter to affirm that the consent form on file authorizes external publication. The affirmation is recorded in the audit log alongside the submission event.
+Under sovereignty runtime policy, the checklist is more involved: in addition to the deletion-status check, the UI requires the submitter to affirm that the consent form on file authorizes external publication. The affirmation is recorded in the audit log alongside the submission event.
 
 ### "Previously published" tag persists past tombstone/vacuum
 
@@ -237,7 +253,7 @@ The samples row itself, even in `VACUUMED` state, retains a `previously_publishe
 
 ### External-retraction request workflow (deferred to v2)
 
-Future work — out of scope for P0c — can add a workflow that issues retraction requests to external repositories that support them. NCBI provides a `RETRACT` mechanism for SRA submissions; some federation protocols may support tombstone propagation across instances; GISAID's withdrawal procedure is manual but documented. The placeholder in this design is a method-stub: `B-CARE-3g` in the implementation handoff (§13). Implementing it requires per-repository protocol work that is best done after at least one Scenario T pilot has surfaced the operational requirements.
+Future work — out of scope for P0c — can add a workflow that issues retraction requests to external repositories that support them. NCBI provides a `RETRACT` mechanism for SRA submissions; some federation protocols may support tombstone propagation across instances; GISAID's withdrawal procedure is manual but documented. The placeholder in this design is a method-stub: `B-CARE-3g` in the implementation handoff (§13). Implementing it requires per-repository protocol work that is best done after at least one sovereignty-runtime-policy pilot has surfaced the operational requirements.
 
 The honest truth, encoded in the design: JACKPOT cannot guarantee data leaves third-party repositories. It can guarantee it leaves JACKPOT, and it can be honest with operators about which third parties retain copies.
 
@@ -253,7 +269,7 @@ This is a forward-reference. The actual federation propagation logic is **deferr
 
 Within a configurable SLA, every peer that previously received a copy of the sample must receive a tombstone event. Default SLAs:
 
-- **Scenario T:** 1 hour from tombstone-on-source
+- **Sovereignty runtime policy:** 1 hour from tombstone-on-source
 - **All others:** 24 hours from tombstone-on-source
 
 The push mechanism uses the federation peer-authentication design from B-FED-1 (designed separately; not re-litigated here). The tombstone event format is a signed JSON document containing the sample ID, the tombstone timestamp, the deletion reason class (without the free-text reason — that is internal), and a propagation token tying it to the federation peer agreement.
@@ -266,7 +282,7 @@ Vacuum events follow the same pattern: source vacuums, peers receive a vacuum-no
 
 ### Non-compliance triggers operator alert and (if configured) federation suspension
 
-The federation dashboard surfaces non-compliant peers with a count of un-acknowledged tombstone/vacuum events. Operator policy (`operator.yaml`) can configure: alert-only (notify and continue), suspend-on-N-failures (auto-suspend the federation link after N un-acknowledged events), or hard-fail (suspend on first failure — Scenario T default). Suspended peers no longer receive new sample shares and are surfaced prominently in the operator dashboard.
+The federation dashboard surfaces non-compliant peers with a count of un-acknowledged tombstone/vacuum events. Operator policy (`operator.yaml`) can configure: alert-only (notify and continue), suspend-on-N-failures (auto-suspend the federation link after N un-acknowledged events), or hard-fail (suspend on first failure — sovereignty-runtime-policy default). Suspended peers no longer receive new sample shares and are surfaced prominently in the operator dashboard.
 
 The signed-receipt format and the federation peer-authentication mechanism are both being worked out in B-FED-1; this design simply requires that they exist and that they support the propagation contract above. If B-FED-1 lands a peer-auth design that cannot satisfy the SLA-and-acknowledgment requirements, the federation feature is gated behind this design — federation cannot ship without sovereignty-compliant deletion propagation.
 
@@ -282,7 +298,7 @@ The authorization matrix:
 | Lab member (Lab Reader, Lab Collaborator, Bioinformatics User, Data Analyst) | Own lab's samples (not necessarily their own submission) | No | No |
 | Lab Director | Own lab's samples | No | Yes (own-lab samples) |
 | Platform Admin | Yes | Yes (any lab) | Yes (cross-lab; can override) |
-| Tribal authority designee (Scenario T only) | Yes (samples scoped to their authority) | Yes (samples scoped to their authority) | Yes |
+| Tribal authority designee (sovereignty runtime policy only) | Yes (samples scoped to their authority) | Yes (samples scoped to their authority) | Yes |
 
 `PermissionGroups` enum values are sacred per Critical Rule 1; this matrix maps the deletion privileges onto the existing roles without renaming any.
 
@@ -290,7 +306,7 @@ The authorization matrix:
 
 A sample submitter can request deletion of their own samples, but the request still needs approval from a Lab Director (own-lab) or Platform Admin (cross-lab override). This is **intentional friction**. Sovereignty principles require consent withdrawal to be processed through the agency's record-keeping rather than being immediately executable by anyone who can authenticate. The submitter's request enters the queue; the approver verifies consent context, checks for outbreak-investigation conflicts, and approves with an audit trail. The approval is not a gate on the submitter's *right* to withdraw — it is the agency's *record* that the withdrawal was processed.
 
-The exception is Scenario T: a Tribal authority designee can both request and approve on behalf of the affected community. For a Scenario T deployment where the data submitter is a Tribal member, the deletion pathway can be: submitter requests → Tribal authority designee approves, no Lab Director or Platform Admin in the loop. This is the design's recognition that, in Scenario T, the Tribal authority is the consent authority — Lab Director and Platform Admin roles within the JACKPOT instance are operational, not sovereign.
+The exception is sovereignty runtime policy: a Tribal authority designee can both request and approve on behalf of the affected community. Where the data submitter is a Tribal member, the deletion pathway can be: submitter requests → Tribal authority designee approves, no Lab Director or Platform Admin in the loop. This is the design's recognition that, under this policy, the Tribal authority is the consent authority — Lab Director and Platform Admin roles within the JACKPOT instance are operational, not sovereign.
 
 ### Co-submitter scenarios
 
@@ -316,7 +332,7 @@ A sample with a pending external submission cannot proceed to TOMBSTONED until t
 
 ### Deletion of sample in active outbreak investigation
 
-Samples flagged as part of an active outbreak investigation (a tag in the `investigations` table, planned for P0c) require **Platform Admin override with explicit justification** to be tombstoned. The default behavior is to deny the request with `OUTBREAK_INVESTIGATION_HOLD` and surface to the requester that the sample is held; the requester can escalate to Platform Admin. Platform Admin override produces an extra audit-log event (`outbreak_investigation_override`) recording the justification. This protects against the accidental case (a routine deletion request during an active investigation interrupting the investigation) while preserving the explicit case (consent has been clearly withdrawn and the public-health authority decides the sovereignty obligation overrides the investigation continuity — typical Scenario T).
+Samples flagged as part of an active outbreak investigation (a tag in the `investigations` table, planned for P0c) require **Platform Admin override with explicit justification** to be tombstoned. The default behavior is to deny the request with `OUTBREAK_INVESTIGATION_HOLD` and surface to the requester that the sample is held; the requester can escalate to Platform Admin. Platform Admin override produces an extra audit-log event (`outbreak_investigation_override`) recording the justification. This protects against the accidental case (a routine deletion request during an active investigation interrupting the investigation) while preserving the explicit case (consent has been clearly withdrawn and the public-health authority decides the sovereignty obligation overrides the investigation continuity — the typical sovereignty-runtime-policy stance).
 
 The "who has the override authority" question is itself per-scenario and is flagged for collaborator review (§14).
 
@@ -396,7 +412,7 @@ When `approve-deletion` fires, seal derivative rows in a single transaction: set
 
 ### `B-CARE-3e` — Pre-publish CARE confirmation in submission workflow
 
-Update `POST /api/v1/submissions/external` (NCBI, GISAID, Pathoplexus paths) to refuse submission for samples with `deletion_status != ACTIVE`. For Scenario T, also enforce a consent-form affirmation step. Surface the constraint in the Streamlit UI's submit button.
+Update `POST /api/v1/submissions/external` (NCBI, GISAID, Pathoplexus paths) to refuse submission for samples with `deletion_status != ACTIVE`. Under sovereignty runtime policy, also enforce a consent-form affirmation step. Surface the constraint in the Streamlit UI's submit button.
 
 ### `B-CARE-3f` — Audit-log integration
 
@@ -416,16 +432,16 @@ Deferred until B-FED-1 (federation peer-authentication design) lands and P0c fed
 
 The decisions below are intentionally left open in this lockdown. They are **operator-policy knobs** the locked design exposes — defaults are shipped, but each parameter can be tuned per scenario at install time (`operator.yaml`) or revised in a follow-up design iteration without schema churn. Phase 24.5 chose option β: lock the design solo and let real-world deployment surface refinements, rather than block P0b on external review.
 
-1. **Is 24-hour vacuum cadence right for Scenario T, or should it be shorter (e.g., 4 hours, or vacuum-on-approval with no window)?** Trade-off: shorter windows honor sovereignty principles more directly but eliminate the operator's ability to catch accidental-deletion mistakes. Some Tribal-authority partners may prefer zero-window vacuum-on-approval, treating the deletion request itself as the deliberation window. The 24-hour default is a starting point; per-deployment tuning is the expected path.
-2. **Is "cluster-with-asterisk" acceptable for Scenarios D, E, F, or should those also default to cluster-recompute?** Trade-off: cost (compute and operational complexity) versus honesty (not letting deleted data continue to influence outputs). The current default reflects a pragmatic stance; a more sovereignty-aligned default would be cluster-recompute everywhere.
+1. **Is 24-hour vacuum cadence right under sovereignty runtime policy, or should it be shorter (e.g., 4 hours, or vacuum-on-approval with no window)?** Trade-off: shorter windows honor sovereignty principles more directly but eliminate the operator's ability to catch accidental-deletion mistakes. Some Tribal-authority partners may prefer zero-window vacuum-on-approval, treating the deletion request itself as the deliberation window. The 24-hour default is a starting point; per-deployment tuning is the expected path.
+2. **Is "cluster-with-asterisk" acceptable as the default, or should every posture default to cluster-recompute?** Trade-off: cost (compute and operational complexity) versus honesty (not letting deleted data continue to influence outputs). The current default reflects a pragmatic stance; a more sovereignty-aligned default would be cluster-recompute everywhere.
 3. **Is the lab-director-approval-for-own-lab pattern compatible with smaller community labs where the submitter and the lab director are often the same person?** May need a single-person-lab override that allows self-approval with extra audit-trail friction, or explicit Platform Admin involvement for those deployments.
 4. **For bulk deletion, is per-sample approval the right friction, or is bulk approval (one approval covering N samples) acceptable for known cases like "consent withdrawn for entire study cohort"?** Per-sample is safer; bulk approval is more operationally realistic at scale. Likely answer is "configurable per scenario," but the default needs collaborator input.
-5. **Active outbreak investigation override — who has the authority to grant it?** Public-health director? CDC liaison? Platform Admin acting under operator policy? This needs a clear answer per scenario, particularly for Scenarios C (state agency) and T (Tribal-sovereignty), where the override authority maps onto distinct external roles.
+5. **Active outbreak investigation override — who has the authority to grant it?** Public-health director? CDC liaison? Platform Admin acting under operator policy? This needs a clear answer per scenario, particularly for a multi-lab agency on Scenario C and for a sovereignty-runtime-policy deployment, where the override authority maps onto distinct external roles.
 6. **Federation propagation SLA — 1-hour and 24-hour are placeholders.** What numbers are operationally realistic for a typical federation member, and what numbers are ethically sufficient for sovereignty-compliant propagation? Likely an answer informed by federation partner agreements; the design just needs the SLAs to be explicit and configurable.
 7. **"Previously published" is currently honest-but-passive — JACKPOT records what was published but does not actively retract.** Should v1 of the design include a notification step to the original submitter when a deletion happens for a previously-published sample? This is a small UX addition that may matter to Tribal-authority pilots where the data submitter is also the consent authority.
 8. **Tombstone reversibility window vs vacuum SLA — should there be a second configurable knob "minimum tombstone duration before vacuum is allowed" separate from the retention window?** A vacuum-now endpoint that bypasses retention entirely may be too permissive in some scenarios; a "vacuum-now allowed only after tombstone has been in place ≥ X minutes" check could be added.
 
-These are explicitly marked as **open**: they are operator-policy knobs the locked design exposes, not decisions deferred for blocking external review. P0b can land the schema with the defaults shipped here; future iteration (Scenario T pilot feedback, federation partner agreements, follow-up design PRs) can revise the defaults without schema churn.
+These are explicitly marked as **open**: they are operator-policy knobs the locked design exposes, not decisions deferred for blocking external review. P0b can land the schema with the defaults shipped here; future iteration (sovereignty-runtime-policy pilot feedback, federation partner agreements, follow-up design PRs) can revise the defaults without schema churn.
 
 ---
 
@@ -437,7 +453,7 @@ These are explicitly marked as **open**: they are operator-policy knobs the lock
 - `spec.md` Phase P0b — Schema v5.0 migration. The schema constraints in §12 of this doc are the build spec for P0b's deletion-related migration items.
 - `todo.md` Phase 24.5 — the operational task list this doc fulfills (`B-CARE-3-DESIGN`, plus the schema-constraint bullets that P0b must honor).
 - `todo.md` Phase P0c — the implementation phase that will consume §13 of this doc as its build spec. Items `B-CARE-3a` through `B-CARE-3g` map onto P0c PRs.
-- `todo.md` Phase 28 — Tribal-authority pilot deployments (Scenario T) where this design is most consequential. The pilot operators are the primary audience for the §14 open questions.
+- `todo.md` Phase 28 — Tribal-authority pilot deployments (sovereignty runtime policy) where this design is most consequential. The pilot operators are the primary audience for the §14 open questions.
 - `docs/CLAUDE.md` Critical Rule 1 — `PermissionGroups` enum values are sacred. The auth model in §10 maps onto these without renaming.
 - `docs/CLAUDE.md` Critical Rule 4 — All state-changing endpoints call `log_audit()`. The implementation handoff in §13 explicitly relies on this.
 - `docs/CLAUDE.md` Critical Rule 22 — Background jobs use APScheduler. The vacuum job in §13 follows this pattern.

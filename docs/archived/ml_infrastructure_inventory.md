@@ -4,7 +4,7 @@
 
 > **Superseded 2026-05-16 by multiple current docs.** This file is preserved as a working snapshot. Do not edit. Do not cite as current architecture.
 >
-> **What this file is.** A "comprehensive inventory of everything we discussed as potential additions to JACKPOT" — produced as a single chat-output snapshot at one point in time. The title says "ML and modeling infrastructure" but the content spans much wider: ML/modeling, federation, schema additions for Health Observatory use cases, the COVID-19 demo infrastructure, Sol cluster federation simulation, testing infrastructure, P0 bug fixes, operator-side infrastructure, and open architectural decisions.
+> **What this file is.** A "comprehensive inventory of everything we discussed as potential additions to JACKPOT" — produced as a single chat-output snapshot at one point in time. The title says "ML and modeling infrastructure" but the content spans much wider: ML/modeling, federation, schema additions for Health Observatory use cases, the COVID-19 demo infrastructure, institutional-cluster federation simulation, testing infrastructure, P0 bug fixes, operator-side infrastructure, and open architectural decisions.
 >
 > **What superseded it, by topic:**
 >
@@ -16,7 +16,7 @@
 > | Federation infrastructure (Layer 1/2/3) | `docs/federation.md` (architecture) + `docs/federation_operations.md` (operations) — the FL framework decision has since resolved to NVIDIA FLARE, not Flower |
 > | Schema additions for Health Observatory (dairy bulk tank, air filter sampling) | `docs/spec.md` Phase P0b Schema v5.0 + `docs/wastewater.md` |
 > | COVID-19 demo infrastructure | Operational scaffolding, lives in `scripts_jackpot/` or a separate `docs/demo/` runbook (not architecture docs) |
-> | Sol cluster federation simulation | Operational scaffolding, lives in a separate `docs/runbooks/sol_federation_simulation.md` |
+> | institutional-cluster federation simulation | Operational scaffolding, lives in a separate `docs/runbooks/cluster_federation_simulation.md` |
 > | Testing infrastructure | `docs/spec.md` §6 Test Requirements |
 > | P0 bug fixes | Resolved in code or tracked in `docs/todo.md` |
 > | Open architectural decisions | Some resolved (FLARE substrate, ONNX format per `docs/architecture.md` §4); others remain open in `docs/todo.md` |
@@ -98,7 +98,7 @@ Comprehensive inventory of everything we've discussed as potential additions to 
 ## Schema additions from earlier roadmap (already planned)
 
 - **Schema v5.0** — major version that consolidates the additions above plus the existing P0b roadmap items.
-- **ICTV-aligned taxonomy refactor** — controlled vocabulary alignment with ICTV (International Committee on Taxonomy of Viruses) for virus taxonomy, motivated by the Varsani / Cenote-Taker 3 collaboration angle.
+- **ICTV-aligned taxonomy refactor** — controlled vocabulary alignment with ICTV (International Committee on Taxonomy of Viruses) for virus taxonomy, motivated by the Cenote-Taker 3 collaboration angle.
 - **US states controlled vocabulary** — for `collection_location_state` when country is "United States" (already in your Month 2 plan).
 - **Multi-tenancy middleware** — P0c, separate from schema but affects how all tables are queried.
 
@@ -108,7 +108,7 @@ Comprehensive inventory of everything we've discussed as potential additions to 
 
 - **`fetch_demo_data.py`** — pulls NCBI Virus SARS-CoV-2 metadata, NWSS wastewater metric data, NWSS concentration data, HHS historical hospital data, NHSN HRD current hospital data for Arizona, all via Socrata APIs. Full script delivered in chat.
 - **NCBI Datasets CLI wrapper** — commands for pulling actual FASTA sequences with metadata, scoped to Arizona for the demo period.
-- **Tempe Open Data fetcher** — pulls Tempe's publicly-published wastewater feeds (SARS-CoV-2, influenza, RSV, mpox, norovirus, opioids) via the ArcGIS Hub REST API. Tempe-specific because the catchment includes the ASU campus.
+- **Tempe Open Data fetcher** — pulls Tempe's publicly-published wastewater feeds (SARS-CoV-2, influenza, RSV, mpox, norovirus, opioids) via the ArcGIS Hub REST API. Tempe-specific because the catchment includes a large university campus.
 - **COVID-19 Forecast Hub data fetcher (offered, not delivered)** — for benchmarking JACKPOT's forecasts against historical submissions. The reichlab/covid19-forecast-hub repo or its successor.
 - **CoV-Spectrum LAPIS API fetcher (offered, not delivered)** — lineage frequency time series for comparison.
 
@@ -121,7 +121,7 @@ Comprehensive inventory of everything we've discussed as potential additions to 
 - Held-out future period (2023-07 through 2023-12) for forecast evaluation
 - Partitioned by simulated cell of origin (geographic by Census region, or lab-effect by sampling profile)
 
-## Sol cluster federation simulation infrastructure
+## institutional-cluster federation simulation infrastructure
 
 - **JACKPOT Apptainer (.sif) container builds** — for FastAPI, PostgreSQL, and MinIO components, built for Sol's container environment.
 - **SLURM submission script for federation simulation** — single allocation, multi-node cell instantiation, hostname-based cell IDs, scratch-directory data isolation per cell. Full script delivered in chat.
@@ -164,11 +164,11 @@ Comprehensive inventory of everything we've discussed as potential additions to 
 
 ## Operator-side infrastructure not in JACKPOT itself
 
-These came up in the ASU coalition discussions and would be deployed alongside JACKPOT for specific use cases but live outside the JACKPOT repo:
+These came up in coalition discussions and would be deployed alongside JACKPOT for specific use cases but live outside the JACKPOT repo:
 
 - **`jackpot init` CLI** — already in your P0e roadmap, for per-operator bootstrap of operator-specific configuration.
 - **Presidio DLP scanner backend** — for Scenario A laptop deployments where GCP Cloud DLP isn't available. Deferred per the userMemories notes.
-- **Decision Theater visualization layer** — separate frontend that consumes JACKPOT data and renders to the Drum, not part of JACKPOT itself.
+- **Regional visualization layer** — separate frontend that consumes JACKPOT data and renders to its display wall, not part of JACKPOT itself.
 
 ## Open architectural decisions
 

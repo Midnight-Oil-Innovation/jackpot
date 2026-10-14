@@ -1,9 +1,20 @@
 name: Guardrails
 on: [pull_request]
 
+# The other three workflows set both; this one was missed, so it ran with
+# whatever the repository default token grants rather than read-only, and a
+# force-push left the superseded run burning a runner to completion.
+permissions:
+  contents: read
+
+concurrency:
+  group: guardrails-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   guardrails:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -12,21 +23,27 @@ jobs:
       - run: uv sync
 
       - name: STATUS block is current
+        # --check compares the stable facts only. A plain `git diff` would
+        # always be dirty: the generated header carries a UTC timestamp.
         run: |
-          uv run python scripts/gen_status.py
-          git diff --exit-code docs/STATUS.md \
-            || (echo "STATUS.md is stale. Run 'make status' and commit."; exit 1)
+          uv run python scripts/gen_status.py --check \
+            || (echo "STATUS.md facts are stale. Run 'make status' and commit."; exit 1)
 
       - name: Doc drift guard
-        run: |
-          BASE="origin/${{ github.base_ref }}"
-          CHANGED=$(git diff --name-only "$BASE"...HEAD -- 'docs/**/*.md' 'docs/*.md' '*.md')
-          if [ -n "$CHANGED" ]; then
-            echo "Checking changed markdown:"; echo "$CHANGED"
-            uv run python scripts/check_docs.py $CHANGED
-          else
-            echo "No markdown changed; skipping doc guard."
-          fi
+        # Full scan, not the changed-file subset it used to run. Rules 6 and 7
+        # read active_backlog.yaml, todo.md and the status header of every
+        # citation target, so a commit that touches no markdown at all — dropping
+        # a backlog entry, demoting a doc to Reference — turns unchanged docs
+        # into FAILs that a changed-file scan never looks at. The baseline
+        # ratchet is what makes the full scan affordable: pre-existing breakage
+        # reports as BASE, and only a new key fails the build.
+        run: uv run python scripts/check_docs.py
+
+      - name: Operator identity guard
+        # Full-tree scan, not just the diff: an operator name can arrive in a
+        # file this PR never touches (a rebase, a subtree merge) and the point
+        # of the guard is that the tree stays clean, not that one diff does.
+        run: uv run python scripts/check_operator_strings.py
 
       - name: Backlog consistency guard
         run: uv run python scripts/check_backlog.py

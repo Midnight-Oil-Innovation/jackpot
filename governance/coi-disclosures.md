@@ -10,14 +10,14 @@ of the policy; any relationship in those categories is disclosed.
 
 ## Current disclosures
 
-### Glen Otero (maintainer; Midnight-Oil-Innovation)
+### Glen Otero (maintainer; Midnight-Oil-Innovation)  <!-- operator-ok -->
 
 **As of:** 2026-05-05
 
-- **Direct financial interests in operators of JACKPOT:** TODO — Glen to fill in.
-- **Active public-health contracts that involve JACKPOT-adjacent work:** TODO — Glen to fill in.
-- **Funder relationships:** TODO — Glen to fill in.
-- **Competing-platform relationships:** TODO — Glen to fill in.
+- **Direct financial interests in operators of JACKPOT:** TODO — Glen to fill in.  <!-- operator-ok -->
+- **Active public-health contracts that involve JACKPOT-adjacent work:** TODO — Glen to fill in.  <!-- operator-ok -->
+- **Funder relationships:** TODO — Glen to fill in.  <!-- operator-ok -->
+- **Competing-platform relationships:** TODO — Glen to fill in.  <!-- operator-ok -->
 
 (If any of the above categories have nothing to disclose, write "None"
 explicitly rather than leaving blank — explicit "None" tells readers the

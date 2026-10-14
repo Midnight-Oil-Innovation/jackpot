@@ -85,12 +85,12 @@ Methodological decision: which Rt method is JACKPOT's default? The chat leaned t
 
 ## Coalition value if pursued
 
-Phase 35 was the bridge between JACKPOT's existing genomic surveillance and epidemic modeling / forecasting capability. The Scarpino conversation specifically depends on this being credible.
+Phase 35 was the bridge between JACKPOT's existing genomic surveillance and epidemic modeling / forecasting capability. The epidemic-modeling collaboration conversation specifically depends on this being credible.
 
-- **Scarpino (EPISTORM Co-PI)** — adoption of epydemix, citation compliance, NWSS adapter for epydemix as a PR-shaped first contribution. Without epi-modeling integration, the Scarpino conversation is "we'd like to learn from your work" rather than "we're consuming your tools well."
-- **Meyers (UT Outbreak Analytics + Disease Modeling Center)** — sister CDC Insight Net center to EPISTORM. Adoption of forecast-hub-compatible output format positions JACKPOT for the Forecast Hub network.
-- **Pathak (STPH)** — TPH554 AI/ML in Public Health curriculum maps to epi modeling + anomaly detection together. Scenario explorer is a teaching artifact.
-- **Decision Theater (Jin, Wei, Laubichler)** — the Lant 2007 anomaly-detection paper and the Jin et al. 2025 Valley fever LSTM are precedent. JACKPOT-as-substrate for forecasting work positions naturally.
+- **EPISTORM** — adoption of epydemix, citation compliance, NWSS adapter for epydemix as a PR-shaped first contribution. Without epi-modeling integration, the conversation is "we'd like to learn from your work" rather than "we're consuming your tools well."
+- **UT Outbreak Analytics + Disease Modeling Center** — sister CDC Insight Net center to EPISTORM. Adoption of forecast-hub-compatible output format positions JACKPOT for the Forecast Hub network.
+- **Public-health informatics curriculum (STPH)** — TPH554 AI/ML in Public Health curriculum maps to epi modeling + anomaly detection together. Scenario explorer is a teaching artifact.
+- **Regional visualization facility** — the Lant 2007 anomaly-detection paper and the Jin et al. 2025 Valley fever LSTM are precedent. JACKPOT-as-substrate for forecasting work positions naturally.
 
 ## The honest framing
 
@@ -111,7 +111,7 @@ If a slim epi-modeling demo is needed before the full Phase 35 commits, the mini
 2. **Synthetic data only.** Use the existing `B-SYNTH-DATA-1` corpus pattern for input. Forecast Hub comparison deferred.
 3. **No scenario interventions, no calibration, no forecasting.** Just Rt-from-cases.
 
-That's a ~1-2 week vertical slice. It demonstrates the epi-modeling architectural pattern (R-based pipeline in JACKPOT's existing Nextflow infrastructure, output parsing, Streamlit visualization) without committing to the full epydemix calibration story. It's also enough to anchor the Scarpino conversation about extending into wastewater-driven Rt estimation, which is one of his active grant areas.
+That's a ~1-2 week vertical slice. It demonstrates the epi-modeling architectural pattern (R-based pipeline in JACKPOT's existing Nextflow infrastructure, output parsing, Streamlit visualization) without committing to the full epydemix calibration story. It's also enough to anchor the epidemic-modeling conversation about extending into wastewater-driven Rt estimation, which is one of that group's active grant areas.
 
 ## Cross-references for whoever writes the anchor doc
 

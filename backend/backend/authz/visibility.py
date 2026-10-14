@@ -1,6 +1,9 @@
 """SQL list-filtering companion to ``permit()`` (access_model.md §5.2).
 
-Dark in M1: wired into no route. ``visibility_sql_clause()`` is a pure
+``sample_list_clause()`` is what ``GET /api/v1/samples/`` filters on
+(``routers/samples.py``); the docstring said "dark in M1: wired into no
+route" for some time after that stopped being true.
+``visibility_sql_clause()`` is a pure
 compiler — it takes a principal and a capability and produces a
 parameterized WHERE fragment (``:name`` bind convention, ready for
 ``sqlalchemy.text()``) that evaluates TRUE for exactly the rows
@@ -29,7 +32,12 @@ from backend.authz.engine import (
     _conditions_satisfied,
     _unexpired,
 )
-from backend.authz.policy import _DB_NOT_WIRED, PRINCIPAL_ID, _principal_holds
+from backend.authz.policy import (
+    _DB_NOT_WIRED,
+    PRINCIPAL_ID,
+    _principal_holds,
+    check_predicate_form,
+)
 from backend.authz.scope import (
     is_canonical_scope_sql,
     lab_scope_sql,
@@ -73,6 +81,8 @@ def _attr_sql(
             )
         if not _COLUMN_RE.match(column):
             raise ValueError(f"column for {attr!r} must be table.column, got {column!r}")
+        check_predicate_form(attr, expected)
+
         key = f"{prefix}_{i}"
         if expected == PRINCIPAL_ID:
             params[key] = principal_id
@@ -88,7 +98,32 @@ def _attr_sql(
             for j, v in enumerate(expected["in"]):
                 params[f"{key}_{j}"] = v
                 names.append(f":{key}_{j}")
-            terms.append(f"{column} IN ({', '.join(names)})")
+            if names and any(v is None for v in expected["in"]):
+                # `col IN (NULL)` is NULL, not true. The oracle's `actual not
+                # in [...]` treats None as an ordinary member, so the NULL
+                # case has to be spelled out or the two halves disagree —
+                # narrower inside an ALLOW, and wider inside a DENY, which is
+                # negated at the clause level.
+                non_null = [n for n, v in zip(names, expected["in"], strict=True) if v is not None]
+                if non_null:
+                    terms.append(f"({column} IN ({', '.join(non_null)}) OR {column} IS NULL)")
+                else:
+                    terms.append(f"{column} IS NULL")
+            elif names:
+                terms.append(f"{column} IN ({', '.join(names)})")
+            else:
+                # Nothing is a member of the empty set, which is exactly what
+                # the oracle says: policy._attr_matches evaluates
+                # `actual not in []` as True and refuses the row. Emitting
+                # `IN ()` instead would be a PostgreSQL syntax error — and
+                # invisible here, because the cross-check suite runs on SQLite,
+                # which accepts `IN ()` as an always-false extension and so
+                # agrees with the oracle for the wrong reason.
+                terms.append("1 = 0")
+        elif expected is None:
+            # Same reason as the IN case: `col = NULL` is NULL, never true,
+            # while the oracle's `actual != expected` matches None to None.
+            terms.append(f"{column} IS NULL")
         else:
             params[key] = expected
             terms.append(f"{column} = :{key}")
@@ -198,7 +233,38 @@ def visibility_sql_clause(
 
     allow_sql = " OR ".join(allow_terms) if allow_terms else "1 = 0"  # default-deny
     if deny_terms:
-        return f"(NOT ({' OR '.join(deny_terms)}) AND ({allow_sql}))", params
+        # COALESCE, because a DENY term over a NULL column is NULL rather than
+        # FALSE, and `NOT (NULL)` is NULL — which excludes the row. permit()
+        # reaches the opposite verdict: _attr_matches is total and answers
+        # False for a predicate that does not match, so the DENY simply does
+        # not apply. Without this the rule over-fires on exactly the rows it
+        # has nothing to say about.
+        #
+        # Reachable from lists as of the policy-set parity change:
+        # sample_list_clause now passes ACTIVE_POLICIES, the same set
+        # auth/guards.py evaluates, so a DENY keyed to a capability a list
+        # filters on is compiled here rather than silently dropped. No list
+        # passes deletion:approve or federation:push today, so the branch is
+        # still unreached in practice — but it is now one policy away, not one
+        # refactor away, which is why the NULL handling below is not optional.
+        #
+        # The shape it fires on: the separation-of-duties DENY reads
+        # deletion_requested_by_user_id, NULL for every sample with no deletion
+        # request pending.
+        #
+        # This inverts the direction of the safety margin. Before, a predicate
+        # form that yielded NULL where the oracle matched failed CLOSED (the
+        # row hid, agreeing with the DENY). Now it fails OPEN. That makes
+        # "any form whose oracle matches on NULL must compile to NULL-total
+        # SQL" load-bearing — IS NULL, IS DISTINCT FROM, and the IN-with-None
+        # disjunct are total today, and test_deny_null_composition.py fuzzes
+        # the property so the next branch added to _attr_matches cannot quietly
+        # break it.
+        #
+        # `1 = 0` rather than FALSE for the same portability reason as
+        # _attr_sql's empty-IN case.
+        deny_sql = " OR ".join(deny_terms)
+        return f"(NOT COALESCE({deny_sql}, 1 = 0) AND ({allow_sql}))", params
     return f"({allow_sql})", params
 
 
@@ -230,7 +296,18 @@ def sample_list_clause(
     Not I/O: the principal is loaded by the caller, which keeps this module a
     pure compiler.
     """
-    from backend.authz.policy import LADDER_POLICIES
+    # ACTIVE_POLICIES, not LADDER_POLICIES — the docstring above names the
+    # policy set as one of the three parts that must match the row-wise guard,
+    # and auth/guards.py passes ACTIVE_POLICIES. Passing the narrower set meant
+    # every DENY it carries was invisible to lists.
+    #
+    # No behaviour changes today: LADDER_POLICIES is a subset, and for every
+    # sample-rooted capability the two filter to identical policies. They differ
+    # only on deletion:approve and federation:push, whose DENYs no list filtered
+    # on. The point is the future — a DENY added on sample:read is now honoured
+    # by lists instead of being silently dropped, which is exactly the "drifts
+    # wider, no error, no audit entry" case the docstring warns about.
+    from backend.authz.policy import ACTIVE_POLICIES
     from backend.authz.principal import SAMPLE_ATTRIBUTE_COLUMNS
 
     columns = {
@@ -242,7 +319,7 @@ def sample_list_clause(
         capability,
         scope_sql(samples=samples, labs=labs),
         context=context or Context(conditions={}, now=datetime.now(UTC)),
-        policies=LADDER_POLICIES,
+        policies=ACTIVE_POLICIES,
         attribute_columns=columns,
     )
 

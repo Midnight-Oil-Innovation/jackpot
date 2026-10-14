@@ -24,7 +24,7 @@ git submodule status
 ```
 
 **Expected:**
-- `pwd` → `/Users/glen/jackpot/jackpot-backend`
+- `pwd` → `/Users/<you>/jackpot/jackpot-backend`
 - `git status` → `On branch staging`, clean or with expected local changes
 - `git submodule status` → two submodule lines (`schema` and `nf`), both with
   a hash at HEAD and not prefixed with `-` (absent) or `+` (out of sync)
@@ -78,7 +78,8 @@ curl -s http://localhost:8000/health | python3 -m json.tool
 ```json
 {
     "status": "ok",
-    "version": "5.0.0",
+    "app_version": "<backend/backend/version.py>",
+    "schema_version": "<the LinkML schema's version: key>",
     "project": "JACKPOT",
     "database": "connected"
 }

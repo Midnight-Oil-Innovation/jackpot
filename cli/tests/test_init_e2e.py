@@ -1,6 +1,6 @@
 """End-to-end `jackpot init` tests — one per scenario.
 
-For each of the 7 scenarios this file:
+For each of the 4 scenarios this file:
 1. Runs `configure --non-interactive` to write the 5 instance files
 2. Runs `secrets --non-interactive` to populate `secrets/`
 3. Verifies the written content reflects the scenario's defaults
@@ -11,7 +11,7 @@ job for the runtime CI workflow. These tests verify the CLI
 orchestration is correct + the artifacts are well-formed.
 
 Plus: a contract test that the committed `instances/ci/` matches what
-scenario F would currently produce — guards against drift between the
+scenario D would currently produce — guards against drift between the
 canonical CI fixture and the registry defaults.
 """
 
@@ -37,9 +37,6 @@ SCENARIOS_AND_DEFAULT_INSTANCE_NAMES = (
     ("B", "test-b"),
     ("C", "test-c"),
     ("D", "test-d"),
-    ("E", "test-e"),
-    ("F", "test-f"),
-    ("T", "test-t"),
 )
 
 
@@ -139,13 +136,23 @@ def test_e2e_env_local_has_compose_profile(
     scenario_code: str,
     instance_name: str,
 ):
-    """COMPOSE_PROFILES is the docker-compose contract — every
-    scenario must emit one."""
+    """COMPOSE_PROFILES is the docker-compose contract, and two scenarios
+    are deliberately not party to it: B installs systemd units and C
+    deploys through Helm/Terraform, so both carry `compose_profile=None`
+    and the variable is omitted rather than emitted empty (ADR-0017).
+
+    Asserting absence by name matters more than it looks: the renderer
+    interpolated the profile unconditionally, so None produced the literal
+    `COMPOSE_PROFILES=None` — a profile docker would happily look for and
+    never find.
+    """
     _run_configure(runner, tmp_path, scenario_code, instance_name)
     env_text = (tmp_path / instance_name / ".env.local").read_text()
-    assert "COMPOSE_PROFILES=" in env_text
     expected_profile = get_scenario(scenario_code).defaults.compose_profile
-    assert f"COMPOSE_PROFILES={expected_profile}" in env_text
+    if expected_profile is None:
+        assert "COMPOSE_PROFILES" not in env_text
+    else:
+        assert f"COMPOSE_PROFILES={expected_profile}" in env_text
 
 
 @pytest.mark.parametrize("scenario_code, instance_name", SCENARIOS_AND_DEFAULT_INSTANCE_NAMES)
@@ -186,21 +193,22 @@ def test_e2e_jwt_signing_key_present(
 @pytest.mark.parametrize(
     "scenario_code, expects_keypair",
     [
-        ("A", False),
-        ("B", False),
-        ("C", False),
+        ("A", True),
+        ("B", True),
+        ("C", True),
         ("D", False),
-        ("E", True),
-        ("F", False),
-        ("T", True),
     ],
 )
-def test_e2e_federation_keypair_only_for_e_and_t(
+def test_e2e_federation_keypair_for_every_scenario_but_ci(
     runner: CliRunner,
     tmp_path: Path,
     scenario_code: str,
     expects_keypair: bool,
 ):
+    """Federation is runtime policy, so no letter gates the keypair any
+    more — every real install may add peers later and nothing generates a
+    key after install. D is excluded because `instances/ci/` is committed
+    (Rule 56) and a key there would be a committed private key."""
     instance_name = f"test-{scenario_code.lower()}"
     _run_configure(runner, tmp_path, scenario_code, instance_name)
     _run_secrets(runner, tmp_path, instance_name)
@@ -215,8 +223,8 @@ def test_e2e_federation_keypair_only_for_e_and_t(
 
 class TestCommittedCiFixture:
     """The committed `instances/ci/` directory MUST stay in sync with
-    what `jackpot init configure --scenario F` would produce. If a
-    contributor changes scenario F defaults without regenerating
+    what `jackpot init configure --scenario D` would produce. If a
+    contributor changes scenario D defaults without regenerating
     `instances/ci/`, this test catches the drift.
 
     Critical Rule 56: the committed CI fixture is the contract CI runs
@@ -224,12 +232,12 @@ class TestCommittedCiFixture:
     sides.
     """
 
-    def test_committed_ci_jackpot_toml_has_scenario_f(self):
+    def test_committed_ci_jackpot_toml_has_scenario_d(self):
         ci_toml = _REPO_ROOT / "instances" / "ci" / "jackpot.toml"
         if not ci_toml.exists():
             pytest.skip("instances/ci/jackpot.toml not present in this checkout")
         parsed = toml.loads(ci_toml.read_text())
-        assert parsed["scenario"]["code"] == "F"
+        assert parsed["scenario"]["code"] == "D"
         assert parsed["meta"]["instance_name"] == "ci"
 
     def test_committed_ci_uses_synthetic_identity(self):
@@ -238,7 +246,7 @@ class TestCommittedCiFixture:
         if not ci_toml.exists():
             pytest.skip("instances/ci/jackpot.toml not present in this checkout")
         parsed = toml.loads(ci_toml.read_text())
-        # The synthetic CI identity values match the F scenario's
+        # The synthetic CI identity values match the D scenario's
         # baked-in defaults.
         defaults = parsed["defaults"]
         assert defaults["host_organization_name"] == "CI Test Organization"
@@ -260,7 +268,7 @@ class TestCommittedCiFixture:
         assert all(c in "0123456789abcdef" for c in key)
 
     def test_committed_ci_no_federation_keys(self):
-        """Scenario F doesn't need federation; the committed fixture
+        """Scenario D doesn't need federation; the committed fixture
         must not ship a private federation key."""
         for forbidden in (
             "federation_private_key.pem",
@@ -270,20 +278,20 @@ class TestCommittedCiFixture:
             path = _REPO_ROOT / "instances" / "ci" / "secrets" / forbidden
             assert not path.exists(), (
                 f"Critical Rule 56 violation: instances/ci/secrets/{forbidden} "
-                "exists; scenario F should never have this file."
+                "exists; scenario D should never have this file."
             )
 
     def test_committed_ci_no_real_operator_strings_anywhere(self):
         """Belt-and-suspenders: scan every committed CI file for known
         operator-specific strings."""
         forbidden_strings = (
-            "gotero@linuxprophet",
-            "gotero3@asu",
-            "linuxprophet",
+            "gotero@linuxprophet",  # operator-ok
+            "gotero3@asu",  # operator-ok
+            "linuxprophet",  # operator-ok
             "Example Lab Alpha",
             "Example Lab Beta",
             "Example Lab Gamma",
-            "gotero3-acdp-488517",
+            "gotero3-acdp-488517",  # operator-ok
             "Example Lab Delta",
         )
         ci_dir = _REPO_ROOT / "instances" / "ci"
@@ -334,7 +342,7 @@ def test_e2e_secrets_rerun_with_regenerate_non_interactive_preserves(
     """Decision 7: --regenerate-secrets in non-interactive mode never
     silently rotates. The confirm callback returns False; secrets
     survive."""
-    _run_configure(runner, tmp_path, "E", "rotate-test")
+    _run_configure(runner, tmp_path, "A", "rotate-test")
     _run_secrets(runner, tmp_path, "rotate-test")
     priv_first = (tmp_path / "rotate-test" / "secrets" / "federation_private_key.pem").read_bytes()
 

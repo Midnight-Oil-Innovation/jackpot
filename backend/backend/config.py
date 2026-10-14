@@ -10,8 +10,22 @@ from pydantic_settings import BaseSettings, NoDecode
 class Settings(BaseSettings):
     env: str = "local"
     database_url: str = "postgresql://jackpot:jackpot@localhost:5432/jackpot_db"
+    # Which backend get_storage_backend() builds. None means "infer from
+    # storage_endpoint", the pre-2026-09-04 behaviour, kept so a config
+    # that never names a backend keeps working. That inference is what
+    # produced B-STORAGE-LOCAL-FALLTHROUGH: an empty endpoint was read as
+    # "therefore GCS", so an operator asking for local filesystem storage
+    # got a client pointed at storage.googleapis.com. Name the backend.
+    storage_backend: Literal["local", "minio", "gcs", "gcs_native", "s3"] | None = None
     storage_endpoint: str | None = None
     storage_access_key: str | None = None
+    # Required when storage_backend == "local". No default on purpose:
+    # a wrong guess here writes an operator's data somewhere they did not
+    # choose, which is the failure this whole item is about.
+    local_storage_root: str = ""
+    # Base URL presigned local-storage URLs are built against. Falls back
+    # to jackpot_api_url when unset.
+    local_storage_public_url_base: str = ""
     storage_bucket_sequences: str = "jackpot-sequences"
     storage_bucket_raw: str = "jackpot-raw"
     storage_bucket_staging: str = "jackpot-staging"
@@ -31,7 +45,15 @@ class Settings(BaseSettings):
     credential_file_path: str = "~/.config/jackpot/credentials.yaml"
     credential_gcp_secret_prefix: str = "jackpot-cred-"
     credential_cache_ttl_seconds: int = 300
+    # Operator identity, published by GET /service-info (P0i). Blank by
+    # design: the neutral defaults live at the single read site in
+    # main.py:service_info, which is the only place that can survive an
+    # env var set to the empty string. service_id must be a reverse-domain
+    # string unique to the deployment.
     host_organization_name: str = ""
+    service_id: str = ""
+    host_organization_url: str = ""
+    service_contact_url: str = ""
     ncbi_api_key: str = ""
     jackpot_api_token: str = ""
     scheduler_enabled: bool = True
@@ -63,6 +85,10 @@ class Settings(BaseSettings):
     full_hash_max_seconds_per_tick: int = 1800
     compute_sra_full_hash: bool = False
     skip_remote_full_hash: bool = False
+
+    # Critical Rule 43: DLP metadata scan background job
+    pii_scan_interval_seconds: int = 300
+    pii_scan_max_seconds_per_tick: int = 600
 
     # Phase P0f F-5: verify_file_references background job
     verification_interval_seconds: int = 86400  # 24 hours
@@ -142,8 +168,8 @@ class Settings(BaseSettings):
 
     # B-CARE-4 federation deletion propagation (design doc §9).
     # SLA within which peers must acknowledge tombstone events (vacuum
-    # events auto-flag at 2× this value). 24h default; Scenario T
-    # operators set 3600 (1h) per §9.
+    # events auto-flag at 2× this value). 24h default;
+    # sovereignty-runtime-policy operators set 3600 (1h) per §9.
     federation_propagation_sla_seconds: int = 86400
     # Non-compliance policy: alert_only | suspend_on_n | hard_fail.
     federation_noncompliance_policy: str = "alert_only"
@@ -244,6 +270,11 @@ class Settings(BaseSettings):
             required = [
                 ("google_oauth_client_id", self.google_oauth_client_id),
                 ("gcp_project_id", self.gcp_project_id),
+                # GET /service-info falls back to a shared example id when
+                # this is unset, which is fine for local and CI but would
+                # have every real deployment advertise the same GA4GH
+                # identity to its federation peers.
+                ("service_id", self.service_id),
             ]
             if missing := [n for n, v in required if not v]:
                 raise RuntimeError(f"Missing required config: {missing}")

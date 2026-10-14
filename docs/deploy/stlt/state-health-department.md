@@ -14,10 +14,11 @@ health laboratory and want pathogen-genomics infrastructure that:
 - Submits data to NCBI BioSample/SRA and (for SARS-CoV-2) GISAID
   using the state's existing submitter accounts.
 
-Most state health departments will run **Scenario C** (multi-lab
-agency). The few smaller-state departments that operate a single lab
-(no satellite labs) may instead run **Scenario B** (single org on
-cloud).
+Most state health departments will run **Scenario C**
+(single-organisation cloud). The few smaller-state departments that
+operate a single lab (no satellite labs) run the same scenario at
+`replica_count: 1` — agency scale is a setting, not a scenario
+(ADR-0017).
 
 ## Fit rationale
 
@@ -138,7 +139,7 @@ JACKPOT's value proposition for this operator:
 - **Skipping the operator-side benefits-sharing policy.** The
   governance/benefits-sharing-framework.md is project-side defaults;
   your state should publish its own deployment-local
-  `docs/operator-benefits-sharing.md` for the labs you serve.
+  `docs/operator-benefits-sharing.md` <!-- drift-ok: `docs/operator-benefits-sharing.md` a doc the operator writes, not one this repo ships --> for the labs you serve.
 - **Hardcoding the central-lab name in custom code.** Use the
   `organizations` and `labs` tables; do not fork the codebase to add
   state-specific constants. Critical Rule 55 applies.

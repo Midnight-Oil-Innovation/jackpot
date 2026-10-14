@@ -6,7 +6,7 @@
 #
 # Resolved 2026-08-28: this file previously carried BOTH a "Superseded — do not
 # hand-edit" header AND a "source of truth" line, while being the thing people
-# actually edited (see 8cea892). todo.md has been reframed as the historical
+# actually edited (see 8af15a5). todo.md has been reframed as the historical
 # ledger; this file is canonical for what to work on next.
 #
 # Validated by scripts/check_backlog.py — schema, dependency graph, and stale
@@ -33,7 +33,17 @@
 #
 # Optional fields populated when status: shipped:
 #   merged_at: "YYYY-MM-DD"
-#   merge_sha: "abc1234"
+#   merge_sha: "abc1234"     <- ALWAYS QUOTED. See below.
+#
+# merge_sha rules, enforced by scripts/check_backlog.py:
+#   - Quote it. Unquoted, YAML silently coerces: a SHA of digits becomes an
+#     int, and `.inf` becomes float infinity. Both happened here, twice each,
+#     and neither ever failed anything.
+#   - Never write a placeholder ("TBD", "pending", ...). The SHA does not
+#     exist until the PR merges, so OMIT the field in the shipping PR and add
+#     it in a one-line follow-up. Absence is honest; a placeholder reads as
+#     data, and an external reviewer flagged "TBD" on four consecutive PRs
+#     while the guard said nothing.
 #
 # Last updated: 2026-05-12
 
@@ -42,7 +52,7 @@ meta:
   last_updated: "2026-09-01"
   source_documents:
     - todo.md
-    - docs/jackpot_session_summary_and_backlog.md
+    - docs/archived/jackpot_session_summary_and_backlog.md
     - docs/federation_operations.md
     - docs/session_prompt_template.md
 
@@ -105,7 +115,7 @@ sessions:
     branch_name_template:
     role_framing:
     notes: "Session 21 PR #39."
-    merge_sha: da425fe
+    merge_sha: 4f8e8c8
     merged_at: '2026-05-09'
 
   - id: CRY-A
@@ -179,7 +189,7 @@ sessions:
     notes: "Adds respx to dev deps if not already pinned."
 
     merged_at: '2026-05-16'
-    merge_sha: 7584a2f
+    merge_sha: 582f9be
   - id: FED-D
     title: Schema migration — federated_instances + organizations columns + B-CWB-FED-1
     short_description: |
@@ -212,7 +222,7 @@ sessions:
     notes: "Pre-merge verification: alembic upgrade head against fresh DB + alembic check for drift."
 
     merged_at: '2026-05-16'
-    merge_sha: dbf34b0
+    merge_sha: b068ab0
   - id: FED-B
     title: Federation router endpoints
     short_description: |
@@ -249,7 +259,7 @@ sessions:
     notes: "Often paired with FED-E to close federation Stage 1 in one move."
 
     merged_at: '2026-05-16'
-    merge_sha: 1bd4547
+    merge_sha: ba10f8f
   - id: FED-E
     title: Federation router wiring + X-JACKPOT-Federation-Key auth guard
     short_description: |
@@ -286,7 +296,7 @@ sessions:
   # ────────────────────────────────────────────────────────────────────────
 
     merged_at: '2026-05-16'
-    merge_sha: 86971d1
+    merge_sha: 9c3c6c4
   - id: B-CWB-DOC-1
     title: docs/federation_operations.md
     short_description: |
@@ -308,7 +318,7 @@ sessions:
     branch_name_template:
     role_framing:
     notes: "PR #49. Anchor docs Jackpot_AIS.md + jackpot_immune_platform_plan.md restored in same PR."
-    merge_sha: 1eab572
+    merge_sha: 8a1218b
 
   - id: B-CWB-FED-1
     title: data_source_lab FederationRole enum value
@@ -328,12 +338,12 @@ sessions:
     pr_title_template:
     branch_name_template:
     role_framing:
-    notes: "Bundled into FED-D session — do not session-prompt separately. Shipped as part of FED-D PR #55 (dbf34b0): adds
+    notes: "Bundled into FED-D session — do not session-prompt separately. Shipped as part of FED-D PR #55 (b068ab0): adds
       DATA_SOURCE_LAB = 'data_source_lab' to FederationRole in backend/backend/federation/models.py and to the federation_role
       PostgreSQL ENUM in migration 85d92864ed38_fed_d_federated_instances_and_b_cwb_fed_1_data_source_lab.py."
 
     merged_at: '2026-05-16'
-    merge_sha: dbf34b0
+    merge_sha: b068ab0
 
   - id: B-CWB-DOC-2
     title: docs/cryptwwdb_integration.md (architectural mapping)
@@ -354,8 +364,6 @@ sessions:
     source_of_truth_views:
       - docs/federation_operations.md
       - docs/Jackpot_AIS.md
-      - docs/jackpot_immune_platform_plan.md
-      - docs/jackpot_immune_collaboration_scaffolding.md
       - backend/backend/wastewater/mass_balance.py
       - backend/backend/crypto/_ais_hooks.py
       - backend/backend/federation/models.py
@@ -367,7 +375,7 @@ sessions:
     notes: "Six required additions + three recommended, six-row backlog mapping table."
 
     merged_at: '2026-05-16'
-    merge_sha: b0ddcf3
+    merge_sha: c0dbd2d
   - id: B-CWB-MB-1
     title: Plaintext mass-balance module (interface-only, shipped)
     short_description: |
@@ -404,7 +412,7 @@ sessions:
     phase: cryptwwdb_track
     status: shipped
     merged_at: "2026-08-28"
-    merge_sha: "bf11d2f"
+    merge_sha: "4def833"
     depends_on:
       - B-CWB-SCHEMA-1
       - B-CWB-SCHEMA-2
@@ -456,7 +464,7 @@ sessions:
     notes: ""
 
     merged_at: '2026-08-29'
-    merge_sha: 0f0b1f3
+    merge_sha: 9bab6f5
   - id: B-CWB-POLICY-1
     title: Encrypted-query policy checker module
     short_description: "Discrete policy-checker module sitting between federation router and HE\ncompute backend. Per Driver
@@ -485,7 +493,7 @@ sessions:
     notes: Per Driver et al. 2024 (Sci Total Environ). Discrete coordinator pattern. Repeated-query detection is a known
       side-channel mitigation for HE schemes.
     merged_at: '2026-05-16'
-    merge_sha: 12bf88f
+    merge_sha: d1f3472
   - id: B-CWB-SCHEMA-1
     title: wastewater_upstream_of association_type
     short_description: |
@@ -495,7 +503,7 @@ sessions:
     phase: phase_24_5
     status: shipped
     merged_at: "2026-07-06"
-    merge_sha: "3016238"
+    merge_sha: "ea80d79"
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -508,7 +516,7 @@ sessions:
     role_framing:
     notes: "Bundles into P0b migration."
     reconciliation_note: >
-      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at 3016238); the status had never
+      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at ea80d79); the status had never
       been flipped.
 
   - id: B-CWB-SCHEMA-2
@@ -520,7 +528,7 @@ sessions:
     phase: phase_24_5
     status: shipped
     merged_at: "2026-07-06"
-    merge_sha: "3016238"
+    merge_sha: "ea80d79"
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -533,7 +541,7 @@ sessions:
     role_framing:
     notes: "Critical path for cryptWWDB mass-balance integration."
     reconciliation_note: >
-      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at 3016238); the status had never
+      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at ea80d79); the status had never
       been flipped.
 
   - id: B-CWB-SCHEMA-3
@@ -668,7 +676,7 @@ sessions:
       the status had never been flipped.
 
     merged_at: '2026-08-29'
-    merge_sha: 706a19b
+    merge_sha: 3f9a5aa
   - id: B-WW-ADV-2
     title: PHES-ODM alignment
     short_description: |
@@ -678,7 +686,7 @@ sessions:
     phase: wastewater
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: "Coalition discussion (Halden/Driver)"
+    blocked_by_external: "External coalition discussion"
     parallel_safe: false
     effort_sessions: 2
     primary_files: []
@@ -687,7 +695,7 @@ sessions:
     pr_title_template:
     branch_name_template:
     role_framing:
-    notes: "Coalition-facing — scope after Halden/Driver discussion."
+    notes: "Coalition-facing — scope after the external coalition discussion."
 
   # ────────────────────────────────────────────────────────────────────────
   # Phase IM-4 — Immune Platform Track 2
@@ -718,7 +726,6 @@ sessions:
     source_of_truth_views:
       - backend/backend/privacy/_ais_hooks.py
       - docs/federation_operations.md
-      - docs/jackpot_immune_platform_plan.md
     pr_title_template: "feat(immune): B-IMMUNE-DP-1 — DP aggregator for federation signals"
     branch_name_template: "b-immune-dp-1"
     role_framing: |
@@ -729,7 +736,7 @@ sessions:
       surface."
 
     merged_at: '2026-05-16'
-    merge_sha: 8149b79
+    merge_sha: 0054778
   - id: B-IMMUNE-HE-1
     title: Single-key HE query layer
     short_description: |
@@ -742,7 +749,7 @@ sessions:
     depends_on:
       - B-CWB-MB-1-DB
       - CRY-A
-    blocked_by_external: "Coalition IM-4 kickoff (Driver/Halden/Trieu)"
+    blocked_by_external: "Coalition IM-4 kickoff"
     parallel_safe: false
     effort_sessions: 4
     primary_files:
@@ -903,7 +910,7 @@ sessions:
     title: Asymmetric trust between federation members
     short_description: |
       Trust is directional — A trusts B doesn't imply B trusts A.
-      Natural collaboration with Trieu (osu-crypto PSI work).
+      Natural applied-cryptography collaboration lane (osu-crypto PSI work).
     phase: phase_im_4
     status: tracked_not_scheduled
     depends_on:
@@ -986,7 +993,7 @@ sessions:
     title: Featurizer registry
     short_description: |
       Pluggable featurizer registry at backend/backend/immune/algorithms/
-      featurizers/. Track 2 site for Lee's TCR-Gen / catELMo work.
+      featurizers/. Track 2 site for the TCR-Gen / catELMo embedding approach.
     phase: phase_im_4
     status: tracked_not_scheduled
     depends_on: []
@@ -999,8 +1006,8 @@ sessions:
     pr_title_template:
     branch_name_template:
     role_framing:
-    notes: "Pluggable featurizer registry at backend/backend/immune/algorithms/featurizers/. Track 2 site for Lee's TCR-Gen
-      / catELMo work. Candidate featurizers: AutoXAI4Omics + SHAP per Bansal et al. 2025 (Trends in Food Science & Technology)
+    notes: "Pluggable featurizer registry at backend/backend/immune/algorithms/featurizers/. Track 2 site for the TCR-Gen
+      / catELMo embedding approach. Candidate featurizers: AutoXAI4Omics + SHAP per Bansal et al. 2025 (Trends in Food Science & Technology)
       for explainable anomaly detection; FunGeneTyper adapters per Zhang et al. 2024 (Briefings in Bioinformatics) for privacy-preserving
       AMR/VFG classification (see B-IMMUNE-FUNGENE-1)."
 
@@ -1050,7 +1057,7 @@ sessions:
     branch_name_template:
     role_framing:
     notes: "Per Zhang et al. 2024 (Briefings in Bioinformatics). GitHub: https://github.com/emblab-westlake/FunGeneTyper.
-      Natural collaboration with Lee's TCR-Gen/catELMo work (adjacent PLM-based functional prediction)."
+      Adjacent to the TCR-Gen/catELMo embedding approach (PLM-based functional prediction)."
   - id: B-EUK-1
     title: Eukaryotic schema additions (organism enum + samples columns)
     short_description: |
@@ -1059,7 +1066,7 @@ sessions:
     phase: phase_24_5
     status: shipped
     merged_at: "2026-07-06"
-    merge_sha: "3016238"
+    merge_sha: "ea80d79"
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -1072,7 +1079,7 @@ sessions:
     role_framing:
     notes: "Bundles into P0b migration."
     reconciliation_note: >
-      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at 3016238); the status had never
+      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at ea80d79); the status had never
       been flipped.
 
   - id: B-EUK-2
@@ -1106,7 +1113,7 @@ sessions:
     phase: phase_24_5
     status: shipped
     merged_at: "2026-08-28"
-    merge_sha: "f83ee68"
+    merge_sha: "61a5e9a"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -1191,7 +1198,7 @@ sessions:
       vacuously correct, not wrong.
 
     merged_at: '2026-08-29'
-    merge_sha: 93f39fd
+    merge_sha: eb1bc84
   - id: B-CARE-4
     title: Sovereignty deletion — federation propagation
     short_description: |
@@ -1216,7 +1223,7 @@ sessions:
   # ────────────────────────────────────────────────────────────────────────
 
     merged_at: '2026-08-29'
-    merge_sha: a086490
+    merge_sha: ad67f5b
   - id: P0g
     title: G-5 profiles CRUD
     short_description: |
@@ -1243,7 +1250,7 @@ sessions:
     notes: ""
 
     merged_at: '2026-05-16'
-    merge_sha: ad1e374
+    merge_sha: f381d2a
   - id: P0b
     title: Schema v5.0 + multi-tenancy (major phase)
     short_description: |
@@ -1253,7 +1260,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-07-06"
-    merge_sha: "3016238"
+    merge_sha: "ea80d79"
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -1266,7 +1273,7 @@ sessions:
     role_framing:
     notes: "Next major phase after federation Stage 1 closes."
     reconciliation_note: >
-      RECONCILED 2026-08-28: P0b merged 2026-07-06 at 3016238 (migration
+      RECONCILED 2026-08-28: P0b merged 2026-07-06 at ea80d79 (migration
       c871b28bbdab). It was still marked tracked_not_scheduled, which held
       P0c blocked, which held B-CARE-3 and B-CARE-3i blocked - the entire
       sovereignty chain was pinned by one unflipped status.
@@ -1297,13 +1304,13 @@ sessions:
       P0c tenancy guard. Include byop.py in the endpoint→capability sweep.
     reconciliation_note: >
       UNBLOCKED 2026-08-28: its only dependency, P0b, merged 2026-07-06 at
-      3016238 but was still marked tracked_not_scheduled. P0c has therefore
+      ea80d79 but was still marked tracked_not_scheduled. P0c has therefore
       been sitting on the frontier for ~7 weeks while reading as blocked.
       Shipping it unblocks B-CARE-3, and with it B-CARE-3i (the
       is_deleted -> is_archived rename) and the CARE deletion lifecycle.
 
     merged_at: '2026-08-29'
-    merge_sha: 4f7b18b
+    merge_sha: 833dc59
   - id: B-BYOP-1
     title: BYOP manifest schema (jackpot-pipeline.yaml)
     short_description: |
@@ -1335,7 +1342,7 @@ sessions:
       the 2026-04-29 phasing decision in todo.md."
 
     merged_at: '2026-05-26'
-    merge_sha: 7da717b
+    merge_sha: a4b313c
 
   - id: B-BYOP-2
     title: BYOP Stage 1 static validator
@@ -1371,7 +1378,7 @@ sessions:
       todo.md 2026-04-29."
 
     merged_at: '2026-08-29'
-    merge_sha: 3b35a60
+    merge_sha: 58bd44a
   - id: B-BYOP-3
     title: BYOP Stage 2 sandbox dry-run
     short_description: |
@@ -1407,7 +1414,7 @@ sessions:
       todo.md 2026-04-29. Design-doc effort was '1 week'; modeled here as 5 sessions."
 
     merged_at: '2026-08-29'
-    merge_sha: e12a553
+    merge_sha: 08f16a8
   - id: B-BYOP-4
     title: BYOP CRUD router + lifecycle endpoints
     short_description: |
@@ -1443,7 +1450,7 @@ sessions:
       todo.md 2026-04-29. Cross-phase dependency on B-BYOP-9 (P0b) — schedulable only after P0b's schema migration lands."
 
     merged_at: '2026-08-29'
-    merge_sha: de02d6c
+    merge_sha: a6e9838
   - id: B-BYOP-5a
     title: BYOP Nextflow engine launcher (harden existing)
     short_description: |
@@ -1476,7 +1483,7 @@ sessions:
       (2-3 sessions each) in the design doc and the 4-parallel annotation in the dependency tree."
 
     merged_at: '2026-08-29'
-    merge_sha: 9eb5e71
+    merge_sha: ab8e0ee
   - id: B-BYOP-5b
     title: BYOP Snakemake engine launcher (new)
     short_description: |
@@ -1508,7 +1515,7 @@ sessions:
     notes: "Per docs/byop_and_eukaryotic_design.md §N. B-BYOP-5 decomposed; this is the snakemake variant."
 
     merged_at: '2026-08-29'
-    merge_sha: 13888d2
+    merge_sha: 2e49fb4
   - id: B-BYOP-5c
     title: BYOP WDL engine launcher (new)
     short_description: |
@@ -1541,7 +1548,7 @@ sessions:
       (Cromwell vs miniWDL) is the first AC."
 
     merged_at: '2026-08-29'
-    merge_sha: 5616f2d
+    merge_sha: 96c73fb
   - id: B-BYOP-5d
     title: BYOP manifest-only (no-engine) launcher (new)
     short_description: |
@@ -1573,7 +1580,7 @@ sessions:
     notes: "Per docs/byop_and_eukaryotic_design.md §N. B-BYOP-5 decomposed; this is the manifest-only variant."
 
     merged_at: '2026-08-29'
-    merge_sha: 67af650
+    merge_sha: 7a8aa78
   - id: B-BYOP-6
     title: BYOP quarterly revalidation background job
     short_description: |
@@ -1608,7 +1615,7 @@ sessions:
       doc."
 
     merged_at: '2026-08-29'
-    merge_sha: 7e19c09
+    merge_sha: 7a368b3
   - id: B-BYOP-7
     title: BYOP registration wizard UI (Streamlit)
     short_description: |
@@ -1640,7 +1647,7 @@ sessions:
       page layout."
 
     merged_at: '2026-08-29'
-    merge_sha: '590e092'
+    merge_sha: '09232ea'
   - id: B-BYOP-8
     title: BYOP catalog tab on Pipelines page (Streamlit)
     short_description: |
@@ -1672,7 +1679,7 @@ sessions:
       so file overlap with any concurrent session touching that file would block the parallel run."
 
     merged_at: '2026-08-29'
-    merge_sha: 1a8aabb
+    merge_sha: d6bebf1
   - id: B-BYOP-9
     title: BYOP schema migration — byop_pipelines table + pipeline_results FK
     short_description: |
@@ -1686,7 +1693,7 @@ sessions:
     phase: p0b
     status: shipped
     merged_at: "2026-07-06"
-    merge_sha: "3016238"
+    merge_sha: "ea80d79"
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -1712,7 +1719,7 @@ sessions:
       migration cycle as B-CWB-SCHEMA-1..5, B-EUK-1, B-EUK-2 — splitting into a later migration creates double-migrate operator
       churn (per todo.md 2026-04-29 phasing decision)."
     reconciliation_note: >
-      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at 3016238); the status had never
+      RECONCILED 2026-08-28: verified present in migration c871b28bbdab (merged 2026-07-06 at ea80d79); the status had never
       been flipped.
 
   - id: B-BYOP-10
@@ -1750,7 +1757,7 @@ sessions:
       at least its existing telemetry shape being usable)."
 
     merged_at: '2026-08-29'
-    merge_sha: 0dec3fa
+    merge_sha: "9281327"
   - id: B-SANDBOX-TEST
     title: "Security sandbox micro-isolation validation challenge"
     short_description: |
@@ -1785,7 +1792,7 @@ sessions:
   # Dependency graph (access_model.md §11.2):
   #   M0 → M1 → M2 → {M3, M4, M5}; ACCESS-GUARD-MAP + ACCESS-SEED block M2.
   # ────────────────────────────────────────────────────────────────────────
-    merge_sha: 7da717b
+    merge_sha: a4b313c
 
   - id: M0
     title: permit() engine + grants/policy tables, dark (wired into no route)
@@ -1831,7 +1838,7 @@ sessions:
       dir and tightens once chosen. access_model.md §5 + §9 fixtures."
 
     merged_at: '2026-08-29'
-    merge_sha: a1b5943
+    merge_sha: "3244520"
   - id: M1
     title: visibility_sql_clause companion — list-filtering, cross-checked vs permit()
     short_description: |
@@ -1865,7 +1872,7 @@ sessions:
     notes: "Behavioral-equivalence tests vs M0 are the acceptance gate. access_model.md §5.2."
 
     merged_at: '2026-08-29'
-    merge_sha: c948b6c
+    merge_sha: 287bc78
   - id: ACCESS-GUARD-MAP
     title: Endpoint→capability map for the M2 guard rewrite
     short_description: |
@@ -1900,7 +1907,7 @@ sessions:
     notes: "Independent of M0/M1 (pure discovery over current guards); blocks M2. access_model.md §10.3."
 
     merged_at: '2026-08-29'
-    merge_sha: 088901f
+    merge_sha: 14c526d
   - id: ACCESS-SEED
     title: Reseed script — stored APGAP roles become preset grants
     short_description: |
@@ -1936,7 +1943,7 @@ sessions:
     notes: "Depends on M0's grants table existing; lands as part of M2. access_model.md §10.2 + §8.5."
 
     merged_at: '2026-08-29'
-    merge_sha: b7509b5
+    merge_sha: b90e764
   # ── M2 pre-work (ADR 0015) — dark and additive, each independently
   # revertible. Lands the scope-URI scheme and the pre-flight guard BEFORE
   # the irreversible cutover, so M2 is guard-rewrite work rather than
@@ -1978,7 +1985,7 @@ sessions:
       no resource scope can name another instance, so the case cannot arise; replaced by the instance-root-reaches-every-depth
       property, with test_scope.py pinning that no input produces a second root."
     merged_at: '2026-08-31'
-    merge_sha: eec4900
+    merge_sha: 3855c2f
 
   - id: M2-PRE-2
     title: visibility_sql_clause accepts a scope expression
@@ -2008,12 +2015,12 @@ sessions:
     pr_title_template: "feat(authz): M2-PRE-2 — visibility_sql_clause takes a scope expression"
     branch_name_template: m2-pre-2-scope-expr
     role_framing:
-    notes: "Shipped inside the M2-PRE-3 PR (#148, merge 87e7101): PRE-2's signature change breaks preflight.py's synthesized
+    notes: "Shipped inside the M2-PRE-3 PR (#148, merge f9e83dd): PRE-2's signature change breaks preflight.py's synthesized
       'lab://' scope column, and repairing it needs PRE-3's canonical grants — the two are one unit, not the independent items
       this entry assumed. scope_expr is validated by re-derivation (is_canonical_scope_sql), not trusted, because it is interpolated
       rather than bound."
     merged_at: '2026-08-31'
-    merge_sha: .inf
+    merge_sha: "f9e83dd"
 
   - id: M2-PRE-3
     title: reseed emits path scopes — and the admin divergence disappears
@@ -2050,13 +2057,13 @@ sessions:
     pr_title_template: "feat(authz): M2-PRE-3 — reseed emits path scopes"
     branch_name_template: m2-pre-3-reseed-scopes
     role_framing:
-    notes: "Shipped with M2-PRE-2 (#148, merge 87e7101). ACCEPTANCE SIGNAL came back HALF: every lab-scoped cell for an in-preset
+    notes: "Shipped with M2-PRE-2 (#148, merge f9e83dd). ACCEPTANCE SIGNAL came back HALF: every lab-scoped cell for an in-preset
       capability now allows by plain containment (test_admin_reaches_lab_scope_structurally, on PG), but admin-bypass-vs-scoped-grants
       still fires for capabilities outside the 13-verb §8.2 instance_administrator preset — intentional narrowing, same family
       as director-passes-all-lab-caps, so the class was re-scoped rather than deleted. Also fixed impossible PRE-1 fixtures
       (lab 1 under four orgs; reused sample ids); fixtures now shared via tests/authz/scopes.py."
     merged_at: '2026-08-31'
-    merge_sha: .inf
+    merge_sha: "f9e83dd"
 
   - id: M2-PRE-4
     title: reseed pre-flight guard — the three data-quality divergences
@@ -2092,13 +2099,13 @@ sessions:
     pr_title_template: "feat(authz): M2-PRE-4 — reseed pre-flight data-quality guard"
     branch_name_template: m2-pre-4-preflight-guard
     role_framing:
-    notes: "Shipped #150 (merge 664e0db). preflight_counts() + ReseedPreflightError, force=True to override. Two deliberate
+    notes: "Shipped #150 (merge aa5f466). preflight_counts() + ReseedPreflightError, force=True to override. Two deliberate
       force call sites: the preflight harness (P9/P11/P12 exist to MEASURE these divergences, so it must not be blocked by
       them) and the skip-and-warn body test. PG test asserts the guard finds exactly the personas the divergence matrix diverges
       on — a persona the guard cannot see would mean the migration runs silently on data the report calls broken. M2 still
       wires the migration to surface the counts and read the override from the operator rather than a hardcoded flag."
     merged_at: '2026-08-31'
-    merge_sha: 664e0db
+    merge_sha: aa5f466
 
   # ── M2 guard-rewrite batches (cutover step (b), carved) ─────────────────
   # 108 routes need a guard: 28 already name a capability via
@@ -2146,16 +2153,16 @@ sessions:
     pr_title_template: "feat(authz): M2-B1 — require_capability calls permit()"
     branch_name_template: m2-b1-guard-permit
     role_framing:
-    notes: "Shipped #154 (merge cd94b28). Exposed three preset gaps that each made a route unreachable: pipeline:promote +
+    notes: "Shipped #154 (merge aa1fb75). Exposed three preset gaps that each made a route unreachable: pipeline:promote +
       pipeline:register_custom were in NO preset; lab_lead lacked org:manage so a director could not rename their own lab
       or create a project in it; and POST /ingest/globus was mapped to sample:create from its router rather than its behavior
       (it creates no samples) — new deposit:record verb. Unknown lab_id now answers as a denied lab does (403) since 404-vs-403
       leaks lab existence, which org isolation treats as the secret (§3.2). preflight.py froze the old ladder as legacy_ladder()
       so the divergence registry keeps meaning something; TestRealGuardIsPermitBacked asserts guard == permit() per cell.
       Also fixed two pre-existing test-hygiene bugs the change surfaced: the preflight teardown deleted ALL grants, and fixtures
-      must materialize grants after creating a user or membership."
+      must materialize grants after creating a user or membership. Recovered 2026-09-03: the fragment 'real guard. Legacy columns still exist, so this batch is revertible.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
     merged_at: '2026-08-31'
-    merge_sha: cd94b28 real guard. Legacy columns still exist, so this batch is revertible."
+    merge_sha: "aa1fb75"
 
   # ── B2 prerequisites — found when B2 started (2026-08-31) ───────────────
   # The carve assumed the sample plane was structural like the others. It is
@@ -2202,13 +2209,13 @@ sessions:
     pr_title_template: "feat(authz): M2-B2-PRE-A — resource attributes and attribute-policies"
     branch_name_template: m2-b2-pre-a-resource-attributes
     role_framing:
-    notes: "Shipped #158 (merge f1dcfe2). Predicates kept declarative (equality, in, PRINCIPAL_ID) so both the Python and
+    notes: "Shipped #158 (merge b31f0e4). Predicates kept declarative (equality, in, PRINCIPAL_ID) so both the Python and
       SQL halves can evaluate them — a lambda would have been unimplementable in SQL. requires_capability added for the principal
       half of the surveillance rung. Ownership shipped as a POLICY, deviating from §5's mapping table which calls it a Sample-scope
       grant: as a grant it would need a row written per sample creation and deleted per transfer. Unmapped attribute RAISES
-      — a dropped term widens an ALLOW and neuters a DENY."
+      — a dropped term widens an ALLOW and neuters a DENY. Recovered 2026-09-03: the fragment 'cross-checked on the same fixtures as M1.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
     merged_at: '2026-08-31'
-    merge_sha: f1dcfe2 cross-checked on the same fixtures as M1."
+    merge_sha: "b31f0e4"
 
   - id: M2-B2-PRE-B
     title: Guards can name a Sample-scoped resource
@@ -2242,10 +2249,10 @@ sessions:
     pr_title_template: "feat(authz): M2-B2-PRE-B — sample-scoped guard resolution"
     branch_name_template: m2-b2-pre-b-sample-scope
     role_framing:
-    notes: "Shipped #159 (merge 2a5ccf1). Guard takes sample_id; both identifiers raises rather than picking one. Lab and
+    notes: "Shipped #159 (merge e4ad1c1). Guard takes sample_id; both identifiers raises rather than picking one. Lab and
       sample paths share one _allows() helper so the unknown-resource rule cannot drift between them."
     merged_at: '2026-08-31'
-    merge_sha: 2a5ccf1
+    merge_sha: e4ad1c1
 
   - id: M2-B2-PRE-C
     title: Reseed approved access requests into sample-scoped grants
@@ -2277,14 +2284,14 @@ sessions:
     pr_title_template: "feat(authz): M2-B2-PRE-C — reseed per-sample access grants"
     branch_name_template: m2-b2-pre-c-sample-grants
     role_framing:
-    notes: "Shipped #160 (merge 8470010). Reseeds per-sample access from BOTH legacy sources (grants table + APPROVED requests
+    notes: "Shipped #160 (merge 193a4e7). Reseeds per-sample access from BOTH legacy sources (grants table + APPROVED requests
       with no grant row). Expiry became an engine concept: grants gained not_after, Context gained now, and a time-bounded
       grant with NO clock denies. Stored as a column, not a conditions key, since conditions mean equality and expiry is a
       comparison. Exposed the real coupling hazard of a migration calling app code — not deleting reseed() but CHANGING ITS
       SHAPE, which broke b2f47c1a9e30 on a fresh DB; fixed with an idempotent ALTER there plus c93e1f5a7b02 for already-migrated
-      databases."
+      databases. Recovered 2026-09-03: the fragment 'expiry is enforced.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
     merged_at: '2026-08-31'
-    merge_sha: 8470010 expiry is enforced."
+    merge_sha: "193a4e7"
 
   - id: M2-B2
     title: Sample-plane route guards (27 routes)
@@ -2330,7 +2337,7 @@ sessions:
       it would widen access to un-scrubbed reads). Sequenced first for its evidence, and it was the most blocked batch — PRE-A/B/C
       cleared it 2026-08-31."
     merged_at: '2026-09-01'
-    merge_sha: 8059bac
+    merge_sha: 0168ff0
 
   - id: M2-B3-PRE
     title: pipeline:read into the presets, and a Project-scope resolver
@@ -2385,7 +2392,7 @@ sessions:
       'exactly one identifier' rule replaces the old 'not both' — three identifiers now, and the message names which were
       passed."
     merged_at: '2026-09-01'
-    merge_sha: 3a3dcc8
+    merge_sha: 40fbacb
 
   - id: M2-B3
     title: Pipeline and BYOP route guards (16 routes)
@@ -2432,7 +2439,7 @@ sessions:
       keep launch. Only read-only members lose it. Remaining narrowing, documented in the map: BYOP mutation on a lab-owned
       pipeline takes pipeline:register_custom, so ordinary lab membership is no longer enough."
     merged_at: '2026-09-01'
-    merge_sha: 7ab7bf5
+    merge_sha: cc7b0e6
 
   - id: M2-B4
     title: Submission and import-mapping route guards (21 routes)
@@ -2476,7 +2483,7 @@ sessions:
       suite stayed green throughout because the seeded admin is BOTH platform admin and Lab Director of lab 1 — a fixture
       holding every capability cannot detect a split."
     merged_at: '2026-09-01'
-    merge_sha: 3ad16ae
+    merge_sha: 5ee297d
 
   - id: M2-B5
     title: Governance route guards (14 routes)
@@ -2519,7 +2526,7 @@ sessions:
       guard does not catch it — it checks a verb is in SOME preset, not that anything holds it where a route asks. Closing
       that means walking each route's declared scope, which is the endpoint map's job."
     merged_at: '2026-09-01'
-    merge_sha: 2296650
+    merge_sha: "c74e55e"
 
   - id: M2-B6
     title: SERVICE-principal callbacks (2 routes)
@@ -2566,7 +2573,7 @@ sessions:
       RAISES on a run row with no project_id rather than rooting at the instance — the results route was not selecting that
       column, and a fallback there would have handed a pipeline callback authority over the whole deployment."
     merged_at: '2026-09-01'
-    merge_sha: cb6c872
+    merge_sha: dae040a
 
   - id: M2-B7
     title: List endpoints onto visibility_sql_clause (cutover step (c))
@@ -2616,7 +2623,7 @@ sessions:
       the new fragment costs 113 / 5.3ms, legacy costs 3923 / 7.1ms. Both seq-scan; legacy also ran four correlated EXISTS.
       No index added — the new path is faster, so an index would have been speculative."
     merged_at: '2026-09-01'
-    merge_sha: b19a398
+    merge_sha: 4fdfa75
 
   - id: M2
     title: Catch-up reseed (cutover part a — the legacy drop is M2-DROP)
@@ -2677,7 +2684,7 @@ sessions:
       than absorbed: M2-SAMPLE-ACCESS-SYNC (approving a sample-access request issues no capability grant, so per-sample access
       only materializes at reseed) and the raw_fastq verb the endpoint map's Residue section still awaits."
     merged_at: '2026-08-31'
-    merge_sha: 81f3a55
+    merge_sha: 42a6787
 
   - id: M2-DROP-PRE
     title: Convert every legacy-column reader (reversible half of M2-DROP)
@@ -2819,7 +2826,7 @@ sessions:
     pr_title_function:
     branch_name_template: m2-drop-pre
     role_framing:
-    notes: "SLICE 1 ONLY shipped (merge 19e4da0, deletion:self_approve). jackpot-finish matched the branch name
+    notes: "SLICE 1 ONLY shipped (merge 7bb6211, deletion:self_approve). jackpot-finish matched the branch name
       m2-drop-pre to this entry and marked the whole thing shipped, which flipped M2-DROP to open — i.e. the
       backlog briefly said the irreversible column drop was ready to start while 31 legacy-column readers were
       still live. Reopened by hand. The helper keys on branch name, so a multi-slice entry must not reuse its own
@@ -3011,7 +3018,7 @@ sessions:
       — the signature of a fail-closed gap. New tests/authz/test_sample_access_sync.py (10) covers the deletion lifecycle,
       source and scope isolation from membership grants, idempotence, and the conn=None call shape."
     merged_at: '2026-09-01'
-    merge_sha: a28645b
+    merge_sha: 834694f
   - id: M3
     title: Sovereignty policies (deletion-lifecycle guards + Scenario-T preset)
     short_description: |
@@ -3057,7 +3064,7 @@ sessions:
       and test_reseed_presets_match_the_documented_ones rejected it; the preset change and its migration were reverted. The
       Scenario-T preset stays deferred per §6.4's own instruction (M3-SCENARIO-T)."
     merged_at: '2026-09-01'
-    merge_sha: 6c1a02d
+    merge_sha: 8912b2a
   - id: M4-B
     title: Federation Layer 2 — wire agreement grants into the decision path
     short_description: |
@@ -3110,7 +3117,7 @@ sessions:
       gained IS DISTINCT FROM, not <>, so a NULL column cannot silently drop a DENY term). AM-OPEN-2 still unpinned; it belongs
       with push IO."
     merged_at: '2026-09-01'
-    merge_sha: '2223890'
+    merge_sha: '00ebb7e'
   - id: M3-SCENARIO-T
     title: Scenario-T Tribal Authority Designee preset (blocked on AM-OPEN-1)
     short_description: |
@@ -3191,7 +3198,7 @@ sessions:
       absence would deny every approval). Tested through may_push_sample, not permit() alone — asserting against the engine
       would prove nothing about whether any code path consults the policy, which is why M3 deferred it in the first place."
     merged_at: '2026-09-01'
-    merge_sha: 2223890
+    merge_sha: "00ebb7e"
   - id: M4
     title: Federation Layer 2 — sharing_agreements table + agreement-sourced grants
     short_description: |
@@ -3235,7 +3242,7 @@ sessions:
       a call site. AM-OPEN-2 (the min_sharing_level floor composition) is still unpinned and belongs with L2 push IO, per
       §7.6-1."
     merged_at: '2026-09-01'
-    merge_sha: c2ec2a0
+    merge_sha: 4e8e8a0
   - id: M5
     title: Compute plane / cryptWWDB — permit() as the PolicyChecker access_policy
     short_description: |
@@ -3433,7 +3440,7 @@ sessions:
       ARCHIVE_SAMPLE, while deletion_status has no writer at all.
     phase: phase_24_5
     status: shipped
-    merged_at: '2026-08-29'  # shipped inside B-CARE-3 (merge 93f39fd) per its own MUST-ship-inside note
+    merged_at: '2026-08-29'  # shipped inside B-CARE-3 (merge eb1bc84) per its own MUST-ship-inside note
     depends_on:
       - B-CARE-3
     blocked_by_external:
@@ -3452,7 +3459,7 @@ sessions:
       deletion from the API with nothing replacing it. 43 is_deleted
       reference sites in backend/ plus a migration. An archive must never be
       able to satisfy a deletion request (CARE Authority to Control).
-    merge_sha: 93f39fd
+    merge_sha: eb1bc84
 
   - id: B-DOC-INGEST-PATHS
     title: Reconcile the "six ingest methods" contradiction between docs and code
@@ -3463,7 +3470,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-08-28"
-    merge_sha: "3eddbf8"
+    merge_sha: "5a4a71a"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -3492,7 +3499,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-08-28"
-    merge_sha: "6ca9a52"
+    merge_sha: "7331ca5"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -3529,7 +3536,7 @@ sessions:
     phase: p0_series
     status: shipped
     merged_at: "2026-09-02"
-    merge_sha: "b5505c4"
+    merge_sha: "3113c87"
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -3559,6 +3566,1716 @@ sessions:
       concept files (116,463 concepts), 19 MB gzipped. Only the ACQUISITION is
       done. No consumer exists, by design - a follow-up item gets written when
       one is wanted, and it has no deadline now that the data is local.
+
+  - id: B-GA4GH-SERVICE-INFO
+    title: GA4GH service-info endpoint
+    short_description: |
+      GET /service-info per GA4GH service-info v1.0.0, unauthenticated at
+      the root beside /health, so a peer with no credentials can identify
+      the instance. Carved out of P0i as the one piece that was genuinely
+      missing, self-contained, and touching no shared module.
+    phase: p0_series
+    status: shipped
+    merged_at: "2026-09-03"
+    merge_sha: "86e7e55"
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "One endpoint in main.py plus four Settings fields. No auth path, no schema, no migration."
+    effort_sessions: 0.5
+    primary_files:
+      - backend/backend/main.py
+      - backend/backend/config.py
+    test_files:
+      - tests/test_service_info.py
+    source_of_truth_views:
+      - docs/architecture.md
+    pr_title_template:
+    branch_name_template: "feat/ga4gh-service-info"
+    role_framing:
+    notes: >
+      Deliberately outside the /api/v1 prefix of Critical Rule 6: the spec
+      fixes the path relative to the service base, and a JACKPOT-specific
+      path advertises nothing a GA4GH client can read. type.artifact is
+      "jackpot", not "drs"/"wes"/"beacon" - JACKPOT serves none of those
+      APIs, and claiming one would route a discovery client at endpoints
+      that do not exist. A test pins that negative.
+
+      One real defect found in review, not style: service_id and
+      host_organization_url relied on pydantic defaults, but an env var set
+      to the empty string beats a default and jackpot init writes
+      HOST_ORGANIZATION_NAME= unconditionally (cli/jackpot/init/writers.py).
+      A stock install would have served an empty GA4GH-required field -
+      non-conformant and silent. Every required field now re-applies its
+      fallback at the read site; tests/test_service_info.py covers the
+      blank-env shape and was confirmed to go red with the fallback
+      removed (Critical Rule 74).
+
+      No documentationUrl: the only available value is the repo URL, and
+      Critical Rule 55 names that org string in its forbidden list. The
+      field is optional in GA4GH.
+
+      Publishing host_organization_name diverges from
+      tests/test_i3c_public_settings.py, which forbids that value on the
+      unauthenticated /api/v1/settings/public dump. GA4GH requires
+      organization.name and discovery is the whole function of the
+      endpoint; the docstring records the divergence so the next reader
+      does not treat the I-3c test as policy and "fix" this.
+
+      Two stale rows in architecture.md 21.1 corrected in the same PR:
+      seqsender read "Adopt - Phase P0i" while fully wired, MycoSNP-NF read
+      "Adopt - Phase P0m" while sitting in the zoo with parsers. The 18.2
+      FAIR "Findable" row claimed met, citing this endpoint before it
+      existed - written from the plan, per Critical Rule 70.
+
+  - id: B-DRS-URI-1
+    title: DRS-style URI conventions - decide, then either resolve or reject
+    short_description: |
+      validator.py accepts drs:// alongside gs:// and s3://. Nothing
+      resolves it: backend/storage/ has gcs, s3 and local backends and no
+      DRS client. A file registered with a drs:// URI passes validation
+      and is unreadable by every downstream path.
+    phase: p0_series
+    status: shipped
+    merged_at: "2026-09-03"
+    merge_sha: "d74ba4b"
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "Storage backend plus one validator branch. Touches no authorization path."
+    effort_sessions: 1
+    primary_files:
+      - backend/backend/validator.py
+      - backend/backend/storage/factory.py
+      - backend/backend/storage/base.py
+    test_files:
+      - tests/test_storage_drs.py
+    source_of_truth_views:
+      - docs/architecture.md
+    pr_title_template:
+    branch_name_template: "feat/drs-uri-resolution"
+    role_framing:
+    notes: >
+      architecture.md 21.1 rates this "Already 80% there; formalize as
+      standard". Grep says otherwise: the whole of DRS in this repo is one
+      string prefix in one validator branch (validator.py:387). Accepting
+      a scheme nothing can dereference is the weaker of the two options -
+      the decision is resolve or reject, and rejecting is one line if no
+      operator wants DRS ingest.
+
+      A DRS client is a real dependency decision (license plus deptrust per
+      the dependency policy) and DRS servers return signed URLs with their
+      own auth, so this is not the afternoon the doc implies. Size it after
+      deciding. The 18.2 FAIR row now states the real position rather than
+      claiming the scheme as met.
+
+      DECIDED 2026-09-03: rejected, not resolved. drs:// is removed from the
+      recognised scheme list; RESOLVABLE_URI_SCHEMES in validator.py is now
+      ("gs://", "s3://") and is documented as tracking
+      backend/storage/factory.py. Recognising a scheme nothing can
+      dereference told a submitter their URI was fine when no pipeline could
+      ever open it. Resolving it would have meant a DRS client (a dependency
+      decision under the license + deptrust policy) plus signed-URL auth
+      handling, and no operator had asked for it. Add it back alongside a
+      real backend, never ahead of one.
+
+      Note the check has always been advisory - _check_uri_schemes appends
+      to warnings, never errors - so this narrows what JACKPOT CLAIMS to
+      support rather than adding a gate. A test pins that, so a later change
+      cannot quietly promote scheme recognition to a hard failure.
+
+      Scope was larger than the one-line prediction, because the claim had
+      four other homes: two LinkML descriptions (forcing a gen-pydantic
+      regeneration plus the Rule 20 boolean patch, and a gen-json-schema
+      run), the 21.1 and 18.2 rows in architecture.md, the DRS row and
+      current-state paragraph in governance_alignment.md, and the adoption
+      row in platform_landscape.md. governance_alignment.md 338 was the
+      worst of them: it asserted the scheme "is recognized by the resolver"
+      and that "pipeline executors can resolve drs:// URIs to actual paths
+      at compute-node time". No resolver has ever existed. Critical Rule 70
+      again, and the reason the one-line estimate was wrong.
+
+  - id: B-ZOO-MIRA-PHOENIX
+    title: MIRA-NF and PHoeNIx pipeline wrappers in the zoo
+    short_description: |
+      The two remaining CDC pipelines in the P0i adoption list. Each needs
+      a wrapper directory matching the shape all ten existing wrappers
+      share: a parsers/ package whose __init__ exports parse(),
+      collect_files() and the SUPPORTED_PIPELINE_VERSIONS constant, a
+      top-level __init__.py re-exporting those three, and
+      apptainer_images.txt. No .nf file by default - only the Session J
+      trio has one.
+    phase: p0_series
+    status: blocked_external
+    depends_on: []
+    blocked_by_external: "Real MIRA-NF and PHoeNIx output layouts - directory nesting, output filenames, and the header line of each TSV the parser reads. Not obtainable from anything in this repo."
+    parallel_safe: true
+    parallel_safe_reason: "Two new directories under pipelines/pipelines/. No shared module edits beyond catalog registration."
+    effort_sessions: 2
+    primary_files:
+      - pipelines/pipelines/mira/
+      - pipelines/pipelines/phoenix/
+    test_files:
+      - pipelines/tests/test_mira_parsers.py
+      - pipelines/tests/test_phoenix_parsers.py
+      - pipelines/tests/test_pipeline_integration_e2e.py
+      - pipelines/tests/test_version_check.py
+      - pipelines/tests/fixtures/mira/
+      - pipelines/tests/fixtures/phoenix/
+    source_of_truth_views:
+      - docs/architecture.md
+    pr_title_template:
+    branch_name_template: "feat/zoo-mira-phoenix"
+    role_framing:
+    notes: >
+      Real work, not a config edit: the parsers are written against actual
+      upstream output files, so each pipeline needs a sample output set to
+      write them from. MIRA-NF wraps IRMA (flu/SARS/RSV); PHoeNIx is
+      AMR/HAI bacteria. Follow pipelines/pipelines/mycosnp/ for the shape.
+      Ship one per PR - the two share no code and batching them only makes
+      the review harder.
+
+      Note the pipeline_default_profile.pipeline_id UUID vs
+      pipeline_catalog.id SERIAL mismatch tracked as todo.md "Item #8" -
+      registering new zoo entries runs through that same resolution chain.
+
+      Corrected 2026-09-03. This entry's first version was written from
+      pipelines/pipelines/README.md, which described the Session J-M plan
+      rather than the result: it promised a jackpot_wrapper.nf and a
+      SUPPORTED_PIPELINE_VERSIONS *file* in every wrapper directory. Seven
+      of ten wrappers have no .nf, the version list is a module constant,
+      and the tests live in pipelines/tests/ rather than tests/. The
+      session prompt generated from the bad entry duly instructed all four
+      wrong things while also saying "mirror mycosnp/ exactly". README
+      rewritten against the directories in the same PR. Critical Rule 70,
+      and a reminder that a README beside source sits outside
+      scripts/check_docs.py.
+
+      Open question the new wrapper must answer rather than inherit:
+      whether the Session J jackpot_wrapper.nf + register.py shim is the
+      intended end state or an abandoned first approach. Nothing in the
+      backend requires it.
+
+      Test paths corrected again 2026-09-03, second error of the same kind.
+      A new wrapper registers in THREE places, and the shared files are the
+      smaller half of the work:
+
+        1. pipelines/tests/test_<name>_parsers.py - a per-wrapper test file.
+           Every one of the ten wrappers has one.
+        2. A PipelineCase row in _PIPELINE_CASES in
+           test_pipeline_integration_e2e.py, plus a fixture tree at
+           pipelines/tests/fixtures/<name>/. A row without a fixture fails
+           an explicit assertion (the test collects wrappers whose
+           FIXTURE_ROOT / fixture_subdir does not exist). expects_results
+           additionally catches a fixture that parses to nothing.
+        3. A (module, upstream) row in _WRAPPED_PIPELINES in
+           test_version_check.py, which parametrizes over it.
+
+      BLOCKED in practice on fixture input, even though status stays open.
+      The existing fixtures are hand-written, not captured runs - 54 files,
+      212 KB, synthetic values in genuinely real formats (the mycosnp Snippy
+      fixture is real snippy 4.6.0 key/value shape with invented counts). So
+      the bar is not a full pipeline run: it is the correct directory
+      nesting, the correct output filenames, and the real header line of
+      each TSV the parser reads. Nothing in this repo can confirm those for
+      MIRA-NF or PHoeNIx, and a session that invents them will write
+      fixtures and parsers from one guess, so its tests pass while proving
+      nothing. Get the two layouts before running this.
+
+  - id: B-BATCH-LOCK-DIAG
+    title: repo_lock blocks forever and silently; a stale holder reads as a hang
+    short_description: |
+      jackpot_batch.py cmd_prepare wraps worktree creation in
+      `with repo_lock()`, a blocking flock on
+      ~/Projects/operation_jackpot/.jackpot.lock with no timeout and no
+      message. When another process holds the lock, prepare prints
+      "Creating worktrees" and stops there indefinitely, which is
+      indistinguishable from slow work.
+    phase: p0_series
+    status: shipped
+    merged_at: "2026-09-03"
+    merge_sha: "d0d960f"
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "Tooling outside the repo tree. Touches no backend module, no test, no migration."
+    effort_sessions: 0.5
+    primary_files:
+      - "~/Projects/operation_jackpot/scripts_jackpot/jackpot_batch.py"
+    test_files:
+      - "~/Projects/operation_jackpot/scripts_jackpot/test_jackpot_batch.py"
+    source_of_truth_views: []
+    pr_title_template:
+    branch_name_template:
+    role_framing:
+    notes: >
+      Anchor, 2026-09-03: `jackpot-batch prepare B-ZOO-MIRA-PHOENIX` was
+      run twice and appeared to hang, the first time for over ten minutes
+      before being killed. The diagnosis offered at the time - that it was
+      sitting in the API-backed prompt-fill step - was wrong. It never got
+      past cmd_prepare's `with repo_lock()`. The lock was held by an
+      interactive zsh (PID 7598) started three days earlier on 2026-08-31,
+      with the lockfile open on ten descriptors, almost certainly an
+      aborted jackpot-loop or cc-jackpot run that leaked the FD. Confirmed
+      by fcntl.flock(LOCK_EX | LOCK_NB) returning BlockingIOError; the
+      maintainer killed the shell and the lock freed immediately.
+
+      The defect is not the leaked FD - that will happen again whenever a
+      session is aborted mid-lock. The defect is that a held lock and slow
+      work produce identical output, so the only way to tell them apart is
+      to know to reach for lsof and fcntl. That is the Critical Rule 74
+      shape applied to a tool rather than a test: the failure mode is
+      silence, and silence is what success also looks like.
+
+      Fix: try flock(LOCK_EX | LOCK_NB) first. On BlockingIOError, print
+      the holding PID and its start time (lsof on the lockfile, or
+      psutil), then either block with a visible "waiting for <pid>"
+      message or exit non-zero with instructions. A --force or
+      --lock-timeout flag is worth considering but is not the point; the
+      point is that the tool should say what it is waiting for.
+
+      Note this file's primary_files sit OUTSIDE the jackpot repo, in
+      ~/Projects/operation_jackpot/scripts_jackpot/. No other entry does
+      that. scripts/check_backlog.py does not validate path existence, so
+      it passes, but if a future guard starts checking paths this entry is
+      the one that breaks - move it to a tooling backlog then rather than
+      deleting the record.
+
+      Shipped 2026-09-03 as d0d960f. That SHA is in the scripts_jackpot
+      repo, NOT this one - scripts_jackpot is local-only with no remote, so
+      there is no PR and no merge commit here to point at. A reader who
+      greps this repo's history for d0d960f will find nothing; that is
+      expected, not a broken record.
+
+      repo_lock now tries LOCK_EX | LOCK_NB first and, on contention,
+      prints each holder's pid, start time and command before falling back
+      to the same blocking acquire. Behaviour is unchanged for a caller
+      that simply has to wait. _lock_holders is diagnostics-only: every
+      failure path returns [] rather than raising, so a missing lsof cannot
+      stop the caller taking the lock. Three tests drive a subprocess that
+      really holds an flock rather than a mock, and were confirmed to
+      discriminate by reverting to the pre-fix form - the contended test
+      goes red, the uncontended one stays green.
+
+      Left undone, and worth its own entry: test_jackpot_batch.py's
+      TestWorktreePath::test_matches_every_zsh_worktree_literal fails
+      because ~/.zshrc now builds the worktree path from ${slug} while the
+      test expects ${branch}. Pre-existing, unrelated to the lock, and
+      exactly the zsh/python drift that test exists to catch.
+
+  - id: B-STORAGE-LOCAL-FALLTHROUGH
+    title: Selecting local filesystem storage silently yields a GCS client
+    short_description: |
+      storage_backend="local" is the ScenarioDefaults default and is chosen
+      by two shipped scenarios. init writes STORAGE_ENDPOINT= (empty) for
+      it, and factory.py branches on `if settings.storage_endpoint:` -
+      falling through to S3StorageBackend against
+      https://storage.googleapis.com. An operator who asks for local
+      filesystem storage gets a cloud client, with no error and no warning.
+    phase: p0_series
+    status: shipped
+    merged_at: "2026-09-03"
+    merge_sha: "49c9936"
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "Storage factory plus one CLI writer branch. No authorization path, no schema, no migration."
+    effort_sessions: 1
+    primary_files:
+      - backend/backend/storage/factory.py
+      - backend/backend/storage/local.py
+      - cli/jackpot/init/writers.py
+      - schema/jackpot_scenarios/scenarios.py
+    test_files:
+      - tests/storage/test_factory_selection.py
+      - tests/storage/test_local.py
+    source_of_truth_views:
+      - docs/architecture.md
+    pr_title_template:
+    branch_name_template: "fix/local-storage-fallthrough"
+    role_framing:
+    notes: >
+      Reproduced 2026-09-03, not inferred:
+
+        Settings(storage_endpoint=None) -> get_storage_backend()
+        -> S3StorageBackend, endpoint_url=https://storage.googleapis.com
+
+      The chain: scenarios.py:124 defaults storage_backend to "local";
+      writers.py:180 emits STORAGE_ENDPOINT= for anything that is not
+      minio; factory.py treats empty endpoint as "not S3-compatible,
+      therefore GCS via HMAC". Three reasonable-looking steps compose into
+      an install that reaches for Google Cloud Storage when the operator
+      asked for a directory on disk. LocalFSStorageBackend exists to serve
+      exactly this choice and is instantiated by nothing outside tests.
+
+      Two shipped scenarios select storage_backend="local":
+      the CI scenario (F) and the tribal-sovereignty deployment. The
+      sovereignty profile is the one that matters. A deployment whose
+      entire premise is that data does not leave the operator's control
+      currently constructs a client aimed at a Google endpoint. It has
+      presumably never failed loudly because nothing in CI writes an object
+      through the real backend, which is the same reason the reachability
+      of LocalFSStorageBackend was never questioned - see
+      B-STORAGE-DEAD-BACKENDS.
+
+      CLAUDE.md Critical Rule 56 carries the same misunderstanding: it
+      describes instances/ci as using "filesystem storage (STORAGE_ENDPOINT
+      empty in .env.local)". Empty STORAGE_ENDPOINT does not select
+      filesystem storage; it selects GCS. The rule needs correcting in the
+      same change, or it will re-teach the bug to the next reader.
+
+      Fix shape, to be confirmed against docs/architecture.md 159 and 418
+      which both list local filesystem as an install-time storage option:
+      factory.py needs an explicit branch on the selected backend rather
+      than an inference from endpoint emptiness. That likely means
+      Settings carries storage_backend as a first-class value instead of
+      the factory guessing from STORAGE_ENDPOINT. Wire LocalFSStorageBackend
+      to it. Do NOT "fix" this by deleting local.py.
+
+      Add a test asserting the selection matrix directly - each
+      storage_backend value maps to the class and endpoint it should - so
+      the mapping stops being a property nobody can see. The absence of
+      such a test is why three composable steps went unnoticed.
+
+      SHIPPED 2026-09-03. Settings gained storage_backend (Literal, default
+      None), local_storage_root and local_storage_public_url_base;
+      factory.py branches on the named choice and builds
+      LocalFSStorageBackend for "local", raising StorageError naming
+      local_storage_root when it is unset. storage_backend=None keeps the
+      old inference so a config predating the setting is unchanged - the
+      inference survives only as a compatibility path, never as the way a
+      backend is chosen.
+
+      credentials/registry.py's local_storage_presign_secret predicate was
+      the "flip this when storage_factory grows that backend" placeholder;
+      it is now `s.storage_backend == "local"`. Whoever wrote C-1 left the
+      shape of this fix ready, which is worth noticing: the entry treated
+      LocalFSStorageBackend as possibly-dead code when the registry had
+      already recorded it as pending work.
+
+      tests/storage/test_factory_selection.py asserts the matrix directly.
+      Its helper pins every selection-relevant field rather than
+      inheriting them, because tests/conftest.py:54 sets STORAGE_ENDPOINT
+      for the whole session - the legacy-inference test passed for the
+      wrong reason on its first run. Confirmed to discriminate: removing
+      the local branch reddens exactly the three local tests.
+
+      NOT done here, deliberately. instances/ci/.env.local still carries
+      only an empty STORAGE_ENDPOINT, so the CI instance resolves through
+      the legacy path rather than filesystem storage. Making it genuinely
+      local needs STORAGE_BACKEND, LOCAL_STORAGE_ROOT and a committed
+      presign secret, and nothing in .github/workflows/ consumes that file
+      (only cli/tests/ reference instances/ci), so the change would be
+      unverifiable by CI. Critical Rule 56 now states this rather than
+      asserting filesystem storage it does not have. Also not done:
+      cli/jackpot/init/writers.py emits STORAGE_BACKEND into the Helm
+      values payload only, never into .env.local, so `jackpot init` still
+      cannot produce a filesystem-backed Compose install. Both are
+      B-STORAGE-CI-LOCAL.
+
+      Review found the fix was HALF DONE, which is the lesson worth
+      keeping. The same predicate lived in three places and only the
+      factory was corrected: get_uri_prefix() still answered "gs" from an
+      empty storage_endpoint, so a local install wrote bytes to disk and
+      recorded gs://jackpot-staging/<key> against the sample. Wrong
+      provenance persisted to the database is worse than a wrong client -
+      a sovereignty deployment would have claimed its data sat in Google's
+      cloud. S3StorageBackend.get_uri() was a third answer again,
+      hardcoding s3:// even when serving GCS.
+
+      Now: get_backend_type() is the single resolver, the factory
+      dispatches on it, get_uri_prefix() is deleted, and stage_file(),
+      move_to_sequences() and the execution-log uploader ask
+      backend.get_uri(key) instead of assembling {prefix}://{bucket}/{key}
+      themselves. Critical Rule 73 - and a reminder that "grep every
+      caller of the thing you are about to change" applies to predicates,
+      not just functions. The first pass changed one caller of an idea.
+
+  - id: B-CARE-CLAIMS-RECONCILE
+    title: Reconcile the CARE/sovereignty claims with what is enforced
+    short_description: |
+      ADR-0006 names six runtime sovereignty policies, the governance
+      document's defaults table lists seven behaviours, and SCENARIO_T
+      implements four fields. One of the six is built. The governance
+      table is keyed to Scenario T and Scenario A/E, both of which
+      ADR-0006 supersedes and the consolidation deletes. Docs only:
+      mark each primitive built / partial / declared, and re-key the
+      table onto policy toggles rather than scenario letters.
+    phase: p0_series
+    status: shipped
+    merged_at: "2026-09-03"
+    merge_sha: "40ee606"
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "Three documents. No code, no schema, no tests beyond the docs guard."
+    effort_sessions: 0.5
+    primary_files:
+      - governance/care-principles-and-tribal-data-sovereignty.md
+      - docs/adr/0006-sovereignty-as-runtime-policy.md
+      - docs/adr/0007-care-principles-adopted.md
+    test_files: []
+    source_of_truth_views:
+      - docs/architecture.md
+    pr_title_template:
+    branch_name_template: "docs/care-claims-reconcile"
+    role_framing:
+    notes: >
+      Found 2026-09-03 while scoping B-SOVEREIGNTY-POLICY-PRESET. Measured,
+      by grep across backend/backend/ and cli/, against ADR-0006's list of
+      six:
+
+        deletion-on-request (tombstone-and-vacuum)  BUILT. deletion.py,
+          wired into jobs, config and the authz reseed. samples.py:721 and
+          reseed.py:96 distinguish operational acts from consent acts. This
+          is ADR-0007's "load-bearing" one and it is real.
+        federation restrictions                     PARTIAL. whitelist:manage
+          capability and an allowlist projection exist, but nothing
+          expresses them as a sovereignty policy.
+        no auto-publish to NCBI/INSDC               NOT BUILT. Zero hits for
+          auto_publish. ScenarioDefaults.auto_publish_to_insdc has no reader.
+        audit visibility                            NOT BUILT. audit.py
+          exposes log_audit and nothing else; no router reads the audit log
+          back. The trail exists; visibility of it does not.
+        residency enforcement                       NOT BUILT. Zero hits.
+        revocable consent                           NOT BUILT. Zero hits;
+          every "consent" match is a comment reasoning about deletion.
+
+      What to correct:
+
+        1. governance/care-principles-and-tribal-data-sovereignty.md keys
+           its defaults table to "Scenario T" vs "Scenario A/E" and closes
+           with "These defaults are encoded in the Scenario T install
+           profile that `jackpot init` writes". ADR-0006 supersedes that
+           design explicitly and B-SCENARIO-TAXONOMY-SPLIT deletes both
+           letters. Re-key onto policy toggles.
+        2. ADR-0007 says in the present tense that "the platform ships the
+           enforcement primitives for all deployments (residency, revocable
+           consent, no-auto-publish defaults, federation restrictions,
+           audit portal)". Four of those five do not exist. Say which ship
+           and which are committed-to.
+        3. Reconcile the three lists into one, and note that
+           auto_publish_to_insdc is a field nothing reads.
+
+      Scope discipline. The document's own "What this document is not"
+      section is careful and honest - it calls itself "a project-side
+      commitment to design the platform in a CARE-aligned way" and
+      disclaims "an assertion that JACKPOT-the-platform discharges any
+      sovereignty obligation". So this is NOT a case of misrepresenting
+      protections to a partner, and an earlier framing of it that way was
+      overstated and withdrawn. What is wrong is narrower: a superseded
+      mechanism named as current, and an aspirational primitives list
+      written in the present tense.
+
+      Explicitly NOT in scope: building residency enforcement, revocable
+      consent, auto-publish gating or audit visibility. Each is a real
+      feature and deserves its own entry. Note ADR-0007 calls Authority to
+      Control load-bearing, and that half IS built - the unbuilt four are
+      not the centre of the commitment.
+
+      Sequencing: do this before B-SOVEREIGNTY-POLICY-PRESET. The preset's
+      content is "which toggles exist and what each does", which cannot be
+      written while three documents disagree about what the list is.
+      Reconciling first makes the preset a transcription rather than a
+      judgement call.
+
+      SHIPPED 2026-09-03. The governance table is re-keyed off scenario
+      letters onto "default without the policy" vs "sovereignty-respecting
+      position", with a Status column per row: 1 built, 3 partial, 3 not
+      built. Fourteen further "Scenario T" references through the four
+      principle sections were re-keyed; the only one left is the sentence
+      explaining that the design was superseded.
+
+      Both ADRs keep their decisions and lose the false tense. ADR-0007's
+      "the platform ships the enforcement primitives" becomes "are to be
+      shipped ... rather than gated behind an edition or a scenario", with
+      the measurement recorded beneath it. ADR-0006's list is now
+      explicitly not an inventory of shipped features.
+
+      Sharing-level and audit turned out to be PARTIAL rather than the
+      binary the entry assumed: sharing levels are enforced but the
+      sovereignty annotation is not built, and the audit trail is written
+      on every state change while nothing reads it back. Recording the
+      halves separately is more useful than either "built" or "missing".
+
+      merge_sha is deliberately absent until the follow-up commit - the
+      convention this session established in check_merge_sha.
+
+  - id: B-SOVEREIGNTY-POLICY-PRESET
+    title: CARE/sovereignty defaults have no home outside scenario T
+    short_description: |
+      architecture.md 3.6 calls Indigenous data sovereignty "a runtime
+      policy configuration applicable to any scenario", and ADR-0006 makes
+      sovereignty-as-runtime-policy a canonical decision. No such
+      configuration object exists. The four CARE defaults -
+      care_principles_enforced, consent_workflow_enabled,
+      deletion_on_request, auto_publish_to_insdc=False - appear only in
+      SCENARIO_T's defaults and its tests. Scenario T is a policy preset
+      wearing a scenario's clothes.
+    phase: p0_series
+    status: blocked
+    depends_on: ["B-CARE-CLAIMS-RECONCILE", "B-CARE-NO-AUTO-PUBLISH"]
+    blocked_by_external:
+    parallel_safe: false
+    parallel_safe_reason: >
+      Blocks B-SCENARIO-TAXONOMY-SPLIT and touches the same registry file.
+      Also the sovereignty surface, where a silent gap is least acceptable.
+    effort_sessions: 2
+    primary_files:
+      - schema/jackpot_scenarios/scenarios.py
+      - cli/jackpot/cli/init.py
+      - governance/care-principles-and-tribal-data-sovereignty.md
+    test_files:
+      - schema/tests/test_scenarios.py
+      - cli/tests/test_init_writers.py
+    source_of_truth_views:
+      - docs/architecture.md
+      - docs/adr/0006-sovereignty-as-runtime-policy.md
+      - docs/adr/0007-care-principles-adopted.md
+    pr_title_template:
+    branch_name_template: "feat/sovereignty-policy-preset"
+    role_framing:
+    notes: >
+      Found 2026-09-03 while consolidating the scenario registry to the
+      canonical four. Deleting T would have removed the only expression of
+      the CARE defaults with nothing to replace it - the mirror of Critical
+      Rule 70: not building a half with no call site, but deleting the only
+      call site of a documented capability. The consolidation is parked on
+      branch refactor/scenario-taxonomy (commit 1126ccc) until this lands,
+      so the deletion never precedes its replacement.
+
+      Verified by grep: care_principles_enforced and
+      consent_workflow_enabled appear in schema/jackpot_scenarios/
+      scenarios.py and its tests, and nowhere else in backend/, cli/ or
+      schema/. There is no preset, no applier, and no `jackpot policy`
+      command. "Configure sovereignty policies post-install"
+      (architecture.md 3.6) currently means setting four fields by hand
+      with nothing naming them as a set.
+
+      What this needs to answer:
+
+        1. Where the preset lives. A named ScenarioDefaults overlay in
+           scenarios.py is the smallest thing that could work, but a policy
+           is not an install-time default, so it may belong beside the
+           multi-tenancy middleware config instead.
+        2. How it is applied. architecture.md 3.6 says post-install, which
+           implies a CLI verb (`jackpot policy apply sovereignty`?) or a
+           config file stanza, not an init-time question.
+        3. Whether it is one preset or several. ADR-0007 adopts CARE;
+           governance/care-principles-and-tribal-data-sovereignty.md maps
+           CARE to JACKPOT defaults. Residency and revocable consent may
+           want separate toggles rather than one bundle.
+
+      Do NOT resolve this by keeping scenario T. That is what produced the
+      taxonomy split: a runtime policy modelled as an install scenario,
+      which then had to be maintained as one. The point of the preset is
+      that a Tribal Nation health department picks the infrastructure that
+      matches them - usually A - and applies the policy, exactly as
+      architecture.md 3.6 describes.
+
+      GO GIVEN 2026-10-11 by the maintainer, on the design below. The Go's
+      own gate - written into B-SCENARIO-TAXONOMY-SPLIT beside guard 2 -
+      was that the preset ships only once each of its fields names the
+      module that reads it. Measured on the Go, that gate fails for all
+      four fields, and for two of them it cannot be satisfied by adding a
+      check:
+
+        deletion_on_request      SHIPPED and UNCONDITIONAL.
+                                 backend/backend/deletion.py (B-CARE-3a..3g),
+                                 migration c871b28bbdab, audit actions
+                                 REQUEST / APPROVE / DENY / COMPLETE_DELETION.
+                                 No settings flag gates any of it. A preset
+                                 setting this True changes nothing, and a
+                                 flag that could set it False would be a
+                                 downgrade in a protection every install
+                                 already has. Its one grep hit outside the
+                                 tests is a docstring example at
+                                 cli/jackpot/cli/init.py:186.
+        auto_publish_to_insdc    No auto-publish path exists. Zero hits for
+                                 auto_publish / auto_submit / autopublish
+                                 across backend/backend/ and frontend/. The
+                                 False default guards a feature nobody
+                                 wrote.
+        care_principles_enforced The deletion audit events fire
+                                 unconditionally. There is no conditional
+                                 CARE audit tier for a flag to select.
+        consent_workflow_enabled No consent workflow, and no consent_status
+                                 field anywhere - the LinkML schema
+                                 included. Samples carry data_use_terms,
+                                 which no policy reads.
+
+      None of the four reaches the backend at all: render_env_local in
+      cli/jackpot/init/writers.py emits no policy env var, so the values
+      live only in jackpot.toml's [defaults] block, which `jackpot init
+      reconfigure` diffs and nothing else reads.
+
+      That is B-CARE-CLAIMS-RECONCILE's measurement (shipped 40ee606,
+      2026-09-03) arriving at its conclusion. Of ADR-0006's six primitives
+      one is built, and that one needs no toggle - so a preset written as a
+      transcription of what exists has one member and no switch.
+
+      DECISION TAKEN ON THE GO, reversible in one word: the preset is
+      re-gated, not built. An install-time field nothing reads is exactly
+      what Scenario T was, so building this would recreate it under a
+      better name - the gate's own words. Instead
+      B-SCENARIO-TAXONOMY-SPLIT deletes registry T and the four dead
+      fields together, which loses nothing: B-CARE-CLAIMS-RECONCILE already
+      re-keyed the governance defaults table off scenario letters onto
+      policy toggles, so no document now points at Scenario T as the home
+      of the CARE defaults. This entry becomes worth building when a
+      primitive with real enforcement exists for it to set, and so now
+      depends on B-CARE-NO-AUTO-PUBLISH, the nearest one.
+
+      If the preset should ship with inert fields anyway - as a written
+      record of intent rather than as configuration - say so and it is half
+      a session. The recommendation is against it.
+
+      The design itself is unchanged and still correct once there is
+      something to set:
+
+        1. Where it lives: a standalone CARE_SOVEREIGNTY_PRESET in
+           schema/jackpot_scenarios/scenarios.py - plain data, decoupled
+           from any scenario code so it applies identically to A, B and C,
+           via ScenarioDefaults.model_copy(update=...).
+        2. How it is applied: init-time, `jackpot init --scenario A
+           --sovereignty-preset care`. The post-install verb
+           architecture.md 3.6 implies (`jackpot policy enable`) stays out
+           of scope.
+        3. One preset (`care`). Not per-primitive toggles, not EHDS/HIPAA
+           variants.
+
+  - id: B-CARE-NO-AUTO-PUBLISH
+    title: No-auto-publish - per-org gate on promotion to PUBLIC
+    short_description: |
+      The one of ADR-0006's six sovereignty primitives closest to existing
+      code, and the one B-SOVEREIGNTY-POLICY-PRESET needs before it has
+      anything to set: per-org configuration requiring explicit per-sample
+      approval before a sample's sharing_level can advance to PUBLIC.
+    phase: p0_series
+    status: tracked_not_scheduled
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: false
+    parallel_safe_reason: >
+      Adds a permission check on the sharing_level promotion path, plus a
+      migration. The authorization-serialization hard rule applies: one
+      session at a time across these files, and a full
+      `uv run pytest tests/authz/` before merge.
+    effort_sessions: 1.5
+    primary_files:
+      - backend/backend/routers/samples.py
+      - backend/backend/authz/policy.py
+      - backend/db/migrations/versions/
+    test_files:
+      - tests/authz/
+    source_of_truth_views:
+      - docs/architecture.md
+      - docs/adr/0006-sovereignty-as-runtime-policy.md
+    pr_title_template: "feat: no-auto-publish org policy gates promotion to PUBLIC"
+    branch_name_template: "feat/care-no-auto-publish"
+    role_framing:
+    notes: >
+      architecture.md 22.2: "Per-org configuration to require explicit
+      per-sample approval before any sample's sharing_level can advance to
+      PUBLIC. Combined with the requires_pi_approval_for_public_promotion
+      org policy field." Two claims in that sentence do not hold, measured
+      2026-10-11 per Critical Rule 70:
+
+        - requires_pi_approval_for_public_promotion exists nowhere. Zero
+          hits across backend/, schema/ and the migration chain.
+        - 22.5's "Per-org policy fields in schema: shipped" is false. The
+          organizations table has exactly one policy-ish column,
+          default_approve_analytical_dataset_requests, and that one is
+          about dataset access requests, not publication.
+
+      So this is build-from-nothing rather than wire-up: a new org policy
+      column, a check on the promotion path, the audit event. Both halves
+      sit in CLAUDE.md's stop-and-ask set - a migration, and a route that
+      adds a permission check - so the attach point is confirmed with the
+      maintainer before any code is written.
+
+      First thing to establish: sharing_level is read in
+      routers/ingest.py, routers/samples.py, routers/sample_access.py and
+      routers/federation.py. Which of those can advance a sample TO PUBLIC
+      is what decides where the gate goes, because it belongs at the
+      transition and not on every reader. Correct 22.2 and 22.5 in the
+      same PR - per Rule 70 a documented field that does not exist is the
+      finding, not a detail.
+
+  - id: B-CI-MINIO-IMAGE-GONE
+    title: CI cannot pull the MinIO test image, so no backend job runs a test
+    short_description: |
+      quay.io/minio/minio now refuses anonymous pulls: the "Pre-pull test
+      container images" step fails all three attempts with "unauthorized:
+      access to the requested resource is not authorized", and quay's own API
+      returns 401 for the repository. MinIO withdrew the Docker Hub namespace
+      in #232, which is why the pin moved to quay; that mirror is gated now
+      too and no public source for the image remains. Every "Backend +
+      workspace tests" job on every PR dies before pytest starts, so CI
+      reports red without having evaluated the diff at all.
+    phase: p0_series
+    status: shipped
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "One pinned image name plus the fixture that starts it. No authorization path, no schema, no migration."
+    effort_sessions: 1
+    primary_files:
+      - tests/container_images.py
+      - tests/storage/conftest.py
+      - .github/workflows/test.yml
+    test_files:
+      - tests/storage/test_s3.py
+    source_of_truth_views:
+      - docs/architecture.md
+    pr_title_template:
+    branch_name_template: "fix/ci-minio-image-unavailable"
+    role_framing:
+    notes: >
+      Measured 2026-10-12, not inferred: an anonymous registry token for
+      quay.io/minio/minio returns 401 on both RELEASE.2024-09-13T20-26-02Z
+      and latest, hub.docker.com reports minio/minio as "object not found",
+      and ghcr.io/minio/minio answers 403. The image is still in the local
+      Docker cache on the maintainer's machine, which is why the full suite
+      passes locally and only CI sees it - the pre-pull step exists precisely
+      because a registry that works on one machine is not a property of the
+      repo. Four options, and choosing between them is a decision rather than
+      a mechanical fix: (1) mirror the exact image into the organisation's own
+      registry and pull it with GITHUB_TOKEN, which keeps the software under
+      test identical and costs a push of an AGPL image to ghcr; (2) docker
+      login quay.io in the workflow against a MinIO account, same image, needs
+      an account and two CI secrets; (3) bitnamilegacy/minio, which is real
+      MinIO and still public but a frozen namespace with a different
+      entrypoint and a non-root user, so the fixture's "server /data" command
+      and /data permissions need rework; (4) a different S3-compatible server
+      such as adobe/s3mock or localstack, which changes what the storage
+      tests actually exercise and is the only option that weakens the signal.
+      Nothing gets a green backend job until one is picked. PR #271 merged on
+      a red backend job for this reason: the job failed inside Pre-pull before
+      the pytest step ran, every other check passed, and the full suite was
+      green locally on that SHA.
+
+      Resolved by option (1) on branch ci/minio-from-source: MinIO and mc are
+      built from source at the pinned release commit by
+      .github/workflows/mirror-objectstore.yml, pushed to
+      ghcr.io/midnight-oil-innovation/, and consumed BY DIGEST rather than by
+      tag, because a tag in the org's own registry is still a movable label.
+      The digests live in docker-compose.yml and tests/container_images.py and
+      are deliberately not copied here - they have been repointed once already
+      and a copy here would have gone stale without saying so. The software
+      under test is unchanged, which is the whole reason option (1) won.
+      B-INFRA-OBJSTORE-1 carries the question option (1) does not answer.
+
+  - id: B-CI-AGGREGATOR-1
+    title: >
+      Restore the pull_request paths filter in test.yml behind an
+      always-running "Backend + workspace tests" aggregator job
+    short_description: |
+      The `pull_request` trigger in .github/workflows/test.yml runs the full
+      backend, CLI and pipelines matrix on every PR, including docs-only and
+      config-only diffs, because "Backend + workspace tests" is the single
+      required check on the `development` ruleset (bypass_actors: [], strict
+      mode on) and GitHub never counts a check that did not run as satisfied.
+      #286 - 49 lines of .github/dependabot.yml - is the anchor: every check
+      that ran was green and the one that did not stayed pending forever.
+      Removing the filter fixed mergeability and bought it with roughly six
+      minutes of CI on every diff that cannot affect the result.
+
+      Both properties are obtainable at once. Rename the current job that does
+      the work (e.g. `test` -> name "Backend tests (filtered)"), apply the path
+      filter per job rather than on the trigger, and add a new job literally
+      named "Backend + workspace tests" that `needs:` the filtered jobs, runs
+      with `if: always()`, and passes when its dependencies are `skipped` as
+      well as when they are `success`. The required check then always reports,
+      the expensive jobs do not run on an unrelated diff, and a real failure
+      still fails the aggregator.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "One workflow file plus the guard test that reads it. No authorization path, no schema, no migration."
+    effort_sessions: 1
+    primary_files:
+      - .github/workflows/test.yml
+    test_files:
+      - tests/test_required_check_is_satisfiable.py
+    source_of_truth_views:
+      - CLAUDE.md
+    pr_title_template:
+    branch_name_template: "ci/required-check-aggregator"
+    role_framing:
+    notes: >
+      Constraint, not a preference: tests/test_required_check_is_satisfiable.py
+      must still pass. Its
+      test_pull_request_trigger_has_no_paths_filter asserts that neither
+      `paths` nor `paths-ignore` appears under `on.pull_request`, so the filter
+      cannot go back where it was - a filtered trigger skips the whole
+      workflow, the aggregator included, and the check is unreachable again.
+      The filter belongs on the jobs (a `paths-filter` step, or
+      `dorny/paths-filter` feeding each job's `if:`), which is what "behind an
+      aggregator" means here. Its
+      test_the_required_check_is_a_job_name_in_this_workflow asserts some job
+      carries the exact name "Backend + workspace tests"; after the rename that
+      has to be the aggregator, so the name moves and the test keeps passing
+      without being edited.
+
+      Two failure modes to write tests for, because both are green by default:
+      an aggregator whose `if: always()` is missing does not run when a
+      dependency is skipped (same unreachable check, new spelling), and one
+      that only checks `contains(needs.*.result, 'failure')` passes when a
+      dependency is `cancelled`. The third is the gate itself - extend
+      test_the_check_can_see_a_filter_if_one_is_added, or add a sibling canary,
+      so a per-job filter that accidentally lands on the trigger is still
+      caught.
+
+  - id: B-INFRA-OBJSTORE-1
+    title: >
+      BLOCKING for any scenario shipping object storage — ADR to replace MinIO
+      as the S3-compatible object store
+    short_description: |
+      BLOCKING. No install scenario may ship object storage until this lands.
+      That is a change of class, not of emphasis: this entry was written as a
+      document-when-convenient while CI was the only consumer, and the facts
+      moved underneath it. MinIO community edition is not merely unpublished
+      as an image - it is END OF LIFE. RELEASE.2025-10-15T17-29-55Z is the last
+      tagged AGPL release, and seven advisories against it are unfixed in every
+      community release, two of them unauthenticated object write (see notes).
+      deptrust returns `block`, risk score 95, no safe version, permanently,
+      because there is no later release for a fix to arrive in.
+
+      So the ADR is no longer the deliverable that matters most; selecting a
+      store is. Write the ADR comparing candidates - pgsty/silo, RustFS, and
+      whatever else is current when it is written - against the four criteria
+      below, and this time it does have to pick one: the previous framing
+      ("does not have to pick a winner") was right when the bridge removed a
+      deadline, and is wrong now that the bridge is the thing carrying seven
+      unfixed CVEs.
+
+      Scope of what this unblocks: Scenario A (self-hosted commodity) and
+      Scenario B (HPC) have no supported object store at all until it lands -
+      filesystem storage (STORAGE_BACKEND=local) is the only honest answer for
+      either today. Scenario C is unaffected, it uses GCS. Scenario D (CI) runs
+      on the waived MinIO pin and is the one place that may.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "A document. No code, no schema, no authorization path."
+    effort_sessions: 1
+    primary_files:
+      - docs/adr
+    test_files: []
+    source_of_truth_views:
+      - docs/dockerfile_strategy.md
+      - docs/adr/0002-four-install-scenarios.md
+      - backend/deploy/single-tenant-on-prem-minio/README.md
+    pr_title_template:
+    branch_name_template: "docs/adr-objectstore-replacement"
+    role_framing:
+    notes: >
+      Four criteria, and the third is the one that decides it: (1) license
+      AGPL-3.0-compatible, screened through scripts/verify_licenses.py
+      (B-LICENSE-1) - a BSL or SSPL store is rejected regardless of technical
+      merit, which is what removed MinIO's commercial edition from
+      consideration before the images disappeared; (2) deptrust clean; (3) the
+      S3 API surface JACKPOT actually uses, which is boto3 against
+      backend/storage/ plus presigned GET/PUT, multipart upload, and bucket
+      creation by mc in the compose init service - measured by grepping
+      backend/storage/ and tests/storage/, not assumed from a feature matrix;
+      (4) works in scenarios A (self-hosted commodity) through D (CI test) per
+      ADR-0002. The request that prompted this said "scenarios A-E"; there is
+      no E - the taxonomy is four and ADR-0017 carries the retirement mapping
+      for the old D/E/F/T letters.
+
+      "Deliberately not picked here" was the original closing line, on the
+      reasoning that the bridge removed the deadline and an ADR written under
+      a red-CI deadline would rationalise whichever store was easiest that
+      afternoon. Half of that still holds - a rushed pick is still a bad pick -
+      but it is no longer a reason to defer, because what the bridge bought is
+      not time, it is a known-vulnerable image carried under a waiver.
+
+      The seven advisories, unfixed in every community release of MinIO. This
+      list is the justification for the BLOCKING status and is duplicated in
+      docs/dockerfile_strategy.md and
+      backend/deploy/single-tenant-on-prem-minio/README.md, which is
+      deliberate: a reader hitting any one of the three needs the whole list,
+      and a pointer would be a pointer to a file they are not reading.
+
+        GHSA-5cx5-wh4m-82fh / CVE-2026-33322  critical  JWT algorithm confusion in OIDC
+        GHSA-jv87-32hw-hh99 / CVE-2026-33419  critical  LDAP brute-force via user enumeration
+        GHSA-3rh2-v3gr-35p9 / CVE-2026-34204  high      SSE metadata injection
+        GHSA-h749-fxx7-pwpg / CVE-2026-39414  high      DoS in S3 Select CSV parsing
+        GHSA-9c4q-hq6p-c237 / CVE-2026-40344  high      unauthenticated object write
+        GHSA-hv4r-mvr4-25vw / CVE-2026-41145  high      unauthenticated object write
+        GHSA-xh8f-g2qw-gcm7 / CVE-2026-42600  medium    fixed only on master, never released
+
+      Four others the 2024 pin carried are fixed by the final tag, which is the
+      reason for rebuilding rather than leaving it: GHSA-cwq8-g58r-32hg /
+      CVE-2024-55949, GHSA-wc79-7x8x-2p58 / CVE-2025-27414,
+      GHSA-wg47-6jq2-q2hh / CVE-2025-31489, GHSA-jjjj-jwhf-8rgr /
+      CVE-2025-62506. minio/mc at RELEASE.2025-08-13T08-35-41Z has no
+      advisories (`allow`).
+
+      Worth stating plainly, because it is the uncomfortable part: the 2024 pin
+      failed the same deptrust gate and nobody ran it. It was chosen for
+      continuity with what tests/container_images.py already pinned, and it
+      carried all seven of the above plus the four now fixed. The dependency
+      policy was not bypassed, it was never applied - which is the failure mode
+      worth remembering, because it produced no error and no red run.
+
+  - id: B-SCENARIO-TAXONOMY-SPLIT
+    title: The install-scenario taxonomy is four in the ADR and seven in the code
+    short_description: |
+      Three canonical documents say four scenarios A/B/C/D with D = CI, and
+      say federation, multi-tenancy and sovereignty are runtime policy:
+      ADR-0002, the CLAUDE.md preamble, and architecture.md 3.1-3.6, which
+      carries a scenario table, a subsection per scenario, and an explicit
+      list of patterns that are NOT scenarios. Only SCENARIO_REGISTRY
+      disagrees: it holds A-F plus T, where D is "Hosted multi-tenant SaaS"
+      and CI is F. Consolidate the code to match the documents.
+    phase: p0_series
+    status: shipped
+    merged_at: "2026-10-11"
+    merge_sha: "5eac0ea"
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: false
+    parallel_safe_reason: >
+      Touches the scenario registry, its tests, the docs guard denylist and
+      the generated STATUS field at once. Any parallel branch editing
+      install docs or instances/ conflicts on the meaning of the letters.
+    effort_sessions: 2
+    primary_files:
+      - schema/jackpot_scenarios/scenarios.py
+      - scripts/gen_status.py
+      - scripts/check_docs.py
+      - CLAUDE.md
+      - docs/adr/0002-four-install-scenarios.md
+    test_files:
+      - schema/tests/test_scenarios.py
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/adr/0002-four-install-scenarios.md
+      - docs/architecture.md
+    pr_title_template:
+    branch_name_template: "refactor/scenario-taxonomy"
+    role_framing:
+    notes: >
+      Found 2026-09-03 when the maintainer asked "Isn't Scenario D for CI?"
+      after I had written "Scenario F (CI)" into B-STORAGE-CI-LOCAL and
+      repeated it in three PR bodies. I took it from Critical Rule 56
+      without checking the ADR. Per ADR-0002 the maintainer was right; per
+      SCENARIO_REGISTRY I was. Both were accurately reporting their own
+      source.
+
+      What makes this worth an entry rather than a doc fix is that BOTH
+      sides are mechanized, and they enforce opposite answers:
+
+        - scripts/check_docs.py DENYLIST forbids the phrase "seven install
+          scenarios" in docs, with the message "superseded: the scenario
+          taxonomy is four (A/B/C/D)".
+        - schema/tests/test_scenarios.py asserts
+          len(ALL_SCENARIOS) == 7 and the key set {A,B,C,D,E,F,T}.
+
+      So the docs guard fails anyone who writes down what the code does,
+      and the test fails anyone who makes the code match the ADR. Neither
+      guard is wrong about its own side; there is no state of the repo in
+      which both are describing the same system. That is the thing to fix,
+      and it cannot be fixed by editing prose.
+
+      The user-visible failure mode, which distinguishes this from the
+      documentation drift found elsewhere this session: the letters
+      collide. ADR-0002 D = CI test; SCENARIO_REGISTRY D = Hosted
+      multi-tenant SaaS. `jackpot init --scenario D` is a valid command
+      under both readings and produces a different install for each. It
+      fails silently - the install succeeds, it is simply not the one
+      asked for.
+
+      docs/STATUS.md's scenario_count was a literal "4" in
+      scripts/gen_status.py when this was found: the one generated
+      artifact that could have caught the split instead asserted the
+      ADR's number as a constant, which is the defect CLAUDE.md's Current
+      Baseline section warns about for the test count. Since fixed - it is
+      derived (`len(SCENARIO_REGISTRY)`, gen_status.py:59) and reads 7
+      today, so STATUS.md tracks the code and follows this refactor with
+      no edit. Regenerate it in the same commit as the registry change.
+
+      NOT A DECISION - corrected 2026-09-03. The entry originally offered
+      "amend ADR-0002 to describe seven" as a legitimate option. It is not.
+      I had read the ADR and stopped; architecture.md 3 documents the four
+      in operational detail - the scenario table at 3.1 (B is HPC,
+      "Apptainer forced by HPC policy"), per-scenario subsections covering
+      what `jackpot init` asks, storage per scenario, containers per
+      scenario, workspace per scenario - and 3.6 states the commitment
+      outright: "scenarios describe install-time infrastructure
+      configurations; everything else is runtime policy". Amending the ADR
+      would mean rewriting all of that. The code is the only source that
+      disagrees, so the code moves.
+
+      architecture.md 3.6 names the three duplicates explicitly:
+
+        - "Hosted SaaS / multi-org tenancy ... This is Scenario A (or C)
+          with multi-org tenancy enabled ... Same install path; different
+          runtime configuration."   -> registry D
+        - "Federation member ... Activation happens when peers are added
+          post-install via `jackpot peers add`"   -> registry E
+        - "CARE-aligned governance ... a runtime policy configuration
+          applicable to any scenario"   -> registry T
+
+      Measured deltas against registry B (single-org cloud), which show how
+      thin the extra scenarios are:
+
+        registry C (Multi-lab agency)   2 fields: replica_count 2->3,
+                                        backup retention 14->30
+        registry E (Federation member)  2 fields: federation_enabled,
+                                        federation_role
+        registry D (Hosted SaaS)        5 fields: compose profile, replicas,
+                                        auth_method oauth->sso
+        registry T (Sovereignty)        9 fields, of which 3 are the CARE
+                                        policy flags and 6 just say
+                                        "self-hosted, not cloud"
+
+      registry C is not an install shape at all - architecture.md 3.2 says
+      A covers "a single user on a laptop through an agency datacenter
+      running it across several Linux servers", so agency scale is a
+      setting on A, not a scenario.
+
+      TARGET MAPPING - corrected 2026-10-11, ADR-0017:
+
+        A self-hosted commodity   <- registry A (scaling a self-hosted
+                                     install up is replica_count)
+        B HPC                     <- MISSING, must be built:
+                                     B-SCENARIO-B-HPC
+        C single-org cloud        <- registry B AND registry C. They
+                                     differ in two fields, replica_count
+                                     and backup retention; agency scale
+                                     is a setting
+        D CI test                 <- registry F
+        deleted                   <- registry D, E, T (runtime config
+                                     per ADR-0002)
+
+      The earlier version of this mapping put registry C ("Multi-lab
+      agency") under A. That reads right from its name and is wrong from
+      its fields: storage_backend gcs, database_engine cloud-sql,
+      pipeline_executor gcp_batch. It is a cloud install, so it merges
+      into C. Agency scale being a setting is still true - it just makes
+      it a setting on C.
+
+        A self-hosted commodity   <- registry A (agency scale becomes a
+                                     replica setting, absorbing registry C)
+        B HPC                     <- MISSING, must be built
+        C single-org cloud        <- registry B
+        D CI test                 <- registry F
+        profiles, not scenarios   <- registry D, E, T deleted
+
+      On B: an earlier note here said "HPC does not exist". That overstated
+      it. Slurm execution is a PROFILE and shipped in P0g/P0h -
+      architecture.md 1058: "All scenarios support multiple profiles. A
+      Scenario A laptop can submit jobs to a Slurm cluster by configuring a
+      Slurm profile post-install." What is missing is B's INSTALL-time
+      identity: Apptainer instead of Docker (architecture.md 3.1 and the
+      container table at 496, where Apptainer is "required"), institutional
+      Lustre/GPFS storage, systemd units instead of compose, JupyterHub on
+      institutional HPC. That is P0j's subject.
+
+      Blast radius beyond the registry: cli/jackpot/cli/init.py's
+      _DEFAULT_INSTANCE_NAME is keyed by all seven codes; roughly eight
+      cli/tests files use literal "E"/"F"/"T"; instances/ci/jackpot.toml
+      and its README declare code "F"; Critical Rule 56 says "Scenario F";
+      docker-compose.yml's header says the file "serves all 7 install
+      scenarios" and its `profiles:` keys include multi-tenant and tribal.
+      ComposeProfile is NOT scenario-keyed - see the profile axis below.
+      B gets no `hpc` profile: it deploys through systemd units, not
+      compose.
+
+      No compatibility shim for retired codes, per access_model.md 10 (no
+      installed base). But `jackpot init --scenario F` should say what F
+      became rather than "Unknown scenario", since the retired letters are
+      in committed docs and in instances/ci/README.md.
+      DECIDED 2026-10-11 (ADR-0017), the second axis this entry has to
+      carry: compose profiles name infrastructure, not operators.
+
+        - ComposeProfile keeps two members, `laptop` and `ci`, which are
+          the only two of the five names that resolve to distinct
+          docker-compose.yml service sets. The third set (postgres, api,
+          ui - no MinIO) is claimed by `single-org`, `multi-tenant` and
+          `tribal`, and every scenario holding it is a cloud install or a
+          retired registry entry. Cloud deploys through Helm/Terraform,
+          which read no COMPOSE_PROFILES; activating that profile would
+          start a Postgres container the app is configured not to use.
+        - compose_profile becomes `ComposeProfile | None`. B and C carry
+          None. Saying so in the type beats naming a profile nobody
+          activates.
+        - `tribal` is deleted, not renamed to `stlt`. STLT (state,
+          tribal, local, territorial - CDC/OSTLTS usage) is the operator
+          axis and already owns docs/deploy/stlt/ with five guides. A
+          `stlt` profile would start byte-identical services to `laptop`.
+        - detector.py::_infer_code loses its `operator_type == "t"`
+          branch. Operator type still picks which STLT guide and which
+          policy preset init recommends; it stops picking a scenario.
+
+      THREE GUARDS, landing with the refactor they protect (Rule 74 -
+      every claim above is one a later edit can silently falsify):
+
+        1. ComposeProfile members == the profile keys docker-compose.yml
+           actually uses.
+        2. Every ScenarioDefaults field has a reader outside
+           schema/tests/. This is the one that matters: today
+           auto_publish_to_insdc, care_principles_enforced and
+           consent_workflow_enabled have no reader anywhere else, and
+           ScenarioDefaults.federation_enabled has only two, both in
+           test_scenarios.py. A field whose only consumer asserts it
+           exists reads as enforcement.
+        3. ScenarioCode members == SCENARIO_REGISTRY keys == {A,B,C,D}.
+
+        Guard 2 and the CARE preset pulled against each other, and the
+        Go resolved it by measurement rather than by code (2026-10-11).
+        The gate was that each preset field name the module that reads
+        it; measured, none of the four can, and two have no feature to
+        read them at all - there is no auto-publish path and no consent
+        workflow. So guard 2 is enforced as written and the four fields
+        go with registry T in THIS entry: deletion_on_request,
+        auto_publish_to_insdc, care_principles_enforced,
+        consent_workflow_enabled. Nothing is lost.
+        B-CARE-CLAIMS-RECONCILE (40ee606) already re-keyed the
+        governance defaults table off scenario letters onto policy
+        toggles, deletion-on-request ships unconditional in deletion.py,
+        and none of the four ever reached the backend -
+        render_env_local emits no policy env var.
+        B-SOVEREIGNTY-POLICY-PRESET carries the per-field measurement
+        and is re-gated on B-CARE-NO-AUTO-PUBLISH.
+
+        Guard 2 flags SEVEN fields, not three, and two details decide
+        whether it can fire at all (measured 2026-10-11):
+
+          - Also unread: database_engine, database_pitr_enabled,
+            database_backup_retention_days, federation_peers. These
+            describe cloud infrastructure Terraform provisions, and
+            unlike the CARE four they are not false claims about
+            enforcement - but they are write-only to jackpot.toml all
+            the same, since render_values_local_yaml does not emit them
+            either. Disposition is per field, not one sweep: move into
+            values.local.yaml, or delete.
+          - Match attribute access - `defaults.<name>`, a
+            ScenarioDefaults field reference, a rendered config key -
+            and NOT a bare substring. A substring grep passes
+            federation_enabled on the unrelated
+            federated_instances.federation_enabled column, and passes
+            deletion_on_request on a docstring example. A guard fooled
+            by a name collision is guard 2 reporting clean on the exact
+            fields it exists to catch.
+
+        Guard 3 and B: the guard asserts a four-key registry, so THIS entry
+        creates B - it cannot wait for B-SCENARIO-B-HPC, which is blocked on
+        it. B's defaults here come from architecture.md 3.1/3.3 and the
+        container table at 496 (Apptainer required, institutional
+        Lustre/GPFS, no compose), which is what "do not seed B by copying
+        another scenario" means: read the documented HPC values, do not
+        clone A and edit. B-SCENARIO-B-HPC then adds what no defaults table
+        can express - the slurm member on PipelineExecutor, the
+        container_engine field, systemd units, HPC JupyterHub.
+
+      Plus check_docs denylist entries for the retired letters' live
+      claims, each with a canary asserted THROUGH check_docs' real entry
+      point, not against the regex object.
+
+      DOC SWEEP (the prose half, mostly done 2026-10-11 in the ADR-0017
+      commit; what is left is what only becomes true when the code
+      changes): docker-compose.yml's "all 7 install scenarios" header and
+      its multi-tenant/tribal profile keys; cli/jackpot/cli/init.py's
+      "7 install scenarios" docstring and _DEFAULT_INSTANCE_NAME;
+      instances/ci/jackpot.toml + README declaring code "F"; Critical
+      Rule 56's "registry letter F"; README's `scenario-info F|T`
+      examples; the ~eight cli/tests files with literal "E"/"F"/"T".
+
+      get_scenario()'s KeyError already lists the valid codes. Add the
+      retirement mapping to that message and to --scenario's help, so a
+      stale `--scenario T` says what T became. That is the whole
+      migration surface - no alias shim, per access_model.md 10.
+
+      SHIPPED 2026-10-11. The registry is {A, B, C, D} with B written from
+      architecture.md 3.1/3.3 rather than cloned; ComposeProfile is
+      {laptop, ci} and `compose_profile` is `ComposeProfile | None` with B
+      and C carrying None; the four CARE fields and the seven unread
+      infrastructure fields are gone with the letters that set them;
+      `retired_code_hint()` folds the retirement mapping into
+      get_scenario()'s KeyError and into --scenario's help.
+      detector.py::_infer_code no longer branches on operator_type == "t".
+      All three guards landed in tests/test_scenario_taxonomy_guards.py,
+      each with a canary asserted through the real entry point.
+
+      The prose sweep was the larger half: 113 retired-letter claims across
+      24 files, taken to 15 legitimate historical mentions (ADR-0006 and
+      care-principles naming the design they superseded, ADR-0017's own
+      account of the decision, strategic_vision's reframing paragraph, and
+      the [x] annotations in this file's own history). Two docs claimed
+      things that were false independent of the taxonomy and were fixed in
+      passing: tribal-epidemiology-center.md said the install flow had
+      "explicit support" for a sovereignty hybrid (it does not - each
+      governance setting is configured on its own until
+      B-SOVEREIGNTY-POLICY-PRESET lands), and
+      jurisdiction-and-data-residency.md pointed at `spec.md 1`, demoted to
+      a stub in August. Three governance docs keyed their defaults tables on
+      scenario letters; those now key on the governance configuration,
+      following B-CARE-CLAIMS-RECONCILE's precedent.
+
+      Vocabulary, for anyone writing the next doc: sovereignty is a runtime
+      policy, never a letter. "Sovereignty runtime policy" in prose,
+      "sovereignty-mode" in access_model.md to match its existing
+      `context.sovereignty_mode` flag. Federation and multi-org tenancy are
+      likewise runtime configuration of a scenario.
+
+  - id: B-SCENARIO-B-HPC
+    title: Scenario B (HPC) is in the ADR and in no code
+    short_description: |
+      ADR-0002 and architecture.md 3.1 name B as HPC with Apptainer,
+      Slurm and institutional storage, and the container table at 496
+      marks Apptainer "required" there. The scenario registry has no way
+      to express any of it: PipelineExecutor has no `slurm` member and
+      ScenarioDefaults has no container_engine field at all. Retiring the
+      four surplus letters does not create B - this does.
+    phase: p0_series
+    status: open
+    depends_on: ["B-SCENARIO-TAXONOMY-SPLIT"]
+    blocked_by_external:
+    parallel_safe: false
+    parallel_safe_reason: >
+      Same registry file and same tests as the taxonomy split.
+    effort_sessions: 2
+    primary_files:
+      - schema/jackpot_scenarios/scenarios.py
+      - cli/jackpot/cli/init.py
+      - docs/architecture.md
+    test_files:
+      - schema/tests/test_scenarios.py
+      - cli/tests/test_init_writers.py
+    source_of_truth_views:
+      - docs/adr/0002-four-install-scenarios.md
+      - docs/adr/0017-compose-profiles-are-infrastructure.md
+      - docs/slurm_executor.md
+    pr_title_template:
+    branch_name_template: "feat/scenario-b-hpc"
+    role_framing:
+    notes: >
+      Found 2026-10-11 while writing ADR-0017. Nothing is missing at
+      RUN time: Critical Rule 59 makes executor selection per-run through
+      execution_profiles, which already carries executor_type SLURM and
+      container_engine APTAINER/SINGULARITY, and P0g/P0h shipped the
+      Slurm executor, the log poller and the reachability gate. What is
+      missing is B's INSTALL-time identity - the thing a scenario is
+      supposed to be: Apptainer rather than Docker, institutional
+      Lustre/GPFS rather than MinIO or GCS, systemd units rather than
+      docker compose, JupyterHub on institutional HPC.
+
+      So the registry needs a `slurm` member on PipelineExecutor, a
+      container_engine field on ScenarioDefaults (values mirroring
+      execution_profiles.container_engine, not a second vocabulary), and
+      a storage backend that is a mounted path rather than an object
+      store. compose_profile is None for B - per ADR-0017 there is no
+      `hpc` compose profile, because B does not deploy through compose.
+
+      Do not seed B's defaults by copying another scenario and editing
+      fields. The one scenario that was built that way (registry T, nine
+      deltas of which six only said "self-hosted, not cloud") is what
+      ADR-0017 is retiring.
+
+  - id: B-FEDERATION-PEERS-CLI
+    title: "`jackpot peers add` is documented in four places and does not exist"
+    short_description: |
+      architecture.md used `jackpot peers add` as the mechanism in four
+      places, including the 3.6 justification for why federation is not
+      an install scenario and the 22.7 transport configuration block.
+      There is no `peers` command in cli/jackpot/cli/ - grep finds the
+      string only in docs. Either build the CLI or keep writing peer rows
+      by hand; what is not acceptable is a doc that reads as shipped.
+    phase: federation_stage_1
+    status: tracked_not_scheduled
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: >
+      New CLI command group; touches no authorization path. The peer
+      record it writes is read by federation guards, so the WRITE side is
+      additive and the read side is untouched.
+    effort_sessions: 1
+    primary_files:
+      - cli/jackpot/cli/
+      - docs/architecture.md
+    test_files:
+      - cli/tests/
+    source_of_truth_views:
+      - docs/architecture.md
+      - docs/federation.md
+    pr_title_template:
+    branch_name_template: "feat/federation-peers-cli"
+    role_framing:
+    notes: >
+      Found 2026-10-11, and found the way Critical Rule 70 says these are
+      found: I repeated architecture.md 3.6's "peers are added
+      post-install via `jackpot peers add`" in a design discussion before
+      grepping for it. The docs were corrected in the ADR-0017 commit -
+      3.6 now states the real mechanism and 20.2 and 22.7 label the CLI
+      as planned.
+
+      The real mechanism, verified: activation is per peer, not per
+      install. federated_instances.federation_enabled is what
+      routers/federation.py and auth/guards.py select on, and
+      federation/client.py refuses a peer without it; main.py mounts the
+      federation router unconditionally. So the architectural claim that
+      federation is not an install scenario survives intact - only its
+      stated interface was fiction.
+
+      Scope if built: `peers add` (base-url / api-key ref / transport),
+      `peers list`, `peers set-transport`, `peers disable`. Writing an
+      api-key reference means going through CredentialFacade per Critical
+      Rule 62, never an env read. ScenarioDefaults.federation_enabled is
+      a separate thing and has no reader outside test_scenarios.py - it
+      is deleted by B-SCENARIO-TAXONOMY-SPLIT's second guard, not
+      consumed here.
+
+  - id: B-STORAGE-CI-LOCAL
+    title: Nothing can actually produce a filesystem-backed install yet
+    short_description: |
+      The backend can now select local storage (B-STORAGE-LOCAL-FALLTHROUGH)
+      but nothing emits the config that selects it. jackpot init writes
+      STORAGE_BACKEND into the Helm values payload only, never into
+      .env.local, so a Compose install cannot ask for filesystem storage.
+      instances/ci/.env.local still carries only an empty STORAGE_ENDPOINT
+      and resolves through the legacy inference.
+    phase: p0_series
+    status: open
+    depends_on: ["B-STORAGE-LOCAL-FALLTHROUGH", "B-SCENARIO-TAXONOMY-SPLIT"]
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "CLI writer plus one committed instance dir. No backend module, no schema, no migration."
+    effort_sessions: 1
+    primary_files:
+      - cli/jackpot/init/writers.py
+      - instances/ci/.env.local
+      - CLAUDE.md
+    test_files:
+      - cli/tests/test_init_writers.py
+    source_of_truth_views: []
+    pr_title_template:
+    branch_name_template: "fix/init-emits-storage-backend"
+    role_framing:
+    notes: >
+      Split out of B-STORAGE-LOCAL-FALLTHROUGH on 2026-09-03 rather than
+      bundled into it, because the two halves have different risk. The
+      backend half is covered by tests/storage/test_factory_selection.py
+      and provable in-process. This half is not verifiable by CI at all,
+      which is the finding as much as the fix.
+
+      writers.py:258 puts STORAGE_BACKEND in the Helm values dict.
+      writers.py:180 writes .env.local and emits STORAGE_ENDPOINT with no
+      companion STORAGE_BACKEND line. So `jackpot init --scenario A` (or
+      the sovereignty scenario, which defaults storage_backend="local")
+      produces a Compose env that cannot name its own backend, and the
+      backend falls back to inference. Scenario A defaults to minio so it
+      works by accident; the sovereignty scenario does not.
+
+      instances/ci/.env.local needs STORAGE_BACKEND=local,
+      LOCAL_STORAGE_ROOT, and a presign secret before Critical Rule 56's
+      "filesystem storage" description becomes true. The secret is
+      committable under the same reasoning Rule 56 already applies to the
+      fixed JWT signing key, but note it must be at least 32 characters or
+      LocalFSStorageBackend raises at construction.
+
+      The uncomfortable part, worth confirming before doing the work:
+      nothing in .github/workflows/ reads instances/ci/.env.local. Only
+      cli/tests/ reference instances/ci at all. So Scenario F's committed
+      artifact set - the thing Rule 56 describes as producing reproducible
+      green CI runs - is not what CI runs. Either wire it up or stop
+      describing it that way; changing the storage lines without settling
+      that just moves an unverified claim to a new value.
+
+      Blocked on B-SCENARIO-TAXONOMY-SPLIT as of 2026-09-03. This entry's
+      third question - what is instances/ci for - names a directory whose
+      scenario letter means two different deployments depending on whether
+      you read ADR-0002 (D = CI) or SCENARIO_REGISTRY (F = CI). Both this
+      entry and Critical Rule 56 say "Scenario F", which is the code's
+      answer, not the canonical ADR's. Settle the taxonomy first or the
+      answer here is written against a letter that is about to change.
+
+  - id: B-STORAGE-DEAD-BACKENDS
+    title: GCSStorageBackend wired for ADC/Workload Identity
+    short_description: |
+      backend/backend/storage/ ships four backend classes and factory.py
+      instantiates one: S3StorageBackend, in both branches. GCSStorageBackend
+      is referenced only by its own definition and by tests, and GCS already
+      works through the S3-compatible HMAC path, so a native client needs a
+      justification beyond symmetry. Decide: wire it or delete it.
+      LocalFSStorageBackend is NOT in scope here - it is unwired because of a
+      live defect, tracked as B-STORAGE-LOCAL-FALLTHROUGH.
+    phase: p0_series
+    status: shipped
+    merged_at: "2026-09-03"
+    merge_sha: "1df1566"
+    depends_on: ["B-STORAGE-LOCAL-FALLTHROUGH"]
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "Storage layer only. No authorization path, no schema, no migration."
+    effort_sessions: 1
+    primary_files:
+      - backend/backend/storage/factory.py
+      - backend/backend/storage/gcs.py
+      - backend/backend/credentials/registry.py
+    test_files:
+      - tests/storage/test_gcs.py
+      - tests/storage/test_base.py
+    source_of_truth_views:
+      - docs/architecture.md
+    pr_title_template:
+    branch_name_template: "refactor/storage-backend-reachability"
+    role_framing:
+    notes: >
+      Found 2026-09-03 while rejecting drs:// (B-DRS-URI-1). The
+      justification written for that change said storage "ships gcs, s3 and
+      local backends", which is true of the modules and false of the
+      reachable code. Every URI JACKPOT can actually open is opened by
+      S3StorageBackend.
+
+      This is the Critical Rule 70 shape turned inward: two modules that
+      read as live infrastructure, are covered by their own passing tests,
+      and cannot be reached from any production entry point. The tests are
+      what make it invisible - test_gcs.py and test_local.py are green, so
+      nothing signals that the thing under test is unreachable. Coverage
+      counts them as exercised.
+
+      credentials/registry.py:89 already carries the admission in a
+      comment - "No factory branch instantiates LocalFSStorageBackend yet;
+      flip this" - so the fact was known, written down once, in the one
+      place nobody looks for a storage question.
+
+      NARROWED 2026-09-03, before any session ran against it. The original
+      entry lumped LocalFSStorageBackend in as possible dead code and the
+      generated prompt turned that into an explicit instruction: if
+      architecture.md does not name the backend, delete local.py and its
+      tests. Inspecting the prompt is what caught it.
+
+      LocalFSStorageBackend is not dead code. It is the backend that should
+      serve storage_backend="local" - the ScenarioDefaults default, selected
+      by the CI and tribal-sovereignty scenarios - and the reason nothing
+      instantiates it is a defect, now tracked as
+      B-STORAGE-LOCAL-FALLTHROUGH. Deleting it would have removed the fix
+      for a live bug inside a PR captioned as tidy-up. This entry depends on
+      that one so the ordering cannot be lost.
+
+      What remains here is GCSStorageBackend alone, and it is a genuine
+      question rather than a defect: GCS is already reachable through the
+      S3-compatible HMAC path, so the native client either earns a factory
+      branch for a reason someone can state, or it goes. Leaving it exactly
+      as it is - present, tested, unreachable - is the one outcome to avoid,
+      because its own green tests make the unreachability invisible and
+      coverage counts it as exercised.
+
+      DECIDED 2026-09-03: wired, not deleted, and the reason is not
+      symmetry. botocore ships no GCP credential provider - verified, not
+      assumed - so with no HMAC keys boto3 resolves the AWS chain (AWS_*
+      env, ~/.aws, IMDS) and finds nothing on a GKE pod using Workload
+      Identity. The S3-over-HMAC path therefore REQUIRES long-lived static
+      keys. docs/architecture.md 199 names Workload Identity Federation as
+      the cloud-native auth model for Scenario C, and GCSStorageBackend
+      (google.cloud.storage, already a declared dependency) is the only
+      backend that can honour it.
+
+      The factory comment on the HMAC branch claimed the opposite - that
+      passing no keys "lets boto3 resolve credentials itself" for "a
+      deployment relying on ambient/ADC credentials". That has never been
+      possible. Corrected in the same change; it is the reason this looked
+      like a dead-code question rather than a missing capability.
+
+      storage_backend="gcs_native" now selects it, guarded on
+      gcp_project_id so ADC fails at construction rather than on the first
+      upload. The pre-existing pyright error in gcs.py (blob.updated is
+      Optional) is fixed, since the module is reachable code now.
+
+      A FOURTH copy of the storage predicate turned up while doing this:
+      the gcs_hmac_* credential predicates read
+      `not bool(s.storage_endpoint) and s.env == "gcp"`, so they would have
+      demanded HMAC keys from a native-ADC deployment. settings.py now
+      exposes resolve_backend_type(settings) as a pure function and the
+      predicates consult it. That is three separate sessions in which this
+      one predicate was found copied somewhere new - the count is the
+      argument for the shared resolver, not any single site.
+
+  - id: B-ZOO-WRAPPER-CONTRACT
+    title: Document the three registration points a new zoo wrapper must hit
+    short_description: |
+      pipelines/pipelines/README.md describes what an existing wrapper
+      contains and what the shared tests load, but not what a NEW wrapper
+      has to register. That contract - a per-wrapper test file, a
+      PipelineCase row backed by a fixture tree, and a _WRAPPED_PIPELINES
+      row - currently exists only in one backlog entry's notes.
+    phase: p0_series
+    status: shipped
+    merged_at: "2026-09-03"
+    merge_sha: "955a3bb"
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "One README. No code."
+    effort_sessions: 0.5
+    primary_files:
+      - pipelines/pipelines/README.md
+    test_files: []
+    source_of_truth_views: []
+    pr_title_template:
+    branch_name_template: "docs/zoo-wrapper-contract"
+    role_framing:
+    notes: >
+      Split out of B-ZOO-MIRA-PHOENIX on 2026-09-03 rather than left in it.
+      The three registration points were discovered twice in one session -
+      the first correction to that entry named the wrong test paths, the
+      second named all three - and both times the cost was that the
+      information had no general home. A per-item entry is the wrong place
+      for a contract every future wrapper must satisfy; the next author
+      will read the README, not a backlog entry for two CDC pipelines.
+
+      What to document:
+
+        1. pipelines/tests/test_<name>_parsers.py - a per-wrapper test file.
+           All ten wrappers have one.
+        2. A PipelineCase row in _PIPELINE_CASES in
+           test_pipeline_integration_e2e.py, plus a fixture tree at
+           pipelines/tests/fixtures/<name>/. A row without a fixture fails
+           an explicit assertion; expects_results additionally catches a
+           fixture that parses to nothing.
+        3. A (module, upstream) row in _WRAPPED_PIPELINES in
+           test_version_check.py, which parametrizes over it.
+
+      Worth stating the fixture bar too, because it is lower than it looks
+      and the wrong guess in either direction is expensive. The 54
+      committed fixture files are hand-written, not captured runs -
+      synthetic values in genuinely real formats. The mycosnp Snippy
+      fixture is real snippy 4.6.0 key/value shape with a fabricated
+      timestamp and invented variant counts. So a new wrapper needs correct
+      directory nesting, correct output filenames and real TSV header
+      lines; it does not need a pipeline execution.
+
+      Note the README itself sits outside scripts/check_docs.py, which
+      scans docs/ plus repo-root markdown only. That is how its previous
+      text drifted from Session J to 2026-09-03 without tripping anything
+      (fixed in PR #210). Widening the guard is a separate decision -
+      B-DOC-GUARD-SCOPE drew that line deliberately.
+
+      Shipped 2026-09-03 as 955a3bb. Writing it turned up something the
+      entry did not predict: only ONE of the three registration points is
+      enforced. test_pipeline_integration_e2e.py checks both directions -
+      a wrapper on disk missing from _PIPELINE_CASES fails, and a matrix
+      row without a fixture directory fails. Neither the per-wrapper
+      test_<name>_parsers.py nor the _WRAPPED_PIPELINES row has any
+      disk-completeness check, so omitting either is silent: the parsers
+      simply go untested, or the version gate that test_version_check.py
+      exists to provide is bypassed, and the suite stays green both times.
+
+      Critical Rule 74 again, in the zoo's own test registries. The README
+      now states the asymmetry, which makes the prose a stand-in for two
+      missing guards rather than a description of a uniform contract.
+      Giving those registries real completeness checks is the follow-up
+      worth having, and would let the README go back to being a summary.
+
+      Written directly rather than through jackpot-batch: the batch run
+      refused to launch because its sandbox canary found claude cannot
+      reach the API from inside srt. See B-BATCH-SRT-REGRESSION.
+
+  - id: B-BATCH-SRT-REGRESSION
+    title: Headless batch sessions cannot reach the API from inside the srt sandbox
+    short_description: |
+      jackpot_batch.py run wraps each headless `claude -p` session in srt
+      (Anthropic Sandbox Runtime) for filesystem and network isolation. As
+      of srt 1.0.0 with Claude Code 2.1.259, claude cannot reach
+      api.anthropic.com from inside the sandbox - node's fetch ignores
+      srt's proxy env and direct DNS is blocked. Every batch run is
+      therefore blocked, or must drop isolation with --no-sandbox.
+    phase: p0_series
+    status: shipped
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: "Tooling outside the repo tree. Touches no backend module."
+    effort_sessions: 0.5
+    primary_files:
+      - "~/Projects/operation_jackpot/scripts_jackpot/jackpot_batch.py"
+    test_files:
+      - "~/Projects/operation_jackpot/scripts_jackpot/test_jackpot_batch.py"
+    source_of_truth_views: []
+    pr_title_template:
+    branch_name_template:
+    role_framing:
+    notes: >
+      Observed 2026-09-03 on srt 1.0.0 and Claude Code 2.1.259, running
+      `jackpot-batch run` against a single approved prompt:
+
+        ✗ Sandbox canary failed: API Error: Can't reach the API server
+          (FailedToOpenSocket)
+
+      Nothing ran. The preflight canary makes a minimal sandboxed claude
+      call before trusting the sandbox, so the failure was loud and cost
+      nothing - worth noting because it is the opposite of the
+      B-BATCH-LOCK-DIAG failure mode, and the same tooling. A check that
+      proves it can work before relying on it is the pattern Critical Rule
+      74 asks for, already present here.
+
+      The srt block comment in jackpot_batch.py records that gh auth and
+      api.anthropic.com both worked through the sandbox when it was
+      verified on 2026-08-28, so this is a regression in one of the two
+      tools rather than a misconfiguration. Note the comment is a dated
+      verification record, which is why it can be trusted here - and why
+      re-verifying on each version bump is the point.
+
+      Until it is fixed the options are: run --no-sandbox, which drops
+      filesystem AND network isolation for an agent holding push, PR and
+      merge rights over the repo; or do the work directly. The second is
+      correct for single small items and was taken for
+      B-ZOO-WRAPPER-CONTRACT. The first should not become habitual - the
+      isolation is what makes an unattended agent with merge rights
+      acceptable, and "reviewed prompts only" is a weaker guarantee than
+      it sounds given three prompts this week were reviewed and still
+      wrong.
+
+      What to do here is not obvious and should not be guessed: pin the
+      working srt/claude pair, wait for an upstream fix, or replace srt
+      with another isolation mechanism. Re-test with the canary after any
+      version bump before assuming it is resolved.
+
+      Fixed 2026-09-24, and it was neither upstream nor node. One missing
+      key: network.allowLocalBinding: true in build_srt_settings(). The
+      denied operation is a LOCAL socket bind, which Seatbelt refuses
+      unless that key is set; claude binds one and reports the refusal as
+      "Can't reach the API server - check your internet or DNS
+      (FailedToOpenSocket)" after ~180s. Every word of that message points
+      away from the cause.
+
+      Two things in this entry were wrong and are worth recording as the
+      failure mode rather than quietly corrected:
+
+      - "node's fetch ignores srt's proxy env" - claude 2.1.275 is a
+        native Mach-O arm64 binary, not node, so no node flag could ever
+        have been the fix. NODE_USE_ENV_PROXY=1 was written into
+        wrap_with_srt on the strength of a node -e probe that did behave
+        that way, the canary still failed, and the patch sat in the tree
+        with a comment claiming a measurement it had not made. Reverted.
+      - "a regression in one of the two tools" - srt 0.0.23 (the install
+        on PATH), 0.0.52 and 0.0.77 all fail without the key and all three
+        pass with it, so it is not an srt version regression. Whether
+        claude started binding a socket it did not bind on 2026-08-28 is
+        unknown and was not worth establishing once the fix held.
+
+      What actually located it: srt -d. Its proxy logs "Allowed by config
+      rule: api.anthropic.com:443" seventeen times during a failing run,
+      which rules out the egress allowlist in one line - and nslookup in
+      the same sandbox fails with "bind: Operation not permitted", naming
+      the real denied operation out loud. Reach for the debug flag before
+      the hypotheses.
+
+      The fix does not widen egress: allowedDomains still gates every
+      outbound connection, and this only permits listening sockets inside
+      the sandbox. preflight_sandbox_canary passes, so batch runs are
+      sandboxed again and --no-sandbox goes back to being the debugging
+      escape hatch it was meant to be.
 
   - id: B-EUK-COINFECT-SENTINEL
     title: '"Screened, none found" sentinel for coinfection_organisms'
@@ -3813,7 +5530,7 @@ sessions:
   # Deferred planning — recovered 2026-09-01 from an unmerged local branch
   #
   # Detail for all six lives in docs/planning_2026-05-11_deferred_phases.md,
-  # extracted from git tag planning/2026-05-11-round4-phase35 (912697c). That
+  # extracted from git tag planning/2026-05-11-round4-phase35 (cac33ab). That
   # commit was local-only, never pushed, never PR'd; 99 of its item IDs existed
   # nowhere else in the repo. These six entries are the scheduling surface so
   # the work is discoverable from the session-start read; the doc is the detail.
@@ -3844,12 +5561,12 @@ sessions:
     test_files: []
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
-      - docs/epistorm_integration.md
+      - docs/archived/epistorm_integration.md
     pr_title_template: null
     branch_name_template: null
     role_framing: null
     notes: |
-      EPY-S1/S2/S3 (the schema half) DID land in docs/epistorm_integration.md
+      EPY-S1/S2/S3 (the schema half) DID land in docs/archived/epistorm_integration.md
       and docs/domain_reference.md; the 18 implementation items did not. That
       partial migration is why this looked merged on a spot-check — grep for an
       EPY-N item id, not for "EPISTORM", when judging what is already here.
@@ -3961,7 +5678,7 @@ sessions:
     role_framing: null
     notes: |
       ML-1 and OBS-3 are referenced from docs/federation.md and
-      docs/schema_sufficiency_observatory.md, so parts of the schema half
+      docs/archived/schema_sufficiency_observatory.md, so parts of the schema half
       landed. ML-13..19 did not.
 
   - id: PLAN-DEMO
@@ -3990,18 +5707,20 @@ sessions:
       inherited violations P0e cleaned up did.
 
   - id: PLAN-DOC
-    title: Outreach documents and coalition drafts
+    title: Platform documentation
     short_description: |
-      16 DOC items — Phase 33, plus DOC-16/17/18 (SFI outreach) added in the
-      round-4 pass. Coalition-facing drafts and the release-notes items
-      (DOC-12 documents the DEC-11 typed-table rationale). Action-pending
-      rather than engineering work: these are documents to write and send.
+      Four documentation items — DOC-12 through DOC-15 in Phase 33: release
+      notes, the ML pipeline operator guide, the Federation Layer 1
+      deployment guide, and the federation simulation reproducibility guide.
+      (DOC-12 documents the DEC-11 typed-table rationale.) The eleven
+      per-person outreach drafts this entry also covered were removed under
+      the operator-agnostic naming policy.
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
     blocked_by_external: null
     parallel_safe: true
-    effort_sessions: 6
+    effort_sessions: 4
     primary_files: []
     test_files: []
     source_of_truth_views:
@@ -4010,6 +5729,359 @@ sessions:
     branch_name_template: null
     role_framing: null
     notes: |
-      Named individuals and institutions appear in these items. They are
-      outreach targets recorded in a planning doc, not commitments, and nothing
-      here has been checked against what was actually sent since 2026-05-11.
+      Documentation deliverables only. The outreach items this entry used to
+      carry named individuals and institutions; they were outreach targets
+      recorded in a planning doc, never commitments, and are gone along with
+      the drafts.
+
+  - id: B-DOCS-IMMUNE-SEAM-1
+    title: Extract the Track 1/Track 2 seam pattern and Pillar structure into a Canonical doc
+    short_description: >-
+      Three todo.md items and docs/learning_strategic_vision.md source the
+      Track 1/Track 2 seam pattern (Protocol seams in each Track 1 package's
+      _ais_hooks.py, with AIS-augmented overlays as Track 2) and the five-Pillar
+      structure from the immune_platform reference, which is out of this repo --
+      registered in docs/external_refs.yaml, purged from git history on
+      2026-10-12, surviving only in the pre-purge bundle on the maintainer's
+      encrypted volume. So the source is known now and no longer has to be
+      guessed at (see notes for the two wrong guesses this entry already made).
+      The work is to read the seam pattern and the Pillar structure out of that
+      copy and restate them in a Canonical in-repo doc, then repoint the
+      citations to the `per` form against it.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Doc extraction plus citation repointing. No authorization path, no schema,
+      no migration, no source changes.
+    effort_sessions: 1
+    primary_files:
+      - todo.md
+      - docs/learning_strategic_vision.md
+      - docs/learning_curriculum_design.md
+      - docs/domain_reference.md
+    test_files:
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/architecture.md
+      - docs/external_refs.yaml
+    pr_title_template: null
+    branch_name_template: docs/immune-seam-canon
+    role_framing: >-
+      Two things only come back into the repo: the Track 1/Track 2 seam pattern
+      and the Pillar structure. Nothing else from that document does -- not the
+      named researchers, not the subaward costed against a named grant, not the
+      agency pitches, not the partnership targets. Those are why it was purged,
+      and restating them in a new file would undo the purge while leaving the
+      git history clean, which is the failure mode worth naming out loud here.
+      The deliverable is a technical doc about a Protocol seam. If a sentence
+      names a person, an institution or a dollar figure, it is out of scope.
+    notes: >-
+      Found 2026-10-12 while landing the docs governance rules. The four `per`
+      citations were demoted to `see` and repointed into docs/archived/ as an
+      interim measure, which stops the guard failing without making the content
+      citable. Do not repoint them a second time at the archived path -- that is
+      why B-DOCS-PATHREF-1b is sequenced behind this entry rather than
+      sweeping the immune_platform path citations (88 when measured) at the
+      archived path.
+
+
+      Corrected later the same day: docs/archived/immune_platform.md does not
+      exist either. `ls docs/archived` listed 33 files with neither it nor
+      docs/archived/jackpot_ais_legacy.md among them, and `git log --all
+      --diff-filter=A` found no commit that ever added either name. The interim
+      repoint had moved four citations from one missing path to another, and 21
+      further citations across four files already named the archived paths.
+      Rule 70, exactly: an entry written from what the citations claim rather
+      than from the tree, and the two read identically until someone runs `ls`.
+
+
+      Corrected again 2026-10-13, and this is the version to work from. The
+      material was never in the tree under either name because it was purged
+      from history, not merely deleted; the surviving copy is the pre-purge
+      bundle, held on the maintainer's encrypted volume and nowhere in this
+      repository. The 21 citations now name the reference rather than a path
+      (rule 9), so this entry no longer has a path-sweep component -- it has a
+      read-and-restate component against a source that has to be fetched from
+      outside the repo deliberately, by the maintainer, for this task.
+
+  - id: B-DOCS-GRANT-STRATEGY-1
+    title: Grant and partnership strategy has no Canonical home
+    short_description: >-
+      docs/learning_strategic_vision.md §6.5 sources the grant structure
+      (academic-lead with the operator as subaward, Academy modules as teaching
+      material, a co-authored empirical-evaluation paper) from §15.4 of the
+      out-of-repo immune_platform reference (docs/external_refs.yaml), and §15.3 for the workforce manuscript. No
+      Canonical doc states the partnership or grant strategy, so the only
+      written form of it is inside a Superseded document that says not to cite
+      it for the detection engine and says nothing about this half either way.
+      Decide whether the strategy is current, and if so give it a Canonical doc.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Documentation only.
+    effort_sessions: 1
+    primary_files:
+      - docs/learning_strategic_vision.md
+    test_files: []
+    source_of_truth_views:
+      - docs/learning_strategic_vision.md
+    pr_title_template: null
+    branch_name_template: docs/grant-strategy-canon
+    role_framing: null
+    notes: >-
+      Named individuals and institutions appear in the citing sections. Rule 55
+      does not reach docs, but the content is outreach targets recorded in a
+      planning doc, not commitments — same caveat as PLAN-DOC. Whether the
+      strategy still holds is a maintainer decision, not a mechanical fix, which
+      is why this is an entry and not an edit.
+
+  - id: B-DOCS-CONTRIBUTING-1
+    title: No CONTRIBUTING.md, and the commit mechanism lives in a dotfile
+    short_description: >-
+      The repo documents its conventions in CLAUDE.md, which is addressed to an
+      agent and sits behind no front door a drive-by contributor would find.
+      There is no CONTRIBUTING.md. The gap that matters most is the commit
+      mechanism: the ruff pre-commit hooks auto-fix and then abort the commit
+      with "files were modified by this hook", and the way through that is to
+      run `uv run ruff check --fix --exit-zero` and `uv run ruff format` BEFORE
+      pre-commit, so pre-commit runs as a verification pass over already-fixed
+      code. That mechanism exists only as a `gac` zsh function in the
+      maintainer's ~/.zshrc (todo.md T-3). Every contributor who does not have
+      it hits the abort on their first commit and has no documented reason why.
+      Write CONTRIBUTING.md with the branch flow, the test commands, the
+      pre-commit sequence, and the gac function as a checked-in script or a
+      documented snippet rather than a dotfile.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Documentation only, one new file.
+    effort_sessions: 1
+    primary_files:
+      - CONTRIBUTING.md
+    test_files: []
+    source_of_truth_views:
+      - CLAUDE.md
+      - todo.md
+    pr_title_template: "docs: B-DOCS-CONTRIBUTING-1 — contributor guide and the commit sequence"
+    branch_name_template: docs/contributing
+    role_framing: null
+    notes: >-
+      Scoped by what a contributor cannot discover by reading the code: the
+      pre-commit abort, the development-branch flow, and which test invocation
+      CI actually measures. Not a restatement of CLAUDE.md -- that file is the
+      agent's operating rules and stays where it is. Shipping the gac function
+      as a repo script is the part worth deciding: it is a shell function
+      today, and a script under scripts/ is discoverable where a ~/.zshrc entry
+      is not.
+
+  - id: B-DOCS-PATHREF-1a
+    title: Stale `docs/` prefixes whose target still exists somewhere
+    short_description: >-
+      32 of the 95 baselined rule-6b keys name a
+      document that exists, at a different path: docs/todo.md, docs/spec.md and
+      docs/CLAUDE.md are at the repo root; docs/detection_landscape.md,
+      docs/fhir-mapping.md, docs/architecture/jackpot_architecture.md and
+      docs/jackpot_immune_collaboration_scaffolding.md are under
+      docs/archived/; docs/governance/... is governance/...; and
+      docs/staging_access.md is deploy/docs/staging_access.md. Rewrite the
+      prefix, delete the key from docs/lint_baseline.txt.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Path rewriting in markdown. No source, schema or authorization change.
+    effort_sessions: 1
+    primary_files:
+      - docs/lint_baseline.txt
+    test_files:
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/STATUS.md
+    pr_title_template: null
+    branch_name_template: docs/stale-path-prefixes
+    role_framing: null
+    notes: >-
+      No dependency: every target already exists, so this is a prefix rewrite
+      and nothing has to be decided first. That is the whole reason it is split
+      from 1b and 1c.
+
+      One ambiguity to resolve by reading the citing sentence rather than
+      guessing: `docs/CLAUDE.md` matches three files (CLAUDE.md,
+      backend/CLAUDE.md, deploy/CLAUDE.md). The citations are about the project
+      operating rules, so the root one is almost certainly meant — but
+      "almost certainly" is what Rule 70 is about, and a wrong repoint reads as
+      fixed.
+
+      Classification measured 2026-10-12 by resolving each key's target
+      basename against `git ls-files`, falling back to
+      `git log --all --diff-filter=R`. It was first written down as 25, and
+      the 7 missing keys were ones a hand pass had put in 1c — the count a
+      comment carries has no test behind it, so re-measure rather than cite
+      it. Deleting a key from
+      docs/lint_baseline.txt is mandatory once its violation is fixed —
+      tests/test_check_docs.py::test_baseline_entries_are_all_still_reachable
+      fails on a key the guard can no longer produce.
+
+  - id: B-DOCS-PATHREF-1b
+    title: The immune_platform path references, after the seam doc exists
+    short_description: >-
+      8 of the 95 baselined rule-6b keys point at docs/immune_platform.md,
+      and they were the dominant half of the rule by volume — 88 of the 208
+      citations when the baseline was captured, 54 now that rule 6b exempts
+      a path named inside an open task item carrying a B-ID. The header
+      claimed 10 keys; it was never 10. Five further keys (21 citations) name
+      docs/archived/immune_platform.md and docs/archived/jackpot_ais_legacy.md
+      and were missed by the capture entirely; they are in the baseline now and
+      counted under 1c, because neither archived file has ever existed. That is
+      the correction that matters here: this entry used to say the target "is
+      now docs/archived/immune_platform.md", and it is not — `git log --all
+      --diff-filter=A` finds no commit that ever added either name. The
+      repointing already done by B-DOCS-IMMUNE-SEAM-1 went to a path nobody
+      created, so these 13 keys are two halves of one partial repoint, and both
+      halves wait on the Canonical successor that entry produces.
+    phase: p0_series
+    status: open
+    depends_on:
+      - B-DOCS-IMMUNE-SEAM-1
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Path rewriting in markdown. No source, schema or authorization change.
+    effort_sessions: 1
+    primary_files:
+      - docs/lint_baseline.txt
+    test_files:
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/STATUS.md
+    pr_title_template: null
+    branch_name_template: docs/immune-platform-pathrefs
+    role_framing: null
+    notes: >-
+      Sequenced after B-DOCS-IMMUNE-SEAM-1 on purpose: doing it first means
+      doing it twice, once into docs/archived/ and again into the successor.
+      The four `per` citations were already demoted to `see` and repointed into
+      docs/archived/ as an interim measure, which is why the guard does not
+      fail on them today.
+
+      34 of the 88 citations are now suppressed rather than fixed, because
+      they sit inside open task items that name a B-ID. The 8 keys are all
+      still live, so the sweep is unchanged in kind — there is simply less
+      prose to rewrite than the 88 suggested.
+
+  - id: B-DOCS-PATHREF-1c
+    title: Backticked `docs/` paths that name a document nothing ever wrote
+    short_description: >-
+      55 baselined rule-6b keys name documents that exist nowhere in the repo
+      and nowhere in its history — docs/trust.md, docs/dual_use_review.md,
+      docs/decisions/, docs/architecture_diagrams.html and the rest, most of
+      them from docs/planning_2026-05-11_deferred_phases.md and todo.md. 26
+      have since been deleted without a document being written (21 are
+      planned artifacts inside an open task item that now carries a B-ID, so
+      rule 6b exempts them; 5 were false positives, prose naming a path to
+      say it does not exist or that an operator writes it, now carrying
+      drift-ok). 29 remain: 20 phantoms whose citing sentence makes a claim
+      about a document nobody wrote — 15 found by the capture plus the 5
+      docs/archived/ names it missed — and 9 planned artifacts whose owning
+      item names a non-B ledger id the exemption does not recognise. Each is
+      either a document to write or a claim to delete, and that is a decision
+      per path rather than a sweep.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: Documentation only.
+    effort_sessions: 2
+    primary_files:
+      - docs/lint_baseline.txt
+    test_files:
+      - tests/test_check_docs.py
+    source_of_truth_views:
+      - docs/STATUS.md
+    pr_title_template: null
+    branch_name_template: docs/unwritten-doc-claims
+    role_framing: null
+    notes: >-
+      Split out as a third entry rather than folded into 1a because the work is
+      not the same kind: 1a is a prefix rewrite, this is 29 remaining
+      judgements about whether a planned document is still wanted. Most of
+      these sit in planning docs where the path was the plan's name for an
+      artifact that was never produced — `docs/install/quickstart.md` is the
+      known case, already recorded in CLAUDE.md as a pointer that was dead,
+      and it is also why 5 of the 50 were never work at all: a sentence that
+      names a path in order to say it is absent satisfies rule 6b's letter
+      and inverts its intent.
+
+      Deleting the claim is a legitimate outcome and usually the right one; a
+      backtick is not a commitment. What is not legitimate is leaving the key
+      baselined while rewording the sentence around it, which produces a guard
+      that passes and a document that still promises a file.
+
+  - id: B-INFRA-STAGING-1
+    title: The staging promotion slot is documented and wired but has never existed
+    short_description: >-
+      CLAUDE.md's branching section (the `staging` bullet, line 372) describes
+      `development` -> `staging` -> `main` as the promotion path, and
+      .github/workflows/deploy-staging.yml implements it: push-triggered on
+      `branches: [staging]`, `environment: staging`, 13 `vars.GCP_*` lookups,
+      a Helm upgrade and deploy/scripts/staging_smoke_test.sh. None of the
+      three things it needs exist. The repo has no `staging` branch, no
+      GitHub environment at all (`gh api repos/.../environments` returns an
+      empty list), and deploy-staging.yml has zero runs in its history. Every
+      `vars.*` reference would resolve to the empty string. Decide whether to
+      stand the environment up or delete the workflow and the CLAUDE.md
+      section; do not leave a third state where the docs describe a path
+      nobody can take.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Deployment infrastructure and one documentation section; touches no
+      authorization path and adds no migration.
+    effort_sessions: 1
+    primary_files:
+      - .github/workflows/deploy-staging.yml
+      - CLAUDE.md
+      - deploy/helm/jackpot-api/values-staging.yaml
+      - deploy/scripts/staging_smoke_test.sh
+    test_files: []
+    source_of_truth_views:
+      - CLAUDE.md
+    pr_title_template: null
+    branch_name_template: null
+    role_framing: null
+    notes: >-
+      The two options, neither picked here:
+
+      (a) Stand it up. Create the `staging` GitHub environment, populate the
+      13 `vars.GCP_*` entries plus STAGING_JACKPOT_API_URL and
+      STAGING_CORS_ORIGINS, create the `staging` branch, and run the workflow
+      once so the promotion path has been exercised at least a single time.
+      This is the option that makes the documented flow true, and it is the
+      only one that validates values-staging.yaml and staging_smoke_test.sh
+      against a real cluster — neither has ever executed.
+
+      (b) Delete it. Remove deploy-staging.yml, the `staging` bullet from
+      CLAUDE.md's branching section, and the `staging` leg from the promotion
+      sentence, leaving `development` -> `main` as the whole flow. Keep
+      values-staging.yaml and the smoke test only if production deploy uses
+      them; otherwise they go too. Cheaper, and honest about what the project
+      actually does today.
+
+      Why it is an item rather than a fix: this is the exact shape Critical
+      Rule 70 names — a documented integration point that reads as done
+      because the workflow file exists and is syntactically complete. Nothing
+      failed, because a workflow with no trigger branch never runs and an
+      `environment:` that does not exist is only an error at dispatch time.
+      It surfaced while confirming a required-status-check name on PR #273,
+      not from any symptom.

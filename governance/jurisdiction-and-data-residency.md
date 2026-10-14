@@ -17,18 +17,22 @@ real-world samples land in any infrastructure operated by the project.
 
 JACKPOT is designed so that an operator's pathogen-sequencing data and
 metadata stay inside the operator's infrastructure. The platform supports
-seven install scenarios (A–F + T — see `spec.md §1`); none of them route
-operator data through any maintainer-controlled service.
+four install scenarios (ADR-0002; `docs/architecture.md` §3); none of them
+route operator data through any maintainer-controlled service. Federation,
+multi-org tenancy and the Indigenous-data-sovereignty posture are runtime
+configuration of one of the four, not scenarios of their own, and the rows
+below hold whether they are on or off.
 
 | Scenario | Data location |
 |---|---|
-| A — Single academic lab on a laptop | The laptop. |
-| B — Single org on cloud | The org's own GCP/AWS/Azure tenancy. |
-| C — Multi-lab agency | The agency's IT estate (often state-managed cloud or on-prem). |
-| D — Hosted multi-tenant SaaS | The SaaS-host's cloud, governed by their tenancy contract — *not* the JACKPOT project. |
-| E — Federation member | The member's own cloud; federation is signed-message exchange between peers, not centralized storage. |
-| F — CI / e2e test harness | Ephemeral CI runner; no persistent operator data. |
-| T — Tribal-sovereignty deployment | The Tribal authority's own infrastructure, with sovereignty-aware defaults (no auto-publish, deletion-on-request, federation off-by-default). |
+| A — Self-hosted commodity infrastructure | The operator's own machines, from one laptop to an agency datacenter. A Tribal authority's deployment is this row, on the Tribe's own infrastructure, with the sovereignty policy applied (no auto-publish, deletion-on-request, federation off-by-default). |
+| B — HPC cluster | The institution's cluster and its parallel filesystem. |
+| C — Single-organisation cloud | The org's own GCP/AWS/Azure tenancy. Hosting several isolated orgs is multi-tenancy on this row, governed by the host's tenancy contract — *not* the JACKPOT project. |
+| D — CI / e2e test harness | Ephemeral CI runner; no persistent operator data. |
+
+Federation changes none of the above: a peer's data stays in the peer's own
+estate, and what crosses the boundary is signed metadata and sequence
+references, not storage objects.
 
 The maintainer never has read access to any operator's database or storage
 unless the operator explicitly grants it for support purposes. Even then,
@@ -44,11 +48,11 @@ Operators choosing where to deploy JACKPOT should evaluate:
   linked back to an individual. JACKPOT's DLP gate (see
   `docs/CLAUDE.md` Critical Rule 43) is a defense-in-depth measure but
   does not by itself constitute HIPAA compliance.
-- **Tribal data-sovereignty laws** for Scenario T deployments (e.g.,
-  Navajo Nation Human Research Code, IRB-equivalent processes for the
-  serving Tribe). The CARE-Principles document and the Scenario T
-  defaults exist to make this easier, not to substitute for the
-  operator's own legal review.
+- **Tribal data-sovereignty laws** for sovereignty-policy deployments
+  (e.g., Navajo Nation Human Research Code, IRB-equivalent processes for
+  the serving Tribe). The CARE-Principles document and the
+  sovereignty-policy defaults exist to make this easier, not to
+  substitute for the operator's own legal review.
 - **EU GDPR** if any operator's samples touch EU data subjects, even
   transitively.
 - **Country-of-collection sovereignty regulations** (e.g., the Nagoya
@@ -62,7 +66,7 @@ responsibility for operator-side compliance decisions.
 
 ## Federation and cross-jurisdiction sharing
 
-When two or more JACKPOT instances peer with each other (Scenario E),
+When two or more JACKPOT instances peer with each other,
 the federation protocol is signed-message exchange. Each peer's
 infrastructure remains within its own jurisdiction; what crosses the
 boundary is metadata and sequence references, not storage objects, and
@@ -73,7 +77,7 @@ reason (jurisdictional, governance, technical, or just organizational
 preference). The federation protocol does not include a "discoverable by
 default" mode.
 
-For Scenario T: federation is OFF by default. A Tribal-sovereignty
+Under the sovereignty policy, federation is OFF by default. Such a
 deployment can opt in to federation if the Tribal authority decides to,
 and federation-aware deletion (see `governance/care-principles-and-
 tribal-data-sovereignty.md`) ensures that a deletion request at the home

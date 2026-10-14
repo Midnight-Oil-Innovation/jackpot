@@ -9,12 +9,15 @@ Access model (per spec.md §5 Session H):
   host-operator oversight (``surveillance_relevant``), or an APPROVED access request.
 """
 
+from urllib.parse import quote
+
 import pytest
 from authz_helpers import grant_instance_preset, sync_grants_from_legacy_roles
 
 from backend.authz.reseed import instance_preset
 from backend.config import get_settings
 from backend.database import execute_query, execute_write
+from backend.routers import samples as samples_router
 
 # ─────────────────────────── fixtures / helpers ────────────────────────────
 
@@ -170,6 +173,16 @@ def _insert_sample(
         payload,
     )
     return rows[0]
+
+
+def _pii_status(sample_pk: int) -> str:
+    """Read the column back, rather than trusting a refusal's status code.
+
+    A guard that returns 403 while still writing the row is the failure the
+    negative tests below are actually about.
+    """
+    rows = execute_query("SELECT pii_scan_status FROM samples WHERE id = :id", {"id": sample_pk})
+    return rows[0]["pii_scan_status"]
 
 
 @pytest.fixture
@@ -406,7 +419,7 @@ async def test_data_analyst_can_access_surveillance_samples(client, monkeypatch)
         surveillance_relevant=True,
     )
 
-    email = "adhs_oversight@test.com"
+    email = "oversight@test.com"
     _cleanup_users([email])
     _make_user(email, is_data_analyst=True)
     # The is_data_analyst flag authorizes nothing by itself since M2-B1; it
@@ -751,3 +764,410 @@ async def test_list_returns_pagination_not_stub(client, as_platform_admin):
     assert "router" not in body  # stub had {"router": "samples"}
     assert body.get("success") is True
     assert "data" in body
+
+
+@pytest.mark.asyncio
+async def test_patching_a_scanned_field_requeues_a_flagged_sample(client, as_platform_admin):
+    """Critical Rule 43's second way off PII_DETECTED: the submitter fixes it.
+
+    Nothing else moves a row back into ``run_pii_scan_job``'s queue, so
+    without this a sample whose offending text is already gone stays
+    blocked from pipelines and export behind a Lab Director override.
+    """
+    sid = "H-PATCH-PII"
+    _cleanup_samples(sid)
+    s = _insert_sample(sid, comments="call Jane Roe", pii_scan_status="PII_DETECTED")
+
+    resp = await client.patch(
+        f"/api/v1/samples/{s['id']}",
+        json={"comments": "redacted"},
+    )
+    assert resp.status_code == 200, resp.text
+    # The PATCH response is built from the second UPDATE in
+    # _recompute_sample_derived_fields, so it reflects the requeue too.
+    assert resp.json()["data"]["pii_scan_status"] == "PENDING"
+
+    rows = execute_query(
+        "SELECT metadata FROM audit_log WHERE resource_type = 'sample' "
+        "AND resource_id = :rid AND action = 'UPDATE_SAMPLE' ORDER BY id DESC LIMIT 1",
+        {"rid": str(s["id"])},
+    )
+    assert rows[0]["metadata"]["pii_rescan_requeued"] is True
+    _cleanup_samples(sid)
+
+
+@pytest.mark.asyncio
+async def test_patching_a_scanned_field_requeues_an_unscannable_sample(client, as_platform_admin):
+    """FAILED means Cloud DLP refused the payload, and this is the way out.
+
+    ``run_pii_scan_job`` marks a sample FAILED when the error belongs to
+    the row rather than to the service (issue #263) and never selects it
+    again, because replaying an unchanged payload earns the same refusal.
+    Editing a scanned field is the one event that changes the payload, so
+    if it did not requeue, nothing would and the sample would sit
+    unscanned for good.
+    """
+    sid = "H-PATCH-PII-FAILED"
+    _cleanup_samples(sid)
+    s = _insert_sample(sid, comments="call Jane Roe", pii_scan_status="FAILED")
+
+    resp = await client.patch(
+        f"/api/v1/samples/{s['id']}",
+        json={"comments": "redacted"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["pii_scan_status"] == "PENDING"
+    _cleanup_samples(sid)
+
+
+@pytest.mark.asyncio
+async def test_patching_a_field_the_dlp_never_reads_leaves_the_flag(client, as_platform_admin):
+    """``host_sex`` is enum-backed, so the scan never looked at it.
+
+    Editing it cannot have removed the PII, and clearing the flag would
+    hand every flagged submitter a one-field way around the block.
+    """
+    sid = "H-PATCH-PII-NOOP"
+    _cleanup_samples(sid)
+    s = _insert_sample(sid, comments="call Jane Roe", pii_scan_status="PII_DETECTED")
+
+    resp = await client.patch(f"/api/v1/samples/{s['id']}", json={"host_sex": "F"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["pii_scan_status"] == "PII_DETECTED"
+    _cleanup_samples(sid)
+
+
+@pytest.mark.asyncio
+async def test_patching_a_clean_sample_does_not_send_it_back_for_scanning(
+    client, as_platform_admin
+):
+    """Only PII_DETECTED is requeued — COMPLETE stays COMPLETE.
+
+    Re-scanning every edit would be defensible policy, but it is not this
+    change, and doing it accidentally would put the whole platform's edit
+    traffic through Cloud DLP.
+    """
+    sid = "H-PATCH-PII-CLEAN"
+    _cleanup_samples(sid)
+    s = _insert_sample(sid, pii_scan_status="COMPLETE")
+
+    resp = await client.patch(f"/api/v1/samples/{s['id']}", json={"comments": "edited"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["pii_scan_status"] == "COMPLETE"
+    _cleanup_samples(sid)
+
+
+# ─────────────── Critical Rule 43 — the Lab Director override ────────────────
+
+
+def _make_lab_director(email: str, monkeypatch) -> int:
+    _cleanup_users([email])
+    uid = _make_user(email)
+    _add_membership(uid, SEED_LAB_ID, "Lab Director", is_director=True)
+    sync_grants_from_legacy_roles()
+    _switch_user(email, monkeypatch)
+    return uid
+
+
+@pytest.mark.asyncio
+async def test_a_lab_director_can_release_a_flagged_sample(client, monkeypatch):
+    """Rule 43's first way off PII_DETECTED, and the reason for OVERRIDDEN.
+
+    The new status is not COMPLETE: the scanner reporting it found nothing
+    and a person deciding what it found is releasable are different facts,
+    and only one of them needs a name attached.
+    """
+    sid = "H-PII-OVERRIDE"
+    email = "pii_director@test.com"
+    _cleanup_samples(sid)
+    s = _insert_sample(sid, comments="call Jane Roe", pii_scan_status="PII_DETECTED")
+    uid = _make_lab_director(email, monkeypatch)
+
+    resp = await client.post(
+        f"/api/v1/samples/{s['id']}/pii-override",
+        json={"reason": "Reviewed; the name is the submitting PI, not a subject."},
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["pii_scan_status"] == "OVERRIDDEN"
+
+    rows = execute_query(
+        "SELECT actor_id, metadata FROM audit_log WHERE resource_type = 'sample' "
+        "AND resource_id = :rid AND action = 'OVERRIDE_PII_FLAG' ORDER BY id DESC LIMIT 1",
+        {"rid": str(s["id"])},
+    )
+    assert rows, "the override must be audited — it is the record of the decision"
+    assert rows[0]["actor_id"] == uid
+    assert "submitting PI" in rows[0]["metadata"]["reason"]
+
+    _cleanup_samples(sid)
+    _cleanup_users([email])
+
+
+@pytest.mark.asyncio
+async def test_a_collaborator_cannot_release_a_flagged_sample(client, monkeypatch):
+    sid = "H-PII-OVERRIDE-DENY"
+    email = "pii_collab@test.com"
+    _cleanup_samples(sid)
+    s = _insert_sample(sid, pii_scan_status="PII_DETECTED")
+    _cleanup_users([email])
+    uid = _make_user(email)
+    _add_membership(uid, SEED_LAB_ID, "Lab Collaborator", is_director=False)
+    sync_grants_from_legacy_roles()
+    _switch_user(email, monkeypatch)
+
+    resp = await client.post(
+        f"/api/v1/samples/{s['id']}/pii-override", json={"reason": "looks fine to me"}
+    )
+    assert resp.status_code == 403, resp.text
+    assert _pii_status(s["id"]) == "PII_DETECTED"
+
+    _cleanup_samples(sid)
+    _cleanup_users([email])
+
+
+@pytest.mark.asyncio
+async def test_the_platform_admin_does_not_hold_the_override(client, monkeypatch):
+    """Deliberate, and the canary for it.
+
+    ``sample:pii_override`` is in the lab_lead preset alone. The instance
+    administrator holds no content-plane sample verb (§8.2's note), and
+    judging whether flagged free text is releasable means reading it. If
+    someone later adds the verb to the admin preset, this test is what says
+    so — nothing else would notice.
+
+    A fresh admin with no lab membership, NOT the ``as_platform_admin``
+    fixture: the baseline migration seeds ``admin@example.org`` as Lab
+    Director of lab 1 as well, so that identity holds the verb through its
+    membership. Reusing it would make this pass on the admin preset's
+    behalf while actually proving nothing about the admin preset.
+    """
+    sid = "H-PII-OVERRIDE-ADMIN"
+    email = "pii_pure_admin@test.com"
+    _cleanup_samples(sid)
+    _cleanup_users([email])
+    s = _insert_sample(sid, pii_scan_status="PII_DETECTED")
+    _make_user(email, is_platform_admin=True)
+    _switch_user(email, monkeypatch)
+
+    resp = await client.post(
+        f"/api/v1/samples/{s['id']}/pii-override", json={"reason": "admin override"}
+    )
+    assert resp.status_code == 403, resp.text
+    assert _pii_status(s["id"]) == "PII_DETECTED"
+    _cleanup_samples(sid)
+    _cleanup_users([email])
+
+
+@pytest.mark.asyncio
+async def test_releasing_a_sample_that_was_never_flagged_is_refused(client, monkeypatch):
+    """409, not a no-op.
+
+    On PENDING it would pre-empt a scan that has not run yet; on COMPLETE it
+    would record a decision nobody had to make.
+    """
+    sid = "H-PII-OVERRIDE-UNFLAGGED"
+    email = "pii_director2@test.com"
+    _cleanup_samples(sid)
+    s = _insert_sample(sid, pii_scan_status="PENDING")
+    _make_lab_director(email, monkeypatch)
+
+    resp = await client.post(
+        f"/api/v1/samples/{s['id']}/pii-override", json={"reason": "pre-emptive"}
+    )
+    assert resp.status_code == 409, resp.text
+    assert _pii_status(s["id"]) == "PENDING"
+
+    _cleanup_samples(sid)
+    _cleanup_users([email])
+
+
+@pytest.mark.asyncio
+async def test_an_override_without_a_reason_is_refused(client, monkeypatch):
+    """The reason is the whole audit value of the endpoint."""
+    sid = "H-PII-OVERRIDE-NOREASON"
+    email = "pii_director3@test.com"
+    _cleanup_samples(sid)
+    s = _insert_sample(sid, pii_scan_status="PII_DETECTED")
+    _make_lab_director(email, monkeypatch)
+
+    resp = await client.post(f"/api/v1/samples/{s['id']}/pii-override", json={"reason": "   "})
+    assert resp.status_code == 422, resp.text
+    assert _pii_status(s["id"]) == "PII_DETECTED"
+
+    _cleanup_samples(sid)
+    _cleanup_users([email])
+
+
+@pytest.mark.asyncio
+async def test_an_overridden_sample_is_not_sent_back_for_scanning_by_an_edit(
+    client, as_platform_admin
+):
+    """The PATCH requeue fires on PII_DETECTED only.
+
+    Requeueing an overridden sample would let a later scan silently revoke a
+    decision a person made and signed for.
+    """
+    sid = "H-PII-OVERRIDE-PATCH"
+    _cleanup_samples(sid)
+    s = _insert_sample(sid, pii_scan_status="OVERRIDDEN")
+
+    resp = await client.patch(f"/api/v1/samples/{s['id']}", json={"comments": "edited"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["pii_scan_status"] == "OVERRIDDEN"
+    _cleanup_samples(sid)
+
+
+@pytest.mark.asyncio
+async def test_an_override_racing_a_fix_does_not_force_the_status_back(client, monkeypatch):
+    """The UPDATE carries the status in its WHERE, not just the pre-check.
+
+    Rule 43's two exits race each other: a PATCH that fixes the flagged field
+    requeues the sample to PENDING, and an override that read PII_DETECTED a
+    moment earlier would otherwise write OVERRIDDEN over it — recording a
+    decision about text that no longer exists, with a ``before`` snapshot the
+    audit row presents as current. Simulated by handing the route a stale read
+    rather than by timing two requests.
+    """
+    sid = "H-PII-OVERRIDE-RACE"
+    email = "pii_director_race@test.com"
+    _cleanup_samples(sid)
+    s = _insert_sample(sid, pii_scan_status="PII_DETECTED")
+    _make_lab_director(email, monkeypatch)
+
+    # What the route read a moment before the PATCH landed — the row as
+    # inserted, still flagged.
+    stale = dict(s)
+    execute_write("UPDATE samples SET pii_scan_status = 'PENDING' WHERE id = :id", {"id": s["id"]})
+    monkeypatch.setattr(samples_router, "_get_sample", lambda sample_id, db: stale)
+
+    resp = await client.post(f"/api/v1/samples/{s['id']}/pii-override", json={"reason": "released"})
+    assert resp.status_code == 409, resp.text
+    assert _pii_status(s["id"]) == "PENDING"
+
+    _cleanup_samples(sid)
+    _cleanup_users([email])
+
+
+# ───────────────── Rule 43's query gate: the open rungs close ──────────────
+#
+# The gate is five resource predicates in LADDER_POLICIES, tested row-wise and
+# SQL-wise in tests/authz/test_pii_flag_suspends_open_rungs.py. What those
+# cannot show is that the route reads the same verdict, which is the point of
+# the three below: /{id} and the list are separate code paths (permit() vs
+# visibility_sql_clause) and Rule 73 is about exactly that pair disagreeing.
+
+_PII_ORGANISM = "Rule43 query-gate organism"
+# Its own value: a list test that aborts before its cleanup would otherwise
+# leave a row the owner test's narrowing filter picks up.
+_OWNER_ORGANISM = "Rule43 query-gate organism, owned"
+
+
+@pytest.mark.asyncio
+async def test_a_stranger_cannot_read_a_flagged_public_sample(client, monkeypatch):
+    """PUBLIC is what let the stranger in; the flag takes that rung away.
+
+    And it comes back on OVERRIDDEN — same request, same principal, one
+    column different — because a gate nothing reopens is a gate that hides
+    the sample forever.
+    """
+    sid = "H-PII-GATE-DETAIL"
+    email = "pii_stranger@test.com"
+    _cleanup_samples(sid)
+    _cleanup_users([email])
+    other_lab = _ensure_other_lab()
+    s = _insert_sample(
+        sid,
+        lab_id=other_lab,
+        project_id=_ensure_other_project(other_lab),
+        sharing_level="PUBLIC",
+        pii_scan_status="PII_DETECTED",
+    )
+    _make_user(email)
+    _switch_user(email, monkeypatch)
+
+    resp = await client.get(f"/api/v1/samples/{s['id']}")
+    assert resp.status_code == 403, resp.text
+
+    execute_write(
+        "UPDATE samples SET pii_scan_status = 'OVERRIDDEN' WHERE id = :id", {"id": s["id"]}
+    )
+    released = await client.get(f"/api/v1/samples/{s['id']}")
+    assert released.status_code == 200, released.text
+
+    _cleanup_users([email])
+    _cleanup_samples(sid)
+
+
+@pytest.mark.asyncio
+async def test_the_list_drops_a_flagged_sample_and_keeps_its_clean_twin(client, monkeypatch):
+    """Two PUBLIC samples differing only in the flag — one comes back.
+
+    The clean twin is what makes this a test of the flag rather than of the
+    fixture: a list that returned neither would pass a one-sample assertion.
+    """
+    prefix = "H-PII-GATE-LIST-"
+    email = "pii_lister@test.com"
+    _cleanup_samples(prefix)
+    _cleanup_users([email])
+    other_lab = _ensure_other_lab()
+    other_project = _ensure_other_project(other_lab)
+    for suffix, status in (("CLEAN", "COMPLETE"), ("FLAGGED", "PII_DETECTED")):
+        _insert_sample(
+            f"{prefix}{suffix}",
+            lab_id=other_lab,
+            project_id=other_project,
+            sharing_level="PUBLIC",
+            organism_name=_PII_ORGANISM,
+            pii_scan_status=status,
+        )
+    _make_user(email)
+    _switch_user(email, monkeypatch)
+
+    resp = await client.get(f"/api/v1/samples/?organism_name={quote(_PII_ORGANISM)}")
+    assert resp.status_code == 200, resp.text
+    returned = {row["sample_id"] for row in resp.json()["data"]}
+    assert returned == {f"{prefix}CLEAN"}
+
+    _cleanup_users([email])
+    _cleanup_samples(prefix)
+
+
+@pytest.mark.asyncio
+async def test_the_owner_still_sees_their_own_flagged_sample(client, monkeypatch):
+    """The half of Rule 43 a DENY would have broken.
+
+    "until the submitter fixes the flagged fields" is only reachable if the
+    submitter can still read the fields. The suspension is on the rungs that
+    open a row to someone with no tie to it, and ownership is not one of
+    those — asserted here against the route, not against permit(), because
+    the route is where a later DENY would show up.
+    """
+    sid = "H-PII-GATE-OWNER"
+    email = "pii_owner@test.com"
+    _cleanup_samples(sid)
+    _cleanup_users([email])
+    uid = _make_user(email)
+    other_lab = _ensure_other_lab()
+    s = _insert_sample(
+        sid,
+        lab_id=other_lab,
+        project_id=_ensure_other_project(other_lab),
+        owner_id=uid,
+        sharing_level="PRIVATE",
+        organism_name=_OWNER_ORGANISM,
+        pii_scan_status="PII_DETECTED",
+    )
+    _switch_user(email, monkeypatch)
+
+    resp = await client.get(f"/api/v1/samples/{s['id']}")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["pii_scan_status"] == "PII_DETECTED"
+
+    listed = await client.get(f"/api/v1/samples/?organism_name={quote(_OWNER_ORGANISM)}")
+    assert listed.status_code == 200, listed.text
+    assert {row["sample_id"] for row in listed.json()["data"]} == {sid}
+
+    # Samples first here, unlike the tests above: this user owns the row, and
+    # samples_owner_id_fkey has no ON DELETE.
+    _cleanup_samples(sid)
+    _cleanup_users([email])

@@ -1287,37 +1287,35 @@ def downgrade() -> None:
     """)
     )
     op.execute(sa.text("DROP TYPE IF EXISTS file_storage_state;"))
-=== 00b4bd99ddee (backend/db/migrations/versions/00b4bd99ddee_rename_linux_prophet_and_outpost_to_.py) ===
-"""rename  example org and lab
+=== 00b4bd99ddee (backend/db/migrations/versions/00b4bd99ddee_rename_seeded_identity_values.py) ===
+"""rename the seeded identity values (historical no-op)
 
 Revision ID: 00b4bd99ddee
 Revises: 8e963caa3d13
 Create Date: 2026-04-28 13:51:26.516224
 
 Phase 7 — final renaming step in the institutional-cleanup chain. The
-prior c1bd67369a7c renamed ASU → Linux Prophet; e5315db18d40 renamed
-Otero Lab → Otero Outpost. Per Critical Rule 55 (production code is
-operator-agnostic), the seeded operator identity now lands on neutral
-'Example Org' / 'Example Lab' / 'admin@example.org' values. The
-operator-bootstrap layer (jackpot init, P0e) will rename these to
-real operator values at install time.
+prior `e5315db18d40` and `c1bd67369a7c` renamed the originally seeded
+lab and organisation records; this migration moved the seeded operator
+identity — organisation display name, denormalised organisation text and
+lab names on `sequencing_labs`, the `labs` display name, the
+domain-whitelist row that gated sign-ups, and the seeded admin email —
+onto neutral `Example Org` / `Example Lab` / `Example Sequencing Lab` /
+`Example Reference Lab` / `admin@example.org` values. Matching was by
+old value rather than by id so the migration stayed portable and
+idempotent.
 
-WHERE matches by old value rather than by id so the migration is
-portable across forks/clones and idempotent (re-running on an
-already-renamed DB is a no-op).
-
-P0e A.3 (Critical Rule 55): HISTORICAL — no-op on fresh installs.
-The baseline migration `5adf11b77c19` was edited in P0e to seed the
-`Example Org` / `Example Lab` / `admin@example.org` /
-`Example Sequencing Lab` / `Example Reference Lab` end-state values
-directly, so this rename now matches zero rows on a fresh install.
-This file remains in the chain for any deployed environment that
-was at the pre-P0e revision before the baseline edit landed.
+P0e A.3 (Critical Rule 55): HISTORICAL — no-op. The baseline migration
+`5adf11b77c19` was edited in P0e to seed those end-state values
+directly, so no reachable database carries the old values and every
+UPDATE matched zero rows on a fresh `alembic upgrade head`. They have
+been removed rather than left to carry operator-specific organisation,
+lab, admin and contact values in source (Critical Rule 55).
+Operator-customized seed data goes through `jackpot init`, not
+migrations.
 """
 
 from collections.abc import Sequence
-
-from alembic import op
 
 revision: str = "00b4bd99ddee"
 down_revision: str | None = "8e963caa3d13"
@@ -1326,112 +1324,46 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # organizations table: 'Linux Prophet' → 'Example Org'
-    op.execute(
-        "UPDATE organizations SET display_name = 'Example Org' WHERE display_name = 'Linux Prophet'"
-    )
-
-    # sequencing_labs.organization (denormalised text):
-    op.execute(
-        "UPDATE sequencing_labs SET organization = 'Example Org' "
-        "WHERE organization = 'Linux Prophet'"
-    )
-    op.execute(
-        "UPDATE sequencing_labs SET organization = 'Example Sequencing Lab' "
-        "WHERE organization = 'Sonora Quest'"
-    )
-    op.execute(
-        "UPDATE sequencing_labs SET organization = 'Example Reference Lab' "
-        "WHERE organization = 'LabCorp'"
-    )
-
-    # sequencing_labs.name:
-    op.execute("UPDATE sequencing_labs SET name = 'Example Lab' WHERE name = 'Otero Outpost'")
-    op.execute(
-        "UPDATE sequencing_labs SET name = 'Example Sequencing Lab' "
-        "WHERE name = 'Sonora Quest Laboratories'"
-    )
-    op.execute(
-        "UPDATE sequencing_labs SET name = 'Example Reference Lab' "
-        "WHERE name = 'Laboratory Corporation of America'"
-    )
-
-    # labs.display_name: 'Otero Outpost' → 'Example Lab'
-    op.execute("UPDATE labs SET display_name = 'Example Lab' WHERE display_name = 'Otero Outpost'")
-
-    # domain_whitelist: 'linuxprophet.org' → 'example.org'
-    op.execute(
-        "UPDATE domain_whitelist "
-        "SET domain = 'example.org', description = 'Example Org' "
-        "WHERE domain = 'linuxprophet.org'"
-    )
-
-    # users: rename the seeded admin email
-    op.execute(
-        "UPDATE users SET email = 'admin@example.org' WHERE email = 'gotero@linuxprophet.com'"
-    )
+    """No-op — see module docstring."""
 
 
 def downgrade() -> None:
-    op.execute(
-        "UPDATE users SET email = 'gotero@linuxprophet.com' WHERE email = 'admin@example.org'"
-    )
-    op.execute(
-        "UPDATE domain_whitelist "
-        "SET domain = 'linuxprophet.org', description = 'Linux Prophet' "
-        "WHERE domain = 'example.org'"
-    )
-    op.execute("UPDATE labs SET display_name = 'Otero Outpost' WHERE display_name = 'Example Lab'")
-    op.execute(
-        "UPDATE sequencing_labs SET name = 'Laboratory Corporation of America' "
-        "WHERE name = 'Example Reference Lab'"
-    )
-    op.execute(
-        "UPDATE sequencing_labs SET name = 'Sonora Quest Laboratories' "
-        "WHERE name = 'Example Sequencing Lab'"
-    )
-    op.execute("UPDATE sequencing_labs SET name = 'Otero Outpost' WHERE name = 'Example Lab'")
-    op.execute(
-        "UPDATE sequencing_labs SET organization = 'LabCorp' "
-        "WHERE organization = 'Example Reference Lab'"
-    )
-    op.execute(
-        "UPDATE sequencing_labs SET organization = 'Sonora Quest' "
-        "WHERE organization = 'Example Sequencing Lab'"
-    )
-    op.execute(
-        "UPDATE sequencing_labs SET organization = 'Example Org' "
-        "WHERE organization = 'Linux Prophet'"
-    )
-    op.execute(
-        "UPDATE organizations SET display_name = 'Linux Prophet' WHERE display_name = 'Example Org'"
-    )
-=== 8e963caa3d13 (backend/db/migrations/versions/8e963caa3d13_rename_adhs_medsis_id_to_external_case_.py) ===
-"""rename adhs_medsis_id to external_case_id
+    """No-op — see module docstring."""
+
+=== 8e963caa3d13 (backend/db/migrations/versions/8e963caa3d13_rename_legacy_case_id_to_external_case_.py) ===
+"""rename the legacy case-management id to external_case_id (historical no-op)
 
 Revision ID: 8e963caa3d13
 Revises: c1bd67369a7c
 Create Date: 2026-04-26
 
-Renames the human-sample case-management identifier column from the
-operator-specific name `adhs_medsis_id` to the operator-neutral
-`external_case_id`. The column semantics, type, and nullability are
-unchanged.
+Phase 3 of the institutional-cleanup chain. This migration renamed the
+human-sample case-management identifier column on `samples` from the
+operator-specific name it was originally created with — a state health
+agency's case-management system id — to the operator-neutral
+`external_case_id`. Column semantics, type, and nullability were
+unchanged by the rename.
 
-The schema YAML at schema/schema/jackpot_schema.yaml has been updated
-to match. The Pydantic models at backend/models_generated.py have been
-regenerated. Backend code and tests that reference the old name are
+The schema YAML at schema/schema/jackpot_schema.yaml was updated to
+match and the Pydantic models at backend/models_generated.py were
+regenerated. Backend code and tests that referenced the old name were
 updated in companion changes (Phase 3 — tests, Phase 4 — backend code).
 
-This is a non-idempotent column rename. Re-running on an
-already-renamed DB will fail because the source column no longer
-exists. That is acceptable for an Alembic migration — Alembic tracks
-applied revisions and will not re-run.
+HISTORICAL — no-op (Critical Rule 55). The baseline migration
+`5adf11b77c19` now creates the column as `external_case_id` directly, so
+no reachable database carries the old name and there is nothing left to
+rename on a fresh `alembic upgrade head`. The `alter_column` calls have
+been removed rather than left to carry a named agency's system
+identifier in source; the same reason retired the sibling renames in
+`e5315db18d40`, `c1bd67369a7c` and `00b4bd99ddee`.
+
+The rename was never idempotent — re-running it against an
+already-renamed database failed because the source column no longer
+existed. That is now moot, which is the other half of why the body is
+empty rather than guarded.
 """
 
 from collections.abc import Sequence
-
-from alembic import op
 
 revision: str = "8e963caa3d13"
 down_revision: str | None = "c1bd67369a7c"
@@ -1440,39 +1372,40 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.alter_column("samples", "adhs_medsis_id", new_column_name="external_case_id")
+    """No-op — see module docstring."""
 
 
 def downgrade() -> None:
-    op.alter_column("samples", "external_case_id", new_column_name="adhs_medsis_id")
-=== c1bd67369a7c (backend/db/migrations/versions/c1bd67369a7c_rename_asu_organization_to_linux_prophet.py) ===
-"""rename asu organization to linux prophet
+    """No-op — see module docstring."""
+
+=== c1bd67369a7c (backend/db/migrations/versions/c1bd67369a7c_rename_seeded_organisation.py) ===
+"""rename the seeded organisation record (historical no-op)
 
 Revision ID: c1bd67369a7c
 Revises: e5315db18d40
 Create Date: 2026-04-24 22:53:33.792568
 
-Glen's lab "Otero Outpost" lives under the Linux Prophet organisation,
-not ASU. Rename the JACKPOT-internal organisation record + the
-denormalised organisation text on the seeded sequencing lab + the
-domain-whitelist row that gated sign-ups.
+Originally renamed the pre-P0e seeded organisation record, the
+denormalised organisation text on the seeded sequencing lab, and the
+domain-whitelist row that gated sign-ups, from one operator-specific
+institutional name to another. Matching was by old value rather than by
+id so the migration stayed portable and idempotent.
 
-WHERE matches by old value rather than by id so the migration is
-portable across forks/clones and idempotent (re-running on an
-already-renamed DB is a no-op). display_name has a UNIQUE constraint
-so the match is unambiguous.
+P0e A.3 (Critical Rule 55): HISTORICAL — no-op. The baseline migration
+`5adf11b77c19` was edited in P0e to seed `Example Org` directly, so no
+reachable database carries the old institutional name and the UPDATE
+statements matched zero rows on every fresh `alembic upgrade head`.
+They have been removed rather than left to carry an operator-specific
+institutional name in source (Critical Rule 55); the follow-on seed
+rename `00b4bd99ddee` is likewise a historical no-op now.
+Operator-customized seed data goes through `jackpot init`, not
+migrations.
 
-P0e A.3 (Critical Rule 55): HISTORICAL — no-op on fresh installs.
-The baseline migration `5adf11b77c19` was edited in P0e to seed
-`Example Org` directly, so on a fresh `alembic upgrade head` no row
-named `ASU` exists for this migration to update. The UPDATE statements
-still execute but match zero rows. This file remains in the chain for
-any deployed environment that was at this revision before the P0e edit.
+The file stays in the chain because `8e963caa3d13` names it as its
+`down_revision`.
 """
 
 from collections.abc import Sequence
-
-from alembic import op
 
 revision: str = "c1bd67369a7c"
 down_revision: str | None = "e5315db18d40"
@@ -1481,51 +1414,35 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute("UPDATE organizations SET display_name = 'Linux Prophet' WHERE display_name = 'ASU'")
-    op.execute(
-        "UPDATE sequencing_labs SET organization = 'Linux Prophet' WHERE organization = 'ASU'"
-    )
-    op.execute(
-        "UPDATE domain_whitelist "
-        "SET domain = 'linuxprophet.org', description = 'Linux Prophet' "
-        "WHERE domain = 'asu.edu'"
-    )
+    """No-op — see module docstring."""
 
 
 def downgrade() -> None:
-    op.execute(
-        "UPDATE domain_whitelist "
-        "SET domain = 'asu.edu', description = 'Arizona State University' "
-        "WHERE domain = 'linuxprophet.org'"
-    )
-    op.execute(
-        "UPDATE sequencing_labs SET organization = 'ASU' WHERE organization = 'Linux Prophet'"
-    )
-    op.execute("UPDATE organizations SET display_name = 'ASU' WHERE display_name = 'Linux Prophet'")
-=== e5315db18d40 (backend/db/migrations/versions/e5315db18d40_rename_otero_seed_lab_to_outpost.py) ===
-"""rename otero seed lab to outpost
+    """No-op — see module docstring."""
+
+=== e5315db18d40 (backend/db/migrations/versions/e5315db18d40_rename_seed_lab.py) ===
+"""rename the seeded lab record (historical no-op)
 
 Revision ID: e5315db18d40
 Revises: dc1d08fa8c41
 Create Date: 2026-04-24 22:38:53.139282
 
-UI-B: the local-dev seed lab is "Otero Outpost", not "Otero Lab".
-Update both the JACKPOT lab row and the linked sequencing-lab row.
-Idempotent — only renames when the old name is still present so it's
-safe to re-run on environments that already adopted the new name.
+UI-B: originally renamed the pre-P0e local-dev seed lab, updating both
+the JACKPOT `labs` row and the linked `sequencing_labs` row. Matching
+was by old value rather than by id so the migration stayed portable and
+idempotent.
 
-P0e A.3 (Critical Rule 55): HISTORICAL — no-op on fresh installs.
-The baseline migration `5adf11b77c19` was edited in P0e to seed
-`Example Lab` directly, so on a fresh `alembic upgrade head` no row
-named `Otero Lab` exists for this migration to update. The UPDATE
-statements still execute but match zero rows, which is harmless
-(idempotent by design). This file remains in the chain for any
-deployed environment that was at this revision before the P0e edit.
+P0e A.3 (Critical Rule 55): HISTORICAL — no-op. The baseline migration
+`5adf11b77c19` was edited in P0e to seed `Example Lab` directly, so no
+reachable database carries the old lab name and the UPDATE statements
+matched zero rows on every fresh `alembic upgrade head`. They have been
+removed rather than left to carry an operator-specific lab name in
+source (Critical Rule 55). Operator-customized seed data goes through
+`jackpot init`, not migrations. The file stays in the chain because
+`c1bd67369a7c` names it as its `down_revision`.
 """
 
 from collections.abc import Sequence
-
-from alembic import op
 
 revision: str = "e5315db18d40"
 down_revision: str | None = "dc1d08fa8c41"
@@ -1534,13 +1451,12 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute("UPDATE sequencing_labs SET name = 'Otero Outpost' WHERE name = 'Otero Lab'")
-    op.execute("UPDATE labs SET display_name = 'Otero Outpost' WHERE display_name = 'Otero Lab'")
+    """No-op — see module docstring."""
 
 
 def downgrade() -> None:
-    op.execute("UPDATE labs SET display_name = 'Otero Lab' WHERE display_name = 'Otero Outpost'")
-    op.execute("UPDATE sequencing_labs SET name = 'Otero Lab' WHERE name = 'Otero Outpost'")
+    """No-op — see module docstring."""
+
 === dc1d08fa8c41 (backend/db/migrations/versions/dc1d08fa8c41_session_o_sample_access_grants_and_.py) ===
 """session_o_sample_access_grants_and_request_extensions
 
@@ -2627,8 +2543,8 @@ one-time `alembic stamp 5adf11b77c19` flow on environments deployed
 before Q-9 (see docs/staging_access.md §6).
 
 P0e A.3 (Critical Rule 55): the seed-data INSERTs at the bottom of the
-DDL block originally hardcoded operator-specific names (Sonora Quest /
-LabCorp / ASU / ADHS / Otero Lab / gotero@linuxprophet.com). They have
+DDL block originally hardcoded operator-specific lab, organization, admin and
+contact values. They have
 been edited in-place to use operator-agnostic dev-fixture values
 (Example Sequencing Lab / Example Reference Lab / Example Org /
 Example Lab / admin@example.org / Example Admin). The three follow-on
@@ -2911,7 +2827,7 @@ CREATE TABLE IF NOT EXISTS samples (
     contact_other                   TEXT,
     comments                        TEXT,
 
-    adhs_medsis_id                  TEXT,
+    external_case_id                TEXT,
     case_id                         TEXT,
     biospecimen_type                TEXT,
     reason_for_collection           TEXT[],

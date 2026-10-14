@@ -12,7 +12,7 @@
 
 ## 0. Why this doc exists
 
-JACKPOT has an emerging "fifth pillar" — the workforce/training layer — that has been sketched in fragments across what are now `docs/archived/jackpot_ais_legacy.md` (the earliest four-faces / Academy / sustainability sketch, archived as superseded by the Cluster B merge), `docs/immune_platform.md` (the consolidated immune-platform plan, which carries the Pillar IV Academy and Pillar V Gaming strategic content in §§7-8), and the original collaboration scaffolding §7 Forrest framing (now folded into `docs/immune_platform.md` Part 2). The fragments were written at different times under different framings (sometimes as a single "Academy", sometimes as four games, sometimes as a Forrest-framing meta-module).
+JACKPOT has an emerging "fifth pillar" — the workforce/training layer — that has been sketched in fragments across what are now `jackpot_ais_legacy` (the earliest four-faces / Academy / sustainability sketch, archived as superseded by the Cluster B merge), `docs/immune_platform.md` (the consolidated immune-platform plan, which carries the Pillar IV Academy and Pillar V Gaming strategic content in §§7-8), and the original collaboration scaffolding §7 AIS framing (now folded into `docs/immune_platform.md` Part 2). The fragments were written at different times under different framings (sometimes as a single "Academy", sometimes as four games, sometimes as an AIS-framing meta-module).
 
 This document consolidates those fragments into one coherent vision and — per the design instruction — **designs the shared spine first**, so the four faces don't end up as four parallel projects that drift apart.
 
@@ -30,11 +30,11 @@ That single sentence is the load-bearing claim. Everything below either justifie
 
 ## 2. The integration thesis — workforce IS the platform
 
-Stephanie Forrest's framing for the Biodesign Center, quoted in `docs/immune_platform.md` §18.5 (the collaboration scaffolding integration, originally from the standalone scaffolding doc):
+The AIS-theory collaborator's framing of the partner research center's mission, quoted in the archived immune-platform plan §18.5 (the collaboration scaffolding integration, originally from the standalone scaffolding doc):
 
 > Translating insights between computer science and biology, with a focus on understanding and mitigating malicious behavior in complex systems.
 
-And her warning, paraphrased: technologists "isolated from those who actually use or are affected by it on a daily basis" build the wrong tooling.
+And their warning, paraphrased: technologists "isolated from those who actually use or are affected by it on a daily basis" build the wrong tooling.
 
 JACKPOT Learn operationalizes that warning into a structural commitment:
 
@@ -54,7 +54,7 @@ JACKPOT Learn is pillar zero. The rest is what the people pillar zero produces a
 
 ## 3. The four faces, mapped
 
-The four-faces framing was originally sketched in what is now `docs/archived/jackpot_ais_legacy.md` Part 4 and has since been developed in `docs/immune_platform.md` §§7-8. Restating with sharper edges:
+The four-faces framing was originally sketched in what is now `jackpot_ais_legacy` Part 4 and has since been developed in `docs/immune_platform.md` §§7-8. Restating with sharper edges:
 
 | Face | Energy | Audience | One-line product description | What you walk away with |
 |---|---|---|---|---|
@@ -165,7 +165,7 @@ This is also a partnership angle — we don't compete; we're the next mile.
 
 ### 5.3 Vs. serious-games and CTFs (Foldit, EteRNA, EyeWire, picoCTF, etc.)
 
-Existence proof — science-game-as-real-engagement is documented in the legacy sketch (`docs/archived/jackpot_ais_legacy.md` Part 1). Foldit and EteRNA got peer-reviewed papers. EyeWire mapped neurons. picoCTF trained tens of thousands of security students.
+Existence proof — science-game-as-real-engagement is documented in the legacy sketch (`jackpot_ais_legacy` Part 1). Foldit and EteRNA got peer-reviewed papers. EyeWire mapped neurons. picoCTF trained tens of thousands of security students.
 
 The differentiator is the *category combination*:
 
@@ -203,11 +203,12 @@ CDC's Data Academy already exists and ran 1,170 learners through 15 instructor-l
 
 ### 6.4 University R1 capstone programs
 
-Pre-existing infrastructure: ASU SBHSE / IMPACT MS / BME Capstone (per `School of Technology for Public Health copy.md`), Stanford Biodesign, similar elsewhere. Capstone teams already pay industry partners to host capstone projects. JACKPOT Learn becomes a high-quality capstone host.
+Pre-existing infrastructure: university biomedical-engineering and public-health capstone programs, similar elsewhere. Capstone teams already pay industry partners to host capstone projects. JACKPOT Learn becomes a high-quality capstone host.
 
-### 6.5 Forrest / Biodesign academic partnership
+### 6.5 Academic partnership
 
-Per `docs/immune_platform.md` §15.4 — collaborative grants with Biodesign use ASU-as-lead + Linux Prophet as subaward. The Academy modules become the teaching material for whichever Biodesign course aligns. The empirical-evaluation paper ("Are JACKPOT Academy graduates better prepared?") is a natural co-authored output.
+Per `immune_platform` §15.4 (an out-of-repo reference — see `docs/external_refs.yaml`):
+collaborative grants with a partner university use university-as-lead with a subaward. The Academy modules become the teaching material for whichever partner course aligns. The empirical-evaluation paper ("Are JACKPOT Academy graduates better prepared?") is a natural co-authored output.
 
 ### 6.6 Tribal authority training (NPAIHB, TECs)
 
@@ -223,7 +224,7 @@ The LMIC version of the equity story. A pre-built training platform with on-prem
 
 This is the load-bearing answer to "how does JACKPOT Learn make money without breaking the equity story."
 
-The tier model from the legacy sketch (`docs/archived/jackpot_ais_legacy.md` "Sustainability model") — restated with cleaner edges:
+The tier model from the legacy sketch (`jackpot_ais_legacy` "Sustainability model") — restated with cleaner edges:
 
 | Tier | Audience | Pricing posture | What's included |
 |---|---|---|---|
@@ -249,7 +250,7 @@ It IS a paywall over: hosted compute, live-ops staff time, instructor dashboards
 
 ## 8. Build sequence
 
-The legacy sketch (`docs/archived/jackpot_ais_legacy.md`) recommended SENTINEL first. The reasoning in that doc is sound: easiest grant sell, most replayable, best federation showcase, most credible as real workforce training. But that recommendation pre-dates the spine framing.
+The legacy sketch (`jackpot_ais_legacy`) recommended SENTINEL first. The reasoning in that doc is sound: easiest grant sell, most replayable, best federation showcase, most credible as real workforce training. But that recommendation pre-dates the spine framing.
 
 With the spine framing, the recommended sequence shifts slightly:
 
@@ -281,7 +282,7 @@ The pitch by month 12 from start: "Try Field Edition right now. If you like it, 
 
 ### Phase 3 — SENTINEL v0.1
 
-This is where the React app comes in. Build `sentinel/` as a separate frontend that talks to the existing FastAPI backend (per the recommended Option 2 in `docs/archived/jackpot_ais_legacy.md`).
+This is where the React app comes in. Build `sentinel/` as a separate frontend that talks to the existing FastAPI backend (per the recommended Option 2 in `jackpot_ais_legacy`).
 
 Single season (S1: Patient Zero), classroom cohort beta. Target: one paying Edu-tier partner (APHL workshop? university semester pilot?).
 
@@ -303,7 +304,7 @@ Stating the negative explicitly because each of these has been a temptation in p
 
 1. **A generic LMS.** Moodle, Canvas, Open edX exist. We don't compete with them. We *integrate* with them via LTI 1.3 (Edu tier).
 2. **A licensure body.** We issue micro-credentials. We do not issue ABMM or ABMLI or equivalent licensure. We *partner* with bodies that do.
-3. **Wet-lab gating.** Per the legacy sketch's reframe (`docs/archived/jackpot_ais_legacy.md`) — the wet-lab "Reference Standard" kit is optional and entirely free at the individual level. Wet-lab tier is funded by institutions, never by the player.
+3. **Wet-lab gating.** Per the legacy sketch's reframe (`jackpot_ais_legacy`) — the wet-lab "Reference Standard" kit is optional and entirely free at the individual level. Wet-lab tier is funded by institutions, never by the player.
 4. **A general-purpose game platform.** The four faces are public-health-surveillance-specific. We're not building Plague Inc.; we're using Plague-Inc.-like mechanics in service of credentialed learning.
 5. **Closed-content / paywalled curriculum.** All cases and modules ship AGPL / CC-BY-SA. Revenue is on hosted operations, not on content.
 6. **A GISAID for training data.** Every learner contribution is openly licensed back to the platform. No data sequestration.
@@ -356,7 +357,7 @@ Honest list of what could go wrong:
 | **Cases adjacent to ongoing outbreaks** | High — gamifying a real, ongoing pandemic is an ethics violation. | Editorial moratorium policy on cases that map to active outbreaks. 12-month cooling-off period; sensitivity review before publication. |
 | **Adversarial content drift** | Medium — WILDFIRE community could push into edgelord territory if unmoderated. | Code of Conduct from day one; case licensing terms require non-harmful framing; live-ops can pull cases. |
 | **AGPL-vs-derivative-license tension on cases** | Low — cases are content, not code. | Cases are CC-BY-SA, code is AGPL; documented clearly in `LICENSE-cases.md`. Resolves any ambiguity. |
-| **Forrest framing tied to one researcher** | Medium — Forrest's lab is a partnership, not a dependency. If the partnership doesn't materialize, the framing should still hold. | The integration thesis works without Forrest specifically. Cite the framing's origin; the framing's substance is JACKPOT-internal. |
+| **AIS framing tied to one researcher** | Medium — that lab is a partnership, not a dependency. If the partnership doesn't materialize, the framing should still hold. | The integration thesis works without any one researcher. Cite the framing's origin; the framing's substance is JACKPOT-internal. |
 | **The Cell tier doesn't generate enough revenue to justify hosting costs** | Medium — typical small-niche-subscription failure mode. | Cell tier is *not* the revenue engine. Partner tier is. Cell tier is a community/marketing surface. Price it to roughly break even on hosting, not to fund development. |
 | **Case content becomes stale faster than we can replace it** | High — every season needs fresh cases; the maintenance treadmill is the dominant long-run cost. | Open contributor model (PR-driven case authoring) is mandatory, not optional. Community generates ≥50% of cases by Year 2 or the model fails. |
 
@@ -392,14 +393,14 @@ Things that need answers before real implementation but don't need them now:
 | What seasons are in SENTINEL? | `jackpot_learn_curriculum_design.md` §5 |
 | What seasons are in WILDFIRE? | `jackpot_learn_curriculum_design.md` §6 |
 | Why workforce-as-platform? | This doc §2 |
-| Why these four faces and not others? | This doc §3, `docs/archived/jackpot_ais_legacy.md` Parts 3–4 (legacy sketch), `docs/immune_platform.md` §§7-8 (current framing) |
+| Why these four faces and not others? | This doc §3, `jackpot_ais_legacy` Parts 3–4 (legacy sketch), `docs/immune_platform.md` §§7-8 (current framing) |
 | How does this make money? | This doc §7 |
 | When does this ship? | This doc §8 |
 | What partnerships matter? | This doc §6 |
-| Original Forrest framing | `docs/immune_platform.md` §18.5 (was: standalone collaboration scaffolding §7, now merged in) |
-| Original four-faces sketch | `docs/archived/jackpot_ais_legacy.md` Part 4 (Quick Reference) |
+| Original AIS framing | `docs/immune_platform.md` §18.5 (was: standalone collaboration scaffolding §7, now merged in) |
+| Original four-faces sketch | `jackpot_ais_legacy` Part 4 (Quick Reference) |
 | Original Academy curriculum | `docs/immune_platform.md` §7 (Pillar IV — Training as First-Class Citizen) |
-| Original privacy-preserving track | `docs/archived/jackpot_ais_legacy.md` "Module Lineup" section |
+| Original privacy-preserving track | `jackpot_ais_legacy` "Module Lineup" section |
 
 ---
 
@@ -407,9 +408,9 @@ Things that need answers before real implementation but don't need them now:
 
 This document synthesizes:
 
-- `docs/archived/jackpot_ais_legacy.md` (was `Jackpot_AIS copy.md`) — Parts 1–8, especially the four-faces framing in Part 4 and the costing/agency pitches in Parts 8–9
+- `jackpot_ais_legacy` (was `Jackpot_AIS copy.md`) — Parts 1–8, especially the four-faces framing in Part 4 and the costing/agency pitches in Parts 8–9
 - `docs/immune_platform.md` (was `jackpot_immune_platform_plan copy.md`) — §7 (Academy as pillar IV) and §8 (Gaming as pillar V)
-- `docs/immune_platform.md` Part 2 (was `jackpot_immune_collaboration_scaffolding_orig copy.md` §7) — the Forrest framing meta-module
+- `docs/immune_platform.md` Part 2 (was `jackpot_immune_collaboration_scaffolding_orig copy.md` §7) — the AIS-framing meta-module
 - `jackpot_strategic_vision_may_2026 copy.md` — adopter-segment analysis and peacetime-utility framing
 - `docs/platform_landscape.md` — Pathoplexus governance pattern, AGPL strategic asset rationale, sustainability-funding archetypes
 - `Attributesential.pdf` — WHO/IPSN Attribute 12 (Sustainability) framework

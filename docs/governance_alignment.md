@@ -1,4 +1,7 @@
 > **Status:** Canonical — WHO / GA4GH / FAIR+CARE alignment matrices.
+<!-- last_verified: 2026-09-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 46936df -->
 
 # JACKPOT Governance & Standards Alignment
 
@@ -51,7 +54,7 @@ Source: WHO *Essential attributes of pathogen genomic data-sharing platforms* (A
 | 1 | **Governance** | 🔶 Partial | Single-owner project under Midnight-Oil-Innovation; AGPL-3.0; no published charter, COI policy, or advisory board yet — `B-GOV-1` closes this. |
 | 2 | **Transparency** | 🔶 Partial | Public spec.md + architecture.md + assessment.md + this document; immutable audit log on every state change; governance docs missing — `B-GOV-1`. |
 | 3 | **Infrastructure & Security** | ✅ Met | GCP Workload Identity Federation; encrypted in-transit (TLS) and at-rest (Cloud SQL CMEK + GCS); secrets in Secret Manager; private VPC + Cloud SQL; six-state scrubber lifecycle; Cloud DLP for metadata; six-role RBAC. |
-| 4 | **Data Scope** | ✅ Met | Pathogen-agnostic schema (LinkML v4.4); One Health sectors (human/wildlife/livestock/wastewater/water/air/soil/surface/food/produce/vectors); metagenomic support; ADHS reportable-organism integration. |
+| 4 | **Data Scope** | ✅ Met | Pathogen-agnostic schema (LinkML v4.4); One Health sectors (human/wildlife/livestock/wastewater/water/air/soil/surface/food/produce/vectors); metagenomic support; state reportable-organism integration. |
 | 5 | **Data Submission** | ✅ Met | Four ingest endpoints (GUI/API upload, CSV batch, no-copy URI registration covering cloud and `sra://` accessions, Globus deposit-first); tier-aware validation (PRELIMINARY/ANALYZABLE/SUBMITTABLE); DataHarmonizer templates; CSV harmonizer for legacy formats. |
 | 6 | **Data Curation** | ✅ Met | NCBI SRA Human Scrubber (genomic PII gate, 6-state lifecycle, skip governance); GCP Cloud DLP (metadata PII gate); content-sniffing file detection (Critical Rule 20); tier semantics surface incomplete metadata. |
 | 7 | **Data Provenance** | 🔶 Partial | Audit log on every state change; immutable append-only `pipeline_results`; `PipelineProvenance` table (FAIR R1.2 Month 3); persistent identifiers; gap on input-data version tracking and execution-environment snapshot — `B-FDP-1`. |
@@ -92,7 +95,7 @@ Source: Global Alliance for Genomics & Health (GA4GH) standards portfolio.
 | Standard | Function | JACKPOT status | Evidence (one line) |
 |---|---|---|---|
 | **DUO (Data Use Ontology)** | Machine-readable data-use restrictions | ✅ Met | `samples.data_use_terms` field + `DataUseTermsEnum`; per-dataset DUO codes; UI radio at submission pending (`B-PPX-1`). |
-| **DRS (Data Repository Service)** | Standardized data-access URIs across repositories | 🔶 Partial | `drs://` URI scheme accepted in `fastq_r1_uri` / `fastq_r2_uri`; DRS endpoint itself not implemented (Year 2 — interoperability with Terra, AnVIL). |
+| **DRS (Data Repository Service)** | Standardized data-access URIs across repositories | ❌ Not implemented | Neither the `drs://` scheme nor a DRS endpoint. The scheme was recognised by `validator.py` until 2026-09-03 with nothing able to dereference it, and was rejected rather than resolved (B-DRS-URI-1). Revisit with Terra/AnVIL interoperability, alongside a real client. |
 | **Phenopackets** | Standardized clinical phenotype + disease + biosample model | 🔶 Partial | `HumanSample` maps to Phenopacket Individual + Disease elements per schema (slot URIs); native Phenopacket export not implemented. |
 | **Beacon** | Federated query protocol for genomic data discovery | ❌ Gap | Not addressed; the closest analog is JACKPOT's planned Federation Level 1 query API (see Section 4 below). |
 | **htsget** | Streaming protocol for genomic data | ➖ N/A | JACKPOT serves files via signed URLs and DRS-compatible URIs; htsget streaming layer is out of scope for now. |
@@ -110,7 +113,7 @@ Source: *Blueprint for Success: CDC's North Star Architecture* (`North_Star_CDCS
 |---|---|---|---|
 | **Principle 1: Reduce burden and friction** | Flexible, standardized, replicable tools | ✅ Met | LinkML schema generates DataHarmonizer templates; four low-friction ingest endpoints; tier-aware validation accepts partial submissions; `jackpot init` for one-command operator bootstrap. |
 | **Principle 2: Increase interoperability** | Secure cloud environments + standards | ✅ Met | Full ontology stack (PHA4GE/GenEpiO/MIxS/ENVO/GA4GH/LOINC/SNOMED/ELR/NWSS); GCP-native; standards-based brokering (TOSTADAS, planned LAPIS); HL7 v2.5.1 ELR mappings on `HumanSample`. |
-| **Principle 3: Remove siloes** | End-to-end public health approaches | 🔶 Partial | One Health sectors in single platform; surveillance_relevant computation routes reportable organisms to ADHS-style oversight; cross-org dataset sharing model. STLT-CDC ReportStream / DEX integration not implemented. |
+| **Principle 3: Remove siloes** | End-to-end public health approaches | 🔶 Partial | One Health sectors in single platform; surveillance_relevant computation routes reportable organisms to state-health-department-style oversight; cross-org dataset sharing model. STLT-CDC ReportStream / DEX integration not implemented. |
 | **Principle 4: Get relevant data quickly** | Range of support to STLT partners | 🔶 Partial | Tier-aware ingest enables immediate value from PRELIMINARY data; planned NCBI Pathogen Detection BigQuery JOIN (`B-NCBI-1`) for cross-platform context; CDC ReportStream / AIMS direct integration not implemented. |
 | **Principle 5: Be responsive** | User-centric design and development | 🔶 Partial | Four ingest endpoints optimize for different operator workflows; Streamlit UI iterates quickly; Lab Director / Platform Admin / Governance Board roles map to STLT realities; user-research framework not formalized. |
 | **Component: STLT Workspaces (private)** | STLT operator-controlled environments | ✅ Met | Operator-agnostic deployment model — STLT operators get their own JACKPOT instance with full data sovereignty; `min_sharing_level_for_federation` controls outbound flow. |
@@ -169,7 +172,7 @@ This section gives prose detail only for the eight 🔶 Partial rows in matrix 1
 
 **WHO requirement (paraphrased):** The platform has a governance structure with publicly available terms of reference; a multi-stakeholder body oversees decisions; conflict-of-interest policies are in place; the platform is independent from any single state actor.
 
-**JACKPOT current state.** Single-owner project (Midnight-Oil-Innovation, the maintainer Glen). AGPL-3.0 license positions the project against captured-by-a-single-operator outcomes. No published charter, COI, or advisory-board roster yet. Federation architecture (3-level) is the technical answer to "no single operator controls the data," but the governance scaffolding around the project itself is documentation work that hasn't shipped.
+**JACKPOT current state.** Single-owner project (Midnight-Oil-Innovation, the maintainer the maintainer). AGPL-3.0 license positions the project against captured-by-a-single-operator outcomes. No published charter, COI, or advisory-board roster yet. Federation architecture (3-level) is the technical answer to "no single operator controls the data," but the governance scaffolding around the project itself is documentation work that hasn't shipped.
 
 **Fix path.** `B-GOV-1` — create `governance/` directory with seven docs as designed in `docs/platform_landscape.md` Section 13.1c (re-stated here for completeness):
 
@@ -335,7 +338,9 @@ This section covers the four 🔶 Partial / ❌ Gap rows from matrix 1.3 that wa
 
 **GA4GH spec.** Standardized REST API for retrieving data objects by ID; URI scheme `drs://` for cross-platform references; access methods include signed URLs, byte-range requests, and direct passthrough.
 
-**JACKPOT current state.** `drs://` URI scheme accepted in `fastq_r1_uri` / `fastq_r2_uri`. The scheme is recognized by the resolver; pipeline executors can resolve `drs://` URIs to actual paths at compute-node time.
+**JACKPOT current state.** None. `drs://` was listed among the recognised URI schemes in `validator.py` and rejected on 2026-09-03 (B-DRS-URI-1).
+
+The sentence previously here — that the scheme "is recognized by the resolver" and that "pipeline executors can resolve `drs://` URIs to actual paths at compute-node time" — described no code that has ever existed. There is no resolver; `backend/storage/` ships gcs, s3 and local backends only. Written from the plan, per Critical Rule 70.
 
 **Gap.** No JACKPOT-side DRS endpoint that returns DRS-compliant JSON for a JACKPOT-hosted object. So an external GA4GH-DRS-aware client (Terra, AnVIL, Galaxy) can't fetch JACKPOT-hosted data via DRS — they'd need JACKPOT's native API instead.
 
@@ -384,7 +389,7 @@ Recommend: align with the B-SL-1 decision. If FHIR-compatible federation is chos
 
 ## 5. CDC North Star Architecture — detailed prose for partials and gaps
 
-This section covers the six 🔶 Partial rows + one ❌ Gap row from matrix 1.4. The CDC North Star is the framework most relevant to STLT operators (Arizona DHS, similar agencies) considering JACKPOT, so the prose here is operator-facing.
+This section covers the six 🔶 Partial rows + one ❌ Gap row from matrix 1.4. The CDC North Star is the framework most relevant to STLT operators (state, tribal, local and territorial health agencies) considering JACKPOT, so the prose here is operator-facing.
 
 ### 5.1 Principle 3 — Remove siloes (🔶 Partial)
 
@@ -463,7 +468,7 @@ This is a significant piece of work (multi-week). Suggested backlog item:
               Periodic push of surveillance-relevant case data formatted
               as HL7 v2.5.1 ELR per ReportStream schema. Auth via
               ReportStream account model. Effort: 3-4 weeks. Phase: Year 2,
-              when first STLT operator (e.g. ADHS) deploys.
+              when first STLT operator deploys.
 ```
 
 ---

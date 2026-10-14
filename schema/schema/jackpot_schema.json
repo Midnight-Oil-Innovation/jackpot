@@ -220,7 +220,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -464,7 +464,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -898,7 +898,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -1152,7 +1152,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -1544,7 +1544,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -1782,7 +1782,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -2234,7 +2234,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -2482,7 +2482,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -2809,7 +2809,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -3085,7 +3085,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -3491,7 +3491,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -3754,7 +3754,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -4115,7 +4115,8 @@
                 "PENDING",
                 "COMPLETE",
                 "PII_DETECTED",
-                "FAILED"
+                "FAILED",
+                "OVERRIDDEN"
             ],
             "title": "PIIScanStatusEnum",
             "type": "string"
@@ -4476,7 +4477,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -4734,7 +4735,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -5132,7 +5133,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -5370,7 +5371,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -5643,7 +5644,7 @@
                     "type": "string"
                 },
                 "uri": {
-                    "description": "gs:// or drs:// URI of the scrubbed file. UNIQUE \u2014 the same physical file cannot be registered twice.\n",
+                    "description": "gs:// or s3:// URI of the scrubbed file. UNIQUE \u2014 the same physical file cannot be registered twice.\n",
                     "type": "string"
                 }
             },
@@ -5950,7 +5951,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -6201,7 +6202,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -6560,7 +6561,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -6809,7 +6810,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -7222,7 +7223,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -7468,7 +7469,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -7800,7 +7801,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -8109,7 +8110,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -8443,7 +8444,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -8687,7 +8688,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -9023,7 +9024,7 @@
                     "type": "string"
                 },
                 "fastq_r1_uri": {
-                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and drs:// (GA4GH DRS) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
+                    "description": "Convenience field: URI of the primary (R1 or first) scrubbed read file. Populated automatically for simple 2-file paired runs. Supports gs:// (GCS) and s3:// (S3-compatible) schemes. Accepted extensions: .fastq, .fq, .fasta, .fa, .fna with optional .gz or .bz2 compression. For all other cases (multi-lane, nanopore, multiple unpaired), query the sample_files table for the complete file list.\n",
                     "type": "string"
                 },
                 "fastq_r2_uri": {
@@ -9274,7 +9275,7 @@
                     "type": "string"
                 },
                 "sequencing_lab": {
-                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Laboratory Corporation of America'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
+                    "description": "performed the sequencing. NOT a static enum \u2014 validated at ingest against the sequencing_labs database table, which is a Platform Admin-managed controlled vocabulary. Seeded values: 'Example Reference Lab', 'Example Sequencing Lab'. Unknown values trigger validation error directing Lab Director to submit a sequencing lab addition request via the portal\n",
                     "type": "string"
                 },
                 "sequencing_platform": {
@@ -9417,5 +9418,5 @@
     "metamodel_version": "1.7.0",
     "title": "jackpot_schema",
     "type": "object",
-    "version": "4.4"
+    "version": "5.0.0"
 }

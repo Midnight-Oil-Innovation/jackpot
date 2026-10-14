@@ -73,7 +73,7 @@ Phase IM-4.A items (~4 weeks):
 Collaboration scaffolding (Phase IM-4-collab):
 
 - **`B-COLLAB-DIVERSITY-2`** Federation diversity index at `backend/immune/net/diversity.py` + `diversity_cli.py`. CI gate fails if diversity drops below threshold. 2 days.
-- **`B-COLLAB-ATRUST-1`** Asymmetric trust at `backend/immune/net/asymmetric_trust.py`. Member A may trust B at level 3 while B trusts A at level 1. **This is the natural Trieu collaboration point.** 2 days; depends on `B-IMMUNE-TRUST-1`.
+- **`B-COLLAB-ATRUST-1`** Asymmetric trust at `backend/immune/net/asymmetric_trust.py`. Member A may trust B at level 3 while B trusts A at level 1. **This is the natural applied-cryptography collaboration point.** 2 days; depends on `B-IMMUNE-TRUST-1`.
 - **`B-COLLAB-REDTEAM-3`** Adversarial test suite at `backend/immune/redteam/attack_federation.py`. Simulates malicious member submitting poisoned signals. 3 days.
 
 ## The honest framing for grant conversations
@@ -87,7 +87,7 @@ Four genuinely open challenges, surfaced for honesty with collaborators:
 
 ## Demo path for laptop Scenario A
 
-The chat's "Sol cluster federation simulation" doesn't apply for a laptop demo. The laptop-feasible federation slice:
+The chat's "institutional-cluster federation simulation" doesn't apply for a laptop demo. The laptop-feasible federation slice:
 
 1. **FED-D + FED-C + FED-B + FED-E** land — federation router exists on `development`, schema migrated, tests passing.
 2. **Two JACKPOT instances on one laptop** via Docker Compose, each running the API + Streamlit + Postgres + MinIO stack on different ports. Each is configured as a peer of the other in `federated_instances`.

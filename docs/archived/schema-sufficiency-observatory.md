@@ -2,22 +2,22 @@
 
 # Schema sufficiency and Observatory use cases
 
-The chat analyzed four ASU Health Observatory-shaped projects against JACKPOT's schema and proposed `OBS-1..4` schema items. The schema-sufficiency analysis stands as a useful exercise; the `OBS-*` items don't exist in `todo.md` and would be net-new if pursued.
+The chat analyzed four university health-observatory-shaped projects against JACKPOT's schema and proposed `OBS-1..4` schema items. The schema-sufficiency analysis stands as a useful exercise; the `OBS-*` items don't exist in `todo.md` and would be net-new if pursued.
 
 ## The four use cases analyzed
 
 | Use case | Anchor | Schema fit verdict | Net-new schema needed |
 |---|---|---|---|
-| H5N1 statewide consortium | Engelthaler at TGen + ADHS + NAU | Sufficient at base for most fields; dairy bulk milk specifics absent | Yes (chat-named `OBS-1`) — net-new |
-| Valley fever / Coccidioides surveillance | Sunenshine (CHS) + Galgiani (Valley Fever COE) | Sufficient for clinical; environmental air-filter sampling specifics absent | Yes (chat-named `OBS-2`) — net-new |
-| Measles outbreak tracking | Sunenshine (CHS) | Sufficient. Existing `samples` + `pipeline_results` + `sample_associations` cover. | No |
-| Tempe wastewater integration | Lant (Decision Theater) + Halden + Lim | Existing schema has `wastewater_lineage_abundance` from Freyja parser; no first-class site/sample/target entity model | Optional — net-new module if pursued; `B-WW-1` works without |
+| H5N1 statewide consortium | a regional genomics institute + the state health department + a second state university | Sufficient at base for most fields; dairy bulk milk specifics absent | Yes (chat-named `OBS-1`) — net-new |
+| Valley fever / Coccidioides surveillance | CHS + Valley Fever COE | Sufficient for clinical; environmental air-filter sampling specifics absent | Yes (chat-named `OBS-2`) — net-new |
+| Measles outbreak tracking | CHS | Sufficient. Existing `samples` + `pipeline_results` + `sample_associations` cover. | No |
+| Tempe wastewater integration | a regional visualization facility + university wastewater labs | Existing schema has `wastewater_lineage_abundance` from Freyja parser; no first-class site/sample/target entity model | Optional — net-new module if pursued; `B-WW-1` works without |
 
 Three of four come back as "sufficient with small additions" or "sufficient as-is." That's the right confirmation that the schema-first design's payoff is real. The fourth (Tempe wastewater) is the one where the chat went deepest on net-new schema; see `wastewater-roadmap.md`.
 
 ## Use case 1 — H5N1 statewide consortium
 
-**Context.** Engelthaler at TGen leads de facto AZ statewide H5N1 sequencing. Sample sources span dairy bulk milk, retail milk, sick cattle, wild birds, raptors, and (rare but increasing) humans. Multi-organization with NAU and ADHS.
+**Context.** A regional genomics institute leads de facto statewide H5N1 sequencing. Sample sources span dairy bulk milk, retail milk, sick cattle, wild birds, raptors, and (rare but increasing) humans. Multi-organization with a second state university and the state health department.
 
 **Real schema fit.** Existing `samples` table handles sample provenance well: `host`, `host_health_status`, `isolate_source`, `collection_location`, `collection_date`, plus full taxonomy via the `organisms` reference table. Sector taxonomy supports "animal," "vector," "environment" already. Pipeline results land in `pipeline_results` regardless of host. Federated query across orgs is supported via the FED-A scaffold (with FED-B/C/D/E pending).
 
@@ -25,11 +25,11 @@ Three of four come back as "sufficient with small additions" or "sufficient as-i
 
 **Is this in the backlog?** No. The 4 eukaryotic-pathogen schema items in Phase 24.5 (`B-EUK-1` through `B-EUK-3`) add fields for parasitemia, developmental stage, multiplicity of infection, coinfection — relevant for *Plasmodium* and parasitic-eukaryote work but not for influenza H5N1. Adding dairy bulk milk specifics would be net-new under a new `B-OBS-*` or similar prefix.
 
-**Operational impact if added.** JACKPOT can host the Engelthaler/NAU/ADHS H5N1 consortium without further schema changes beyond the bulk-milk additions. Federated query "show me dairy bulk milk H5N1 detections in Maricopa county Q1 2026 by participating org" works end-to-end once FED-B/C/D/E ship.
+**Operational impact if added.** JACKPOT can host the multi-organization H5N1 consortium without further schema changes beyond the bulk-milk additions. Federated query "show me dairy bulk milk H5N1 detections in Maricopa county Q1 2026 by participating org" works end-to-end once FED-B/C/D/E ship.
 
 ## Use case 2 — Valley fever / Coccidioides surveillance
 
-**Context.** Sunenshine at CHS and Galgiani at Valley Fever COE (BIO5/UA + ASU) co-lead the Arizona Coccidioides program. Galgiani's work is heavily clinical; Sunenshine bridges clinical + environmental. The Jin/Wei/Kandala/Umesh/Steele/Galgiani/Laubichler 2025 *Lancet Regional Health–Americas* LSTM paper forecasts case counts in Maricopa County from weather + temporal covariates — case-count-only, no strain resolution. The natural JACKPOT extension is strain-resolved forecasting.
+**Context.** CHS and the Valley Fever COE co-lead the Arizona Coccidioides program. One side is heavily clinical; the other bridges clinical + environmental. The Jin et al. 2025 *Lancet Regional Health–Americas* LSTM paper forecasts case counts in Maricopa County from weather + temporal covariates — case-count-only, no strain resolution. The natural JACKPOT extension is strain-resolved forecasting.
 
 **Real schema fit.** Clinical Coccidioides samples (sputum, BAL, serology) work in existing schema. Pipeline results from antifungal-resistance profiling, MLST, whole-genome workflows all land in `pipeline_results`. The challenge is environmental sampling.
 
@@ -41,7 +41,7 @@ Three of four come back as "sufficient with small additions" or "sufficient as-i
 
 ## Use case 3 — Measles outbreak tracking
 
-**Context.** Sunenshine at CHS handles measles surveillance for AZ. Historically low volume but with periodic outbreaks (2025 saw renewed activity). Sample types are clinical (throat swabs, urine, blood serology). Strain genotyping done at CDC reference labs.
+**Context.** CHS handles measles surveillance for AZ. Historically low volume but with periodic outbreaks (2025 saw renewed activity). Sample types are clinical (throat swabs, urine, blood serology). Strain genotyping done at CDC reference labs.
 
 **Real schema fit.** **No schema changes needed.** Existing `samples` schema covers clinical specimens. `pipeline_results` handles measles N gene genotyping output. `sample_associations` covers epi-linked case clusters (the "outbreak" entity).
 
@@ -49,7 +49,7 @@ Three of four come back as "sufficient with small additions" or "sufficient as-i
 
 ## Use case 4 — Tempe wastewater integration
 
-**Context.** Lant at Decision Theater is the analytics anchor; Halden's lab at Biodesign Environmental Health Engineering generates the data; Lim's group at Biodesign Microbiomics does the metagenomic side. City of Tempe publishes the underlying wastewater data (substance use panel included). Tempe catchment includes ASU Tempe campus.
+**Context.** A regional visualization facility is the analytics anchor; a university environmental-health-engineering lab generates the data; a microbiomics group does the metagenomic side. City of Tempe publishes the underlying wastewater data (substance use panel included). Tempe catchment includes a large university campus.
 
 **Real schema fit.** The existing `wastewater_lineage_abundance` result type (from the Freyja parser, landed in pipeline result schemas during Phase 14) covers Freyja's lineage-fraction outputs. `B-WW-1` (1.5-session backlog item) builds the Streamlit dashboard on top. That covers a useful slice — "show me SARS-CoV-2 lineage trajectories for Tempe over the last 6 months" — without schema changes.
 
@@ -67,11 +67,11 @@ Three integration patterns came out of the analysis and are worth keeping as pri
 
 ## ICTV taxonomy alignment
 
-**Context.** Arvind Varsani is on the ICTV Executive Committee. ICTV publishes the canonical virus taxonomy with annual revisions (Master Species List). JACKPOT's `organisms` table currently uses NCBI taxonomy; for viruses ICTV is the authoritative source (NCBI lags ICTV by 6-18 months).
+**Context.** A JACKPOT-adjacent collaborator sits on the ICTV Executive Committee. ICTV publishes the canonical virus taxonomy with annual revisions (Master Species List). JACKPOT's `organisms` table currently uses NCBI taxonomy; for viruses ICTV is the authoritative source (NCBI lags ICTV by 6-18 months).
 
 **Real gap.** Dual-source virus rows in `organisms`: ICTV master species list ID + NCBI tax ID + ICTV revision year. ICTV-version field on relevant pipeline result types so a sample classified under ICTV 2025-Q3 is queryable distinctly from one classified under ICTV 2026-Q1.
 
-**Strategic value.** Schema item deliberately structured to align with Varsani's domain authority. Reaching out to Varsani about JACKPOT's ICTV alignment positions the conversation correctly — JACKPOT is doing the right thing technically and Varsani is the expert. **The schema design becomes the conversation opener** rather than a generic collaboration ask.
+**Strategic value.** Schema item deliberately structured to align with ICTV domain authority. Opening the conversation about JACKPOT's ICTV alignment positions the conversation correctly — JACKPOT is doing the right thing technically and the collaborator is the expert. **The schema design becomes the conversation opener** rather than a generic collaboration ask.
 
 **Is this in the backlog?** No. Net-new. Would fit in Phase 24.5 alongside the existing sovereignty + BYOP/eukaryotic lockdowns if pursued — explicit aim of Phase 24.5 is "lock the schema architecture before P0b touches the schema."
 

@@ -101,7 +101,13 @@ class S3StorageBackend(StorageBackend):
             raise StorageBackendUnavailableError(str(e), key=key, backend=self.backend_name) from e
         except ClientError as e:
             raise self._classify_client_error(e, key) from e
-        except BotoCoreError as e:
+        # Not BotoCoreError: the managed transfers (upload_fileobj /
+        # download_fileobj) fail from s3transfer, whose exceptions share no
+        # ancestor with BotoCoreError or ClientError and so escaped every
+        # handler here, breaking the StorageError-only contract in
+        # exceptions.py. s3transfer exposes no base class to name, so the
+        # catch is positional; the try holds two library calls, nothing of ours.
+        except Exception as e:
             raise StorageError(str(e), key=key, backend=self.backend_name) from e
 
         return UploadResult(
@@ -120,7 +126,9 @@ class S3StorageBackend(StorageBackend):
             raise StorageBackendUnavailableError(str(e), key=key, backend=self.backend_name) from e
         except ClientError as e:
             raise self._classify_client_error(e, key) from e
-        except BotoCoreError as e:
+        # Not BotoCoreError — see upload(); download_fileobj is the other
+        # managed transfer.
+        except Exception as e:
             raise StorageError(str(e), key=key, backend=self.backend_name) from e
 
         return DownloadResult(
@@ -141,6 +149,14 @@ class S3StorageBackend(StorageBackend):
             raise self._classify_client_error(e, key) from e
         except EndpointConnectionError as e:
             raise StorageBackendUnavailableError(str(e), key=key, backend=self.backend_name) from e
+        # Positional, as in upload(): NoCredentialsError is neither a ClientError
+        # nor an EndpointConnectionError, so it matched nothing above. Note that
+        # being a BotoCoreError is not the distinction -- EndpointConnectionError
+        # is one too. The try holds one library call, so catching broadly hides
+        # no local bug, and unlike naming BotoCoreError it also holds for the
+        # next alien hierarchy, which is what exceptions.py actually promises.
+        except Exception as e:
+            raise StorageError(str(e), key=key, backend=self.backend_name) from e
 
     def delete(self, key: str) -> None:
         _validate_key(key)
@@ -153,6 +169,8 @@ class S3StorageBackend(StorageBackend):
             if isinstance(err, StorageObjectNotFoundError):
                 return
             raise err from e
+        except Exception as e:
+            raise StorageError(str(e), key=key, backend=self.backend_name) from e
 
     def stat(self, key: str) -> StorageObject:
         _validate_key(key)
@@ -162,6 +180,8 @@ class S3StorageBackend(StorageBackend):
             raise self._classify_client_error(e, key) from e
         except EndpointConnectionError as e:
             raise StorageBackendUnavailableError(str(e), key=key, backend=self.backend_name) from e
+        except Exception as e:
+            raise StorageError(str(e), key=key, backend=self.backend_name) from e
 
         return StorageObject(
             key=key,
@@ -187,6 +207,10 @@ class S3StorageBackend(StorageBackend):
             raise StorageBackendUnavailableError(str(e), backend=self.backend_name) from e
         except ClientError as e:
             raise self._classify_client_error(e, None) from e
+        # See exists(). The StorageObject construction is ours and inside the try,
+        # so a bug in it would surface as StorageError -- the cause still names it.
+        except Exception as e:
+            raise StorageError(str(e), backend=self.backend_name) from e
 
     def presign_url(
         self,
@@ -214,7 +238,12 @@ class S3StorageBackend(StorageBackend):
             raise StorageError(str(e), key=key, backend=self.backend_name) from e
 
     def get_uri(self, key: str) -> str:
-        return f"s3://{self.bucket_name}/{key}"
+        # This class serves GCS too, over the S3-compatible HMAC API, and
+        # the URI has to name the service the bytes are in rather than the
+        # protocol used to reach it. Hardcoding s3:// disagreed with the
+        # get_uri_prefix() that every call site actually used.
+        scheme = "gs" if self.backend_name == "gcs" else "s3"
+        return f"{scheme}://{self.bucket_name}/{key}"
 
     def health_check(self) -> bool:
         try:

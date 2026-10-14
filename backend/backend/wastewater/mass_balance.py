@@ -29,8 +29,7 @@ the ``wastewater_upstream_of`` value on ``sample_associations``
 directly when data doesn't come from those tables.
 
 Citation:
-    Driver, A., Ahsan, A., Piske, M., Lee, K., Forrest, S.,
-    Halden, R.U., Trieu, N.H. (2024). Encrypted data-sharing for
+    Driver et al. (2024). Encrypted data-sharing for
     preserving privacy in wastewater-based epidemiology.
     *Science of the Total Environment*, 940, 173315.
     NSF 2115075.

@@ -23,6 +23,7 @@ from backend.audit import AuditActions, log_audit
 from backend.authz.reseed import sync_sample_access_grants
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db
+from backend.dlp_scanner import scan_sample_metadata
 from backend.file_fingerprint import cheap_fingerprint
 from backend.notifications import NotificationEvents, create_notification
 from backend.submission_executors.redaction import redact_credential_values_bytes
@@ -55,6 +56,11 @@ def _get_repo_lock(repo: str) -> asyncio.Lock:
 logger = logging.getLogger(__name__)
 
 FULL_HASH_CHUNK_SIZE = 8 * 1024 * 1024  # 8 MB streaming buffer for SHA-256.
+
+# Cap on rows loaded per PII-scan tick. ``SELECT *`` on samples is wide,
+# and the wall-clock budget below would stop the loop long before a
+# larger batch was consumed anyway.
+PII_SCAN_ROWS_PER_TICK = 500
 
 # Phase P0f F-9: streaming-copy chunk size for ``promote_file_storage``.
 # The runtime value is ``settings.promote_chunk_size_mb * 1024 * 1024``;
@@ -2119,14 +2125,11 @@ async def _upload_execution_log(
     """
     import io
 
-    from backend.storage import JackpotBucket, get_storage_backend, get_uri_prefix
-    from backend.storage.settings import get_bucket_name
+    from backend.storage import JackpotBucket, get_storage_backend
 
     timestamp = completed_at.strftime("%Y%m%dT%H%M%SZ")
     object_key = f"executions/{submission_id}/execution_{timestamp}_attempt{attempt}.log"
     backend = get_storage_backend(JackpotBucket.SUBMISSIONS)
-    bucket_name = get_bucket_name(JackpotBucket.SUBMISSIONS)
-    uri_prefix = get_uri_prefix()
 
     def _do_upload() -> None:
         backend.upload(
@@ -2141,7 +2144,7 @@ async def _upload_execution_log(
         )
 
     await asyncio.to_thread(_do_upload)
-    return f"{uri_prefix}://{bucket_name}/{object_key}"
+    return backend.get_uri(object_key)
 
 
 __all__ = [
@@ -2214,3 +2217,165 @@ def vacuum_tombstoned_samples_job() -> dict:
     if vacuumed or retried:
         logger.info("vacuum job: %s vacuumed, %s retries cleared", vacuumed, retried)
     return {"vacuumed": vacuumed, "retries_cleared": retried}
+
+
+async def run_pii_scan_job() -> dict[str, int]:
+    """Scan samples sitting at ``pii_scan_status = 'PENDING'`` for PII.
+
+    Critical Rule 43 says every free-text field is DLP-scanned and that
+    ``pii_scan_status`` works like ``scrub_status``. Ingest sets PENDING
+    (``routers/ingest.py``) and, until this job existed, nothing ever
+    moved a row off it — ``backend/dlp_scanner.py`` had no production
+    call site at all (issue #261). This is the half that calls it.
+
+    Four outcomes per row, and the distinctions between them are the
+    whole point. ``scan_sample_metadata`` reports an API outage as
+    ``DLPScanResult(clean=False, error=...)``, so branching on ``clean``
+    alone would mark every sample PII_DETECTED while Cloud DLP is down;
+    and an error that belongs to the row rather than to the service
+    (``permanent=True``, issue #263) has to leave the queue rather than
+    retry forever at the head of it. Hence COMPLETE, PII_DETECTED,
+    FAILED, and left-where-it-was.
+
+    What PII_DETECTED then *does* is Rule 43's other half, and every one
+    of its readers gates on equality with that one value: the ladder's
+    open rungs (``authz/policy.py``), pipeline launch, export, GISAID.
+    FAILED therefore leaves a sample exactly as visible as the PENDING it
+    came from. That is deliberate — it is the same "nothing has looked at
+    this" state, differing only in whether looking again is worth it —
+    but it does mean a permanently unscannable sample is not withheld.
+    Withholding the unscanned is a policy decision about the ladder, not
+    about this job.
+
+    Returns a counts dict for monitoring. Idempotent: the UPDATE is
+    conditional on the row still being PENDING, and a row that has left
+    PENDING is never re-selected -- FAILED included. Re-scanning it every
+    tick would send Cloud DLP the same payload it has already refused,
+    burning the tick budget and the quota to reach the same answer. The
+    way back is an edit to a scanned field, which returns the row to
+    PENDING (``routers/samples.py``), because the thing that has to
+    change for the answer to change is the payload.
+    """
+    settings = get_settings()
+    counters = {"scanned": 0, "flagged": 0, "errors": 0, "failed": 0, "skipped": 0, "raced": 0}
+
+    if not settings.dlp_enabled:
+        # Deliberately a no-op rather than writing COMPLETE. The scanner
+        # short-circuits to clean=True when DLP is off, so running anyway
+        # would durably record "scanned, no PII" for samples nothing ever
+        # looked at -- and they would never be re-selected once an
+        # operator turned DLP on. PENDING is the honest state for them.
+        return counters
+
+    deadline = monotonic() + settings.pii_scan_max_seconds_per_tick
+    rows = execute_query(
+        # SELECT * because the scanner decides which columns are free text
+        # from the LinkML schema, not from a list kept in sync by hand.
+        "SELECT * FROM samples "
+        "WHERE pii_scan_status = 'PENDING' AND deleted_at IS NULL "
+        "ORDER BY ingest_timestamp ASC "
+        "LIMIT :limit",
+        {"limit": PII_SCAN_ROWS_PER_TICK},
+    )
+
+    for row in rows:
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            counters["skipped"] += 1
+            continue
+
+        # scan_sample_metadata is a blocking HTTPS call to Cloud DLP
+        # (~200-500ms each); calling it directly would stall the whole
+        # scheduler for the length of the batch. The remaining budget goes
+        # to the API call as its timeout -- checking the deadline only
+        # before the call leaves one hung request able to run the tick
+        # arbitrarily long, and max_instances=1 turns that into skipped
+        # ticks rather than a slow one.
+        result = await asyncio.to_thread(scan_sample_metadata, row, remaining)
+
+        if result.error is not None and not result.permanent:
+            # The exception string is deliberately not repeated here.
+            # dlp_scanner already logs it once, and it is str(e) off a
+            # Cloud DLP client error -- an INVALID_ARGUMENT body can echo
+            # the request back, and the request is the free-text being
+            # scanned. One copy in the logs is one too many already; two
+            # is this job's doing.
+            logger.warning(
+                "run_pii_scan_job: scan failed for sample %s, left PENDING "
+                "(dlp_scanner logged the cause)",
+                row["sample_id"],
+            )
+            counters["errors"] += 1
+            continue
+
+        if result.error is not None:
+            # Permanent: Cloud DLP refused this row's payload and will
+            # refuse it again. Leaving it PENDING is what puts 500 of
+            # them at the head of the queue forever (issue #263), and
+            # re-selecting it later would only replay the same refusal --
+            # an edit to a scanned field is what makes it answerable, and
+            # that requeues it. FAILED
+            # means "could not look", not "found nothing" and not "found
+            # something" -- the Rule 43 readers all gate on equality with
+            # PII_DETECTED, so a FAILED sample stays exactly as visible
+            # as the PENDING one it was a moment ago, which is the honest
+            # state for a sample nothing has scanned.
+            logger.warning(
+                "run_pii_scan_job: sample %s permanently unscannable, marked FAILED "
+                "(dlp_scanner logged the cause)",
+                row["sample_id"],
+            )
+            status = "FAILED"
+        else:
+            status = "COMPLETE" if result.clean else "PII_DETECTED"
+        with get_db() as db:
+            # RETURNING per Critical Rule 40, and load-bearing: the WHERE
+            # clause is what makes a racing tick or a manual trigger
+            # harmless, so an empty result means this row was decided by
+            # someone else. Auditing "PENDING -> PII_DETECTED" for a write
+            # that did not happen would put a fact in the audit log that
+            # is not one.
+            updated = execute_write(
+                "UPDATE samples SET pii_scan_status = :status "
+                "WHERE id = :id AND pii_scan_status = 'PENDING' "
+                "RETURNING id",
+                {"status": status, "id": row["id"]},
+                conn=db,
+            )
+            if not updated:
+                counters["raced"] += 1
+                continue
+            if status == "FAILED":
+                counters["failed"] += 1
+                continue
+            if status == "PII_DETECTED":
+                log_audit(
+                    action=AuditActions.PII_SCAN_FLAGGED,
+                    actor_id=None,
+                    resource_type="sample",
+                    resource_id=str(row["id"]),
+                    before={"pii_scan_status": "PENDING"},
+                    after={"pii_scan_status": status},
+                    # Field names and infoTypes only. The matched text is
+                    # the PII; the scanner redacts it to first+last
+                    # character for audit, and even that does not need to
+                    # be here to act on the finding.
+                    metadata={
+                        "findings": [
+                            {
+                                "field_name": f.field_name,
+                                "info_type": f.info_type,
+                                "likelihood": f.likelihood,
+                            }
+                            for f in result.findings
+                        ]
+                    },
+                    db_conn=db,
+                )
+                counters["flagged"] += 1
+
+        counters["scanned"] += 1
+
+    if any(counters.values()):
+        logger.info("run_pii_scan_job: %s", json.dumps(counters))
+    return counters

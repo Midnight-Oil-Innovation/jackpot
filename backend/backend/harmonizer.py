@@ -36,7 +36,7 @@ _cache: dict[str, dict] = {}
 
 # I-1 — synonym table for suggest_column_mapping. Operator-agnostic
 # generic field names only (no institutional names like
-# ADHS_MEDSIS_ID). Add a new key here to teach the wizard a new alias.
+# STATE_MEDSIS_ID). Add a new key here to teach the wizard a new alias.
 COLUMN_NAME_SYNONYMS: dict[str, list[str]] = {
     "sample_id": [
         "sample id",

@@ -1,10 +1,13 @@
 > **Status:** Canonical — entry point for the cryptWWDB integration workstream (resolves B-CWB-DOC-2).
+<!-- last_verified: 2026-08-28 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 57f190e -->
 
 # cryptWWDB integration — JACKPOT architectural mapping
 
 ## Overview
 
-This document maps the privacy-preserving wastewater epidemiology database framework cryptWWDB (Driver, Ahsan, Piske, Lee, Forrest, Halden, Trieu — *Science of the Total Environment* 940:173315, 2024; NSF award 2115075) onto JACKPOT's integration surface as of development HEAD. cryptWWDB is a homomorphic-encryption-based framework that lets two or more municipalities share wastewater concentration and flow data through a third-party laboratory and a computation coordinator without revealing per-site values to one another. The framework matters to JACKPOT because the platform already commits to operator-agnostic federation and a privacy seam (AIS hooks) into which an MPC/HE backend can plug; cryptWWDB is the first concrete query type that exercises that seam end to end. This file resolves the dangling `docs/cryptwwdb_integration.md` reference from `todo.md` item **B-CWB-DOC-2** and is the canonical entry point for the cryptWWDB workstream.
+This document maps the privacy-preserving wastewater epidemiology database framework cryptWWDB (Driver et al. — *Science of the Total Environment* 940:173315, 2024; NSF award 2115075) onto JACKPOT's integration surface as of development HEAD. cryptWWDB is a homomorphic-encryption-based framework that lets two or more municipalities share wastewater concentration and flow data through a third-party laboratory and a computation coordinator without revealing per-site values to one another. The framework matters to JACKPOT because the platform already commits to operator-agnostic federation and a privacy seam (AIS hooks) into which an MPC/HE backend can plug; cryptWWDB is the first concrete query type that exercises that seam end to end. This file resolves the dangling `docs/cryptwwdb_integration.md` reference from `todo.md` item **B-CWB-DOC-2** and is the canonical entry point for the cryptWWDB workstream.
 
 ## cryptWWDB Framework Summary
 
@@ -80,14 +83,14 @@ Backlog: `B-CWB-DASH-1` (TBD)
 
 ## References
 
-[1] Driver, A., Ahsan, A., Piske, M., Lee, K., Forrest, S., Halden, R.U., Trieu, N.H. (2024). Encrypted data-sharing for preserving privacy in wastewater-based epidemiology. *Science of the Total Environment*, 940, 173315. https://doi.org/10.1016/j.scitotenv.2024.173315 — funded by NSF award 2115075.
+[1] Driver et al. (2024). Encrypted data-sharing for preserving privacy in wastewater-based epidemiology. *Science of the Total Environment*, 940, 173315. https://doi.org/10.1016/j.scitotenv.2024.173315 — funded by NSF award 2115075.
 
 [2] JACKPOT AIS design — `docs/immune_platform.md` Part 1 (post-Cluster-B merge; absorbed `docs/Jackpot_AIS.md`). AIS framing for the JACKPOT immune platform, including the `AISPrivacyHooks` / `AISCryptoHooks` / `AISFederationHooks` Protocol surfaces that host cryptWWDB integration.
 
 [3] JACKPOT federation operations — `docs/federation_operations.md` (post-FED-A; B-CWB-DOC-1). Operator-facing reference for federation roles, the three federation levels, partner attestation, and the cryptWWDB three-party non-collusion assumption.
 
-[4] JACKPOT immune platform plan — `docs/immune_platform.md` §15 (post-Cluster-B merge; absorbed `docs/jackpot_immune_platform_plan.md`). Phases IM-1..IM-6 including IM-4 where the cryptWWDB-specific HE backend (B-IMMUNE-HE-1) lands at `backend/backend/immune/sec/he_backend.py`.
+[4] JACKPOT immune platform plan — `docs/immune_platform.md` §15 (post-Cluster-B merge; absorbed `docs/jackpot_immune_platform_plan.md`). Phases IM-1..IM-6 including IM-4 where the cryptWWDB-specific HE backend (B-IMMUNE-HE-1) lands at `backend/backend/immune/sec/he_backend.py`. <!-- drift-ok: `docs/immune_platform.md` `docs/jackpot_immune_platform_plan.md` historical lineage; the named doc was absorbed into immune_platform.md and later purged from history -->
 
-[5] JACKPOT immune collaboration scaffolding — `docs/immune_platform.md` Part 2 §§22-29 (post-Cluster-B merge; absorbed `docs/jackpot_immune_collaboration_scaffolding.md`). Track 1 / Track 2 seam pattern that lets cryptWWDB collaborators land entirely under `backend/backend/immune/` without modifying Track 1 code.
+[5] JACKPOT immune collaboration scaffolding — `docs/immune_platform.md` Part 2 §§22-29 (post-Cluster-B merge; absorbed `docs/jackpot_immune_collaboration_scaffolding.md`). Track 1 / Track 2 seam pattern that lets cryptWWDB collaborators land entirely under `backend/backend/immune/` without modifying Track 1 code. <!-- drift-ok: `docs/immune_platform.md` `docs/jackpot_immune_collaboration_scaffolding.md` historical lineage; the named doc was absorbed into immune_platform.md and later purged from history -->
 
 [6] Lopez-Alt, A., Tromer, E., Vaikuntanathan, V. (2012). On-the-fly multiparty computation on the cloud via multikey fully homomorphic encryption. *Proceedings of the 44th ACM Symposium on Theory of Computing* (STOC '12), 1219–1234. The multi-key HE primitive that removes the non-collusion assumption when wired in via R-1.

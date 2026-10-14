@@ -85,13 +85,22 @@ class TestCheckHealth:
             "http://api",
             timeout_seconds=10,
             http_get=lambda url, timeout: _FakeResponse(
-                200, {"status": "ok", "database": "connected", "version": "5.0.0"}
+                200,
+                {
+                    "status": "ok",
+                    "database": "connected",
+                    "app_version": "5.1.0",
+                    "schema_version": "4.4",
+                },
             ),
             sleep=lambda _: None,
             now=_Clock(step=1.0),
         )
         assert result.ok
-        assert "5.0.0" in result.detail
+        # Both versions surface: /health split them in v5.1.0 and the old
+        # single `version` key is gone, so reporting one number is a bug.
+        assert "app_version=5.1.0" in result.detail
+        assert "schema_version=4.4" in result.detail
 
     def test_eventually_ok(self):
         # First two probes return 503; third returns 200.
@@ -256,7 +265,7 @@ class TestBootstrapCli:
         """Create a minimal instance directory that passes preconditions."""
         instance_dir = tmp_path / name
         (instance_dir / "secrets").mkdir(parents=True)
-        (instance_dir / "jackpot.toml").write_text('[scenario]\ncode = "F"\nname = "CI"\n')
+        (instance_dir / "jackpot.toml").write_text('[scenario]\ncode = "D"\nname = "CI"\n')
         (instance_dir / ".env.local").write_text(
             "JACKPOT_API_URL=http://localhost:8000\nDATABASE_URL=postgresql://j:j@localhost/j\n"
         )
@@ -269,7 +278,7 @@ class TestBootstrapCli:
         # Rule 56 check should fire next.
         ci_dir = tmp_path / "ci"
         ci_dir.mkdir()
-        (ci_dir / "jackpot.toml").write_text('[scenario]\ncode = "F"\nname = "CI"\n')
+        (ci_dir / "jackpot.toml").write_text('[scenario]\ncode = "D"\nname = "CI"\n')
         result = runner.invoke(
             init,
             [
@@ -287,7 +296,7 @@ class TestBootstrapCli:
         # Empty instance dir — all preconditions will fail.
         instance_dir = tmp_path / "incomplete"
         instance_dir.mkdir()
-        (instance_dir / "jackpot.toml").write_text('[scenario]\ncode = "F"\n')
+        (instance_dir / "jackpot.toml").write_text('[scenario]\ncode = "D"\n')
         result = runner.invoke(
             init,
             [

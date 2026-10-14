@@ -5,8 +5,8 @@
 **Document type:** Standalone strategic synthesis
 **Version:** 1.0
 **Last updated:** 2026-05-09
-**Author:** Glen Otero (gotero@linuxprophet.com), assembled with Claude
-**Audience:** Glen + future contributors first; written so a partner lab, grant reviewer, or RC team could follow along without prior context
+**Author:** the maintainer, assembled with Claude
+**Audience:** the maintainer + future contributors first; written so a partner lab, grant reviewer, or RC team could follow along without prior context
 **Companion document:** `jackpot_status_and_roadmap_may_2026.md` (concrete accomplishments, current blockers, sequencing of work in flight)
 **Source synthesis:** `JACKPOT_Architecture_Synthesis___May_2026.md`, `jackpot_immune_platform_plan.md`, `jackpot_cdc_dmi_stlt_overview.md`, `jackpot_pathoplexus_loculus_overview.md`, `Remote_Health_Data_Mesh_Solutions.md`, `Core_Technical_Pillars.md`
 
@@ -37,7 +37,7 @@ JACKPOT is an open-source, AGPL-3.0, operator-agnostic pathogen genomics platfor
 
 **Thesis 1 — Operator agnosticism.** JACKPOT runs anywhere a pathogen-genomics lab works, from a researcher's laptop to a federated multi-agency cloud deployment. The same codebase, the same schema, the same routers; different deployment scenarios bootstrap different operator configurations via `jackpot init`. This is not "cloud platform that also runs locally" — it is "laptop and on-prem-server platform that also scales to cloud and federation."
 
-**Thesis 2 — The dual-AIS architecture (Phase 26+).** The same family of bio-inspired algorithms that detect anomalous pathogen genomes can also detect anomalous platform behavior. JACKPOT is designed to run both simultaneously, sharing a single algorithmic substrate. This closes the loop on Stephanie Forrest's 1994 negative-selection algorithm — invented for cybersecurity, adapted to biology, brought back to defend a biology platform.
+**Thesis 2 — The dual-AIS architecture (Phase 26+).** The same family of bio-inspired algorithms that detect anomalous pathogen genomes can also detect anomalous platform behavior. JACKPOT is designed to run both simultaneously, sharing a single algorithmic substrate. This closes the loop on the Forrest 1994 negative-selection algorithm — invented for cybersecurity, adapted to biology, brought back to defend a biology platform.
 
 **Thesis 3 — Workforce-as-platform-infrastructure (Phase 26+).** Public-health workforce capacity is the rate-limiting factor in pandemic preparedness, not tooling. JACKPOT Academy and the Outbreak / WILDFIRE games are not deliverables on top of a platform — they are platform infrastructure that produces the operators, contributors, and adversarial training data that the rest of the system needs.
 
@@ -93,7 +93,7 @@ A separate **Scenario T** (Tribal, sovereignty-aware) is contemplated as a varia
 
 ### 4.1 Three distribution artifacts
 
-The monorepo at `/Users/glen/Projects/jackpot/` produces three distinct distribution artifacts, all sharing the same version number tied to releases:
+The monorepo at `/Users/<you>/Projects/jackpot/` produces three distinct distribution artifacts, all sharing the same version number tied to releases:
 
 | Path | Package | Distribution | Audience |
 |---|---|---|---|
@@ -441,9 +441,9 @@ Three structural advantages JACKPOT already has:
 2. **Two PII gates already enforce immune-like self/non-self at ingest.** HRRT/Scrubber removes host genomic "self," Cloud DLP removes metadata "self." Conceptually thymus-style negative selection. We're already partway there.
 3. **`course/` tree and game-able structure already in the monorepo plan.** Academy and Outbreak both fit naturally into the existing tree without architectural surgery.
 
-### 9.4 The Forrest insight: AIS started as cybersecurity
+### 9.4 AIS started as cybersecurity
 
-Stephanie Forrest's seminal 1994 paper *Self-nonself discrimination in a computer* invented the negative selection algorithm for **computer security**. It was *later* adapted for biological problems. JACKPOT closes the loop: NSA was inspired by biology, used for cyber, and we use it again for both biology AND the cyber defense of a biology platform.
+The seminal Forrest 1994 paper *Self-nonself discrimination in a computer* invented the negative selection algorithm for **computer security**. It was *later* adapted for biological problems. JACKPOT closes the loop: NSA was inspired by biology, used for cyber, and we use it again for both biology AND the cyber defense of a biology platform.
 
 That symmetry is the technical thesis. It's also a beautiful story that grant reviewers will love.
 
@@ -616,7 +616,7 @@ Both papers' seed material is in `jackpot_immune_platform_plan.md`. The Academy 
 
 ### 13.2 Partnership angles
 
-- **Biodesign collaboration target (primary).** Identified in `jackpot_immune_platform_plan.md` Section 15.0 as the primary partnership lane.
+- **Academic collaboration target (primary).** Identified in `jackpot_immune_platform_plan.md` Section 15.0 as the primary partnership lane.
 - **WHO IPSN.** The two-PII-gate architecture and on-prem-first deployment story align directly with IPSN's stated priorities.
 - **Tribal Epidemiology Centers.** TECs are HIPAA-recognized public health authorities serving 574 Tribes and 9.7 million AI/AN people. A reference Scenario T deployment at one TEC + one or two member Tribes would establish the federation-tier-0 pattern.
 - **University RC teams.** Partner with one institutional RC team for a Scenario C reference deployment. Their feedback hardens the Apptainer-first / systemd-unit-file path, the LDAP/SAML auth path, and the Slurm executor profile templates.

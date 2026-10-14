@@ -5,9 +5,12 @@ Per Decision 5 in docs/architecture/jackpot-init-cli.md:
 
 - JWT signing key: 32-byte hex string (256 bits) via `secrets.token_hex`.
   Generated for every scenario.
-- ed25519 federation keypair: only for Scenarios E (federation member)
-  and T (Tribal-sovereignty — uses local keypair regardless of broader
-  network policy).
+- ed25519 federation keypair: every scenario that could ever peer,
+  which is every operator-facing one (A, B, C). Federation is runtime
+  policy rather than a scenario since B-SCENARIO-TAXONOMY-SPLIT, so no
+  letter predicts it any more; the keypair is generated at install and
+  stays unused until peers are added. Skipped for D (CI), which never
+  federates.
 - OAuth client secret: prompted from operator for scenarios with
   `auth_method == "oauth"` or `"sso"`. Never generated; the operator
   obtains it from their OAuth provider's console.
@@ -18,7 +21,7 @@ prompts before overwriting.
 
 File output (instances/<name>/secrets/):
 - `jwt_signing_key.txt`           — generated, 0600
-- `federation_private_key.pem`    — generated for E/T, 0600
+- `federation_private_key.pem`    — generated for A/B/C, 0600
 - `federation_public_key.pem`     — public counterpart, 0644 (committable)
 - `oauth_client_secret.txt`       — operator-typed for OAuth/SSO, 0600
 """
@@ -33,6 +36,7 @@ from jackpot_scenarios.scenarios import Scenario
 from nacl.encoding import RawEncoder
 from nacl.signing import SigningKey
 
+from jackpot.core.private_file import write_private
 from jackpot.init.writers import is_secret_path
 
 
@@ -77,10 +81,16 @@ def generate_ed25519_keypair() -> tuple[bytes, bytes]:
 
 
 def _scenario_needs_federation_keypair(scenario: Scenario) -> bool:
-    """Per Decision 5: Scenarios E (federation member) and T
-    (Tribal-sovereignty — uses local keypair regardless of broader
-    network policy) need federation keypairs at install time."""
-    return scenario.code in {"E", "T"}
+    """True for every install that could peer — i.e. all but CI.
+
+    This used to name Scenarios E and T. Both were retired by
+    B-SCENARIO-TAXONOMY-SPLIT because federation is runtime policy, not
+    an infrastructure shape (ADR-0017), which leaves no letter to gate
+    on: any of A, B, C may add peers after install. Generating the
+    keypair unconditionally there is cheaper than the alternative, since
+    nothing generates one later — there is no `jackpot peers add` yet —
+    and an unused ed25519 key costs 64 bytes on disk."""
+    return scenario.code != "D"
 
 
 def _scenario_needs_oauth_secret(scenario: Scenario) -> bool:
@@ -104,12 +114,7 @@ def write_secret_file(
     Click prompt; tests can pass `lambda _: True` / `lambda _: False`.
     """
     if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if isinstance(content, str):
-            path.write_text(content)
-        else:
-            path.write_bytes(content)
-        path.chmod(perms)
+        write_private(path, content, mode=perms)
         return SecretWriteRecord(path=path, action="wrote_new")
 
     # File exists.
@@ -120,11 +125,7 @@ def write_secret_file(
     if not confirm_overwrite(path):
         return SecretWriteRecord(path=path, action="preserved")
 
-    if isinstance(content, str):
-        path.write_text(content)
-    else:
-        path.write_bytes(content)
-    path.chmod(perms)
+    write_private(path, content, mode=perms)
     return SecretWriteRecord(path=path, action="regenerated")
 
 
@@ -145,8 +146,8 @@ def populate_secrets(
     The CLI plugs in a Click prompt; tests pass deterministic stubs.
     """
     secrets_dir = instance_dir / "secrets"
-    secrets_dir.mkdir(parents=True, exist_ok=True)
-    secrets_dir.chmod(0o700)
+    secrets_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    secrets_dir.chmod(0o700)  # narrow it too if it predates the mode= above
 
     records: list[SecretWriteRecord] = []
 
@@ -160,7 +161,7 @@ def populate_secrets(
         )
     )
 
-    # 2. Federation keypair — Scenarios E + T per Decision 5.
+    # 2. Federation keypair — every scenario but CI (ADR-0017).
     if _scenario_needs_federation_keypair(scenario):
         # Public + private generated atomically; can't separately
         # regenerate one half. Caller's confirm_overwrite is invoked
@@ -180,10 +181,8 @@ def populate_secrets(
             # gets mislabeled as "regenerated".
             was_present = private_key_path.exists()
             private_pem, public_pem = generate_ed25519_keypair()
-            private_key_path.write_bytes(private_pem)
-            private_key_path.chmod(0o600)
-            public_key_path.write_bytes(public_pem)
-            public_key_path.chmod(0o644)  # public — readable
+            write_private(private_key_path, private_pem)
+            write_private(public_key_path, public_pem, mode=0o644)  # public — readable
             action = "regenerated" if was_present else "wrote_new"
             records.append(SecretWriteRecord(path=private_key_path, action=action))
             records.append(SecretWriteRecord(path=public_key_path, action=action))

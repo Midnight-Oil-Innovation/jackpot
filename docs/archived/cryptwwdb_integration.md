@@ -12,7 +12,7 @@ This document is the source-of-truth for how the cryptWWDB framework maps onto J
 
 **Audience.**
 
-- **Collaborators on the cryptWWDB integration thread** — primarily R.U. Halden and the Driver/Trieu paper authors. The "where can JACKPOT host the cryptWWDB framework today, and what is still needed?" question.
+- **Collaborators on the cryptWWDB integration thread** — primarily the cryptWWDB paper's authors. The "where can JACKPOT host the cryptWWDB framework today, and what is still needed?" question.
 - **Operators deploying the cryptWWDB-track** — Scenario E (federation member) and Scenario C (multi-lab agency) operators wiring up the wastewater overlay. The "what knobs and roles do I configure?" question.
 - **Future JACKPOT maintainers** — the "why is the AIS-hook seam pre-allocated for HE, and what shape does the cryptWWDB framework expect on the other side of it?" question.
 
@@ -28,7 +28,7 @@ This document is the source-of-truth for how the cryptWWDB framework maps onto J
 
 ## 2. The cryptWWDB protocol
 
-cryptWWDB (Driver, Ahsan, Piske, Lee, Forrest, Halden, Trieu — *Sci Total Environ* 2024, NSF 2115075) is a privacy-preserving wastewater-based-epidemiology (WBE) framework that computes the standard mass-balance equation over data the participating municipalities never share in the clear. The framework is target-agnostic — the paper exercises it against heroin and 6-acetylmorphine, but the same math runs for SARS-CoV-2, opioids, indicator chemicals, or any other quantitative wastewater target.
+cryptWWDB (Driver et al. — *Sci Total Environ* 2024, NSF 2115075) is a privacy-preserving wastewater-based-epidemiology (WBE) framework that computes the standard mass-balance equation over data the participating municipalities never share in the clear. The framework is target-agnostic — the paper exercises it against heroin and 6-acetylmorphine, but the same math runs for SARS-CoV-2, opioids, indicator chemicals, or any other quantitative wastewater target.
 
 **Use Case 1 — segment mass-load.** For two sampling points in a shared sewershed (one upstream, one downstream), compute the mass-load contribution of the segment between them:
 
@@ -64,9 +64,9 @@ Six concrete deliverables are required for JACKPOT to host cryptWWDB as a Track 
 |---|---|---|
 | **B-CWB-SCHEMA-1 … B-CWB-SCHEMA-5** (Phase 24.5) | Five schema additions: `wastewater_upstream_of` / `wastewater_downstream_of` values on `sample_associations.association_type`; `wastewater_target_concentration` typed result row for non-SARS-CoV-2 quantitative targets; time-varying population fields (`population_served_weekday/weekend` + `sample_population_estimate` typed table); `fecal_normalization_results` typed table; per-target `excretion_factors` + `in_sewer_degradation_factors` lookup tables. | Tracked, blocked on P0b ship |
 | **B-CWB-FED-1** (bundles with FED-D) | `data_source_lab` value on the `FederationRole` enum, matching the three-party model's distinct Lab role — a peer that produces `pipeline_results` via `X-Pipeline-Token` auth but holds no `samples` of its own. | Tracked, not yet merged (may merge before or after FED-D in parallel) |
-| **B-CWB-DOC-1** (bundled into FED-B) | [`docs/federation_operations.md`](federation_operations.md) — three-party non-collusion assumption, multi-key HE pathway, federation-key rotation, partner attestation, AIS-hook policy points. | ✅ Shipped (`1eab572`, PR #49) |
-| **B-CWB-MB-1** | `backend/backend/wastewater/mass_balance.py` — Tier 1 plaintext mass-balance module (`compute_mass_load` Use Case 1, `compute_time_aware_mass_load` Use Case 2, unit conversions, non-detect handling per Hornung & Reed 1990, negative-mass-balance handling per Bowes 2023b / Tempe 2023a). The function-level interface that the Track 2 HE backend delegates to. | ✅ Interface-only shipped (`d78b240`, PR #50). Full DB wiring (`load_inputs_from_db`) remains a `NotImplementedError` stub pending `B-CWB-SCHEMA-2` + `B-CWB-SCHEMA-1` in P0b. 48 tests, 100% module coverage. |
-| **CRY-A** | `backend/backend/crypto/_ais_hooks.py` — `AISCryptoHooks` Protocol seam (HE backend selection, threshold signing, TEE attestation, key rotation policy) + `NullAISCryptoHooks` Track 1 default + filesystem keystore + Ed25519 signing primitives. The seam the cryptWWDB HE backend plugs into. | ✅ Shipped (`03ce48c`, PR #52) |
+| **B-CWB-DOC-1** (bundled into FED-B) | [`docs/federation_operations.md`](federation_operations.md) — three-party non-collusion assumption, multi-key HE pathway, federation-key rotation, partner attestation, AIS-hook policy points. | ✅ Shipped (`8a1218b`, PR #49) |
+| **B-CWB-MB-1** | `backend/backend/wastewater/mass_balance.py` — Tier 1 plaintext mass-balance module (`compute_mass_load` Use Case 1, `compute_time_aware_mass_load` Use Case 2, unit conversions, non-detect handling per Hornung & Reed 1990, negative-mass-balance handling per Bowes 2023b / Tempe 2023a). The function-level interface that the Track 2 HE backend delegates to. | ✅ Interface-only shipped (`f4e7f29`, PR #50). Full DB wiring (`load_inputs_from_db`) remains a `NotImplementedError` stub pending `B-CWB-SCHEMA-2` + `B-CWB-SCHEMA-1` in P0b. 48 tests, 100% module coverage. |
+| **CRY-A** | `backend/backend/crypto/_ais_hooks.py` — `AISCryptoHooks` Protocol seam (HE backend selection, threshold signing, TEE attestation, key rotation policy) + `NullAISCryptoHooks` Track 1 default + filesystem keystore + Ed25519 signing primitives. The seam the cryptWWDB HE backend plugs into. | ✅ Shipped (`483003d`, PR #52) |
 | **B-IMMUNE-HE-1** (Phase IM-4) | Track 2 HE backend at `backend/backend/immune/sec/he_backend.py` — concrete `AISCryptoHooks` implementation for Use Cases 1 & 2 over RLWE-encrypted operands (TenSEAL / CKKS), plus the memory-cell-match query type from the immune plan §6.2.2. Single-key threat model. | Tracked, Not Scheduled — coalition deliverable with the paper authors |
 
 The two HE backend `Operation` enum values needed for cryptWWDB are already declared on the `AISCryptoHooks` Protocol surface shipped with CRY-A:
@@ -110,7 +110,7 @@ What lands post-P0b to close the milestone in which JACKPOT can credibly host th
 1. **`B-CWB-SCHEMA-1` and `B-CWB-SCHEMA-2` ship with P0b** — at minimum. `wastewater_upstream_of` / `wastewater_downstream_of` on `sample_associations.association_type` and the `wastewater_target_concentration` typed result row are the architectural-demonstration minimum. `B-CWB-SCHEMA-3` through `B-CWB-SCHEMA-5` (time-varying population, fecal normalization, excretion / degradation factors) are production-maturity additions but not blockers.
 2. **`B-CWB-MB-1` full DB wiring** — replace `load_inputs_from_db`'s `NotImplementedError` stub with a real SQLAlchemy implementation against the post-P0b schema. The plaintext computation is in place; this unblocks single-instance demonstration over real data.
 3. **`B-CWB-MB-2` QC + trigger work** — non-detect handling with MDL substitution, negative-mass-balance handling, error-bar propagation, weekly / rolling averages, percent-change calculations, population-threshold trigger points that aggregate adjacent catchments when minimums aren't met. Per Driver et al. 2024 Table 2.
-4. **`B-WW-1` lineage-abundance dashboard already shipped** (`f177712`, PR #51) — provides the visible wastewater story end-to-end independent of cryptWWDB; the mass-balance dashboard layer slots in next to it.
+4. **`B-WW-1` lineage-abundance dashboard already shipped** (`242f9a5`, PR #51) — provides the visible wastewater story end-to-end independent of cryptWWDB; the mass-balance dashboard layer slots in next to it.
 
 At the end of Stage B, JACKPOT is a credible production substrate for cryptWWDB: schemas in place, plaintext reference computation running over real data, federation roles wired, crypto scaffold seam exposed. The framework can be demonstrated end-to-end in plaintext mode, and the HE work has a complete interface to delegate to.
 
@@ -152,7 +152,7 @@ The full treatment — what single-key HE protects against, what it does not, wh
 
 ## 7. References
 
-**Driver, A., Ahsan, A., Piske, M., Lee, K., Forrest, S., Halden, R.U., Trieu, N.H.** (2024). Encrypted data-sharing for preserving privacy in wastewater-based epidemiology. *Science of the Total Environment*, 940, 173315. https://doi.org/10.1016/j.scitotenv.2024.173315. Funded by NSF award 2115075. — The cryptWWDB framework, three-party non-collusion threat model, Use Cases 1 and 2, TenSEAL / CKKS instantiation.
+**Driver et al.** (2024). Encrypted data-sharing for preserving privacy in wastewater-based epidemiology. *Science of the Total Environment*, 940, 173315. https://doi.org/10.1016/j.scitotenv.2024.173315. Funded by NSF award 2115075. — The cryptWWDB framework, three-party non-collusion threat model, Use Cases 1 and 2, TenSEAL / CKKS instantiation.
 
 **López-Alt, A., Tromer, E., Vaikuntanathan, V.** (2012). On-the-fly multiparty computation on the cloud via multikey fully homomorphic encryption. In *Proceedings of the 44th Annual ACM Symposium on Theory of Computing* (STOC '12), pp. 1219–1234. https://doi.org/10.1145/2213977.2214086. — The multi-key HE construction that lets each federation entity hold its own secret key; the basis for `B-IMMUNE-HE-2`.
 
@@ -166,4 +166,4 @@ The full treatment — what single-key HE protects against, what it does not, wh
 
 **Choi, P.M.** et al. (2018). Wastewater-based population biomarkers. — Time-varying population estimate methodology underlying `B-CWB-SCHEMA-3`'s `sample_population_estimate` typed table.
 
-**Feng, S.** et al. (2021) and **Zuccato, E.** et al. (2008) and **Hart, O.E., Halden, R.U.** (2020). — Source references for the fecal-normalization (`B-CWB-SCHEMA-4`) and excretion / in-sewer-degradation factor (`B-CWB-SCHEMA-5`) lookup tables.
+**Feng, S.** et al. (2021) and **Zuccato, E.** et al. (2008) and **Hart & Halden** (2020). — Source references for the fecal-normalization (`B-CWB-SCHEMA-4`) and excretion / in-sewer-degradation factor (`B-CWB-SCHEMA-5`) lookup tables.

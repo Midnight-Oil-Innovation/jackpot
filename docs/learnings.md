@@ -1533,7 +1533,7 @@ The failures stacked. Each fix uncovered the next layer:
    baseline migration containing the DDL.
 
 4. **`jackpot-nf` submodule URL was a filesystem path.**
-   `.gitmodules` said `url = /Users/glen/jackpot/jackpot-nf`.
+   `.gitmodules` said `url = /Users/<you>/jackpot/jackpot-nf`.
    Worked on the Mac. Failed everywhere else. `jackpot-nf` hadn't been
    pushed to GitHub at all. Pushed to `<your-org>/jackpot-nf`, fixed the
    URL, matched the `schema` submodule pattern.
@@ -1681,7 +1681,7 @@ Rule 44 ↔ Rule 52 in Q-9.
   `uv run python -c 'import pydantic_settings; ...'` proved the
   symbol was reachable. Root cause: every script in `.venv/bin/`
   had a shebang pointing at a sibling checkout's Python
-  (`/Users/glen/...` instead of `/Users/glen/...`). When
+  (`/Users/<you>/...` instead of `/Users/<you>/...`). When
   conftest.py ran `subprocess.run(["uv", "run", "alembic", ...])`,
   alembic loaded the wrong Python and saw the OLD pydantic_settings.
   Fix: `rm -rf .venv && uv sync`. Lesson: when an import error
@@ -2194,7 +2194,7 @@ documentation landed alongside.
   60% → 35% as an interim; CLAUDE.md updated to document this.
   Restore the 60% bar once measurement is fixed.
 - *Inherited Rule 55 violations exist in source code we imported
-  but did NOT author.* Specifically: hardcoded `linuxprophet`
+  but did NOT author.* Specifically: hardcoded personal-domain
   references in `backend/setup/write_files*.py`, the baseline
   Alembic migration `5adf11b77c19...py:618` (seed data),
   `deploy/scripts/bootstrap_project.sh:152`, and
@@ -2243,17 +2243,17 @@ documentation landed alongside.
 
 ## P0d.1 — Post-execution cleanup: docker-compose location, frontend canonicalization — 2026-05-01
 
-**What was built:** The four structural follow-ups that surfaced after P0d's `p0d-complete` tag was applied (commit `d32f40a`) but before the local dev stack actually ran. None of them were caught by P0d's own success criteria (tests pass, /ultrareview clean, gh archive done) because those criteria didn't include "`docker compose up` brings the full stack up." This entry documents the structural fixes that took P0d from "executed cleanly" to "validated end-to-end working" at tag `p0d-validated`.
+**What was built:** The four structural follow-ups that surfaced after P0d's `p0d-complete` tag was applied (commit `2efc6ba`) but before the local dev stack actually ran. None of them were caught by P0d's own success criteria (tests pass, /ultrareview clean, gh archive done) because those criteria didn't include "`docker compose up` brings the full stack up." This entry documents the structural fixes that took P0d from "executed cleanly" to "validated end-to-end working" at tag `p0d-validated`.
 
 **The four issues, in order encountered:**
 
-1. **`docker-compose.yml` stayed at `backend/docker-compose.yml`** because the P0d filter-repo for `gotero/jackpot-backend` carried it along with the rest of the source repo's root-level files into `backend/`. From the monorepo root, `docker compose up` returned "no compose file found." The compose file's relative paths (`./schema`, `./frontend`, `context: .`) all resolved relative to the file's location, so even running it from `backend/` would have used wrong paths.
+1. **`docker-compose.yml` stayed at `backend/docker-compose.yml`** because the P0d filter-repo for `legacy-org/jackpot-backend` carried it along with the rest of the source repo's root-level files into `backend/`. From the monorepo root, `docker compose up` returned "no compose file found." The compose file's relative paths (`./schema`, `./frontend`, `context: .`) all resolved relative to the file's location, so even running it from `backend/` would have used wrong paths.
 
 2. **Dockerfiles also at `backend/Dockerfile.{api,ui}`** with `COPY pyproject.toml uv.lock alembic.ini ./` and `COPY db/ ./db/` — paths that worked when build context was the old `jackpot-backend` repo root but were broken in the new monorepo where `alembic.ini` is at `backend/alembic.ini` and `db/` is at `backend/db/`. The Dockerfiles also did `COPY pyproject.toml uv.lock` without the workspace member pyproject files, which would have failed `uv sync --frozen` because workspace resolution requires all member pyproject.toml files to be present at sync time.
 
-3. **`backend/frontend/` was treated by chat-side analysis as a stale shadow** of a canonical `frontend/` at the monorepo root. It wasn't. P0d's design (per the prior P0d entry above) deliberately kept the canonical Streamlit at `backend/frontend/` and skipped `gotero/jackpot-frontend` as a vestigial stub. Deleting `backend/frontend/` removed 18 working files (1,840 lines: `app.py`, `lib/api.py`, `lib/session.py`, `components/badges.py`, 9 researcher pages) under the wrong assumption that they were duplicates.
+3. **`backend/frontend/` was treated by chat-side analysis as a stale shadow** of a canonical `frontend/` at the monorepo root. It wasn't. P0d's design (per the prior P0d entry above) deliberately kept the canonical Streamlit at `backend/frontend/` and skipped `legacy-org/jackpot-frontend` as a vestigial stub. Deleting `backend/frontend/` removed 18 working files (1,840 lines: `app.py`, `lib/api.py`, `lib/session.py`, `components/badges.py`, 9 researcher pages) under the wrong assumption that they were duplicates.
 
-4. **Retroactive merge of `gotero/jackpot-frontend` brought in a half-stub** instead of recovering the deleted code. The archived gotero repo turned out to be a `uv init` skeleton (5-line "Hello from jackpot-frontend" `main.py`, placeholder pyproject.toml, the actual streamlit code copied as an unused subdirectory `frontend/frontend/`, plus a never-initialized `.gitmodules` submodule pointer to `gotero/jackpot-schema`). Confirmed why P0d had skipped this repo: there was nothing useful in it.
+4. **Retroactive merge of `legacy-org/jackpot-frontend` brought in a half-stub** instead of recovering the deleted code. The archived legacy repo turned out to be a `uv init` skeleton (5-line "Hello from jackpot-frontend" `main.py`, placeholder pyproject.toml, the actual streamlit code copied as an unused subdirectory `frontend/frontend/`, plus a never-initialized `.gitmodules` submodule pointer to `legacy-org/jackpot-schema`). Confirmed why P0d had skipped this repo: there was nothing useful in it.
 
 **Recovery sequence (for future migrations):**
 
@@ -2277,7 +2277,7 @@ gac "fix(p0d): restore canonical frontend at monorepo root"
 - *docker-compose.yml at monorepo root, not `backend/`.* Standard monorepo pattern. The compose file's relative paths now resolve to canonical sibling directories (`./frontend`, `./schema`, `./pipelines`) at the root. This is the configuration most natural to "developer wants `docker compose up` to work from the repo top."
 - *Dockerfiles copy the full uv workspace before `uv sync`.* Specifically: `COPY pyproject.toml uv.lock ./` then `COPY backend/ ./backend/` then `COPY cli/ ./cli/` then `COPY schema/ ./schema/`. Then `uv sync --frozen` resolves the workspace correctly because all member pyproject files exist. We accepted worse Docker layer caching (any source change invalidates the deps layer) for reproducibility — workspace member sources may reference each other's APIs, and partial copies can succeed at sync but fail at runtime.
 - *entrypoint.sh now `cd /app/backend` before alembic, `cd /app` before uvicorn.* Alembic's `script_location = db/migrations` is relative to cwd, and `db/migrations` lives at `/app/backend/db/migrations` in the new layout. Uvicorn imports `backend.main:app` which requires `/app` on sys.path so the package at `/app/backend/__init__.py` resolves.
-- *Add `p0d-validated` tag, leave `p0d-complete` where it is.* Two tags now: `p0d-complete` at d32f40a marks "Claude Code declared P0d done"; `p0d-validated` marks "stack actually runs end-to-end." Useful historical record of the gap.
+- *Add `p0d-validated` tag, leave `p0d-complete` where it is.* Two tags now: `p0d-complete` at 2efc6ba marks "Claude Code declared P0d done"; `p0d-validated` marks "stack actually runs end-to-end." Useful historical record of the gap.
 
 **Watch out for:**
 
@@ -2285,7 +2285,7 @@ gac "fix(p0d): restore canonical frontend at monorepo root"
 - *`backend/backend/` for uv workspaces is a standard layout, not an anti-pattern.* When `backend/pyproject.toml` declares the package name as `backend`, the inner `backend/backend/__init__.py` is the canonical Python package directory. Imports resolve as `from backend.foo import bar` because the package metadata in `backend/pyproject.toml` points uv there. Same pattern at `pipelines/pipelines/`, `schema/schema/`, `cli/jackpot/`. Don't flatten these without checking the workspace config first.
 - *git filter-repo `--to-subdirectory-filter` wraps source structure, doesn't flatten it.* If the source repo has `frontend/X.py` at its root, filter-repo with `--to-subdirectory-filter frontend` produces `frontend/X.py` (correct). If the source repo had `subdir/X.py`, the result is `frontend/subdir/X.py`. The destination layout depends entirely on the source layout.
 - *Compose file location matters in monorepo migrations.* The default-correct location is the monorepo root, not nested under one of the components. If the source repo had its compose file at root (which is typical), filter-repo will move it to `<subdir>/docker-compose.yml` — it must then be promoted back to the root in a follow-up step. Same applies to `Dockerfile.*` and any cross-cutting config files.
-- *P0d's success criteria didn't include "stack runs."* All 8 phases passed their declared exit criteria (tests green, /ultrareview clean, gotero/* archived, p0d-complete tag) but `docker compose up` was never validated. For future migrations, add to the success criteria: "From a fresh clone of the destination repo, `docker compose up` brings all services healthy and the integration smoke test passes." Validation gate, not just acceptance gate.
+- *P0d's success criteria didn't include "stack runs."* All 8 phases passed their declared exit criteria (tests green, /ultrareview clean, legacy-org/* archived, p0d-complete tag) but `docker compose up` was never validated. For future migrations, add to the success criteria: "From a fresh clone of the destination repo, `docker compose up` brings all services healthy and the integration smoke test passes." Validation gate, not just acceptance gate.
 
 **ASCII diagram — the four files that needed to move from `backend/` to monorepo root:**
 
@@ -2314,14 +2314,14 @@ Before P0d.1                          After P0d.1
                        member pyproject.toml files
 ```
 
-**Total cleanup work:** 4 commits between `d32f40a` (p0d-complete) and `p0d-validated`:
+**Total cleanup work:** 4 commits between `2efc6ba` (p0d-complete) and `p0d-validated`:
 
-1. `5dd4806 fix(p0d): remove stale frontend/ and pipelines/ shadows from backend/` (the bad commit — wiped working frontend)
-2. `6b462f3 fix(p0d): docker-compose + Dockerfiles to monorepo root with workspace-aware paths` (correct: moved compose+Dockerfiles)
-3. `0373156 chore(p0d): merge jackpot-frontend (root → frontend/) [retroactive Phase C step]` (the half-stub merge, kept for history despite being unused)
-4. `8a01cd8 fix(p0d): restore canonical frontend at monorepo root, drop unused jackpot-frontend stub` (the recovery)
+1. `7f4157c fix(p0d): remove stale frontend/ and pipelines/ shadows from backend/` (the bad commit — wiped working frontend)
+2. `fb6adfa fix(p0d): docker-compose + Dockerfiles to monorepo root with workspace-aware paths` (correct: moved compose+Dockerfiles)
+3. `914230c chore(p0d): merge jackpot-frontend (root → frontend/) [retroactive Phase C step]` (the half-stub merge, kept for history despite being unused)
+4. `527906d fix(p0d): restore canonical frontend at monorepo root, drop unused jackpot-frontend stub` (the recovery)
 
-The bad commit (5dd4806) stays in history rather than being reverted — its presence + the recovery commit document the lesson better than a clean revert would.
+The bad commit (7f4157c) stays in history rather than being reverted — its presence + the recovery commit document the lesson better than a clean revert would.
 
 ---
 
@@ -2335,7 +2335,7 @@ The bad commit (5dd4806) stays in history rather than being reverted — its pre
 - *Security defaults should land before production goes live, not after.* SEC-1 and SEC-2 are pre-emptive — there's no production deployment yet, no observed attack. But CORS `allow_methods=["*"]` and unrate-limited auth are the kind of things you regret only in retrospect. Cost was small (one config edit + one new module + 3 tests).
 - *Production deploy approval lives in GitHub UI, not YAML.* The `environment: name: production` block in the workflow is the gate's _wiring_; the Required Reviewers list is configured per-environment under repo Settings. This is operator-agnostic by design (each instance sets its own approver list) and survives YAML edits — a malicious PR cannot grant itself approval rights without first changing the Settings UI.
 - *PITR drill is documentation, not code, but the procedure has explicit pass criteria.* Row counts within ±1% of production at the target time, latest sample timestamp ≤ target, alembic_version match. A drill that just "successfully creates a clone instance" doesn't validate that the data is intact — the verification queries are the actual test.
-- *macOS APFS case-insensitivity hides path-typo bugs.* Phase 22A agent 3 typed `/Users/glen/projects/jackpot/...` (lowercase) three times in its report. Commands worked because the filesystem resolved them to `/Users/glen/Projects/jackpot/...`. Codebase grep confirmed no production file has either lowercase or uppercase developer paths. Lesson for future agents: explicitly type the canonical case in reports even if the FS doesn't enforce it.
+- *macOS APFS case-insensitivity hides path-typo bugs.* Phase 22A agent 3 typed `/Users/<you>/projects/jackpot/...` (lowercase) three times in its report. Commands worked because the filesystem resolved them to `/Users/<you>/Projects/jackpot/...`. Codebase grep confirmed no production file has either lowercase or uppercase developer paths. Lesson for future agents: explicitly type the canonical case in reports even if the FS doesn't enforce it.
 - *Inherited rule violations stay deferred to the natural fix point.* The 5 inherited Rule 55 violations (operator-specific values in `backend/setup/write_files*.py`, baseline migration `5adf11b77c19`, `Chart.yaml`, `bootstrap_project.sh`) were known going into Phase 22 and were not fixed during it. The natural place is P0e (`jackpot init` CLI), which is the operator-bootstrap mechanism — fixing these requires deciding what the post-`jackpot init` flow looks like for each file, and that decision belongs in P0e scope, not Phase 22. Documented as action item 11 in `review_log.md`.
 
 **Watch out for:**
@@ -2358,14 +2358,14 @@ The bad commit (5dd4806) stays in history rather than being reverted — its pre
    │ Agent 4: TODOs           │ → /tmp/phase22_agent4_todos.md
    └──────────────────────────┘
                 ↓
-22B: Synthesis (orchestrator reads all 4 → docs/review_log.md)  ── commit 8cbb993
+22B: Synthesis (orchestrator reads all 4 → docs/review_log.md)  ── commit 9578d36
                 ↓
 22C: Four named deliverables (sequential)
    ┌──────────────────────────────────────────────────┐
-   │ SEC-1: Tighten CORS         ── commit cea62b6   │
-   │ SEC-2: slowapi rate limit   ── commit a1ed4ab   │
-   │ DEPLOY-1: prod deploy gate  ── commit f7680ea   │
-   │ DEPLOY-2: PITR drill doc    ── commit 6d35d20   │
+   │ SEC-1: Tighten CORS         ── commit 5bea155   │
+   │ SEC-2: slowapi rate limit   ── commit 4a7d9c1   │
+   │ DEPLOY-1: prod deploy gate  ── commit 378b058   │
+   │ DEPLOY-2: PITR drill doc    ── commit 3ff1afe   │
    └──────────────────────────────────────────────────┘
                 ↓
 22D: learnings.md + session_summary.md + todo.md updates,
@@ -2455,7 +2455,7 @@ The user surfaced the discrepancy by asking "Why is the test coverage so low?" �
 
 ## P0e — `jackpot init` operator-bootstrap CLI + 13-item Phase 22 cleanup — 2026-05-02
 
-**What was built:** The full `jackpot init` CLI (detect / scenario-info / configure / secrets / bootstrap / validate subcommands; `reconfigure` documented in the design lockdown but deferred to P0f) plus 13 Phase 22 cleanup items absorbed into the same phase. P0e shipped 26 commits across 5 streams (A through E), 970+ tests passing, 86%+ coverage. Full closeout in the `docs/review_log.md` "P0e closeout" section; this entry captures the patterns + lessons, not the per-commit log. (That file was deleted on 2026-05-08 as collateral in `06e67ee`, a schema-regeneration commit; recover it with `git show 06e67ee^:docs/review_log.md`. `docs/learnings.md` is the log going forward.)
+**What was built:** The full `jackpot init` CLI (detect / scenario-info / configure / secrets / bootstrap / validate subcommands; `reconfigure` documented in the design lockdown but deferred to P0f) plus 13 Phase 22 cleanup items absorbed into the same phase. P0e shipped 26 commits across 5 streams (A through E), 970+ tests passing, 86%+ coverage. Full closeout in the `docs/review_log.md` "P0e closeout" section; this entry captures the patterns + lessons, not the per-commit log. (That file was deleted on 2026-05-08 as collateral in `f250f2e`, a schema-regeneration commit; recover it with `git show f250f2e^:docs/review_log.md`. `docs/learnings.md` is the log going forward.)
 
 **Key decisions:**
 
@@ -2584,7 +2584,7 @@ documentation pattern.
 
 ## P1 — auth refresh endpoint with single-use rotation — 2026-05-05
 
-**What was built:** `POST /api/v1/auth/refresh` accepting refresh tokens from the `refresh` cookie (priority) or JSON body (`refresh_token`), with cookie-wins-when-both-present logic for confused-deputy defense. Refresh tokens are JTI-tracked in a new `refresh_tokens` table; rotation is single-use; replay of a rotated token triggers `TOKEN_REPLAY_DETECTED` PLUS bulk-revocation of all the user's active refresh tokens PLUS an `AUTH_TOKEN_REPLAY_DETECTED` audit event. APScheduler job `cleanup_old_refresh_tokens` purges old revoked + expired rows past retention. Closes the deferred Phase 22 review item 12 / spec.md §13 fix #5 / P0e C.5 deferral. PR #22 (`ba03143`).
+**What was built:** `POST /api/v1/auth/refresh` accepting refresh tokens from the `refresh` cookie (priority) or JSON body (`refresh_token`), with cookie-wins-when-both-present logic for confused-deputy defense. Refresh tokens are JTI-tracked in a new `refresh_tokens` table; rotation is single-use; replay of a rotated token triggers `TOKEN_REPLAY_DETECTED` PLUS bulk-revocation of all the user's active refresh tokens PLUS an `AUTH_TOKEN_REPLAY_DETECTED` audit event. APScheduler job `cleanup_old_refresh_tokens` purges old revoked + expired rows past retention. Closes the deferred Phase 22 review item 12 / spec.md §13 fix #5 / P0e C.5 deferral. PR #22 (`65500b1`).
 
 **Key decisions:**
 
@@ -2606,7 +2606,7 @@ documentation pattern.
 
 ## Worktree contamination — Sessions 20-21 saga + Critical Rule 61 — 2026-05-04 → 2026-05-05
 
-**What was built:** Not code — a verification ritual codified as **Critical Rule 61**, after a severe case of cross-tree contamination during parallel-track Claude Code execution that almost cost the P1 work and consumed roughly half a session in diagnosis and surgical extraction. The mitigation is mechanical: assert `pwd -P` matches the expected worktree path, assert `git branch --show-current` matches the expected branch, refuse to proceed if either fails. Session 22 PR #27 (`c7df002`) committed the rule.
+**What was built:** Not code — a verification ritual codified as **Critical Rule 61**, after a severe case of cross-tree contamination during parallel-track Claude Code execution that almost cost the P1 work and consumed roughly half a session in diagnosis and surgical extraction. The mitigation is mechanical: assert `pwd -P` matches the expected worktree path, assert `git branch --show-current` matches the expected branch, refuse to proceed if either fails. Session 22 PR #27 (`2c9c77a`) committed the rule.
 
 **Key decisions:**
 
@@ -2713,7 +2713,7 @@ the guard grew the attribute half it needed to make those decisions correctly.
   into any lab. The CSV path checks per row, memoized per lab — without the
   memo a 1000-row upload would add 2000 queries.
 - A stale `m2-b2-sample-plane` branch from the aborted 2026-08-31 attempt
-  still pointed at `b95a218`, three commits before the PRE work. `git diff
+  still pointed at `3151447`, three commits before the PRE work. `git diff
   development...branch` was empty, which reads as "identical" but also means
   "strict ancestor". Check `git log HEAD..development`, not just the diff.
 
@@ -3667,8 +3667,8 @@ request.
   with the code. That is what a spec written from the phase plan looks like from
   inside — self-consistent. Third instance recorded under Rule 70.
 - **`docs/review_log.md` does not exist** — and the way it stopped existing is
-  the finding. It was real: 404 lines at `8cbb993` (Phase 22 review), grown to
-  469 by `620a56e` (P0e closeout). It was deleted on 2026-05-08 by `06e67ee`,
+  the finding. It was real: 404 lines at `9578d36` (Phase 22 review), grown to
+  469 by `2414539` (P0e closeout). It was deleted on 2026-05-08 by `f250f2e`,
   *"Regenerate models_generated.py and jackpot_schema.json from cleaned YAML
   with seed values genericized"* — a 20-file schema-regeneration commit that
   also silently dropped three long-form docs (`review_log.md`,
@@ -3909,3 +3909,249 @@ backlog's only open item, which made it read as the frontier, but it is the
 the plaintext mass-balance, the policy checker and the mapping doc all shipped,
 the compute path was never scheduled, and the remaining wastewater schema entries
 carry "re-scope deliberately if cryptWWDB work resumes".
+
+## B-SOVEREIGNTY-POLICY-PRESET — design proposal, awaiting Go — 2026-09-29
+
+**Status: blocked on maintainer decision.** This is a plan, not a shipped
+change. Per CLAUDE.md Decision Rules ("For non-trivial architectural changes:
+write the plan to `docs/learnings.md` and wait for explicit 'Go' before
+proceeding"), landing here instead of in code.
+
+**Why this needed a plan instead of a PR:** `B-SOVEREIGNTY-POLICY-PRESET` was
+the only backlog item with `status: open` and satisfied `depends_on`
+(`B-CARE-CLAIMS-RECONCILE`, shipped). Its own notes pose three explicit open
+questions and say "Do NOT resolve by keeping Scenario T" — a request for a
+design decision, not a mechanical fix.
+
+**What's actually there, verified by reading code, not the backlog prose:**
+
+- `schema/jackpot_scenarios/scenarios.py`'s `ScenarioDefaults` already declares
+  all four CARE fields (`deletion_on_request`, `auto_publish_to_insdc`,
+  `care_principles_enforced`, `consent_workflow_enabled`) at the base-class
+  level — they are not Scenario-T-specific fields. The gap is narrower than
+  the title suggests: nothing *sets* them non-default except `SCENARIO_T`'s
+  literal, and nothing lets an operator apply them on top of a different
+  scenario (A–D) without going through T.
+  - Structurally this partly contradicts `B-SCENARIO-TAXONOMY-SPLIT`'s own
+    "target mapping" table, which lists these same fields as "3 [of 9] are
+    CARE" deltas unique to registry T — they are not; only their *values* are
+    T-specific, the fields themselves are universal already.
+- `docs/architecture.md` §22.3 already specifies a mechanism:
+  `jackpot policy enable <primitive> --org <org_id>` — post-install,
+  individual primitives, Org/Platform Admin authority. §22.4 explicitly defers
+  bundled `--profile care-indigenous` presets as "post-v1... for now,
+  individual policy enablement covers the same ground at finer granularity."
+  This reads as an answer to the backlog item's Q2 and Q3.
+- But `grep` across `cli/` and `backend/` finds **zero** implementation of
+  `jackpot policy enable` — no CLI verb, no route, nothing. §22.3 describes a
+  target, not a built mechanism. Rule 70's exact shape: a doc section that
+  reads identically whether written from the plan or from the code, and only
+  grep tells them apart.
+- `governance/care-principles-and-tribal-data-sovereignty.md`'s behavior table
+  confirms the same gap independently: of the four `ScenarioDefaults` CARE
+  fields, only `deletion_on_request` has a real reader
+  (`backend/backend/deletion.py`). `auto_publish_to_insdc` has "no reader" —
+  it's dead config. `care_principles_enforced` and `consent_workflow_enabled`
+  have no backend reader anywhere in `backend/`.
+
+**The actual decision, not yet made:** two independent, currently-overlapping
+sovereignty-config surfaces exist in the docs — (a) `ScenarioDefaults`
+install-time booleans (what this backlog item's `primary_files` point at:
+`scenarios.py`, `init.py`) and (b) §22.3's unbuilt post-install
+`jackpot policy enable` per-org CLI. Extracting a preset into (a) is the
+2-session-scoped fix the backlog entry asks for; it does *not* build (b), and
+building (a) risks calcifying a second config surface right where
+`architecture.md` §3.6 says the line should be install-time-infra vs.
+everything-else-runtime-policy — sovereignty is explicitly "everything else."
+
+**Proposed answer, pending Go:**
+
+1. **Where it lives:** a standalone `CARE_SOVEREIGNTY_PRESET` (a plain dict or
+   a small frozen Pydantic model of just the 4 CARE fields) in `scenarios.py`,
+   applied via `ScenarioDefaults.model_copy(update=...)` — decoupled from any
+   scenario code, so `jackpot init --scenario A --sovereignty-preset care`
+   works identically for A, B, or C. This directly unblocks
+   `B-SCENARIO-TAXONOMY-SPLIT`'s stated goal (retire Scenario T without losing
+   the CARE defaults).
+2. **How it's applied:** init-time only, via a new `jackpot init` flag — not
+   §22.3's post-install CLI. Building `jackpot policy enable` is out of this
+   item's declared 2-session scope and belongs to `B-CARE-3`/`B-CARE-4`/
+   `B-CARE-5` (the primitives that CLI would actually toggle don't exist yet
+   either). This is the one point that most needs a maintainer call: it means
+   §22.4's "future direction" language in `architecture.md` describes a
+   different mechanism than what this PR would ship, and that seam should be
+   noted in the doc rather than silently diverge again.
+3. **One preset or several:** one (`care`), not per-primitive toggles or
+   EHDS/HIPAA variants — three of the four fields have no reader yet, so
+   finer granularity has nothing to attach to. Multiple regime profiles stay
+   explicitly post-v1 per §22.4.
+
+**What I did NOT do:** touch `scenarios.py`, `init.py`, or any test file.
+Registered as a blocked LoopX todo (`todo_dd1711f8c51b`) rather than picking
+an answer unilaterally and shipping it, since `B-SCENARIO-TAXONOMY-SPLIT`
+(and by extension `B-STORAGE-CI-LOCAL`) is gated on whichever shape this
+takes, and getting the seam wrong here compounds downstream per Rule 70.
+
+## Two enumerations, both mechanized, asserting opposite answers — 2026-10-11
+
+**What was built:** ADR-0017 plus the doc corrections around it. No code.
+
+The question that started it was "how many install scenarios are there, and
+why did Scenario T reappear after five quiet months?" The answer is that the
+repo has carried two taxonomies since May 2026 and each has a guard enforcing
+its own:
+
+| Source | Says | Enforced by |
+|---|---|---|
+| ADR-0002, `architecture.md` §3, `CLAUDE.md` line 15 | four — A, B, C, D | `scripts/check_docs.py` denylists "seven install scenarios" |
+| `schema/jackpot_scenarios/scenarios.py` | seven — A–F, T | `test_seven_scenarios_present` asserts `len(ALL_SCENARIOS) == 7` |
+
+Neither guard could ever fail, because each watches its own side. The
+`D` letter means CI test in one and hosted multi-tenant SaaS in the other.
+T reappeared because `B-SOVEREIGNTY-POLICY-PRESET` is the only unblocked open
+backlog item and its whole subject is extracting the CARE defaults out of T.
+
+**Key decisions:**
+
+- **Four axes, not one.** Install scenario (infrastructure), compose profile
+  (which services start), operator identity (STLT — a docs axis), policy
+  posture (the `care` preset). The registry had collapsed the last three into
+  the first, which is how `tribal` ended up as a `docker-compose.yml` profile
+  name. ADR-0017 has the table.
+- **Two compose profiles, not five.** Measured: five names resolve to three
+  service sets, and every holder of the third set (`single-org`,
+  `multi-tenant`, `tribal`) is a cloud deployment or a retired registry entry.
+  Cloud deploys through Helm/Terraform, which read no `COMPOSE_PROFILES`.
+  `compose_profile` becomes `| None` rather than naming a profile nobody
+  activates.
+- **`tribal` is deleted, not renamed to `stlt`.** STLT is the correct acronym
+  (CDC/OSTLTS usage) and already owns `docs/deploy/stlt/` with five operator
+  guides. A `stlt` profile would start byte-identical services to `laptop`:
+  an audience encoded in a mechanism that cannot act on one.
+- **No alias shim** for retired letters, per `access_model.md` §10 —
+  pre-production, no installed base, and a shim is a second taxonomy to read.
+- **C absorbs registry B *and* C**, which corrects the mapping previously in
+  `B-SCENARIO-TAXONOMY-SPLIT`'s notes. Registry C ("multi-lab agency") reads
+  as self-hosted from its name, but its fields are `storage_backend: gcs`,
+  `database_engine: cloud-sql`, `pipeline_executor: gcp_batch` — it differs
+  from registry B in exactly two fields, `replica_count` and backup retention.
+  Agency scale is a setting, not a scenario, and not a *self-hosted* one.
+
+**Watch out for:**
+
+- Rule 70 caught me mid-session: `architecture.md` §3.6 justified "federation
+  is not a scenario" with "peers are added post-install via `jackpot peers
+  add`", and I repeated it before grepping. That CLI does not exist in
+  `cli/jackpot/cli/` at all — four doc sites described it. The underlying
+  claim survives (activation is per-peer, via
+  `federated_instances.federation_enabled`, which the routers and guards do
+  read), so the fix was to state the real mechanism and label the CLI as
+  unbuilt — `B-FEDERATION-PEERS-CLI`.
+- Scenario B (HPC) is in ADR-0002 and in no code: `PipelineExecutor` has no
+  `slurm` member and `ScenarioDefaults` has no `container_engine` field, even
+  though `execution_profiles` (Critical Rule 59) carries both concepts
+  per-run. Retiring four letters does not create B — `B-SCENARIO-B-HPC` does.
+- Three `ScenarioDefaults` fields (`auto_publish_to_insdc`,
+  `care_principles_enforced`, `consent_workflow_enabled`) have no reader
+  outside the test asserting T sets them, and `ScenarioDefaults.
+  federation_enabled` has only two, both in that same test file. A field whose
+  only consumer is an assertion that it exists reads as enforcement. That is
+  the Rule 74 shape, and the anti-rot guard for it lands with the refactor:
+  every field needs a reader outside `schema/tests/`.
+
+## A pinned test image stopped being public, and only CI could see it — 2026-10-12
+
+**What was built:** nothing — this is the diagnosis of why `Backend + workspace
+tests` is red on every PR, found while closing out `B-SCENARIO-TAXONOMY-SPLIT`
+(PR #271). `B-CI-MINIO-IMAGE-GONE` carries the options.
+
+**Key decisions:**
+
+- `quay.io/minio/minio` refuses anonymous pulls now. An anonymous registry
+  token returns 401 for both `RELEASE.2024-09-13T20-26-02Z` and `latest`,
+  quay's API returns 401 for the repository itself, `hub.docker.com` reports
+  `minio/minio` as "object not found" (the withdrawal behind #232), and
+  `ghcr.io/minio/minio` answers 403. There is no public source left for the
+  image `tests/container_images.py` pins.
+- PR #271 was merged with that job red. The job died inside `Pre-pull test
+  container images`, so the `Run pytest` step never started — the red was not
+  a statement about the diff. Every other check passed and the full suite was
+  green locally on the merged SHA. Waiting would have bought no test signal,
+  because the same step fails for every PR until the image question is
+  answered.
+- Not fixed in that PR on purpose. The four candidate fixes differ in what
+  they do to the signal — mirror the image to the org registry, authenticate
+  to quay, switch to `bitnamilegacy/minio`, or swap in a different
+  S3-compatible server — and the last one changes what the storage tests
+  exercise. That is a design choice, which CLAUDE.md puts on the maintainer.
+
+**Watch out for:** the image is still in the local Docker cache, so
+`uv run pytest tests/ schema/tests/ cli/tests/` is green on this machine and
+gives no hint. A locally-cached image makes a registry outage look like a CI
+flake — the pre-pull step exists because of that, and this is the failure mode
+no retry can reach: three attempts, same `unauthorized`, which is the shape
+that distinguishes a withdrawal from a hiccup.
+
+---
+
+## Public-repo purge: five pitch docs out of git history — 2026-10-12
+
+**What was built:** `git filter-repo --invert-paths` over the nine historical
+paths the five immune-platform pitch documents ever occupied, force-pushed to
+every ref on origin — `main`, `development`, `docs/governance`,
+`refactor/scenario-taxonomy`, five `dependabot/uv/*` branches, and all eight
+annotated tags. 643 commits parsed; 612 commits before and after, so nothing
+was pruned as empty. The old-vs-new tree diff on `development` is exactly the
+five paths removed and nothing else.
+
+**Why:** the repo went public on 2026-10-13 to get past the CodeRabbit quota.
+`immune_platform.md` named four individual researchers at an outside
+institution as a "primary collaboration target", costed a subaward against a
+named federal grant, and said in its own words that it was an external pitch.
+The live-tree redaction landed first (#274); a redaction alone leaves every
+prior blob reachable, so the history rewrite is the half that actually
+removes it.
+
+**Key decisions:**
+
+- **One `--path-regex` over basenames, not nine `--path` arguments.** The
+  files lived in `docs/` before `docs/archived/`; a regex anchored on
+  `(^|/)<basename>\.md$` covers any directory they ever occupied, including
+  one nobody enumerated.
+- **Every ref, or the purge is theatre.** The dependabot branches and the
+  eight tags were the ones at risk of being forgotten, and either would have
+  kept the blobs reachable on GitHub's side.
+- **`main`'s `non_fast_forward` ruleset was disabled for one push and
+  restored.** Saved the ruleset JSON first, `PUT enforcement=disabled`,
+  pushed, `PUT enforcement=active`. The update verb is **PUT with a full
+  body** — `PATCH` on `/repos/{o}/{r}/rulesets/{id}` returns 404, which reads
+  like a wrong ID rather than a wrong method.
+- **Recorded SHAs were remapped from `filter-repo`'s `commit-map`** — 199
+  occurrences across 12 files, since every commit downstream of the first
+  rewritten one changed hash. `scripts/check_backlog.py` and
+  `tests/test_check_backlog.py` are excluded by name: the hex strings there
+  (`2296650`, `cd94b28`, `abc1234`) are parser fixtures that exist to be
+  parsed or rejected, not pointers into history. Remapping them would have
+  silently inverted what those tests assert.
+- **Inline citations to the five filenames were left in place.** They are
+  provenance — "per `docs/immune_platform.md` §15.2" stays true about where a
+  claim came from even once the document is destroyed. The removal is
+  recorded once, in the `docs/domain_reference.md` index, rather than at ~70
+  prose sites.
+
+**Watch out for:**
+
+- **Scrubbing is not un-publishing.** The content was world-readable for
+  roughly a day. GitHub keeps rewritten objects reachable by direct SHA URL
+  and keeps old PR diffs until Support purges cached views; search engines
+  and any third-party reviewer that cloned the repo hold whatever they
+  fetched. A rewrite is the necessary step, not a sufficient one.
+- **`staging` does not exist.** The branching section of `CLAUDE.md`
+  describes a `staging` branch and a push-triggered deploy for it. There is
+  no such branch locally or on origin, and the purge plan carried the
+  phantom forward until the ref enumeration caught it.
+- **A full `--all` bundle was taken before the rewrite** and verified
+  ("The bundle records a complete history"). It is the only complete copy of
+  pre-rewrite history outside GitHub's unreachable objects, which makes it
+  simultaneously the recovery path and the one remaining artifact holding
+  the content the purge existed to remove.

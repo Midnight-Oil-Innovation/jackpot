@@ -1,10 +1,13 @@
 > **Status:** Canonical — system architecture v6.0 (post-Cluster-A).
+<!-- last_verified: 2026-10-11 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: e70585b -->
 
 # JACKPOT Architecture
 
 **Version:** 6.0
 **Last updated:** 2026-05-15
-**Audience:** Glen Otero — personal developer reference and operator-facing architecture documentation
+**Audience:** the maintainer — personal developer reference and operator-facing architecture documentation
 **Replaces:** `jackpot_architecture.md` v5.0 (2026-04-10), `JACKPOT_Architecture_Synthesis_May_2026.md`, and `Core_Technical_Pillars_copy.md`
 
 **Companion documents:**
@@ -226,12 +229,20 @@ Scenario D doesn't have an interactive `jackpot init` flow. Configuration is gen
 Several deployment patterns that operators might consider "their scenario" are runtime configurations of A, B, or C rather than separate scenarios:
 
 - **Hosted SaaS / multi-org tenancy.** A operator running JACKPOT to serve multiple customer organizations. This is Scenario A (or C) with multi-org tenancy enabled in the multi-tenancy middleware. Same install path; different runtime configuration.
-- **Federation member.** A deployment that participates in cross-deployment federation. Federation services are present in every install (see §20). Activation happens when peers are added post-install via `jackpot peers add ...`. Same install path; different post-install configuration.
+- **Federation member.** A deployment that participates in cross-deployment federation. Federation services are present in every install (see §20) and `main.py` mounts the federation router unconditionally. Activation is **per peer, not per install**: a `federated_instances` row with `federation_enabled = TRUE` is what makes a peer live, and that column is what `routers/federation.py` and `auth/guards.py` read. Same install path; different post-install data. The `jackpot peers add` CLI that §20.2 and §22.7 use to write that row **does not exist yet** — `B-FEDERATION-PEERS-CLI`; the row is written directly today.
 - **Indigenous data sovereignty / CARE-aligned governance.** A deployment that enforces CARE-Principle data governance, sovereignty over sensitive datasets, residency requirements, and revocable consent. This is a runtime policy configuration applicable to any scenario. See §22.
 
 A tribal college running JACKPOT for genomics coursework picks Scenario A. A Tribal Nation health department running JACKPOT with CARE enforcement also picks Scenario A and configures sovereignty policies post-install. A state public health lab running JACKPOT to host data for multiple municipal labs picks Scenario A with multi-tenancy at the lab level. A consortium of state labs sharing data via federation picks Scenario A (or whichever infrastructure matches them) and configures peers post-install.
 
 The architectural commitment is: **scenarios describe install-time infrastructure configurations; everything else is runtime policy.**
+
+Compose profiles are a **separate axis** from scenarios and are not a fifth
+way to say "operator type": they name which `docker-compose.yml` services
+start, which is why there are two of them (`laptop`, `ci`) and why a cloud
+deployment has none. See ADR-0017. Who the operator is — state, tribal,
+local, territorial — is a documentation axis, served by
+`docs/deploy/stlt/`, and what governance they enforce is the policy axis of
+§22.
 
 ### 3.7 Bulletproof vs production-hardened vs future
 
@@ -439,7 +450,7 @@ Detected available memory: <X> GB
 
 [Federation services]
   Federation services are installed by default in every deployment.
-  Activate by adding peers later via `jackpot peers add`.
+  Activate per peer later, by enabling a peer record (see §20.2).
 
 [Confirmation]
 Configuration saved to ~/.jackpot/config.yaml
@@ -1184,7 +1195,7 @@ JACKPOT implements or interoperates with:
 
 | FAIR | Status | Notes |
 |---|---|---|
-| **F**indable | ✅ Met | Persistent IDs for samples and datasets; `/service-info` endpoint; DRS-style URI scheme; Beacon v2 endpoint planned (Year 2+) |
+| **F**indable | ✅ Met | Persistent IDs for samples and datasets; `/service-info` endpoint (P0i). **Not** DRS: the `drs://` scheme was rejected on 2026-09-03 (B-DRS-URI-1) rather than resolved — no storage backend can dereference it. Beacon v2 is Year 2+ |
 | **A**ccessible | ✅ Met | Open API; AGPL-3.0 platform; data access via API token; signed URLs for direct download |
 | **I**nteroperable | ✅ Met (with continuing work) | LinkML schema with ontology anchoring; controlled vocabularies; PHA4GE alignment; PHES-ODM bridge (in progress) |
 | **R**eusable | ✅ Met | License metadata per sample (`data_use_terms`); DUO tags; citation requests on every sample |
@@ -1302,7 +1313,7 @@ Federation in v1 uses bilateral mesh, not named federation groups:
 
 - A `federated_instances` table holds peer records (URL, role, API key reference, policy fields)
 - Trust is established out-of-band: operators exchange URLs and credentials by email/Signal/in-person
-- Each operator runs `jackpot peers add --base-url X --api-key Y` to write a peer record
+- Each operator writes a peer record (the `jackpot peers add --base-url X --api-key Y` CLI for this is not built — `B-FEDERATION-PEERS-CLI`)
 - Federation membership is emergent from peer relationships, not declared via a "federation" object
 - `federation_tags` (multivalued) allow soft grouping: "all peers tagged `pnw_wastewater_consortium`" can be addressed as a logical federation without requiring a `federations` table
 
@@ -1350,17 +1361,17 @@ JACKPOT adopts external open-source components where they fill capability gaps. 
 
 | Item | Source | License | Status | Justification |
 |---|---|---|---|---|
-| **seqsender** | CDC | Apache-2.0 | Adopt — Phase P0i | NCBI/GISAID submission with real working code |
+| **seqsender** | CDC | Apache-2.0 | Shipped | `backend/backend/submission_executors/seqsender.py`, driven from `jobs.py`. NCBI only — Seqsender has no ENA/Webin path |
 | **MIRA-NF pipeline** | CDC | Apache-2.0 | Adopt — Phase P0i | Flu/SARS/RSV via IRMA — major use case |
 | **PHoeNIx pipeline** | CDC | Apache-2.0 | Adopt — Phase P0i | AMR/HAI bacteria — high-value for state PHL deployments |
-| **MycoSNP-NF pipeline** | CDC | Apache-2.0 | Adopt — Phase P0m | Fungal (*C. auris*) — emerging surveillance need |
+| **MycoSNP-NF pipeline** | CDC | Apache-2.0 | Shipped | In the zoo at `pipelines/pipelines/mycosnp/` with snippy/typing/tree parsers |
 | **Aquascope pipeline** | CDC | Apache-2.0 | Adopt — Phase P0m | Wastewater SARS-CoV-2 with NWSS alignment |
 | **Tostadas pipeline** | CDC | Apache-2.0 | Adopt — Phase P0m | NCBI/GISAID submission via Liftoff/VADR/Bakta |
 | **MicrobeTrace** | CDC | Apache-2.0 | Adopt — Phase P0m | Browser-based outbreak visualization (iframe embed) |
-| **PHIN VADS vocabularies** | CDC | Data | **Phase P0i — urgent** | **Sunsets November 30, 2026; pull vocabularies as schema reference data before then** |
+| **PHIN VADS vocabularies** | CDC | Data | Shipped | Snapshot committed under `schema/schema/phinvads/` ahead of the 2026-11-30 sunset (B-VADS-1). Acquisition only — no consumer reads it yet, see §21.2 |
 | **PHES-ODM data model** | Big-Life-Lab | MIT | Adopt — Phase P0m | Wastewater alignment for EU/Canadian deployments |
-| **GA4GH `/service-info`** | GA4GH | Apache-2.0 spec | Adopt — Phase P0i | Cheapest federation win — makes JACKPOT discoverable |
-| **DRS-style URI conventions** | GA4GH | Apache-2.0 spec | Adopt — Phase P0i | Already 80% there; formalize as standard |
+| **GA4GH `/service-info`** | GA4GH | Apache-2.0 spec | Shipped | `GET /service-info` in `backend/backend/main.py`, unauthenticated at the root beside `/health` |
+| **DRS-style URI conventions** | GA4GH | Apache-2.0 spec | Rejected 2026-09-03 | Recognised by `validator.py` and dereferenceable by nothing. Rejected rather than resolved (B-DRS-URI-1): a DRS client is a dependency decision plus signed-URL auth, and no operator asked for it. Revisit alongside a real backend, never ahead of one |
 | **Sapporo-WES spike** | DDBJ | Apache-2.0 | Evaluate — Phase P0m (2-week spike) | Alternative to bespoke pipeline orchestration |
 | **Wave (self-hosted)** | Seqera | AGPL-3.0 | Adopt — Phase P0l | Container provisioning for pipelines; AGPL-on-AGPL clean |
 | **MultiQC** | Seqera | GPL-3.0 | Already in nf-core | Already used transitively |
@@ -1477,6 +1488,7 @@ The delay-tolerant and file-based federation transports named in §2.3 (Google D
 **Configuration mechanism.** Transport is set when a peer is registered or updated:
 
 ```bash
+# Planned CLI surface — not built; B-FEDERATION-PEERS-CLI.
 jackpot peers add --base-url <url> --api-key <ref> --transport https
 jackpot peers add --bundle-store <path> --transport sneakernet
 jackpot peers set-transport --peer <peer_id> --transport dtn --config <json>
@@ -1559,7 +1571,7 @@ The May 2026 architectural reframing landed several new commitments that shape M
 
 **Phase P0h — Slurm executor support (Month 3-4).** Pairs with P0g. Slurm executor profile templates, Singularity/Apptainer image manifest support in pipeline zoo, weblog reachability documentation for cluster→API, end-to-end smoke test on a real Slurm cluster.
 
-**Phase P0i — Open-source adoptions: pipelines and tools (Month 3-4).** seqsender as pip dependency for NCBI/GISAID submission, MIRA-NF and PHoeNIx pipelines added to zoo, GA4GH `/service-info` endpoint, DRS-style URI scheme formalized, PHIN VADS vocabulary pull (urgent: Nov 30 2026 sunset).
+**Phase P0i — Open-source adoptions: pipelines and tools (Month 3-4).** MIRA-NF and PHoeNIx pipelines added to the zoo, DRS-style URI scheme formalized. The seqsender, `/service-info` and PHIN VADS pieces are done — §21.1's Status column is where that is recorded, not here.
 
 **Phase P0j — Apptainer-first deployment for Scenario B (Month 4).** Building on P0e. systemd-unit-file route, host-installed-Postgres/MinIO option, air-gapped image pre-staging, cluster-side configuration.
 
@@ -1606,7 +1618,7 @@ A few items in the previous roadmap revise as a consequence of the May 2026 refr
 
 JACKPOT documentation is structured in tiers to serve different audiences:
 
-**Tier 1 — Strategic and external-facing.** Vision, audience-targeting, why-JACKPOT-exists. Lives in `docs/strategic-vision.md`, `README.md`. For partners, funders, and external collaborators.
+**Tier 1 — Strategic and external-facing.** Vision, audience-targeting, why-JACKPOT-exists. Lives in `docs/strategic_vision.md`, `README.md`. For partners, funders, and external collaborators.
 
 **Tier 2 — Operator-facing.** How to install, configure, and operate JACKPOT. Lives in `docs/deployment/*.md`, `docs/runbooks/*.md`. For operators (lab IT, agency platform teams, university RC teams, cloud operations).
 

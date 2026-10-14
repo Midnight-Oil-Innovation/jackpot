@@ -535,7 +535,7 @@ These are platforms focused on the *interoperability* layer — controlled acces
 
 **Maturity.** Medium. Documented in *JAMIA* (McMurry 2024). Deployed at SMART Health IT consortium and several Boston-area hospitals.
 
-**JACKPOT relevance.** **Study — when JACKPOT integrates clinical EHR linkage.** JACKPOT's `HumanSample` already has hooks for clinical linkage (`case_id`, `case_source_system`, `adhs_id` for MEDSIS) but no live FHIR/EHR integration. When that integration becomes real — typically when an STLT operator deploys JACKPOT alongside their EHR — Cumulus's Bulk FHIR aggregation pattern is the canonical reference. Especially relevant for: "I want the case-mapping enrichment but I cannot ship hospital records into JACKPOT."
+**JACKPOT relevance.** **Study — when JACKPOT integrates clinical EHR linkage.** JACKPOT's `HumanSample` already has hooks for clinical linkage (`case_id`, `case_source_system`, `adhs_id` for MEDSIS) but no live FHIR/EHR integration. When that integration becomes real — typically when an STLT operator deploys JACKPOT alongside their EHR — Cumulus's Bulk FHIR aggregation pattern is the canonical reference. Especially relevant for: "I want the case-mapping enrichment but I cannot ship hospital records into JACKPOT."  <!-- operator-ok -->
 
 The architectural analogy is precise. Cumulus is to "EHR + FHIR" what JACKPOT's federation layer is to "JACKPOT + JACKPOT" — only aggregates leave the institution; raw data stays. The Bulk FHIR query semantics are well-developed (and HIPAA-compatible by construction since they enforce aggregate-only output at the EHR side).
 
@@ -704,7 +704,7 @@ But it's not on the critical path. The four highest-volume legacy formats (APGAP
 
 ### 6.1 JACKPOT just changed rows
 
-Previously, when JACKPOT was an ADHS-contracted state-level deployment, the matrix positioned it as a peer to Pathoplexus, Pathogenwatch, BV-BRC — a *deployment*. With the pivot, JACKPOT is structurally a *software package* designed to power multiple deployments — same row as Loculus.
+Previously, when JACKPOT was a state-health-department-contracted deployment, the matrix positioned it as a peer to Pathoplexus, Pathogenwatch, BV-BRC — a *deployment*. With the pivot, JACKPOT is structurally a *software package* designed to power multiple deployments — same row as Loculus.
 
 The Pathoplexus-as-overlay-on-Loculus pattern is now the directly applicable reference for how `Midnight-Oil-Innovation/jackpot` could be deployed by other operators with overlay configs.
 
@@ -1530,7 +1530,7 @@ Nothing from this document blocks Phase 6.1–11. These are operator-name-generi
 
 ### During P0d (monorepo migration)
 
-When the six legacy `gotero/*` repos collapse into `Midnight-Oil-Innovation/jackpot`, add three new top-level directories:
+When the six legacy per-component repos collapse into `Midnight-Oil-Innovation/jackpot`, add three new top-level directories:
 
 | New directory | Purpose | Source |
 |---|---|---|

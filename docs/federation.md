@@ -1,4 +1,7 @@
 > **Status:** Canonical — federation architecture (3 levels).
+<!-- last_verified: 2026-08-03 -->
+<!-- verified_by: backfill -->
+<!-- verified_against: 457be7b -->
 
 # Federation
 
@@ -145,7 +148,7 @@ All Track 1 calls pass through `Null<X>Hooks` no-op defaults by default. Operato
 
 - **`B-FED-PILLARIII-1`** (Phase IM-4) Decide FL framework for Pillar III via FedTADBench benchmark (Liu et al. 2022). Compares DataSHIELD-class vs FedAdapt-CAD vs FedMI vs Conclave-style MPC platforms on representative anomaly-detection workloads. 2 weeks benchmarking + 1 week documentation.
 
-**Use cases.** Trieu's osu-crypto work (MultipartyPSI, BaRK-OPRF, SpOT-PSI) is the natural MPC contribution path — query-time privacy for "do you have a sample matching this signature?" queries. Federated trust score computation where multiple parties contribute without revealing inputs. Federated query joins where no single party sees the full join. Conclave-style multi-party analytics for federation-wide rollups.
+**Use cases.** The osu-crypto PSI toolkit (MultipartyPSI, BaRK-OPRF, SpOT-PSI) is the natural MPC contribution path — query-time privacy for "do you have a sample matching this signature?" queries. Federated trust score computation where multiple parties contribute without revealing inputs. Federated query joins where no single party sees the full join. Conclave-style multi-party analytics for federation-wide rollups.
 
 **Relationship to HE.** Complementary, not redundant. HE answers "compute on my encrypted data"; MPC answers "compute jointly without sharing inputs." cryptWWDB Use Case 2-time-efficient already uses MPC-style delegation — Muni A sends encrypted time to Muni B, who performs plaintext-ciphertext comparison locally rather than the lab performing ciphertext-ciphertext comparison. Both fit under PRV-A's hooks; both could plug into the same Track 2 implementation. FLARE provides built-in secure aggregation as filter primitives for the FL side; cryptWWDB-style HE is implemented via TenSEAL or OpenFHE behind `AISPrivacyHooks.he_compute` independently of the FL stack.
 
@@ -210,7 +213,7 @@ These four FED items are listed as candidates in the active-sprint set at top of
 
 ### §5.3 Stage 2 — cryptWWDB-readiness (~4-6 weeks)
 
-Per `cryptwwdb-integration.md` and the merged backlog additions:
+Per `docs/cryptwwdb_integration.md` and the merged backlog additions:
 
 - **Phase 24.5 schema items** (`B-CWB-SCHEMA-1` through `B-CWB-SCHEMA-5`): upstream-of association_type enum, target-concentration result type, time-varying population fields, fecal-normalization table, excretion/degradation factor tables.
 - **P0b ships** the cryptWWDB schema items alongside the existing v5.0 migration.
@@ -237,7 +240,7 @@ The IM-4 buildout converts the Track 2 sockets to concrete implementations. Sequ
 | `B-FED-PILLARIII-1` | Validate NVIDIA FLARE on representative JACKPOT FL workload. | 1-2 weeks |
 | `B-IMMUNE-HE-2` | Multi-key HE extension per Lopez-Alt 2012. | 2-3 weeks |
 | `B-COLLAB-DIVERSITY-2` | Federation diversity index at `backend/immune/net/diversity.py` + `diversity_cli.py`. CI gate fails if diversity drops below threshold. | 2 days |
-| `B-COLLAB-ATRUST-1` | Asymmetric trust at `backend/immune/net/asymmetric_trust.py`. Member A may trust B at level 3 while B trusts A at level 1. **This is the natural Trieu collaboration point.** Depends on `B-IMMUNE-TRUST-1`. | 2 days |
+| `B-COLLAB-ATRUST-1` | Asymmetric trust at `backend/immune/net/asymmetric_trust.py`. Member A may trust B at level 3 while B trusts A at level 1. **This is the natural applied-cryptography collaboration point.** Depends on `B-IMMUNE-TRUST-1`. | 2 days |
 | `B-COLLAB-REDTEAM-3` | Adversarial test suite at `backend/immune/redteam/attack_federation.py`. Simulates malicious member submitting poisoned signals. | 3 days |
 
 ### §5.5 Phase IM-4 success criteria
@@ -252,7 +255,7 @@ Federation work also intersects with phases tracked in other docs:
 
 ## §6. Sequencing and unresolved decisions
 
-**The blocking chain.** Stage 1 (FED-B/C/D/E + CRY-A + B-CWB-FED-1 + B-CWB-POLICY-1 + FL round orchestration + model artifact store) is the active-sprint pick — it unblocks both Stage 2 and Stage 3. The May 2026 architecture decision to support FL and cryptWWDB early expanded Stage 1's scope from ~4-6 weeks to ~8-10 weeks. Stage 2 (cryptWWDB-readiness) requires P0b to ship the schema items. Stage 3 (Phase IM-4) is gated on coalition timing: pulling it forward from "Tracked, Not Scheduled" depends on Trieu/Forrest/Halden/Scarpino conversations and any follow-on grant funding.
+**The blocking chain.** Stage 1 (FED-B/C/D/E + CRY-A + B-CWB-FED-1 + B-CWB-POLICY-1 + FL round orchestration + model artifact store) is the active-sprint pick — it unblocks both Stage 2 and Stage 3. The May 2026 architecture decision to support FL and cryptWWDB early expanded Stage 1's scope from ~4-6 weeks to ~8-10 weeks. Stage 2 (cryptWWDB-readiness) requires P0b to ship the schema items. Stage 3 (Phase IM-4) is gated on coalition timing: pulling it forward from "Tracked, Not Scheduled" depends on external coalition conversations and any follow-on grant funding.
 
 **Decisions open for input.**
 
@@ -266,12 +269,12 @@ Federation work also intersects with phases tracked in other docs:
 
 The roadmap maps to coalition conversations as follows:
 
-- **Forrest (Biodesign BSS)** — the AIS framing across all five `AISFederationHooks` and six `AISPrivacyHooks`. `Jackpot_AIS.md` is the conceptual entry point.
-- **Trieu (SCAI)** — PSI work feeds `AISPrivacyHooks.mpc_protocol` Track 2 implementation. `B-COLLAB-ATRUST-1` (asymmetric trust) is a natural collaboration point. Also `AISFederationHooks.secure_aggregate` (Bonawitz/secure aggregation) and `AISFederationHooks.threshold_approve` (FROST/BLS/DKG).
-- **Halden (Biodesign EHE) + Driver et al.** — cryptWWDB integration via `AISPrivacyHooks.he_compute` Track 2. Sequence per `cryptwwdb-integration.md`.
-- **Lee (SCAI + Biodesign)** — featurizer registry across `AISFederationHooks.detect_anomalous_traffic` and `AISPrivacyHooks.synthetic_substitute`. Maps to his TCR-Gen / catELMo attention-based embedding work. Also TEE attestation.
-- **Scarpino (EPISTORM)** — federated wastewater metagenomics overlay. Maps to `B-IMMUNE-FED-PILLARIII-1` FL framework decision plus the wastewater track.
-- **Pathak (STPH)** — the privacy/crypto/federation curriculum mapping to TPH557 (Ethics, Policy, Law) plus TPH552 (Systems Design).
+- **AIS-theoretic expertise** — the AIS framing across all five `AISFederationHooks` and six `AISPrivacyHooks`. `Jackpot_AIS.md` is the conceptual entry point.
+- **Applied cryptography** — PSI work feeds `AISPrivacyHooks.mpc_protocol` Track 2 implementation. `B-COLLAB-ATRUST-1` (asymmetric trust) is a natural collaboration point. Also `AISFederationHooks.secure_aggregate` (Bonawitz/secure aggregation) and `AISFederationHooks.threshold_approve` (FROST/BLS/DKG).
+- **Wastewater engineering (Driver et al. 2024)** — cryptWWDB integration via `AISPrivacyHooks.he_compute` Track 2. Sequence per `docs/cryptwwdb_integration.md`.
+- **Sequence-embedding expertise** — featurizer registry across `AISFederationHooks.detect_anomalous_traffic` and `AISPrivacyHooks.synthetic_substitute`. Maps to the TCR-Gen / catELMo attention-based embedding work. Also TEE attestation.
+- **Epidemic modeling (EPISTORM)** — federated wastewater metagenomics overlay. Maps to `B-IMMUNE-FED-PILLARIII-1` FL framework decision plus the wastewater track.
+- **Public-health informatics curriculum (STPH)** — the privacy/crypto/federation curriculum mapping to TPH557 (Ethics, Policy, Law) plus TPH552 (Systems Design).
 
 ## §8. The honest framing for grant conversations
 
@@ -293,7 +296,7 @@ The four open challenges from §8 (heterogeneity, gradient inversion, Byzantine 
 
 ## §9. Demo path for Scenario A (laptop case)
 
-The earlier chat content's "Sol cluster federation simulation" doesn't apply for a laptop demo. The laptop-feasible federation slice:
+The earlier chat content's "institutional-cluster federation simulation" doesn't apply for a laptop demo. The laptop-feasible federation slice:
 
 1. **FED-D + FED-C + FED-B + FED-E** land — federation router exists on `development`, schema migrated, tests passing.
 2. **Two JACKPOT instances on one laptop** via Docker Compose, each running the API + Streamlit + Postgres + MinIO stack on different ports. Each is configured as a peer of the other in `federated_instances`.

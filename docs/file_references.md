@@ -231,7 +231,7 @@ cluster mount the same filesystem and read in place. JACKPOT does not
 run its own object storage in this scenario — it cooperates with the
 storage your institution already operates.
 
-**Cloud (Scenarios D and E).** Your data lives in GCS or S3 buckets
+**Cloud (Scenario C).** Your data lives in GCS or S3 buckets
 your organization owns. JACKPOT registers files in those buckets as
 EXTERNAL and references them by `gs://...` or `s3://...` URIs.
 Pipelines running on GCP Batch or AWS Batch read from those buckets

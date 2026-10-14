@@ -1300,7 +1300,7 @@ No surveyed tools map to Pillar V. Game development is its own thing.
 
 ## 5. Top adoption candidates priority queue
 
-Tier-grouped recommendations for sequencing the adoptions across calendar time. Glen and contributors should treat Tier 0 as immediate, Tier 1 as imminent (next 2 quarters), Tier 2 as substantial (12-18 months), Tier 3 as long-term/conditional.
+Tier-grouped recommendations for sequencing the adoptions across calendar time. The maintainer and contributors should treat Tier 0 as immediate, Tier 1 as imminent (next 2 quarters), Tier 2 as substantial (12-18 months), Tier 3 as long-term/conditional.
 
 ### 5.1 Tier 0 — Cheap immediate wins (adopt this quarter)
 
