@@ -100,7 +100,12 @@ jobs:
             # new path of a move, so a file that moves OUT of backend/ (into
             # a directory this filter does not cover) would never mark
             # backend as changed, even though backend/ lost a file.
-            changed=$(git diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA")
+            #
+            # core.quotePath=false: git otherwise octal-escapes and quotes any
+            # path with a non-ASCII byte (`"backend/\346\227\245....py"`),
+            # which the patterns below would never match -- a change to a
+            # non-ASCII-named backend file would silently skip the backend job.
+            changed=$(git -c core.quotePath=false diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA")
           else
             # No usable base -- run everything rather than guess a parent
             # (e.g. HEAD~1), which would under-diff a multi-commit push and

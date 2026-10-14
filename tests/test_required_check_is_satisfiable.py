@@ -180,6 +180,26 @@ def test_the_filter_script_catches_a_file_that_moves_out_of_backend(repo):
     )
 
 
+def test_the_filter_script_catches_a_non_ascii_backend_path(repo):
+    """Real-git oracle for the core.quotePath=false fix (Critical Rule 73).
+
+    git octal-quotes any path with a non-ASCII byte by default (e.g.
+    `"backend/\\346\\227\\245....py"`), which the `backend/` pattern below
+    would never match -- a change to a non-ASCII-named file would silently
+    skip the backend job.
+    """
+    base = _head(repo)
+    (repo / "backend").mkdir()
+    (repo / "backend" / "日本語.py").write_text("a\n")
+    _commit(repo, "add non-ascii backend file")
+
+    outputs = _run_filter_script(repo, base, _head(repo))
+    assert outputs["backend"] == "true", (
+        "a non-ASCII-named file under backend/ must count as a backend "
+        f"change. Got outputs={outputs}"
+    )
+
+
 def test_the_filter_script_runs_everything_when_the_base_is_unusable(repo):
     """Real-git oracle for the conservative-fallback fix (Critical Rule 73).
 
