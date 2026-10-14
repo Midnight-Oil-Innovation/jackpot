@@ -15,10 +15,16 @@ import httpx
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
-from backend.auth.oauth import JWT_ALGORITHM, decode_token, exchange_google_code
-from backend.config import get_settings
+from backend.auth.guards import get_current_user
+from backend.auth.oauth import (
+    JWT_ALGORITHM,
+    InvalidTokenTypeError,
+    decode_token,
+    exchange_google_code,
+)
+from backend.config import Settings, get_settings
 from backend.credentials import CredentialError, CredentialNotFoundError
 
 JWT_KEY = "test-signing-key-not-a-real-secret-32b+"
@@ -217,3 +223,130 @@ def test_credential_failure_is_not_disguised_as_a_bad_token(monkeypatch):
     monkeypatch.setattr("backend.auth.oauth.credentials.get", _boom)
     with pytest.raises(CredentialError):
         decode_token("any.token.value")
+
+
+# --- type enforced at the seam, not re-specified at each call site ---
+
+
+def test_expected_type_accepts_a_matching_token():
+    payload = decode_token(_mint(type="refresh"), expected_type="refresh")
+    assert payload["type"] == "refresh"
+
+
+def test_expected_type_rejects_a_mismatching_token():
+    # A refresh token presented where an access token belongs — the
+    # confusion logout was vulnerable to before this guard moved here.
+    with pytest.raises(InvalidTokenTypeError):
+        decode_token(_mint(type="refresh"), expected_type="access")
+
+
+def test_invalid_token_type_is_an_invalid_token_error():
+    # Call sites that do not care about the distinction catch
+    # jwt.InvalidTokenError; the subclass exists only so the ones that
+    # want their own message can catch it first.
+    assert issubclass(InvalidTokenTypeError, jwt.InvalidTokenError)
+
+
+def test_type_is_not_checked_when_no_expected_type_is_given():
+    # Every call site names a type today; the default keeps this file's
+    # claim-level tests able to decode without caring which kind it is.
+    assert decode_token(_mint(type="refresh"))["type"] == "refresh"
+
+
+# --- the guard's mapping of a credential failure to a 503, end to end ---
+
+
+@pytest.fixture
+def deployed_env(monkeypatch):
+    """Leave the local-dev identity bypass so the guard reads the cookie.
+
+    ``get_current_user`` short-circuits to ``mock_user_email`` whenever
+    ``env == "local"``, which every other test runs under — so the token
+    branch of the guard is unreachable from an HTTP test without this.
+    """
+    monkeypatch.setenv("ENV", "test")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+def _request_with_access_cookie(token: str) -> Request:
+    return Request({"type": "http", "headers": [(b"cookie", f"access={token}".encode())]})
+
+
+def test_guard_maps_a_credential_failure_to_503_not_401(deployed_env, monkeypatch):
+    """ "Auth is down" must not reach the caller as "your token is bad".
+
+    A 401 tells a client to re-authenticate, which it cannot do while the
+    signing key is unreachable — and it hides an outage behind what looks
+    like ordinary token churn. decode_token resolves the key itself, so
+    this mapping lives in the guard and is only observable through it.
+    """
+    token = _mint()
+
+    def _boom(key: str):
+        raise CredentialNotFoundError(f"no {key} here")
+
+    monkeypatch.setattr("backend.auth.oauth.credentials.get", _boom)
+    with pytest.raises(HTTPException) as caught:
+        get_current_user(_request_with_access_cookie(token))
+    assert caught.value.status_code == 503
+    assert caught.value.detail == "Authentication temporarily unavailable."
+
+
+def test_guard_maps_a_bad_token_to_401(deployed_env):
+    # The other half of the pair: with the key available, a token signed
+    # with the wrong one is a 401. Without this, a guard that answered 503
+    # for everything would still pass the test above.
+    with pytest.raises(HTTPException) as caught:
+        get_current_user(
+            _request_with_access_cookie(_mint(key="a-different-signing-key-also-32-bytes"))
+        )
+    assert caught.value.status_code == 401
+    assert caught.value.detail == "Invalid token."
+
+
+# --- iss and aud must be real values before a deployment boots ---
+
+_DEPLOYED = dict(
+    env="gcp",
+    google_oauth_client_id="x",
+    gcp_project_id="y",
+    service_id="org.acme-health.jackpot",
+)
+
+
+def test_deployment_refuses_to_boot_on_the_placeholder_issuer():
+    """``iss`` and ``aud`` default to the same string in every deployment.
+
+    decode_token requires and checks both, but a check against a constant
+    nobody overrides admits a token minted by any other JACKPOT deployment
+    that shares the signing key — which is the one thing requiring them was
+    supposed to prevent. Local dev keeps the defaults; anything deployed
+    names its own.
+    """
+    with pytest.raises(RuntimeError, match="jwt_issuer"):
+        Settings(
+            **_DEPLOYED, jwt_audience="https://jackpot.acme-health.org"
+        ).validate_for_production()
+
+
+def test_deployment_refuses_to_boot_on_the_placeholder_audience():
+    with pytest.raises(RuntimeError, match="jwt_audience"):
+        Settings(
+            **_DEPLOYED, jwt_issuer="https://jackpot.acme-health.org"
+        ).validate_for_production()
+
+
+def test_deployment_with_both_configured_boots():
+    Settings(
+        **_DEPLOYED,
+        jwt_issuer="https://jackpot.acme-health.org",
+        jwt_audience="https://jackpot.acme-health.org/api",
+    ).validate_for_production()
+
+
+def test_local_dev_keeps_the_defaults():
+    # The defaults are a working local configuration and must stay one —
+    # otherwise every contributor's first run fails on config.
+    Settings(env="local").validate_for_production()

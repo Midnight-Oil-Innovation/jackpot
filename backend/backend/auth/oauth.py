@@ -19,21 +19,35 @@ JWT_ALGORITHM = "HS256"
 REQUIRED_CLAIMS = ["exp", "iss", "aud", "sub", "type"]
 
 
-def decode_token(raw: str, *, verify_exp: bool = True) -> dict:
+class InvalidTokenTypeError(jwt.InvalidTokenError):
+    """A token of the wrong ``type`` for the call site that decoded it.
+
+    An ``InvalidTokenError`` subclass so a caller that does not care about
+    the distinction still catches it with everything else; the two call
+    sites that answer with their own message catch this one first.
+    """
+
+
+def decode_token(raw: str, *, expected_type: str | None = None, verify_exp: bool = True) -> dict:
     """Verify a self-issued JWT and return its claims.
 
     The single seam every verifying decode goes through: the access cookie
     in ``auth/guards.py``, the refresh endpoint and logout in
-    ``routers/auth.py``. Algorithm, required claims, audience and issuer are
-    pinned here once rather than re-specified at each call site. A rejected
-    token raises a ``jwt.InvalidTokenError`` subclass.
+    ``routers/auth.py``. Algorithm, required claims, audience, issuer and
+    the ``type`` claim are pinned here once rather than re-specified at each
+    call site. A rejected token raises a ``jwt.InvalidTokenError`` subclass.
+
+    ``expected_type`` is how a call site says which kind of token belongs
+    there — ``"access"`` for the session cookie, ``"refresh"`` for the
+    refresh and logout endpoints. Logout shipped as the call site that
+    forgot to check, so an access token could revoke a refresh row.
 
     ``verify_exp=False`` exists for logout, which revokes an
-    expired-but-otherwise-valid refresh token. Signature, issuer, audience
-    and claim presence are still enforced in that mode.
+    expired-but-otherwise-valid refresh token. Signature, issuer, audience,
+    claim presence and ``type`` are still enforced in that mode.
     """
     settings = get_settings()
-    return jwt.decode(
+    payload = jwt.decode(
         raw,
         credentials.get("jwt_signing_key"),
         algorithms=[JWT_ALGORITHM],
@@ -41,6 +55,9 @@ def decode_token(raw: str, *, verify_exp: bool = True) -> dict:
         issuer=settings.jwt_issuer,
         options={"require": REQUIRED_CLAIMS, "verify_exp": verify_exp},
     )
+    if expected_type is not None and payload.get("type") != expected_type:
+        raise InvalidTokenTypeError(f"token type is not {expected_type!r}")
+    return payload
 
 
 async def exchange_google_code(code: str, redirect_uri: str) -> dict[str, str]:

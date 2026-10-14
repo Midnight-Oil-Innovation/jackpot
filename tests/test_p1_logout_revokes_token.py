@@ -50,6 +50,7 @@ def _make_refresh_jwt(
     jti: str,
     email: str,
     expired: bool = False,
+    token_type: str = "refresh",
 ) -> str:
     now = datetime.now(UTC)
     exp = now - timedelta(seconds=60) if expired else now + timedelta(seconds=600)
@@ -59,7 +60,7 @@ def _make_refresh_jwt(
             "email": email,
             "iat": int(now.timestamp()),
             "exp": exp,
-            "type": "refresh",
+            "type": token_type,
             "iss": get_settings().jwt_issuer,
             "aud": get_settings().jwt_audience,
             "jti": jti,
@@ -217,5 +218,38 @@ async def test_logout_does_not_re_revoke_already_revoked_row(client):
         # Reason stays 'rotated' — the partial update WHERE clause
         # protects the original revocation history.
         assert row["revoked_reason"] == "rotated"
+    finally:
+        _delete_user(email)
+
+
+@pytest.mark.asyncio
+async def test_logout_ignores_an_access_token_in_the_refresh_cookie(client):
+    """Logout revokes refresh tokens only.
+
+    Not exploitable today — an access token's ``jti`` is independently
+    random, so it would have to collide with a tracked refresh row to
+    revoke anything. The guard is at the seam because the type check
+    belongs with the other decode options, not because a live path is
+    open: logout shipped as the one call site that did not check, and a
+    check each caller repeats is a check the next caller forgets.
+    """
+    email = "p1logout_wrong_type@test.com"
+    user_id = _seed_user(email)
+    jti = _new_jti()
+    _register_token(jti=jti, user_id=user_id)
+    access_shaped = _make_refresh_jwt(user_id=user_id, jti=jti, email=email, token_type="access")
+    try:
+        client.cookies.set("refresh", access_shaped)
+        resp = await client.post("/api/v1/auth/logout")
+        client.cookies.clear()
+
+        # Best-effort contract holds: the user's intent to end the
+        # session is still honored and the cookies still clear.
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "logged out"}
+
+        row = execute_query("SELECT * FROM refresh_tokens WHERE jti = :j", {"j": jti})[0]
+        assert row["revoked_at"] is None
+        assert row["revoked_reason"] is None
     finally:
         _delete_user(email)

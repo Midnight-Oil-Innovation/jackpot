@@ -485,10 +485,12 @@ call `jwt.decode()` on a JACKPOT token directly.**
 The installed package is `pyjwt[crypto]`; `python-jose` was removed (it pulled
 in the unmaintained `ecdsa`). Every verifying decode goes through
 `decode_token()` in `auth/oauth.py`, which pins `algorithms=["HS256"]` and
-requires `exp`, `iss`, `aud`, `sub` and `type`. Catch `jwt.InvalidTokenError`
-(PyJWT's equivalent of jose's `JWTError`), with `jwt.ExpiredSignatureError`
-first where expiry needs its own message. A new token-handling file calls
-`decode_token()` — it does not re-specify the options.
+requires `exp`, `iss`, `aud`, `sub` and `type`. Pass `expected_type="access"`
+or `"refresh"` — the seam checks the claim so a call site cannot forget to.
+Catch `jwt.InvalidTokenError` (PyJWT's equivalent of jose's `JWTError`), with
+`jwt.ExpiredSignatureError` or `InvalidTokenTypeError` first where either
+needs its own message. A new token-handling file calls `decode_token()` — it
+does not re-specify the options.
 
 **14. Never break the lazy engine pattern in `database.py`.**
 `database.py` uses `_engine = None` at module level and creates the engine
