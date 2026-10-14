@@ -3,9 +3,10 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
+import jwt
 from fastapi import HTTPException, Request
-from jose import jwt
 
+from backend.auth.oauth import decode_token
 from backend.authz.engine import Context, Decision, Resource, permit
 from backend.authz.policy import ACTIVE_POLICIES
 from backend.authz.principal import (
@@ -52,21 +53,23 @@ def get_current_user(request: Request) -> dict:
     token = request.cookies.get("access")
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated.")
-    # Resolve the signing key separately: a credential-backend failure is a
-    # 503 (service issue), not a 401 (bad token), and must not leak a raw
-    # stack trace to the caller.
     try:
-        signing_key = credentials.get("jwt_signing_key")
+        payload = decode_token(token)
     except CredentialError as exc:
+        # decode_token resolves the signing key: a credential-backend
+        # failure is a 503 (service issue), not a 401 (bad token), and must
+        # not leak a raw stack trace to the caller.
         logger.error("auth: jwt signing key unavailable: %s", exc)
         raise HTTPException(
             status_code=503, detail="Authentication temporarily unavailable."
         ) from exc
-    try:
-        payload = jwt.decode(token, signing_key, algorithms=["HS256"])
     except jwt.ExpiredSignatureError as exc:
+        # Caught before InvalidTokenError, its superclass, to keep its own
+        # message.
         raise HTTPException(status_code=401, detail="Access token expired.") from exc
-    except jwt.JWTError as exc:
+    except jwt.InvalidTokenError as exc:
+        # Bad signature, disallowed alg, wrong audience or issuer, or a
+        # missing required claim.
         raise HTTPException(status_code=401, detail="Invalid token.") from exc
 
     if payload.get("type") != "access":

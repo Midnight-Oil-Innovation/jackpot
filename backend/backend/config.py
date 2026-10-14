@@ -145,6 +145,17 @@ class Settings(BaseSettings):
     # vs. UX trade-off without code changes.
     access_token_lifetime_seconds: int = 900
     refresh_token_lifetime_seconds: int = 604800
+    # Issuer and audience stamped into every self-issued JWT and required
+    # back on every decode. Without them a token minted by any other
+    # service that happens to share the signing key would verify here.
+    jwt_issuer: str = "jackpot-api"
+    jwt_audience: str = "jackpot-api"
+    # Google's id_token carries one of two spellings of the same issuer;
+    # both are documented as valid, so both are accepted.
+    google_id_token_issuers: tuple[str, ...] = (
+        "https://accounts.google.com",
+        "accounts.google.com",
+    )
     # Daily sweep cadence for the cleanup_old_refresh_tokens job, plus
     # how long revoked rows stick around before purge. 30 days is long
     # enough for forensic queries on a recently-detected replay event,

@@ -10,12 +10,9 @@ the refresh JWT it sets in the cookie.
 from __future__ import annotations
 
 import pytest
-from jose import jwt
 
+from backend.auth.oauth import decode_token
 from backend.database import execute_query, execute_write
-
-JWT_KEY = "test-jwt-signing-key"
-ALGO = "HS256"
 
 
 def _seed_user(email: str) -> int:
@@ -78,7 +75,7 @@ async def test_login_registers_refresh_token_in_table(client, monkeypatch):
         client.cookies.clear()
         assert refresh_cookie, "no refresh cookie returned by login"
 
-        payload = jwt.decode(refresh_cookie, JWT_KEY, algorithms=[ALGO])
+        payload = decode_token(refresh_cookie)
         assert payload["type"] == "refresh"
         jti = payload["jti"]
 
@@ -114,12 +111,12 @@ async def test_login_twice_creates_two_active_rows(client, monkeypatch):
         client.cookies.clear()
         resp1 = await client.post("/api/v1/auth/google/login", params={"code": "code1"})
         assert resp1.status_code == 200, resp1.text
-        first_jti = jwt.decode(client.cookies.get("refresh"), JWT_KEY, algorithms=[ALGO])["jti"]
+        first_jti = decode_token(client.cookies.get("refresh"))["jti"]
         client.cookies.clear()
 
         resp2 = await client.post("/api/v1/auth/google/login", params={"code": "code2"})
         assert resp2.status_code == 200, resp2.text
-        second_jti = jwt.decode(client.cookies.get("refresh"), JWT_KEY, algorithms=[ALGO])["jti"]
+        second_jti = decode_token(client.cookies.get("refresh"))["jti"]
         client.cookies.clear()
 
         assert first_jti != second_jti

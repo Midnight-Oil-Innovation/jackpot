@@ -1,14 +1,14 @@
 import logging
 from typing import Any
 
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from jose import jwt
-from jose.exceptions import JWTError
 from pydantic import BaseModel
 
 from backend.audit import AuditActions, log_audit
 from backend.auth.oauth import (
     check_domain_whitelist,
+    decode_token,
     exchange_google_code,
     get_user_by_email,
     issue_access_token,
@@ -21,7 +21,6 @@ from backend.authz.reseed import (
     sync_membership_grants,
 )
 from backend.config import get_settings
-from backend.credentials import credentials
 from backend.database import execute_query, execute_write, get_db_dep
 from backend.rate_limit import limiter
 
@@ -156,12 +155,8 @@ async def refresh(
         )
 
     try:
-        payload = jwt.decode(
-            raw_token,
-            credentials.get("jwt_signing_key"),
-            algorithms=["HS256"],
-        )
-    except JWTError:
+        payload = decode_token(raw_token)
+    except jwt.InvalidTokenError:
         raise HTTPException(
             status_code=401,
             detail=_error_detail(
@@ -334,12 +329,7 @@ def logout(
     raw_refresh = request.cookies.get("refresh")
     if raw_refresh:
         try:
-            payload = jwt.decode(
-                raw_refresh,
-                credentials.get("jwt_signing_key"),
-                algorithms=["HS256"],
-                options={"verify_exp": False},
-            )
+            payload = decode_token(raw_refresh, verify_exp=False)
             jti = payload.get("jti")
             user_id_claim = payload.get("sub")
             user_id: int | None = None
@@ -370,7 +360,7 @@ def logout(
                         metadata={"jti": jti},
                         db_conn=db,
                     )
-        except JWTError:
+        except jwt.InvalidTokenError:
             # Logout works even if the refresh token is unparseable.
             pass
         except Exception as exc:  # noqa: BLE001 — logout is best-effort

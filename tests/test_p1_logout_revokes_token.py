@@ -12,10 +12,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import jwt
 import pytest
-from jose import jwt
 
 from backend.auth.oauth import _new_jti
+from backend.config import get_settings
 from backend.database import execute_query, execute_write
 
 JWT_KEY = "test-jwt-signing-key"
@@ -59,6 +60,8 @@ def _make_refresh_jwt(
             "iat": int(now.timestamp()),
             "exp": exp,
             "type": "refresh",
+            "iss": get_settings().jwt_issuer,
+            "aud": get_settings().jwt_audience,
             "jti": jti,
         },
         JWT_KEY,
