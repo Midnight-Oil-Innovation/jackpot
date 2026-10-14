@@ -29,7 +29,14 @@ def get_current_user(request: Request) -> dict:
     settings = get_settings()
     if settings.env == "local":
         rows = execute_query(
-            "SELECT * FROM users WHERE email = :e AND is_active = TRUE LIMIT 1",
+            """
+            SELECT id, email, name, organization_id, is_active,
+                   created_by_id, deleted_by_id, reactivated_by_id,
+                   created_at, updated_at
+              FROM users
+             WHERE email = :e AND is_active = TRUE
+             LIMIT 1
+            """,
             {"e": settings.mock_user_email},
         )
         return (
@@ -299,15 +306,25 @@ def authenticate_federation_peer(request: Request, conn: Any = None) -> dict[str
     # tests). Comparisons are constant-time. Disabled instances are
     # excluded by the SQL filter so their keys cannot authenticate even if
     # the secret backend still resolves them.
-    presented = request.headers.get(FEDERATION_KEY_HEADER)
+    presented = (request.headers.get(FEDERATION_KEY_HEADER) or "").strip()
     if not presented:
+        # Strip before the emptiness check, so a whitespace-only header is
+        # refused here. It used to be truthy and fall through to the loop
+        # below, which costs one execute_query plus a credentials.get()
+        # round-trip per enabled instance before every comparison fails --
+        # work whose duration leaks the enabled-instance count to anyone who
+        # can send a header of spaces. Nothing blank can authenticate, so
+        # there is no reason to touch the database or the secret backend.
         return None
-    # Strip after the emptiness check, not before: a whitespace-only header is
-    # truthy, and it has to reach the per-row blank-secret guard below.
-    presented = presented.strip()
 
     rows = execute_query(
-        "SELECT * FROM federated_instances WHERE federation_enabled = TRUE",
+        """
+        SELECT id, name, base_url, role, federation_enabled,
+               min_sharing_level_for_federation, hub_instance_url,
+               api_key_secret_name, last_seen_at, created_at, updated_at
+          FROM federated_instances
+         WHERE federation_enabled = TRUE
+        """,
         conn=conn,
     )
     for row in rows:
@@ -329,11 +346,13 @@ def authenticate_federation_peer(request: Request, conn: Any = None) -> dict[str
         # lock out a correctly-configured peer.
         expected = expected.strip()
         # ...which is also why a blank stored secret has to be refused here
-        # rather than left to the comparison. A whitespace-only header strips
-        # to "" and so does this secret, making both sides of compare_digest
-        # equal and authenticating the caller as that peer. Skip, matching the
-        # treatment of a row with no secret_name: a misconfigured instance
-        # authenticates nobody.
+        # rather than left to the comparison. A blank presented key can no
+        # longer reach this point (the early return above), so this is now
+        # defense in depth rather than the only thing standing between a
+        # whitespace-only header and a session: keep it, because it is what
+        # makes "both sides strip to empty" unreachable no matter how the
+        # caller's key arrives. Skip, matching the treatment of a row with no
+        # secret_name: a misconfigured instance authenticates nobody.
         if not expected:
             logger.warning(
                 "federation auth: instance %s has a blank stored secret (%s); skipping",

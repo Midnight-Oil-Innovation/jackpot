@@ -58,7 +58,7 @@ def _mint(key=JWT_KEY, algorithm=JWT_ALGORITHM, **overrides) -> str:
 
 
 def test_valid_token_accepted():
-    payload = decode_token(_mint())
+    payload = decode_token(_mint(), expected_type="access")
     assert payload["sub"] == "1"
     assert payload["type"] == "access"
 
@@ -67,7 +67,7 @@ def test_alg_none_rejected():
     # The unsigned-token attack: a token whose header claims no algorithm.
     forged = jwt.encode(_claims(), key=None, algorithm="none")
     with pytest.raises(jwt.InvalidAlgorithmError):
-        decode_token(forged)
+        decode_token(forged, expected_type="access")
 
 
 def test_hs_rs_algorithm_confusion_rejected():
@@ -76,49 +76,53 @@ def test_hs_rs_algorithm_confusion_rejected():
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     forged = jwt.encode(_claims(), private_key, algorithm="RS256")
     with pytest.raises(jwt.InvalidAlgorithmError):
-        decode_token(forged)
+        decode_token(forged, expected_type="access")
 
 
 def test_token_signed_with_another_key_rejected():
     with pytest.raises(jwt.InvalidSignatureError):
-        decode_token(_mint(key="a-different-signing-key-also-32-bytes"))
+        decode_token(_mint(key="a-different-signing-key-also-32-bytes"), expected_type="access")
 
 
 def test_expired_rejected():
     with pytest.raises(jwt.ExpiredSignatureError):
-        decode_token(_mint(exp=datetime.now(UTC) - timedelta(seconds=1)))
+        decode_token(_mint(exp=datetime.now(UTC) - timedelta(seconds=1)), expected_type="access")
 
 
 def test_expired_accepted_when_exp_verification_is_waived():
     # Logout revokes an expired-but-otherwise-valid refresh token, so the
     # seam has to keep that one escape hatch — and only that one.
-    payload = decode_token(_mint(exp=datetime.now(UTC) - timedelta(seconds=1)), verify_exp=False)
+    payload = decode_token(
+        _mint(exp=datetime.now(UTC) - timedelta(seconds=1)),
+        expected_type="access",
+        verify_exp=False,
+    )
     assert payload["jti"] == "jti-1"
 
 
 def test_missing_exp_rejected():
     with pytest.raises(jwt.MissingRequiredClaimError):
-        decode_token(_mint(exp=_OMIT))
+        decode_token(_mint(exp=_OMIT), expected_type="access")
 
 
 def test_wrong_audience_rejected():
     with pytest.raises(jwt.InvalidAudienceError):
-        decode_token(_mint(aud="some-other-service"))
+        decode_token(_mint(aud="some-other-service"), expected_type="access")
 
 
 def test_missing_audience_rejected():
     with pytest.raises(jwt.MissingRequiredClaimError):
-        decode_token(_mint(aud=_OMIT))
+        decode_token(_mint(aud=_OMIT), expected_type="access")
 
 
 def test_wrong_issuer_rejected():
     with pytest.raises(jwt.InvalidIssuerError):
-        decode_token(_mint(iss="https://evil.example.com"))
+        decode_token(_mint(iss="https://evil.example.com"), expected_type="access")
 
 
 def test_missing_issuer_rejected():
     with pytest.raises(jwt.MissingRequiredClaimError):
-        decode_token(_mint(iss=_OMIT))
+        decode_token(_mint(iss=_OMIT), expected_type="access")
 
 
 @pytest.mark.parametrize("claim", ["sub", "type"])
@@ -127,7 +131,7 @@ def test_missing_identity_claim_rejected(claim):
     # read both off the payload. Dropping either from the require list
     # would push the failure into a KeyError at the call site.
     with pytest.raises(jwt.MissingRequiredClaimError):
-        decode_token(_mint(**{claim: _OMIT}))
+        decode_token(_mint(**{claim: _OMIT}), expected_type="access")
 
 
 def test_personal_api_token_path_unchanged():
@@ -212,6 +216,27 @@ async def test_bad_google_id_token_is_a_400_not_a_500(google_id_token, overrides
     assert caught.value.detail == "Failed to verify Google id_token."
 
 
+async def test_google_token_response_without_an_id_token_is_a_400(monkeypatch):
+    # Google answering 200 with no id_token in the body is not something the
+    # caller can retry past, and the KeyError must not escape the login route
+    # as a 500. Same treatment as the non-200 branch above.
+    class _Response:
+        status_code = 200
+
+        @staticmethod
+        def json() -> dict:
+            return {"access_token": "an-access-token-but-no-id-token"}
+
+    async def _post(self, *args, **kwargs):
+        return _Response()
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", _post)
+    with pytest.raises(HTTPException) as caught:
+        await exchange_google_code("auth-code", "https://app.example.com/cb")
+    assert caught.value.status_code == 400
+    assert caught.value.detail == "Google token response carried no id_token."
+
+
 def test_credential_failure_is_not_disguised_as_a_bad_token(monkeypatch):
     # guards.py maps CredentialError to a 503 and InvalidTokenError to a
     # 401. decode_token resolves the signing key itself, so it must let a
@@ -222,7 +247,7 @@ def test_credential_failure_is_not_disguised_as_a_bad_token(monkeypatch):
 
     monkeypatch.setattr("backend.auth.oauth.credentials.get", _boom)
     with pytest.raises(CredentialError):
-        decode_token("any.token.value")
+        decode_token("any.token.value", expected_type="access")
 
 
 # --- type enforced at the seam, not re-specified at each call site ---
@@ -247,10 +272,13 @@ def test_invalid_token_type_is_an_invalid_token_error():
     assert issubclass(InvalidTokenTypeError, jwt.InvalidTokenError)
 
 
-def test_type_is_not_checked_when_no_expected_type_is_given():
-    # Every call site names a type today; the default keeps this file's
-    # claim-level tests able to decode without caring which kind it is.
-    assert decode_token(_mint(type="refresh"))["type"] == "refresh"
+def test_omitting_expected_type_is_a_type_error():
+    # There is no "do not check the type" mode any more. The parameter used
+    # to default to None, which made the seam's whole purpose opt-in: a new
+    # call site could forget it the way logout once did, and get neither
+    # enforcement nor an error. Forgetting it now fails at the call.
+    with pytest.raises(TypeError):
+        decode_token(_mint())
 
 
 # --- the guard's mapping of a credential failure to a 503, end to end ---
