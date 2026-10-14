@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from jackpot_schema import schema_version
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -391,6 +392,25 @@ def service_info() -> dict:
 
 @app.get("/health")
 def health() -> JSONResponse:
+    """Liveness plus the two versions that identify what is running.
+
+    `app_version` and `schema_version` are separate fields because they move
+    for different reasons: the first when the service changes, the second when
+    the data model does. They were one `version` field through v5.0.0, which
+    made "which schema does that deployment speak?" unanswerable without
+    reading its source tree -- the number it reported was the app's.
+
+    Replacing `version` is a breaking change to a public surface; the commit
+    carries the `BREAKING CHANGE:` footer the release step greps for. The old
+    field is gone rather than kept as an alias: per CLAUDE.md, JACKPOT is
+    pre-production by deliberate decision and compatibility shims are refused
+    rather than written.
+
+    `schema_version()` reads the schema package and is deliberately not
+    wrapped: a missing or versionless schema is a broken image, and a liveness
+    probe that 500s is the correct signal for one. Only the database degrades
+    to a 503-with-body here.
+    """
     try:
         execute_query("SELECT 1")
         db_status = "connected"
@@ -402,7 +422,8 @@ def health() -> JSONResponse:
         status_code=status_code,
         content={
             "status": body_status,
-            "version": __version__,
+            "app_version": __version__,
+            "schema_version": schema_version(),
             "project": "JACKPOT",
             "database": db_status,
         },

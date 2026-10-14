@@ -9418,5 +9418,5 @@
     "metamodel_version": "1.7.0",
     "title": "jackpot_schema",
     "type": "object",
-    "version": "4.4"
+    "version": "5.0.0"
 }

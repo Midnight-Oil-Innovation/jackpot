@@ -184,6 +184,36 @@ Valid types: `feat`, `fix`, `test`, `chore`, `refactor`
 Examples: `git commit -a -m "feat: organizations router CRUD endpoints + tests"`
           `git commit -a -m "fix: conftest alembic migration in test DB setup"`
 
+**A commit that removes or changes a public surface carries a `BREAKING CHANGE:`
+footer.** Public surface means anything outside this repository can observe: a
+response field or status code, an endpoint path, a CLI flag or subcommand, an
+env var or `jackpot.toml` key, a schema class/slot/enum value, a Helm value.
+Renaming an internal function is not one; removing `version` from `/health`
+(v5.1.0) is.
+
+```
+feat: /health reports app_version and schema_version separately
+
+<body>
+
+BREAKING CHANGE: /health no longer returns `version`. Read `app_version` for
+the service version and `schema_version` for the data model's.
+```
+
+The footer goes in the trailer block at the end of the message, above
+`Co-Authored-By:` so attribution stays the last line, one footer per breaking
+change, and it states what a caller must now do differently — not that
+something broke. It is load-bearing, not decoration: the release step reads footers.
+`git log --oneline -i --grep="breaking" main..development` is run before every
+`development` → `main` PR and every hit needs a line in that PR body (see the
+branching bullets under Current Baseline, below). The grep is `-i` for a
+reason: `--grep="[Bb]reaking"` does not match an all-caps `BREAKING CHANGE:`
+footer, so a case-sensitive pattern silently misses every commit this
+convention produces. It matches the whole commit message, so a footer is found
+and the subject line does not have to carry the word. The PR
+body is the only place a breaking change is communicated — there is no
+changelog — so a missing footer is a breaking change that ships silently.
+
 ---
 
 ## Learning and Explanation Style
@@ -314,7 +344,13 @@ no need to read them proactively otherwise.
   `--cov-config=pyproject.toml` wasn't explicit in addopts). Fix landed
   post-Phase-22; see `docs/learnings.md` "Coverage measurement bug"
   entry for the full diagnosis. CI threshold is now 80%.
-- Health check local: `curl http://localhost:8000/health` → `{"status":"ok","version":"5.0.0","project":"JACKPOT","database":"connected"}`
+- Health check local: `curl http://localhost:8000/health` →
+  `{"status":"ok","app_version":"<app>","schema_version":"<schema>","project":"JACKPOT","database":"connected"}`.
+  Two version fields since v5.1.0, and the numbers are placeholders on purpose
+  per the first bullet of this block — `app_version` is
+  `backend/backend/version.py`, `schema_version` is the LinkML schema's own
+  `version:` key. They disagree with each other by design; they are different
+  things.
 - Health check staging (via `kubectl port-forward`): identical envelope
 - All 27 database tables loaded in PostgreSQL via Alembic; baseline
   migration `5adf11b77c19` seeds operator-agnostic Example Org/Lab/
@@ -357,7 +393,7 @@ no need to read them proactively otherwise.
     Before opening a release PR, run:
 
     ```bash
-    git log --oneline --grep="[Bb]reaking" main..development
+    git log --oneline -i --grep="breaking" main..development
     ```
 
     Every hit needs a line in the release PR body. That PR is the
