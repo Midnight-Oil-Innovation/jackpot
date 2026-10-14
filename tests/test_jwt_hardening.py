@@ -115,6 +115,15 @@ def test_missing_issuer_rejected():
         decode_token(_mint(iss=_OMIT))
 
 
+@pytest.mark.parametrize("claim", ["sub", "type"])
+def test_missing_identity_claim_rejected(claim):
+    # sub and type are in REQUIRED_CLAIMS for a reason: the route handlers
+    # read both off the payload. Dropping either from the require list
+    # would push the failure into a KeyError at the call site.
+    with pytest.raises(jwt.MissingRequiredClaimError):
+        decode_token(_mint(**{claim: _OMIT}))
+
+
 def test_personal_api_token_path_unchanged():
     # Personal API tokens are opaque random strings stored as a sha256
     # digest. They never were JWTs and must not become ones by accident.
@@ -167,8 +176,11 @@ def google_id_token(monkeypatch):
     get_settings.cache_clear()
 
 
-async def test_google_id_token_accepted(google_id_token):
-    google_id_token()
+@pytest.mark.parametrize("issuer", ["https://accounts.google.com", "accounts.google.com"])
+async def test_google_id_token_accepted(google_id_token, issuer):
+    # Google mints both spellings; both are in google_id_token_issuers and
+    # both must pass, or half of real logins break.
+    google_id_token(iss=issuer)
     info = await exchange_google_code("auth-code", "https://app.example.com/cb")
     assert info == {"email": "person@example.com", "name": "A Person"}
 
