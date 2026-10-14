@@ -79,15 +79,6 @@ async def exchange_google_code(code: str, redirect_uri: str) -> dict[str, str]:
         )
     if resp.status_code != 200:
         raise HTTPException(status_code=400, detail="Failed to exchange Google auth code.")
-    # The id_token came straight from Google's token endpoint over TLS in
-    # the call above, so its signature is trusted via the transport rather
-    # than by fetching Google's JWKS. OpenID Connect Core 1.0 §3.1.3.7
-    # ("ID Token Validation") permits exactly this: "If the ID Token is
-    # received via direct communication between the Client and the Token
-    # Endpoint (which it is in this flow), the TLS server validation MAY be
-    # used to validate the issuer in place of checking the token signature."
-    # The claims it carries are still checked: an id_token minted for another
-    # client, or an expired one, must not mint a JACKPOT session.
     try:
         id_token = resp.json()["id_token"]
     except (KeyError, ValueError) as exc:
@@ -98,6 +89,15 @@ async def exchange_google_code(code: str, redirect_uri: str) -> dict[str, str]:
         raise HTTPException(
             status_code=400, detail="Google token response carried no id_token."
         ) from exc
+    # The id_token came straight from Google's token endpoint over TLS in
+    # the call above, so its signature is trusted via the transport rather
+    # than by fetching Google's JWKS. OpenID Connect Core 1.0 §3.1.3.7
+    # ("ID Token Validation") permits exactly this: "If the ID Token is
+    # received via direct communication between the Client and the Token
+    # Endpoint (which it is in this flow), the TLS server validation MAY be
+    # used to validate the issuer in place of checking the token signature."
+    # The claims it carries are still checked: an id_token minted for another
+    # client, or an expired one, must not mint a JACKPOT session.
     try:
         payload = jwt.decode(
             id_token,

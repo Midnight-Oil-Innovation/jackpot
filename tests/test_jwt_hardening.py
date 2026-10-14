@@ -278,7 +278,7 @@ def test_omitting_expected_type_is_a_type_error():
     # call site could forget it the way logout once did, and get neither
     # enforcement nor an error. Forgetting it now fails at the call.
     with pytest.raises(TypeError):
-        decode_token(_mint())
+        decode_token(_mint())  # pyright: ignore[reportCallIssue]
 
 
 # --- the guard's mapping of a credential failure to a 503, end to end ---

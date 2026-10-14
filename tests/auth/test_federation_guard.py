@@ -19,6 +19,7 @@ from fastapi import HTTPException
 from starlette.datastructures import Headers
 from starlette.requests import Request
 
+from backend.auth import guards as guards_module
 from backend.auth.guards import (
     FEDERATION_KEY_HEADER,
     authenticate_federation_peer,
@@ -262,8 +263,6 @@ def test_whitespace_only_key_performs_no_lookups(monkeypatch, header):
     Counting the lookups is the only way to observe the fix -- the return
     value was already None either way.
     """
-    import backend.auth.guards as guards_module
-
     queries: list[str] = []
     secrets_fetched: list[str] = []
 
@@ -271,12 +270,12 @@ def test_whitespace_only_key_performs_no_lookups(monkeypatch, header):
         queries.append(sql)
         return []
 
+    def _no_secret(name, *args, **kwargs):
+        secrets_fetched.append(name)
+        return "unused"
+
     monkeypatch.setattr(guards_module, "execute_query", _no_query)
-    monkeypatch.setattr(
-        guards_module.credentials,
-        "get",
-        lambda name, *a, **k: secrets_fetched.append(name) or "unused",
-    )
+    monkeypatch.setattr(guards_module.credentials, "get", _no_secret)
 
     assert authenticate_federation_peer(_build_request({FEDERATION_KEY_HEADER: header})) is None
     assert queries == []
@@ -289,14 +288,13 @@ def test_a_real_key_still_reaches_the_lookup(monkeypatch):
     Without this, deleting the query in authenticate_federation_peer entirely
     would leave test_whitespace_only_key_performs_no_lookups green.
     """
-    import backend.auth.guards as guards_module
-
     queries: list[str] = []
-    monkeypatch.setattr(
-        guards_module,
-        "execute_query",
-        lambda sql, *a, **k: (queries.append(sql), [])[1],
-    )
+
+    def _no_query(sql, *args, **kwargs):
+        queries.append(sql)
+        return []
+
+    monkeypatch.setattr(guards_module, "execute_query", _no_query)
 
     request = _build_request({FEDERATION_KEY_HEADER: "a-real-key"})
     assert authenticate_federation_peer(request) is None
