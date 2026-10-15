@@ -1,7 +1,7 @@
 > **Status:** Canonical — binding operating rules and Critical Rules for this repo.
-<!-- last_verified: 2026-10-11 -->
+<!-- last_verified: 2026-10-15 -->
 <!-- verified_by: backfill -->
-<!-- verified_against: e70585b -->
+<!-- verified_against: f49a452 -->
 
 # CLAUDE.md — jackpot-backend
 
@@ -1695,6 +1695,37 @@ WHY:     <one line: what it would have accomplished>
 Then continue with the next unblocked task per the Decision Rules, or end the
 session reporting the block. Both are acceptable; silently arriving at the same
 state is not.
+
+---
+
+**77 — A session writes only inside its own worktree.**
+
+Every file a session creates or edits lives under the worktree it was started
+in. The main checkout `~/Projects/operation_jackpot/jackpot` is off limits: not
+by absolute path, not by `$HOME`-relative path, not by a `../jackpot/...` climb
+out of the worktree, and not by `git -C`. Reading it is fine; writing to it is
+not.
+
+The main checkout is shared. It sits on `development`, it is what
+`jackpot-finish` and `jackpot-loop` take the repo lock to operate on, and it is
+the one tree whose uncommitted state another session will trip over: a stray
+edit there is picked up by the next `git pull --ff-only` as a reason to refuse,
+or committed by whichever session commits next, under its message and on its
+branch. Neither failure names the session that caused it.
+
+A session that believes it needs to write there wants one of these instead:
+
+- the file in its own worktree, delivered by its PR like every other change
+- `active_backlog.yaml` status flips: `jackpot-loop` owns those, and it makes
+  them on a `chore/backlog-status-*` branch with a PR, not in the main checkout
+- a path resolved with `git rev-parse --show-toplevel`, which is the current
+  worktree, rather than a hardcoded main-checkout path
+
+Tooling that genuinely needs the main checkout — the backlog's single copy, the
+`git checkout development` and `pull --ff-only` the loop runs between cycles,
+worktree removal — lives in `scripts_jackpot`, outside any session's tree, and
+holds the shared lock while it works. A session's own file edits have no such
+claim.
 
 ---
 
