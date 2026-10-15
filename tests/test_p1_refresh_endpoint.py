@@ -494,3 +494,80 @@ async def test_refresh_jti_belonging_to_another_user_returns_401(client):
     finally:
         _delete_user(owner_email)
         _delete_user(other_email)
+
+
+# ---------------------------------------------------------------------------
+# The is_active check runs before the row lock and before replay detection
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_inactive_user_is_rejected_before_the_row_lock(client):
+    """A deactivated principal must not make this endpoint take a lock.
+
+    The token is deliberately never registered. If the ``SELECT ... FOR
+    UPDATE`` ran first the answer would be TOKEN_NOT_TRACKED; USER_INACTIVE
+    is only reachable when the is_active check precedes the row lookup
+    entirely. That is the ordering under test — the outcome alone is already
+    covered by ``test_refresh_for_deactivated_user_returns_401``.
+    """
+    email = "refresh_inactive_order@test.com"
+    user_id = _seed_user(email)
+    token = _make_refresh_jwt(user_id=user_id, jti=_new_jti(), email=email)
+    execute_write("UPDATE users SET is_active = FALSE WHERE id = :uid", {"uid": user_id})
+    try:
+        resp = await client.post("/api/v1/auth/refresh", json={"refresh_token": token})
+        assert resp.status_code == 401, resp.text
+        assert resp.json()["error"]["detail"]["error_code"] == "USER_INACTIVE"
+    finally:
+        execute_write("UPDATE users SET is_active = TRUE WHERE id = :uid", {"uid": user_id})
+        _delete_user(email)
+
+
+@pytest.mark.asyncio
+async def test_inactive_user_is_rejected_before_replay_detection_mutates(client):
+    """Replay detection must not fire on behalf of a deactivated account.
+
+    A replayed token from a deactivated user used to reach the replay branch,
+    which bulk-revokes every other active token for that user and commits.
+    With the is_active check promoted ahead of it, the answer is
+    USER_INACTIVE and nothing is written — asserted here by the sibling
+    token still being un-revoked.
+
+    Losing the bulk-revoke for this case is intended: it exists to kill an
+    attacker's other captures of a *live* session, and a deactivated user
+    has none — every path that could mint for them already ends in 401.
+    """
+    email = "refresh_inactive_replay@test.com"
+    user_id = _seed_user(email)
+    rotated_jti = _new_jti()
+    sibling_jti = _new_jti()
+    rotated_token = _make_refresh_jwt(user_id=user_id, jti=rotated_jti, email=email)
+    _register_token(jti=rotated_jti, user_id=user_id)
+    _register_token(jti=sibling_jti, user_id=user_id)
+    execute_write(
+        """
+        UPDATE refresh_tokens
+           SET revoked_at = NOW(),
+               revoked_reason = 'rotated',
+               replaced_by_jti = 'a-successor-jti'
+         WHERE jti = :j
+        """,
+        {"j": rotated_jti},
+    )
+    execute_write("UPDATE users SET is_active = FALSE WHERE id = :uid", {"uid": user_id})
+    try:
+        resp = await client.post("/api/v1/auth/refresh", json={"refresh_token": rotated_token})
+        assert resp.status_code == 401, resp.text
+        assert resp.json()["error"]["detail"]["error_code"] == "USER_INACTIVE"
+
+        sibling = execute_query(
+            "SELECT revoked_at, revoked_reason FROM refresh_tokens WHERE jti = :j",
+            {"j": sibling_jti},
+        )[0]
+        assert sibling["revoked_at"] is None
+        assert sibling["revoked_reason"] is None
+    finally:
+        execute_write("UPDATE users SET is_active = TRUE WHERE id = :uid", {"uid": user_id})
+        execute_write("DELETE FROM refresh_tokens WHERE user_id = :uid", {"uid": user_id})
+        _delete_user(email)

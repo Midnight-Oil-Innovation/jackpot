@@ -19,6 +19,7 @@ from fastapi import HTTPException
 from starlette.datastructures import Headers
 from starlette.requests import Request
 
+from backend.auth import guards as guards_module
 from backend.auth.guards import (
     FEDERATION_KEY_HEADER,
     authenticate_federation_peer,
@@ -244,3 +245,58 @@ def test_require_raises_401_for_wrong_key(fed_credentials):
         require_federation_peer(request)
 
     assert exc_info.value.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# A blank key is refused before anything is looked up
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("header", ["   ", "\t", " \t \n "], ids=["spaces", "tab", "mixed"])
+def test_whitespace_only_key_performs_no_lookups(monkeypatch, header):
+    """A header of whitespace must not reach the database or the secrets.
+
+    It used to: the emptiness check ran before the strip, so a whitespace-only
+    header was truthy, selected every enabled instance, and paid a
+    credentials.get() per row before each comparison failed. The duration of
+    that work leaks the enabled-instance count to anyone who can send spaces.
+    Counting the lookups is the only way to observe the fix -- the return
+    value was already None either way.
+    """
+    queries: list[str] = []
+    secrets_fetched: list[str] = []
+
+    def _no_query(sql, *args, **kwargs):
+        queries.append(sql)
+        return []
+
+    def _no_secret(name, *args, **kwargs):
+        secrets_fetched.append(name)
+        return "unused"
+
+    monkeypatch.setattr(guards_module, "execute_query", _no_query)
+    monkeypatch.setattr(guards_module.credentials, "get", _no_secret)
+
+    assert authenticate_federation_peer(_build_request({FEDERATION_KEY_HEADER: header})) is None
+    assert queries == []
+    assert secrets_fetched == []
+
+
+def test_a_real_key_still_reaches_the_lookup(monkeypatch):
+    """Canary for the test above: the counters do fire on the live path.
+
+    Without this, deleting the query in authenticate_federation_peer entirely
+    would leave test_whitespace_only_key_performs_no_lookups green.
+    """
+    queries: list[str] = []
+
+    def _no_query(sql, *args, **kwargs):
+        queries.append(sql)
+        return []
+
+    monkeypatch.setattr(guards_module, "execute_query", _no_query)
+
+    request = _build_request({FEDERATION_KEY_HEADER: "a-real-key"})
+    assert authenticate_federation_peer(request) is None
+    assert len(queries) == 1
+    assert "federated_instances" in queries[0]

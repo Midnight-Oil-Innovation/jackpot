@@ -197,6 +197,32 @@ async def refresh(
             ),
         ) from None
 
+    # Deactivation has to end the session. get_current_user re-checks
+    # is_active on every access-token decode, so an access token dies
+    # within its 15-minute lifetime; without the same check here /refresh
+    # keeps minting new ones for the refresh token's full 7 days.
+    #
+    # Checked here, before the FOR UPDATE lock and before replay detection:
+    # a deactivated principal should not be able to make this endpoint take
+    # a row lock or write anything at all. One consequence worth naming --
+    # a deactivated user replaying an already-rotated token now gets
+    # USER_INACTIVE instead of tripping the bulk-revoke in the replay
+    # branch. That defense exists to kill an attacker's other captures of a
+    # live session, and an inactive user has none: every path that could
+    # mint for them already ends in 401.
+    if not execute_query(
+        "SELECT 1 FROM users WHERE id = :uid AND is_active = TRUE LIMIT 1",
+        {"uid": user_id},
+        conn=db,
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail=_error_detail(
+                "USER_INACTIVE",
+                "Account is inactive. Please contact an administrator.",
+            ),
+        )
+
     # R-1 #6: row-lock the JTI for the duration of the rotation. Without
     # the lock, two concurrent /refresh requests presenting the same
     # token both pass the revoked_at IS NULL check and both perform
@@ -268,23 +294,6 @@ async def refresh(
                 "TOKEN_REVOKED",
                 "Refresh token has been revoked. Please log in again.",
                 revoked_reason=row["revoked_reason"],
-            ),
-        )
-
-    # Deactivation has to end the session. get_current_user re-checks
-    # is_active on every access-token decode, so an access token dies
-    # within its 15-minute lifetime; without the same check here /refresh
-    # keeps minting new ones for the refresh token's full 7 days.
-    if not execute_query(
-        "SELECT 1 FROM users WHERE id = :uid AND is_active = TRUE LIMIT 1",
-        {"uid": user_id},
-        conn=db,
-    ):
-        raise HTTPException(
-            status_code=401,
-            detail=_error_detail(
-                "USER_INACTIVE",
-                "Account is inactive. Please contact an administrator.",
             ),
         )
 

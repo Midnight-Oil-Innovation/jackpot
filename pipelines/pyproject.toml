@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 license = { text = "AGPL-3.0-or-later" }
 authors = [{ name = "JACKPOT Maintainers" }]
 dependencies = [
-    "httpx>=0.27",
+    "httpx>=0.28.1",
     "pydantic>=2.7",
     # Not imported here — both arrive via httpx. Floored at their patched
     # versions because this manifest has its own lock, so the root's bumps
@@ -18,9 +18,9 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8",
-    "pytest-asyncio>=0.23",
-    "respx>=0.21",
+    "pytest>=9.0.3",
+    "pytest-asyncio>=1.4.0",
+    "respx>=0.23.1",
     "ruff>=0.4",
 ]
 
