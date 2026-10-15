@@ -3,47 +3,50 @@
 The scrub only matters when the suite runs from a git hook, which is exactly
 when nobody is watching. Asserting `"GIT_DIR" not in os.environ` from a
 hand-run test proves nothing -- it passes whether or not the fixture exists.
-So these drive the fixture directly against a deliberately poisoned
-environment instead.
+So this drives the scrub directly against a deliberately poisoned environment
+instead.
 """
 
 import os
 import subprocess
 
-import pytest
+# Spelled out here rather than read from conftest, so the scrub is checked
+# against an independent list: dropping a name from _LEAKED_GIT_ENV, or
+# failing to add one git grows (GIT_QUARANTINE_PATH arrived in 2.11), fails
+# the test below.
+_GIT_EXPORTS_TO_HOOKS = (
+    "GIT_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_WORK_TREE",
+    "GIT_PREFIX",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_INDEX_VERSION",
+    "GIT_QUARANTINE_PATH",
+)
+_GIT_IDENTITY = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME")
 
 
-def test_scrub_removes_every_variable_it_claims_to(git_scrub_internals):
-    # The real canary: poison all of them, run the fixture body, require an
-    # empty environment. Dropping a name from _LEAKED_GIT_ENV fails here.
-    leaked = git_scrub_internals["leaked"]
-    monkeypatch = pytest.MonkeyPatch()
-    for var in leaked:
+def test_scrub_removes_every_variable_git_exports_to_hooks(git_env_scrub, monkeypatch):
+    for var in _GIT_EXPORTS_TO_HOOKS:
         monkeypatch.setenv(var, "/poisoned")
-    try:
-        git_scrub_internals["scrub"].__wrapped__(monkeypatch)
-        leftover = [var for var in leaked if var in os.environ]
-        assert leftover == [], f"scrub left {leftover} in the environment"
-    finally:
-        monkeypatch.undo()
+
+    git_env_scrub(monkeypatch)
+
+    leftover = [var for var in _GIT_EXPORTS_TO_HOOKS if var in os.environ]
+    assert leftover == [], f"scrub left {leftover} in the environment"
 
 
-def test_scrub_covers_what_git_actually_exports(git_scrub_internals):
-    # Guards the other direction: git grew GIT_QUARANTINE_PATH in 2.11 and
-    # could grow another. These are the location-carrying variables git
-    # documents as set for hooks; identity ones are intentionally absent.
-    required = {
-        "GIT_DIR",
-        "GIT_INDEX_FILE",
-        "GIT_WORK_TREE",
-        "GIT_PREFIX",
-        "GIT_OBJECT_DIRECTORY",
-        "GIT_QUARANTINE_PATH",
-    }
-    assert required <= set(git_scrub_internals["leaked"])
+def test_scrub_keeps_git_identity(git_env_scrub, monkeypatch):
     # Identity is not location. A scrub that took these would strip the
     # author off commits the fixtures make.
-    assert not {"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} & set(git_scrub_internals["leaked"])
+    for var in _GIT_IDENTITY:
+        monkeypatch.setenv(var, "Canary")
+
+    git_env_scrub(monkeypatch)
+
+    assert [os.environ.get(var) for var in _GIT_IDENTITY] == ["Canary"] * len(_GIT_IDENTITY)
 
 
 def test_a_fixture_repo_is_addressed_not_the_real_one(tmp_path):

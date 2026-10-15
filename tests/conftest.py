@@ -154,15 +154,11 @@ def valid_human_sample():
 # git's hook environment must not reach the tests that shell out to git.
 #
 # `git commit` exports GIT_DIR, GIT_INDEX_FILE and friends to its hooks, and
-# .pre-commit-config.yaml runs this suite from one. Those variables then reach
-# every subprocess.run(["git", ...]) in tests/test_pre_push_hook.py,
-# tests/test_check_backlog.py and tests/test_check_docs.py -- 32 invocations
-# that stop addressing their own tmp_path fixture repos and start addressing
-# the real one. Measured on this branch: 146 passed by hand, 14 failed with
-# GIT_DIR/GIT_INDEX_FILE/GIT_PREFIX set the way a hook sets them. Worse than
-# the failures, `git add` inside a fixture writes into the real staged index,
-# so fixture files (f.txt, docs/tracked.md) show up in `git diff --cached` for
-# a commit nobody added them to.
+# .pre-commit-config.yaml runs this suite from one. Those variables override
+# the `cwd=` of every subprocess.run(["git", ...]) in test_pre_push_hook.py,
+# test_check_backlog.py and test_check_docs.py, so those tests address the
+# real repository instead of their own tmp_path one -- visibly as failures,
+# silently as `git add` writing into the real staged index.
 #
 # Autouse and unconditional: the suite must behave the same run by hand as run
 # from a hook, and a test that needs a GIT_* variable can set it itself.
@@ -182,21 +178,25 @@ _LEAKED_GIT_ENV = (
 )
 
 
-@pytest.fixture(autouse=True)
-def _no_inherited_git_env(monkeypatch):
+def _scrub_git_env(monkeypatch) -> None:
     for var in _LEAKED_GIT_ENV:
         monkeypatch.delenv(var, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_inherited_git_env(monkeypatch):
+    _scrub_git_env(monkeypatch)
     assert "GIT_DIR" not in os.environ
 
 
 @pytest.fixture
-def git_scrub_internals():
-    """Hand the scrub's own pieces to tests/test_git_env_scrub.py.
+def git_env_scrub():
+    """Hand the scrub itself to the canary in tests/test_git_env_scrub.py.
 
-    That canary has to poison the environment and then run the scrub against
-    it, so it needs the name list and the fixture function -- but importing
-    them is a trap: `tests.conftest` resolves to cli/tests/conftest.py, and a
-    sys.modules lookup found nothing during full-suite collection. A fixture is
-    the seam pytest already provides for handing conftest internals to a test.
+    The canary poisons the environment and runs the scrub against it, so it
+    needs this function -- but importing it is a trap: `tests.conftest`
+    resolves to cli/tests/conftest.py, and a sys.modules lookup found nothing
+    during full-suite collection. A fixture is the seam pytest already
+    provides for handing conftest internals to a test.
     """
-    return {"leaked": _LEAKED_GIT_ENV, "scrub": _no_inherited_git_env}
+    return _scrub_git_env
