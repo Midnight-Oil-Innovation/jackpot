@@ -194,7 +194,6 @@ def render_env_local(
         # minted by any other deployment that shares its signing key --
         # validate_for_production refuses to boot on them for ENV != local.
         # The deployment URL is the one value already unique per instance.
-        # Changing either invalidates every outstanding token.
         "# Changing either invalidates every outstanding token -- every user",
         "# re-authenticates and every refresh session ends.",
         f"JWT_ISSUER={api_url}",
@@ -286,6 +285,11 @@ def render_values_local_yaml(
             "DLP_ENABLED": "true" if defaults.dlp_enabled else "false",
             "SCHEDULER_ENABLED": "true" if defaults.scheduler_enabled else "false",
             "JACKPOT_API_URL": resolved.get("deployment_url", ""),
+            # The chart fails to render without these two, and ENV above is
+            # "gcp" for the cloud scenarios, where the backend also refuses to
+            # boot on config.py's DEV_* defaults. Same value as .env.local.
+            "JWT_ISSUER": resolved.get("deployment_url", ""),
+            "JWT_AUDIENCE": resolved.get("deployment_url", ""),
             "CORS_ORIGINS": ",".join(resolved.get("cors_origins", [])),
             "RATE_LIMIT_ENABLED": "true" if defaults.rate_limit_enabled else "false",
             "RATE_LIMIT_AUTH": defaults.rate_limit_auth,

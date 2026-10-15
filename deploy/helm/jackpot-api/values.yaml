@@ -59,12 +59,12 @@ migrations:
 
 # Non-secret env vars — rendered into the ConfigMap. Secret values come from
 # Secret Manager via secretRefs below.
+# JWT_ISSUER / JWT_AUDIENCE are supplied at deploy time per deployment -- the
+# chart fails to render without them. They are the iss and aud of every token
+# this deployment mints, so two deployments sharing a signing key must not
+# share them; changing either invalidates every outstanding token.
 env:
   ENV: "gcp"
-  # JWT_ISSUER / JWT_AUDIENCE: supplied at deploy time per deployment --
-  # the chart fails to render without them. They are the iss and aud of every
-  # token this deployment mints, so two deployments sharing a signing key must
-  # not share them; changing either invalidates every outstanding token.
   SCHEDULER_ENABLED: "false"
   STORAGE_BACKEND: "gcs"
   PIPELINE_EXECUTOR: "gcp_batch"
