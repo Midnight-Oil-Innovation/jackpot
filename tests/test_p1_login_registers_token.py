@@ -75,7 +75,7 @@ async def test_login_registers_refresh_token_in_table(client, monkeypatch):
         client.cookies.clear()
         assert refresh_cookie, "no refresh cookie returned by login"
 
-        payload = decode_token(refresh_cookie)
+        payload = decode_token(refresh_cookie, expected_type="refresh")
         assert payload["type"] == "refresh"
         jti = payload["jti"]
 
@@ -111,12 +111,12 @@ async def test_login_twice_creates_two_active_rows(client, monkeypatch):
         client.cookies.clear()
         resp1 = await client.post("/api/v1/auth/google/login", params={"code": "code1"})
         assert resp1.status_code == 200, resp1.text
-        first_jti = decode_token(client.cookies.get("refresh"))["jti"]
+        first_jti = decode_token(client.cookies.get("refresh"), expected_type="refresh")["jti"]
         client.cookies.clear()
 
         resp2 = await client.post("/api/v1/auth/google/login", params={"code": "code2"})
         assert resp2.status_code == 200, resp2.text
-        second_jti = decode_token(client.cookies.get("refresh"))["jti"]
+        second_jti = decode_token(client.cookies.get("refresh"), expected_type="refresh")["jti"]
         client.cookies.clear()
 
         assert first_jti != second_jti
