@@ -11,28 +11,40 @@ dependencies = [
     "apscheduler>=3.11.2",
     "boto3==1.34.100",
     "cryptography>=50.0.0",
+    # Imported indirectly via pydantic EmailStr; was a fastapi<0.113 base
+    # dependency, optional since FastAPI slimmed its install.
+    "email-validator==2.3.0",
     "epiweeks==2.1.4",
     "google-cloud-dlp>=3.18,<4",
     "google-cloud-secret-manager>=2.20,<3",
     "google-cloud-storage>=2.18,<3",
     "jackpot-schema",
-    "fastapi==0.111.0",
+    "fastapi==0.133.0",
     "fsspec>=2026.6.0,<2027",
     "httpx==0.27.0",
     "jinja2>=3.1.4,<4",
     "linkml==1.7.4",
     "linkml-runtime==1.7.2",
     "pandas==2.2.2",
+    # Neither is imported here: pillow comes from streamlit (which capped it
+    # below its patched version until the 1.54 bump), protobuf from streamlit
+    # and the google-cloud stack. Floored so a resolver that finds a new cap
+    # elsewhere fails loudly instead of silently reverting.
+    "pillow>=12.3.0",
+    "protobuf>=5.29.6",
     "psycopg2-binary==2.9.9",
     "pydantic==2.7.1",
     "pydantic-settings>=2.14.2,<3",
-    "python-jose[cryptography]==3.5.0",
-    "python-multipart==0.0.9",
+    "pyjwt[crypto]==2.15.1",
+    "python-multipart==0.0.31",
     "pyyaml==6.0.1",
-    "requests==2.32.2",
+    "requests==2.33.0",
     "slowapi==0.1.9",
     "sqlalchemy==2.0.30",
-    "streamlit==1.35.0",
+    # Imported directly (starlette.middleware.base), so pinned here rather
+    # than inherited from FastAPI's resolution.
+    "starlette==1.7.0",
+    "streamlit==1.54.0",
     "urllib3>=2.8.0,<3",
     "uvicorn[standard]==0.29.0",
 ]

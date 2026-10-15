@@ -1,14 +1,15 @@
 import logging
 from typing import Any
 
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from jose import jwt
-from jose.exceptions import JWTError
 from pydantic import BaseModel
 
 from backend.audit import AuditActions, log_audit
 from backend.auth.oauth import (
+    InvalidTokenTypeError,
     check_domain_whitelist,
+    decode_token,
     exchange_google_code,
     get_user_by_email,
     issue_access_token,
@@ -21,7 +22,6 @@ from backend.authz.reseed import (
     sync_membership_grants,
 )
 from backend.config import get_settings
-from backend.credentials import credentials
 from backend.database import execute_query, execute_write, get_db_dep
 from backend.rate_limit import limiter
 
@@ -110,7 +110,7 @@ async def google_login(
 def _error_detail(code: str, message: str, **extra: object) -> dict:
     """Bundle a structured error detail. The HTTPException handler in
     main.py preserves dict-shaped detail under ``detail``; clients read
-    ``error.detail.error_code`` to discriminate the six refresh failure
+    ``error.detail.error_code`` to discriminate the refresh failure
     modes documented in the P1 spec."""
     detail: dict = {"error_code": code, "message": message}
     detail.update(extra)
@@ -156,12 +156,18 @@ async def refresh(
         )
 
     try:
-        payload = jwt.decode(
-            raw_token,
-            credentials.get("jwt_signing_key"),
-            algorithms=["HS256"],
-        )
-    except JWTError:
+        payload = decode_token(raw_token, expected_type="refresh")
+    except InvalidTokenTypeError:
+        # Caught ahead of InvalidTokenError, its superclass, so clients keep
+        # a distinct code for "that was an access token".
+        raise HTTPException(
+            status_code=401,
+            detail=_error_detail(
+                "WRONG_TOKEN_TYPE",
+                "Provided token is not a refresh token.",
+            ),
+        ) from None
+    except jwt.InvalidTokenError:
         raise HTTPException(
             status_code=401,
             detail=_error_detail(
@@ -169,15 +175,6 @@ async def refresh(
                 "Refresh token is invalid or expired.",
             ),
         ) from None
-
-    if payload.get("type") != "refresh":
-        raise HTTPException(
-            status_code=401,
-            detail=_error_detail(
-                "WRONG_TOKEN_TYPE",
-                "Provided token is not a refresh token.",
-            ),
-        )
 
     jti = payload.get("jti")
     user_id_claim = payload.get("sub")
@@ -207,9 +204,12 @@ async def refresh(
     # FOR UPDATE clause serialises rotations on the same JTI; the second
     # request waits for the first to commit, then sees revoked_at set
     # and falls into the replay-detection branch below.
+    # Matched on user_id as well as jti: the row and the claim have to
+    # agree about whose token this is, or a mismatch would rotate one
+    # user's row while minting the other user's session.
     rows = execute_query(
-        "SELECT * FROM refresh_tokens WHERE jti = :jti FOR UPDATE",
-        {"jti": jti},
+        "SELECT * FROM refresh_tokens WHERE jti = :jti AND user_id = :user_id FOR UPDATE",
+        {"jti": jti, "user_id": user_id},
         conn=db,
     )
     if not rows:
@@ -268,6 +268,23 @@ async def refresh(
                 "TOKEN_REVOKED",
                 "Refresh token has been revoked. Please log in again.",
                 revoked_reason=row["revoked_reason"],
+            ),
+        )
+
+    # Deactivation has to end the session. get_current_user re-checks
+    # is_active on every access-token decode, so an access token dies
+    # within its 15-minute lifetime; without the same check here /refresh
+    # keeps minting new ones for the refresh token's full 7 days.
+    if not execute_query(
+        "SELECT 1 FROM users WHERE id = :uid AND is_active = TRUE LIMIT 1",
+        {"uid": user_id},
+        conn=db,
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail=_error_detail(
+                "USER_INACTIVE",
+                "Account is inactive. Please contact an administrator.",
             ),
         )
 
@@ -334,12 +351,7 @@ def logout(
     raw_refresh = request.cookies.get("refresh")
     if raw_refresh:
         try:
-            payload = jwt.decode(
-                raw_refresh,
-                credentials.get("jwt_signing_key"),
-                algorithms=["HS256"],
-                options={"verify_exp": False},
-            )
+            payload = decode_token(raw_refresh, expected_type="refresh", verify_exp=False)
             jti = payload.get("jti")
             user_id_claim = payload.get("sub")
             user_id: int | None = None
@@ -370,7 +382,7 @@ def logout(
                         metadata={"jti": jti},
                         db_conn=db,
                     )
-        except JWTError:
+        except jwt.InvalidTokenError:
             # Logout works even if the refresh token is unparseable.
             pass
         except Exception as exc:  # noqa: BLE001 — logout is best-effort

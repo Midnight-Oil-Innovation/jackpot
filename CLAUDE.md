@@ -480,11 +480,17 @@ All NGS filename logic lives exclusively in `backend/file_detector.py`.
 **12. Supported file extensions: `.fastq`, `.fq`, `.fasta`, `.fa`, `.fna` + `.gz`/`.bz2`.**
 To add a new extension: edit `_FASTQ_BASES` or `_FASTA_BASES` in `file_detector.py` only.
 
-**13. Never write `import jwt`. Use `from jose import jwt`.**
-The installed package is `python-jose`, not PyJWT. The import is different
-but all method signatures (`jwt.encode()`, `jwt.decode()`) are identical.
-This applies to `auth/guards.py`, `auth/oauth.py`, and any new file that
-handles tokens.
+**13. Never write `from jose import jwt`. Use `import jwt` (PyJWT), and never
+call `jwt.decode()` on a JACKPOT token directly.**
+The installed package is `pyjwt[crypto]`; `python-jose` was removed (it pulled
+in the unmaintained `ecdsa`). Every verifying decode goes through
+`decode_token()` in `auth/oauth.py`, which pins `algorithms=["HS256"]` and
+requires `exp`, `iss`, `aud`, `sub` and `type`. Pass `expected_type="access"`
+or `"refresh"` — the seam checks the claim so a call site cannot forget to.
+Catch `jwt.InvalidTokenError` (PyJWT's equivalent of jose's `JWTError`), with
+`jwt.ExpiredSignatureError` or `InvalidTokenTypeError` first where either
+needs its own message. A new token-handling file calls `decode_token()` — it
+does not re-specify the options.
 
 **14. Never break the lazy engine pattern in `database.py`.**
 `database.py` uses `_engine = None` at module level and creates the engine

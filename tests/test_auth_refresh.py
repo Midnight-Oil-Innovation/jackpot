@@ -25,11 +25,12 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
+import jwt
 import pytest
 from httpx import ASGITransport, AsyncClient
-from jose import jwt
 
 from backend.auth.oauth import _new_jti
+from backend.config import get_settings
 from backend.database import execute_query, execute_write
 from backend.main import app
 
@@ -72,6 +73,8 @@ def _make_refresh_jwt(*, user_id: int, jti: str, email: str) -> str:
             "iat": int(now.timestamp()),
             "exp": now + timedelta(seconds=604800),
             "type": "refresh",
+            "iss": get_settings().jwt_issuer,
+            "aud": get_settings().jwt_audience,
             "jti": jti,
         },
         _JWT_KEY,
