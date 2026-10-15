@@ -6085,3 +6085,55 @@ sessions:
       `environment:` that does not exist is only an error at dispatch time.
       It surfaced while confirming a required-status-check name on PR #273,
       not from any symptom.
+
+  - id: B-DOCS-GO-PUBLIC-1
+    title: Go-public tree hygiene — remove generated review artifacts before the repo is open-sourced
+    short_description: >-
+      The checklist of things that must leave the tree before this repository
+      goes public. Nothing tracked this before, so the entry is both the
+      checklist and its first items: docs/reviews/pr_117_review.md and
+      docs/reviews/pr_268_review.md are the only two tracked files under
+      docs/reviews/, and both are generated multi-model consult artifacts
+      rather than project state. Neither carries a finding worth keeping --
+      pr_117 records that no reviewer ran, pr_268 records 0 critical, 0
+      important, 0 suggestion -- and pr_117 additionally carries a
+      tracker-text guard banner about injection-shaped lines found in the
+      diff it reviewed. Consult output is written per-branch and belongs in
+      the private review store, not in a tree that is about to be published.
+      Deleting the two files is the whole task; `git rm` plus a .gitignore
+      entry for docs/reviews/ so a future consult run cannot re-add them.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Deletes two generated documentation files and adds one ignore rule. No
+      source, no schema, no migration, no authorization path.
+    effort_sessions: 1
+    primary_files:
+      - docs/reviews/pr_117_review.md
+      - docs/reviews/pr_268_review.md
+      - .gitignore
+    test_files: []
+    source_of_truth_views:
+      - docs/architecture.md
+    pr_title_template: null
+    branch_name_template: docs/go-public-tree-hygiene
+    role_framing: >-
+      This is the home for go-public tree hygiene, so later items belong here
+      rather than in a new entry. Two distinctions matter when adding one.
+      First, deleting a file from the tree is not purging it from history --
+      the pre-push guard and the 2026-10-12 purge exist for material that
+      needed the stronger treatment, and a reviewer artifact does not.
+      Second, a file being generated is not by itself a reason to remove it;
+      the reason here is that per-branch review output has a private home and
+      no reader of a public repo is served by a stale consult that found
+      nothing.
+    notes: >-
+      Surfaced 2026-10-14 while auditing where review artifacts are written.
+      Searched for an existing go-public checklist first -- by phrase
+      ("go-public", "going public", "public tree"), across the 84 backlog
+      entries, and through todo.md, docs/planning_2026-05-11_deferred_phases.md
+      and docs/archived/backlog_consolidation_report.md. None existed, which is
+      why this entry creates one instead of appending to one.
