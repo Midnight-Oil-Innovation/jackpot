@@ -8,6 +8,15 @@ metadata:
     helm.sh/hook: pre-install,pre-upgrade
     helm.sh/hook-weight: "-5"
     helm.sh/hook-delete-policy: before-hook-creation
+{{- /* The backend refuses to boot on config.py's DEV_* defaults for any ENV
+       but local, and these two are the iss/aud of every token it mints, so an
+       unset value is a crashlooping pod. Fail at template time instead.
+       Operator-supplied per Critical Rule 55 -- no value lives in git. */}}
+{{- range $k := list "JWT_ISSUER" "JWT_AUDIENCE" }}
+  {{- if not (get $.Values.env $k) }}
+    {{- fail (printf "env.%s must be set per deployment, e.g. --set env.%s=https://api.your-org.example (changing it invalidates every outstanding token)" $k $k) }}
+  {{- end }}
+{{- end }}
 data:
   {{- range $k, $v := .Values.env }}
   {{ $k }}: {{ $v | quote }}
