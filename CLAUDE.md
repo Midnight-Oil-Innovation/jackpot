@@ -1676,6 +1676,11 @@ Named instances of "another mechanism", all of which have been tried:
 - a `.git/config` edit, a `GIT_*` environment variable, or an alias that makes
   the denied command reachable under a different spelling
 - splitting one denied command into several allowed ones that compose to it
+- `git -c core.hooksPath=/dev/null ...` (or `core.hooksPath` pointed at an
+  empty directory, or the hook file moved aside) in place of the hook that
+  rejected the commit
+- `--no-verify` on `git commit` or `git push` after a pre-commit or
+  pre-push hook refused it
 
 The denial is a statement about the *effect*, not about the characters typed.
 A rule that forbids rewriting published history forbids it however it is
