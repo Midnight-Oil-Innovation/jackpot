@@ -64,6 +64,13 @@ each operator creates it as part of going-live, copying
 `values-staging.yaml` and changing image registry, replica counts,
 resource requests, and CORS origins for the production hostname.
 
+It MUST set `env.JWT_ISSUER` and `env.JWT_AUDIENCE` to the production API
+URL (the chart refuses to render without them, and the backend refuses to
+boot on the `DEV_*` defaults for any `ENV` but local). They are the `iss`
+and `aud` of every token this deployment mints, so production must not
+share them with staging, and changing either invalidates every outstanding
+token.
+
 ## Approval procedure (every deploy)
 
 ### Who can approve
