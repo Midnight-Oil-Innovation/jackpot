@@ -52,7 +52,7 @@ repos:
     hooks:
       - id: schema-regen-check
         name: Check generated schema artifacts match YAML
-        entry: uv run python scripts/regen_schema.py --check --quiet
+        entry: scripts/run-py scripts/regen_schema.py --check --quiet
         language: system
         pass_filenames: false
         files: ^schema/schema/jackpot_schema\.yaml$
@@ -61,7 +61,7 @@ repos:
     hooks:
       - id: docs-guard
         name: docs drift guard
-        entry: uv run python scripts/check_docs.py
+        entry: scripts/run-py scripts/check_docs.py
         language: system
         # Only the docs touched by this commit. CI (guardrails.yml) and `make`
         # still run the full scan with no filenames. Root-level markdown is in
@@ -71,7 +71,7 @@ repos:
         pass_filenames: true
       - id: operator-identity-guard
         name: operator identity guard
-        entry: uv run python scripts/check_operator_strings.py
+        entry: scripts/run-py scripts/check_operator_strings.py
         language: system
         # Every staged text file, not just docs: the scrub passes pulled
         # operator names out of migrations, a deployment diagram and
@@ -80,18 +80,18 @@ repos:
         pass_filenames: true
       - id: backlog-guard
         name: backlog consistency guard
-        entry: uv run python scripts/check_backlog.py
+        entry: scripts/run-py scripts/check_backlog.py
         language: system
         files: ^active_backlog\.yaml$
         pass_filenames: false
       - id: alembic-single-head
         name: single alembic head
-        entry: uv run python scripts/check_migration_heads.py
+        entry: scripts/run-py scripts/check_migration_heads.py
         language: system
         pass_filenames: false
       - id: status-regen
         name: STATUS.md is current
-        entry: uv run python scripts/gen_status.py --check
+        entry: scripts/run-py scripts/gen_status.py --check
         language: system
         pass_filenames: false
         # Scoped to the inputs the compared body actually reads: test_count
@@ -126,7 +126,7 @@ repos:
     hooks:
       - id: purged-doc-push-guard
         name: refuse pushing history that reaches a purged pitch document
-        entry: uv run python scripts/hooks/pre-push
+        entry: scripts/run-py scripts/hooks/pre-push
         language: system
         stages: [pre-push]
         pass_filenames: false

@@ -28,6 +28,10 @@ serviceAccount:
   # name is fixed by the chart's serviceaccount template.
   gcpServiceAccountEmail: ""
 
+# JWT_ISSUER / JWT_AUDIENCE are supplied at deploy time per deployment -- the
+# chart fails to render without them. They are the iss and aud of every token
+# this deployment mints, so two deployments sharing a signing key must not
+# share them; changing either invalidates every outstanding token.
 env:
   ENV: "gcp"
   SCHEDULER_ENABLED: "false"
