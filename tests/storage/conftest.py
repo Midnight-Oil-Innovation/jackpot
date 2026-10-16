@@ -27,6 +27,7 @@ from __future__ import annotations
 import contextlib
 import secrets
 import socket
+import sys
 import time
 from collections.abc import Generator
 from types import SimpleNamespace
@@ -66,24 +67,11 @@ def docker_unavailable_reason() -> str | None:
         _ping_docker()
     except Exception as exc:  # noqa: BLE001 -- see docstring
         return (
-            f"docker is unreachable, so MinIO and fake-gcs-server cannot start: "
+            "docker is unreachable, so MinIO and fake-gcs-server cannot start: "
             f"{type(exc).__name__}: {exc}. Start the daemon (`colima start`) or "
-            f"point DOCKER_HOST at it."
+            "point DOCKER_HOST at it."
         )
     return None
-
-
-def storage_skip_summary(reports) -> str | None:
-    """One line naming how many storage tests were skipped and why.
-
-    None when none were: a "0 skipped" line on every green run is noise, and
-    noise stops being read, which is the state this line exists to fix.
-    """
-    ours = [r for r in reports if str(getattr(r, "nodeid", "")).startswith(_STORAGE_PREFIX)]
-    if not ours:
-        return None
-    reasons = sorted({_skip_reason(r) for r in ours})
-    return f"storage: {len(ours)} test(s) skipped -- " + "; ".join(reasons)
 
 
 def _skip_reason(report) -> str:
@@ -97,6 +85,19 @@ def _skip_reason(report) -> str:
     if isinstance(longrepr, tuple) and len(longrepr) == 3:
         return str(longrepr[2]).removeprefix("Skipped: ")
     return str(longrepr)
+
+
+def storage_skip_summary(reports) -> str | None:
+    """One line naming how many storage tests were skipped and why.
+
+    None when none were: a "0 skipped" line on every green run is noise, and
+    noise stops being read, which is the state this line exists to fix.
+    """
+    ours = [r for r in reports if str(getattr(r, "nodeid", "")).startswith(_STORAGE_PREFIX)]
+    if not ours:
+        return None
+    reasons = sorted({_skip_reason(r) for r in ours})
+    return f"storage: {len(ours)} test(s) skipped -- {'; '.join(reasons)}"
 
 
 def pytest_terminal_summary(terminalreporter) -> None:
@@ -120,8 +121,6 @@ def storage_skip_internals():
     is not how pytest loads a conftest, and `module` comes along because the
     test replaces `_ping_docker` on it.
     """
-    import sys
-
     return SimpleNamespace(
         summary=storage_skip_summary,
         docker_reason=docker_unavailable_reason,
