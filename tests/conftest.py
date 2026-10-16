@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -7,6 +8,7 @@ import container_images
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import create_engine, text
 from testcontainers.postgres import PostgresContainer
 
 from backend.config import get_settings
@@ -48,9 +50,77 @@ def _resolve_test_db_url(request) -> str:
     return request.getfixturevalue("postgres_container").get_connection_url()
 
 
+def _worker_db_url(resolved: str, worker_id: str, env_url: str | None) -> str | None:
+    """A database of this worker's own, or None to use `resolved` as handed over.
+
+    Under `-n auto` every xdist worker is its own pytest session, so the
+    session-scoped `initialize_test_db` below runs once PER WORKER. On the
+    container path that is fine -- each worker started its own server. On the
+    env-var path there is one database, so N workers migrate it and then share
+    its rows, and the symptom is tests seeing each other's data rather than
+    anything that fails.
+
+    None in the two cases where there is nothing to separate: no xdist
+    (`worker_id == "master"`), and the container path, where the resolved URL
+    names a server this function has no business creating databases on.
+
+    The suffix survives truncation, not the prefix: Postgres cuts identifiers
+    at 63 bytes silently, and two workers whose names collide after the cut
+    would share a database again.
+    """
+    if worker_id == "master" or not env_url:
+        return None
+    head, _, base = resolved.rpartition("/")
+    name = f"{base}_{worker_id}"
+    if len(name) > 63:
+        name = f"{base[: 63 - len(worker_id) - 1]}_{worker_id}"
+    if not re.fullmatch(r"[A-Za-z0-9_]+", name):
+        # Interpolated into CREATE DATABASE -- an identifier takes no bind
+        # parameter. The variable is operator-supplied rather than hostile, but
+        # refusing costs a line and a quoted injection costs the server.
+        raise ValueError(f"{name!r} is not a plain identifier")
+    return f"{head}/{name}"
+
+
+def _recreate_database(url: str) -> None:
+    """Drop and create the database `url` names, connecting to `postgres`.
+
+    Dropped first because a worker database can survive a killed run, and a
+    leftover one carries that run's rows into this one. FORCE needs Postgres
+    13; both the CI service and the harness run 16.
+    """
+    head, _, name = url.rpartition("/")
+    engine = create_engine(f"{head}/postgres", isolation_level="AUTOCOMMIT")
+    try:
+        with engine.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+            conn.execute(text(f'CREATE DATABASE "{name}"'))
+    finally:
+        engine.dispose()
+
+
+def _drop_database(url: str) -> None:
+    head, _, name = url.rpartition("/")
+    engine = create_engine(f"{head}/postgres", isolation_level="AUTOCOMMIT")
+    try:
+        with engine.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+    finally:
+        engine.dispose()
+
+
 @pytest.fixture(scope="session")
-def test_db_url(request):
-    return _resolve_test_db_url(request)
+def test_db_url(request, worker_id):
+    resolved = _resolve_test_db_url(request)
+    worker_url = _worker_db_url(resolved, worker_id, os.environ.get("TEST_DATABASE_URL"))
+    if worker_url is None:
+        yield resolved
+        return
+    _recreate_database(worker_url)
+    try:
+        yield worker_url
+    finally:
+        _drop_database(worker_url)
 
 
 @pytest.fixture
@@ -62,7 +132,13 @@ def test_db_url_internals():
     way pytest already offers to pass conftest internals to a test. The
     fixture object comes too because the guard is about its signature.
     """
-    return SimpleNamespace(resolve=_resolve_test_db_url, fixture=test_db_url)
+    return SimpleNamespace(
+        resolve=_resolve_test_db_url,
+        fixture=test_db_url,
+        worker_url=_worker_db_url,
+        recreate=_recreate_database,
+        drop=_drop_database,
+    )
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -17,8 +17,10 @@ the only thing that makes the negative structurally true.
 from __future__ import annotations
 
 import inspect
+import os
 
 import pytest
+from sqlalchemy import create_engine, text
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -92,6 +94,101 @@ def test_an_empty_env_var_is_treated_as_unset(test_db_url_internals, monkeypatch
     assert test_db_url_internals.resolve(request) == "postgresql://container/url"
 
 
+class TestPerWorkerDatabase:
+    """Under `-n auto` every worker is its own pytest session.
+
+    On the container path that was already safe: each worker starts its own
+    PostgresContainer. On the env-var path it is not -- one URL, N sessions,
+    and `initialize_test_db` is session-scoped, so N workers run `alembic
+    upgrade head` against the same database and then share its rows. Nothing
+    fails loudly; tests just start seeing each other's data.
+    """
+
+    def test_a_worker_gets_its_own_database_on_the_env_var_path(self, test_db_url_internals):
+        url = test_db_url_internals.worker_url(
+            "postgresql://jackpot:pw@localhost:5432/jackpot_test",  # pragma: allowlist secret
+            "gw3",
+            "postgresql://jackpot:pw@localhost:5432/jackpot_test",  # pragma: allowlist secret
+        )
+        assert (
+            url
+            == "postgresql://jackpot:pw@localhost:5432/jackpot_test_gw3"  # pragma: allowlist secret
+        )
+
+    def test_the_container_path_is_left_alone(self, test_db_url_internals):
+        """Each worker already has a server of its own there, so deriving a
+        second database on it would be work for nothing -- and the resolved URL
+        points at a container this function has no business creating in."""
+        assert test_db_url_internals.worker_url("postgresql://container/test", "gw0", None) is None
+        assert test_db_url_internals.worker_url("postgresql://container/test", "gw0", "") is None
+
+    def test_a_single_process_run_uses_the_database_it_was_given(self, test_db_url_internals):
+        """No xdist, no worker, nothing to separate. Deriving a database here
+        would mean the URL the operator handed over is never the one used."""
+        assert (
+            test_db_url_internals.worker_url(
+                "postgresql://host/jackpot_test",
+                "master",
+                "postgresql://host/jackpot_test",
+            )
+            is None
+        )
+
+    def test_a_long_name_stays_inside_the_identifier_limit(self, test_db_url_internals):
+        """Postgres truncates identifiers at 63 bytes silently. Two workers
+        whose names truncate to the same thing share a database again, which is
+        the exact failure this function exists to prevent -- so the suffix is
+        what survives the truncation, not the prefix."""
+        base = "jackpot_test_" + "x" * 60
+        env = f"postgresql://host/{base}"
+        urls = {test_db_url_internals.worker_url(env, f"gw{n}", env) for n in range(12)}
+        assert len(urls) == 12
+        for url in urls:
+            name = url.rsplit("/", 1)[1]
+            assert len(name) <= 63, name
+
+    def test_create_and_drop_actually_work_on_a_real_server(self, test_db_url_internals):
+        """Canary (Critical Rule 74). Every test above asserts on a string, so
+        all five pass while CREATE DATABASE raises and no worker ever gets a
+        database. This one talks to a server or says why it did not."""
+        env = os.environ.get("TEST_DATABASE_URL")
+        if not env:
+            pytest.skip(
+                "no TEST_DATABASE_URL, so there is no server to create a "
+                "worker database on; the CI job that sets it runs this"
+            )
+        url = test_db_url_internals.worker_url(env, "gwcanary", env)
+        name = url.rsplit("/", 1)[1]
+        head = url.rsplit("/", 1)[0]
+        test_db_url_internals.recreate(url)
+        try:
+            engine = create_engine(f"{head}/postgres")
+            with engine.connect() as conn:
+                exists = conn.execute(
+                    text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": name}
+                ).scalar()
+            engine.dispose()
+            assert exists == 1
+        finally:
+            test_db_url_internals.drop(url)
+        engine = create_engine(f"{head}/postgres")
+        with engine.connect() as conn:
+            gone = conn.execute(
+                text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": name}
+            ).scalar()
+        engine.dispose()
+        assert gone is None, "the worker database outlived its session"
+
+    def test_a_name_that_is_not_a_plain_identifier_is_refused(self, test_db_url_internals):
+        """The name is interpolated into CREATE DATABASE -- there is no
+        parameter binding for an identifier. The env var is operator-supplied
+        rather than hostile, but a refusal costs one line and a quoted
+        injection costs the server."""
+        env = 'postgresql://host/jackpot"; DROP SCHEMA public CASCADE; --'
+        with pytest.raises(ValueError, match="not a plain identifier"):
+            test_db_url_internals.worker_url(env, "gw0", env)
+
+
 def test_the_fixture_does_not_take_the_container_as_a_parameter(
     test_db_url_internals,
 ):
@@ -104,7 +201,12 @@ def test_the_fixture_does_not_take_the_container_as_a_parameter(
     is what fails if the guard is undone.
     """
     params = list(inspect.signature(test_db_url_internals.fixture).parameters)
-    assert params == ["request"], (
+    assert "postgres_container" not in params, (
         "test_db_url must resolve the container lazily through `request`, "
         f"not declare it as a parameter; got {params}"
+    )
+    assert params[0] == "request"
+    assert "worker_id" in params, (
+        "the per-worker database is chosen from worker_id; without it every "
+        f"xdist worker shares one database again. Got {params}"
     )
