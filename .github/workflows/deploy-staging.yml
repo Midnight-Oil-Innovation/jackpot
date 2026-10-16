@@ -160,6 +160,8 @@ jobs:
             --set serviceAccount.gcpServiceAccountEmail="$APP_SA_EMAIL" \
             --set env.GCP_PROJECT_ID="${{ vars.GCP_PROJECT_ID }}" \
             --set env.JACKPOT_API_URL="$STAGING_API_URL" \
+            --set env.JWT_ISSUER="$STAGING_API_URL" \
+            --set env.JWT_AUDIENCE="$STAGING_API_URL" \
             --set env.CORS_ORIGINS="$STAGING_CORS" \
             --wait --timeout 10m
 
