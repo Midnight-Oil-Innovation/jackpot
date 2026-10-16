@@ -1752,6 +1752,16 @@ So in a sandboxed session:
   when the venv is there and falls back to `uv run python` when it is not. Every
   `.pre-commit-config.yaml` hook already routes through it, so hooks work in
   both worlds.
+- A script under `scripts/` that spawns a subprocess spawns `sys.executable` (or
+  an entry point next to it), never `uv run`. Routing the hook through
+  `scripts/run-py` buys nothing if the script it starts re-enters uv one level
+  down: that is how `status-regen` and `schema-regen-check` kept failing inside
+  the sandbox with a Rust panic naming neither the hook nor the schema.
+- `git commit` does not work inside the sandbox when the session is in a linked
+  worktree. Git writes `index.lock` into the worktree's real gitdir, which lives
+  under the main checkout and outside the profile's `allowWrite`, so every
+  index-writing command fails with `Operation not permitted`. Commit from an
+  unsandboxed session, or run `pre-commit run --all-files`, which needs no index.
 - **Never change dependencies.** `uv sync`, `uv add`, `uv lock` and a
   `pyproject.toml` dependency edit all need uv, and the venv the session is
   using was built before the sandbox started. A dependency change is made in an
