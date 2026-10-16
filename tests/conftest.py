@@ -1,11 +1,14 @@
 import os
+import re
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import container_images
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import create_engine, text
 from testcontainers.postgres import PostgresContainer
 
 from backend.config import get_settings
@@ -25,9 +28,143 @@ def postgres_container():
         yield pg
 
 
+def _resolve_test_db_url(request) -> str:
+    """The database the suite runs against.
+
+    `TEST_DATABASE_URL` wins when set, and the point of it is what does NOT
+    happen: `postgres_container` is reached for through `request`, so on the
+    env-var path the container fixture is never resolved and Docker is never
+    touched. CI already runs a `services: postgres` and sets `DATABASE_URL`
+    for it, so without this the job starts a second Postgres nothing reads.
+
+    An empty value counts as unset: `TEST_DATABASE_URL=` in a matrix entry
+    means "not here", and falling back to the container is the safe reading.
+
+    Declaring `postgres_container` as a parameter instead would resolve it
+    before this body runs and make the branch dead code -- pinned by
+    tests/test_test_database_url.py, which is also where the contract is
+    written down.
+    """
+    if url := os.environ.get("TEST_DATABASE_URL"):
+        return url
+    return request.getfixturevalue("postgres_container").get_connection_url()
+
+
+# Every database name below is interpolated into CREATE/DROP DATABASE, which
+# takes no bind parameter for an identifier.
+_IDENTIFIER = re.compile(r"[A-Za-z0-9_]+")
+
+
+def _split_db_url(url: str) -> tuple[str, str]:
+    """(server URL, database name), refusing a name that cannot be quoted.
+
+    The check lives here rather than at one call site because every caller
+    puts the name straight into DDL. A trailing slash (empty name, where
+    `_gw0` would then be a perfectly valid identifier for a database the
+    operator never asked for), a query string, and a URL with no path at all
+    each reach a DDL string otherwise.
+    """
+    head, sep, name = url.rpartition("/")
+    if not sep or not _IDENTIFIER.fullmatch(name):
+        raise ValueError(f"{url!r} does not end in a plain database identifier")
+    return head, name
+
+
+def _worker_db_url(resolved: str, worker_id: str, env_url: str | None) -> str | None:
+    """A database of this worker's own, or None to use `resolved` as handed over.
+
+    Under `-n auto` every xdist worker is its own pytest session, so the
+    session-scoped `initialize_test_db` below runs once PER WORKER. On the
+    container path that is fine -- each worker started its own server. On the
+    env-var path there is one database, so N workers migrate it and then share
+    its rows, and the symptom is tests seeing each other's data rather than
+    anything that fails.
+
+    None in the two cases where there is nothing to separate: no xdist
+    (`worker_id == "master"`), and the container path, where the resolved URL
+    names a server this function has no business creating databases on.
+
+    The suffix survives truncation, not the prefix: Postgres cuts identifiers
+    at 63 bytes silently, and two workers whose names collide after the cut
+    would share a database again.
+
+    The name is deliberately deterministic rather than carrying a per-run
+    token, which costs one thing and buys another. The cost: two suites run at
+    the same moment against the SAME `TEST_DATABASE_URL` would both claim
+    `<db>_gw0`. The buy: a run killed mid-session leaves a database whose name
+    the next run can predict, which is what the drop-before-create in
+    `_recreate_database` cleans up. Nothing would ever collect orphans named
+    after a token nobody recorded. jackpot_batch gives each session its own
+    `<db>`, so the collision needs one operator starting two suites on one
+    URL by hand.
+    """
+    if worker_id == "master" or not env_url:
+        return None
+    head, base = _split_db_url(resolved)
+    if not _IDENTIFIER.fullmatch(worker_id):
+        raise ValueError(f"worker id {worker_id!r} is not a plain database identifier")
+    # 63 bytes, less the "_" and the worker suffix. A base already inside the
+    # limit slices unchanged, so this needs no length check of its own.
+    return f"{head}/{base[: 62 - len(worker_id)]}_{worker_id}"
+
+
+def _recreate_database(url: str) -> None:
+    """Drop and create the database `url` names, connecting to `postgres`.
+
+    Dropped first because a worker database can survive a killed run, and a
+    leftover one carries that run's rows into this one. FORCE needs Postgres
+    13; both the CI service and the harness run 16.
+    """
+    head, name = _split_db_url(url)
+    engine = create_engine(f"{head}/postgres", isolation_level="AUTOCOMMIT")
+    try:
+        with engine.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+            conn.execute(text(f'CREATE DATABASE "{name}"'))
+    finally:
+        engine.dispose()
+
+
+def _drop_database(url: str) -> None:
+    head, name = _split_db_url(url)
+    engine = create_engine(f"{head}/postgres", isolation_level="AUTOCOMMIT")
+    try:
+        with engine.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+    finally:
+        engine.dispose()
+
+
 @pytest.fixture(scope="session")
-def test_db_url(postgres_container):
-    return postgres_container.get_connection_url()
+def test_db_url(request, worker_id):
+    resolved = _resolve_test_db_url(request)
+    worker_url = _worker_db_url(resolved, worker_id, os.environ.get("TEST_DATABASE_URL"))
+    if worker_url is None:
+        yield resolved
+        return
+    _recreate_database(worker_url)
+    try:
+        yield worker_url
+    finally:
+        _drop_database(worker_url)
+
+
+@pytest.fixture
+def test_db_url_internals():
+    """Hand the resolver and the fixture itself to their guard.
+
+    Same seam as `git_env_scrub` below, for the same reason: importing
+    `tests.conftest` resolves to cli/tests/conftest.py, and a fixture is the
+    way pytest already offers to pass conftest internals to a test. The
+    fixture object comes too because the guard is about its signature.
+    """
+    return SimpleNamespace(
+        resolve=_resolve_test_db_url,
+        fixture=test_db_url,
+        worker_url=_worker_db_url,
+        recreate=_recreate_database,
+        drop=_drop_database,
+    )
 
 
 @pytest.fixture(scope="session", autouse=True)
