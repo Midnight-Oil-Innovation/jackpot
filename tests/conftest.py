@@ -1,6 +1,7 @@
 import os
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import container_images
 import pytest
@@ -25,9 +26,43 @@ def postgres_container():
         yield pg
 
 
+def _resolve_test_db_url(request) -> str:
+    """The database the suite runs against.
+
+    `TEST_DATABASE_URL` wins when set, and the point of it is what does NOT
+    happen: `postgres_container` is reached for through `request`, so on the
+    env-var path the container fixture is never resolved and Docker is never
+    touched. CI already runs a `services: postgres` and sets `DATABASE_URL`
+    for it, so without this the job starts a second Postgres nothing reads.
+
+    An empty value counts as unset: `TEST_DATABASE_URL=` in a matrix entry
+    means "not here", and falling back to the container is the safe reading.
+
+    Declaring `postgres_container` as a parameter instead would resolve it
+    before this body runs and make the branch dead code -- pinned by
+    tests/test_test_database_url.py, which is also where the contract is
+    written down.
+    """
+    if url := os.environ.get("TEST_DATABASE_URL"):
+        return url
+    return request.getfixturevalue("postgres_container").get_connection_url()
+
+
 @pytest.fixture(scope="session")
-def test_db_url(postgres_container):
-    return postgres_container.get_connection_url()
+def test_db_url(request):
+    return _resolve_test_db_url(request)
+
+
+@pytest.fixture
+def test_db_url_internals():
+    """Hand the resolver and the fixture itself to their guard.
+
+    Same seam as `git_env_scrub` below, for the same reason: importing
+    `tests.conftest` resolves to cli/tests/conftest.py, and a fixture is the
+    way pytest already offers to pass conftest internals to a test. The
+    fixture object comes too because the guard is about its signature.
+    """
+    return SimpleNamespace(resolve=_resolve_test_db_url, fixture=test_db_url)
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -237,6 +237,15 @@ jobs:
       - name: Run pytest
         env:
           DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test  # pragma: allowlist secret
+          # Same database as DATABASE_URL above, and the point is what stops
+          # happening: without it the `test_db_url` fixture starts a SECOND
+          # Postgres through testcontainers while the `services:` container
+          # next to it goes unread by every test. tests/conftest.py resolves
+          # the container fixture lazily, so setting this means it is never
+          # started. The ryuk reaper still runs, because tests/storage/ starts
+          # MinIO and fake-gcs-server; what goes away is one postgres:16
+          # container and its startup wait, not testcontainers itself.
+          TEST_DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test  # pragma: allowlist secret
           ENV: local
         run: uv run pytest --cov=backend --cov-report=xml
 

@@ -8,6 +8,11 @@ Spins up real services in containers using testcontainers:
 
 Local filesystem tests use pytest's tmp_path fixture (no container needed).
 
+When docker is not reachable the container fixtures skip with a reason that says
+so, and pytest_terminal_summary prints one line naming how many storage tests
+that cost. Without the line a developer with colima stopped reads a green run as
+"storage works" -- pytest's own summary says `s` and nothing else.
+
 Why fake-gcs-server needs its host port decided before the container starts:
 fake-gcs-server generates resumable-upload continuation URLs server-side and
 returns them to the client. The -external-url flag tells it what URL to put in
@@ -24,6 +29,7 @@ import secrets
 import socket
 import time
 from collections.abc import Generator
+from types import SimpleNamespace
 
 import boto3
 import container_images
@@ -31,13 +37,103 @@ import pytest
 import requests
 from botocore.client import Config as BotoConfig
 from testcontainers.core.container import DockerContainer
+from testcontainers.core.docker_client import DockerClient
 from testcontainers.core.waiting_utils import wait_for_logs
+
+# ---------- docker reachability ----------
+
+# Nodeid prefix the summary counts. Rename this directory and the filter matches
+# nothing -- silently, which is the whole failure mode. Pinned by the canary in
+# test_docker_skip_guard.py (Critical Rule 74).
+_STORAGE_PREFIX = "tests/storage/"
+
+
+def _ping_docker() -> None:
+    """Raise if the docker daemon does not answer. Separate from the reason so
+    the guard's tests can replace it without a daemon either way."""
+    DockerClient().client.ping()
+
+
+def docker_unavailable_reason() -> str | None:
+    """Why the storage suite cannot run here, or None when it can.
+
+    Every exception counts as unavailable: a missing socket raises OSError, a
+    stopped colima raises from urllib3, and a broken DOCKER_HOST raises from
+    docker-py's config parsing. Naming the types instead would turn a new one
+    into a collection error inside a check whose job is to avoid one.
+    """
+    try:
+        _ping_docker()
+    except Exception as exc:  # noqa: BLE001 -- see docstring
+        return (
+            f"docker is unreachable, so MinIO and fake-gcs-server cannot start: "
+            f"{type(exc).__name__}: {exc}. Start the daemon (`colima start`) or "
+            f"point DOCKER_HOST at it."
+        )
+    return None
+
+
+def storage_skip_summary(reports) -> str | None:
+    """One line naming how many storage tests were skipped and why.
+
+    None when none were: a "0 skipped" line on every green run is noise, and
+    noise stops being read, which is the state this line exists to fix.
+    """
+    ours = [r for r in reports if str(getattr(r, "nodeid", "")).startswith(_STORAGE_PREFIX)]
+    if not ours:
+        return None
+    reasons = sorted({_skip_reason(r) for r in ours})
+    return f"storage: {len(ours)} test(s) skipped -- " + "; ".join(reasons)
+
+
+def _skip_reason(report) -> str:
+    """The reason out of a skip report's longrepr.
+
+    pytest shapes it as (path, lineno, "Skipped: <reason>"), but a skip raised
+    somewhere unexpected can carry anything, and a report that cannot be
+    unpacked must still be counted rather than crash the summary.
+    """
+    longrepr = getattr(report, "longrepr", None)
+    if isinstance(longrepr, tuple) and len(longrepr) == 3:
+        return str(longrepr[2]).removeprefix("Skipped: ")
+    return str(longrepr)
+
+
+def pytest_terminal_summary(terminalreporter) -> None:
+    line = storage_skip_summary(terminalreporter.stats.get("skipped", []))
+    if line:
+        terminalreporter.write_line(line)
+
+
+@pytest.fixture(scope="session")
+def docker_or_skip() -> None:
+    """Skip, with the reason spelled out, instead of erroring in a container."""
+    if reason := docker_unavailable_reason():
+        pytest.skip(reason)
+
+
+@pytest.fixture
+def storage_skip_internals():
+    """Hand this module's guard functions to their test.
+
+    Same seam as the other conftest helpers: importing `tests.storage.conftest`
+    is not how pytest loads a conftest, and `module` comes along because the
+    test replaces `_ping_docker` on it.
+    """
+    import sys
+
+    return SimpleNamespace(
+        summary=storage_skip_summary,
+        docker_reason=docker_unavailable_reason,
+        module=sys.modules[__name__],
+    )
+
 
 # ---------- MinIO (dynamic port) ----------
 
 
 @pytest.fixture(scope="session")
-def minio_container() -> Generator[DockerContainer, None, None]:
+def minio_container(docker_or_skip: None) -> Generator[DockerContainer, None, None]:
     """Run a MinIO container for the test session."""
     container = (
         DockerContainer(container_images.MINIO)
@@ -101,7 +197,9 @@ def _free_host_port() -> int:
 
 
 @pytest.fixture(scope="session")
-def fake_gcs_container() -> Generator[tuple[DockerContainer, int], None, None]:
+def fake_gcs_container(
+    docker_or_skip: None,
+) -> Generator[tuple[DockerContainer, int], None, None]:
     """Run fake-gcs-server on a host port chosen before the container starts.
 
     -external-url tells fake-gcs-server what URL to advertise in upload
