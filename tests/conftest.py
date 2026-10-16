@@ -50,6 +50,26 @@ def _resolve_test_db_url(request) -> str:
     return request.getfixturevalue("postgres_container").get_connection_url()
 
 
+# Every database name below is interpolated into CREATE/DROP DATABASE, which
+# takes no bind parameter for an identifier.
+_IDENTIFIER = re.compile(r"[A-Za-z0-9_]+")
+
+
+def _split_db_url(url: str) -> tuple[str, str]:
+    """(server URL, database name), refusing a name that cannot be quoted.
+
+    The check lives here rather than at one call site because every caller
+    puts the name straight into DDL. A trailing slash (empty name, where
+    `_gw0` would then be a perfectly valid identifier for a database the
+    operator never asked for), a query string, and a URL with no path at all
+    each reach a DDL string otherwise.
+    """
+    head, sep, name = url.rpartition("/")
+    if not sep or not _IDENTIFIER.fullmatch(name):
+        raise ValueError(f"{url!r} does not end in a plain database identifier")
+    return head, name
+
+
 def _worker_db_url(resolved: str, worker_id: str, env_url: str | None) -> str | None:
     """A database of this worker's own, or None to use `resolved` as handed over.
 
@@ -67,19 +87,25 @@ def _worker_db_url(resolved: str, worker_id: str, env_url: str | None) -> str | 
     The suffix survives truncation, not the prefix: Postgres cuts identifiers
     at 63 bytes silently, and two workers whose names collide after the cut
     would share a database again.
+
+    The name is deliberately deterministic rather than carrying a per-run
+    token, which costs one thing and buys another. The cost: two suites run at
+    the same moment against the SAME `TEST_DATABASE_URL` would both claim
+    `<db>_gw0`. The buy: a run killed mid-session leaves a database whose name
+    the next run can predict, which is what the drop-before-create in
+    `_recreate_database` cleans up. Nothing would ever collect orphans named
+    after a token nobody recorded. jackpot_batch gives each session its own
+    `<db>`, so the collision needs one operator starting two suites on one
+    URL by hand.
     """
     if worker_id == "master" or not env_url:
         return None
-    head, _, base = resolved.rpartition("/")
-    name = f"{base}_{worker_id}"
-    if len(name) > 63:
-        name = f"{base[: 63 - len(worker_id) - 1]}_{worker_id}"
-    if not re.fullmatch(r"[A-Za-z0-9_]+", name):
-        # Interpolated into CREATE DATABASE -- an identifier takes no bind
-        # parameter. The variable is operator-supplied rather than hostile, but
-        # refusing costs a line and a quoted injection costs the server.
-        raise ValueError(f"{name!r} is not a plain identifier")
-    return f"{head}/{name}"
+    head, base = _split_db_url(resolved)
+    if not _IDENTIFIER.fullmatch(worker_id):
+        raise ValueError(f"worker id {worker_id!r} is not a plain database identifier")
+    # 63 bytes, less the "_" and the worker suffix. A base already inside the
+    # limit slices unchanged, so this needs no length check of its own.
+    return f"{head}/{base[: 62 - len(worker_id)]}_{worker_id}"
 
 
 def _recreate_database(url: str) -> None:
@@ -89,7 +115,7 @@ def _recreate_database(url: str) -> None:
     leftover one carries that run's rows into this one. FORCE needs Postgres
     13; both the CI service and the harness run 16.
     """
-    head, _, name = url.rpartition("/")
+    head, name = _split_db_url(url)
     engine = create_engine(f"{head}/postgres", isolation_level="AUTOCOMMIT")
     try:
         with engine.connect() as conn:
@@ -100,7 +126,7 @@ def _recreate_database(url: str) -> None:
 
 
 def _drop_database(url: str) -> None:
-    head, _, name = url.rpartition("/")
+    head, name = _split_db_url(url)
     engine = create_engine(f"{head}/postgres", isolation_level="AUTOCOMMIT")
     try:
         with engine.connect() as conn:

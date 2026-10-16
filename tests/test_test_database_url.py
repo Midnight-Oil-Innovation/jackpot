@@ -105,13 +105,11 @@ class TestPerWorkerDatabase:
     """
 
     def test_a_worker_gets_its_own_database_on_the_env_var_path(self, test_db_url_internals):
-        url = test_db_url_internals.worker_url(
-            "postgresql://jackpot:pw@localhost:5432/jackpot_test",  # pragma: allowlist secret
-            "gw3",
-            "postgresql://jackpot:pw@localhost:5432/jackpot_test",  # pragma: allowlist secret
-        )
+        # Credentials in the URL on purpose: the split has to land on the last
+        # slash, not the one in `postgresql://`.
+        env = "postgresql://jackpot:pw@localhost:5432/jackpot_test"  # pragma: allowlist secret
         assert (
-            url
+            test_db_url_internals.worker_url(env, "gw3", env)
             == "postgresql://jackpot:pw@localhost:5432/jackpot_test_gw3"  # pragma: allowlist secret
         )
 
@@ -158,26 +156,44 @@ class TestPerWorkerDatabase:
                 "worker database on; the CI job that sets it runs this"
             )
         url = test_db_url_internals.worker_url(env, "gwcanary", env)
-        name = url.rsplit("/", 1)[1]
-        head = url.rsplit("/", 1)[0]
+        head, _, name = url.rpartition("/")
+
+        def database_exists() -> bool:
+            engine = create_engine(f"{head}/postgres")
+            try:
+                with engine.connect() as conn:
+                    found = conn.execute(
+                        text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": name}
+                    ).scalar()
+            finally:
+                engine.dispose()
+            return found == 1
+
         test_db_url_internals.recreate(url)
         try:
-            engine = create_engine(f"{head}/postgres")
-            with engine.connect() as conn:
-                exists = conn.execute(
-                    text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": name}
-                ).scalar()
-            engine.dispose()
-            assert exists == 1
+            assert database_exists(), f"recreate left no database named {name!r}"
         finally:
             test_db_url_internals.drop(url)
-        engine = create_engine(f"{head}/postgres")
-        with engine.connect() as conn:
-            gone = conn.execute(
-                text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": name}
-            ).scalar()
-        engine.dispose()
-        assert gone is None, "the worker database outlived its session"
+        assert not database_exists(), "the worker database outlived its session"
+
+    def test_a_url_with_no_database_name_is_refused(self, test_db_url_internals):
+        """A trailing slash leaves the name empty, and `_gw0` is a valid
+        identifier, so without this the suite would quietly create and run
+        against a database the operator never named."""
+        env = "postgresql://host/jackpot_test/"
+        with pytest.raises(ValueError, match="plain database identifier"):
+            test_db_url_internals.worker_url(env, "gw0", env)
+
+    def test_create_and_drop_refuse_a_url_they_cannot_name_safely(self, test_db_url_internals):
+        """Both interpolate the name into DDL, so each validates for itself.
+        Trusting the caller to have gone through worker_url first is exactly
+        the assumption that stops holding the day someone adds a third call
+        site -- and no connection should be opened to find that out."""
+        for fn in (test_db_url_internals.recreate, test_db_url_internals.drop):
+            with pytest.raises(ValueError, match="plain database identifier"):
+                fn("postgresql://host:5432")
+            with pytest.raises(ValueError, match="plain database identifier"):
+                fn("postgresql://host/db?sslmode=require")
 
     def test_a_name_that_is_not_a_plain_identifier_is_refused(self, test_db_url_internals):
         """The name is interpolated into CREATE DATABASE -- there is no
@@ -185,7 +201,7 @@ class TestPerWorkerDatabase:
         rather than hostile, but a refusal costs one line and a quoted
         injection costs the server."""
         env = 'postgresql://host/jackpot"; DROP SCHEMA public CASCADE; --'
-        with pytest.raises(ValueError, match="not a plain identifier"):
+        with pytest.raises(ValueError, match="plain database identifier"):
             test_db_url_internals.worker_url(env, "gw0", env)
 
 
