@@ -19,10 +19,21 @@ RUN_PY = REPO / "scripts" / "run-py"
 
 
 def _stub(path: Path, marker: str) -> None:
-    """A fake interpreter that prints who it is and echoes its arguments."""
+    """A fake interpreter that prints who it is and echoes its arguments.
+
+    One argument per line rather than `$*`: a space inside an argument would
+    otherwise be indistinguishable from the separator, and the assertion
+    would pass for a command the script never ran.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f'#!/bin/sh\necho "{marker}"\necho "args:$*"\n')
+    body = 'for a in "$@"; do printf \'arg:%s\\n\' "$a"; done'
+    path.write_text(f'#!/bin/sh\necho "{marker}"\n{body}\n')
     path.chmod(0o755)
+
+
+def _args(proc: subprocess.CompletedProcess[str]) -> list[str]:
+    """The argv the stub interpreter was handed."""
+    return [line[4:] for line in proc.stdout.splitlines() if line.startswith("arg:")]
 
 
 @pytest.fixture
@@ -78,13 +89,13 @@ def test_it_falls_back_to_uv_without_a_venv(tree):
 def test_the_fallback_runs_uv_run_python_not_bare_uv(tree):
     """Rule 7 still holds off the venv path: the interpreter comes from uv run."""
     proc = _run(tree, "-c", "pass", uv_marker="UV")
-    assert "args:run python -c pass" in proc.stdout
+    assert _args(proc) == ["run", "python", "-c", "pass"]
 
 
 def test_it_passes_its_arguments_through_on_the_venv_path(tree):
     _stub(tree / ".venv" / "bin" / "python", "VENV")
     proc = _run(tree, "scripts/gen_status.py", "--check", uv_marker="UV")
-    assert "args:scripts/gen_status.py --check" in proc.stdout
+    assert _args(proc) == ["scripts/gen_status.py", "--check"]
 
 
 def test_a_venv_without_an_executable_interpreter_falls_back(tree):
@@ -127,3 +138,5 @@ def test_every_pre_commit_hook_routes_through_the_script():
     ours = [e for e in entries if "scripts/" in e]
     assert ours, "no hook runs a repo script — the guard would match nothing"
     assert [e for e in ours if not e.startswith("scripts/run-py ")] == []
+    # A future hook could reach uv without naming a repo script at all.
+    assert [e for e in entries if e.split()[:1] == ["uv"]] == []
