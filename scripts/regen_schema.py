@@ -172,6 +172,18 @@ def find_repo_root(starting: Path | None = None) -> tuple[Path | None, list[Path
 MAX_DIFF_LINES = 80
 
 
+def _env_tool(name: str) -> str:
+    """A console script from the running interpreter's own environment.
+
+    `uv run <tool>` would re-resolve dependencies and cannot start inside the
+    srt sandbox at all (CLAUDE.md Rule 78). The entry points next to
+    sys.executable are the ones uv would have run; falling back to the bare
+    name keeps a venv-less PATH install working.
+    """
+    candidate = Path(sys.executable).parent / name
+    return str(candidate) if candidate.exists() else name
+
+
 def _display_path(path: Path, repo_root: Path) -> str:
     """Return ``path`` rendered relative to ``repo_root`` if possible, else absolute.
     Used purely for human-readable progress output — never for filesystem ops."""
@@ -248,7 +260,7 @@ def step_validate_yaml(repo_root: Path, reporter: Reporter) -> bool:
             f"import yaml; yaml.safe_load(open({str(yaml_path)!r}, encoding='utf-8')); print('ok')"
         )
         ok, stdout, stderr = run_subprocess(
-            ["uv", "run", "python", "-c", yaml_check_script],
+            [sys.executable, "-c", yaml_check_script],
             repo_root,
         )
         if ok:
@@ -265,7 +277,7 @@ def step_validate_yaml(repo_root: Path, reporter: Reporter) -> bool:
 def step_gen_pydantic(repo_root: Path, output_path: Path, reporter: Reporter) -> bool:
     reporter.step(f"Generate Pydantic models → {_display_path(output_path, repo_root)}")
     yaml_path = repo_root / SCHEMA_YAML_REL
-    cmd = ["uv", "run", "gen-pydantic", "--pydantic-version", "2", str(yaml_path)]
+    cmd = [_env_tool("gen-pydantic"), "--pydantic-version", "2", str(yaml_path)]
     ok, summary, stderr = run_subprocess(cmd, repo_root, output_path=output_path)
     if not ok:
         reporter.fail("gen-pydantic", "command failed", details=stderr.strip())
@@ -378,7 +390,7 @@ def step_verify_pydantic_imports(target_path: Path, reporter: Reporter) -> bool:
 def step_gen_json_schema(repo_root: Path, output_path: Path, reporter: Reporter) -> bool:
     reporter.step(f"Generate JSON Schema → {_display_path(output_path, repo_root)}")
     yaml_path = repo_root / SCHEMA_YAML_REL
-    cmd = ["uv", "run", "gen-json-schema", str(yaml_path)]
+    cmd = [_env_tool("gen-json-schema"), str(yaml_path)]
     ok, summary, stderr = run_subprocess(cmd, repo_root, output_path=output_path)
     if not ok:
         reporter.fail("gen-json-schema", "command failed", details=stderr.strip())

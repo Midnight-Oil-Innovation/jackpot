@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import shlex
 import subprocess
 import sys
 from datetime import UTC, date, datetime
@@ -58,7 +59,12 @@ def sh(cmd: str, default: str = "unknown") -> str:
 
 
 def test_count() -> str:
-    out = sh('uv run pytest --collect-only -q -o addopts="" 2>/dev/null', "")
+    # The running interpreter, not `uv run`: uv cannot start inside the srt
+    # sandbox (CLAUDE.md Rule 78), and this hook runs there.
+    out = sh(
+        f'{shlex.quote(sys.executable)} -m pytest --collect-only -q -o addopts="" 2>/dev/null',
+        "",
+    )
     m = re.search(r"(\d+)\s+tests?\s+collected", out)
     if not m:
         print("warning: could not parse test count from pytest output", file=sys.stderr)

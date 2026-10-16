@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Run a Python command with the interpreter that works in this environment.
+#
+# `uv run python` is the rule everywhere else (CLAUDE.md Rule 7), but it cannot
+# work inside the srt sandbox: uv builds an HTTP client on startup, that client
+# asks macOS for the system proxy configuration, and the sandbox denies the
+# mach-lookup of com.apple.SystemConfiguration.configd, so uv panics before it
+# reaches the interpreter. The pre-warmed .venv needs no network and no
+# configd, so prefer it and fall back to uv everywhere else.
+#
+# Preferring the venv also means hooks never re-resolve dependencies mid-commit.
+# A stale .venv is the cost: `uv sync` is what refreshes it, and dependency
+# changes are made outside the sandbox (Rule 78).
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+if [[ -x "$root/.venv/bin/python" ]]; then
+  exec "$root/.venv/bin/python" "$@"
+fi
+
+exec uv run python "$@"

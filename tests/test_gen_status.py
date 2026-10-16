@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -92,3 +93,22 @@ def test_the_verification_table_is_in_the_footer_not_the_body():
 
     assert "age_days" not in body
     assert "age_days" in STATUS
+
+
+def test_test_count_runs_the_current_interpreter_not_uv(monkeypatch):
+    """status-regen runs inside the sandbox, where `uv run` cannot start.
+
+    The command is built as a shell string, so nothing else checks which
+    interpreter it names (Rule 78).
+    """
+    seen: list[str] = []
+
+    def fake_sh(cmd: str, default: str = "unknown") -> str:
+        seen.append(cmd)
+        return "41 tests collected"
+
+    monkeypatch.setattr(gen_status, "sh", fake_sh)
+
+    assert gen_status.test_count() == "41"
+    assert sys.executable in seen[0]
+    assert "uv run" not in seen[0]

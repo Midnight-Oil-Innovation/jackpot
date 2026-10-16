@@ -166,7 +166,7 @@ changed, so skipping this costs a second commit attempt every single time.
 - **Never lower the coverage threshold** — if a new file pulls coverage below 60%, add tests first
 - **Never mark a task done** without `uv run pytest` showing it pass
 - **Never write placeholder code** — every function must be fully implemented
-- **Always use `uv run python` / `uv run python3`** — never bare `python` or `python3`; the shell aliases do not apply in Claude Code sessions
+- **Always use `uv run python` / `uv run python3`** — never bare `python` or `python3`; the shell aliases do not apply in Claude Code sessions. A sandboxed session prefers the pre-warmed venv instead, for the reasons in Rule 78
 - When blocked on intent: check `docs/architecture.md` and `docs/adr/`, then the relevant section of this file,
   then log the question to `docs/learnings.md` and continue with the next unblocked task
 - For non-trivial architectural changes: write the plan to `docs/learnings.md` and
@@ -461,6 +461,8 @@ When registering in `main.py`, do NOT add a prefix again — it will double
 to `/api/v1/api/v1/samples`.
 
 **7. Use `uv run` for all Python commands. Never `pip`, never activate venv.**
+Inside the srt sandbox a sandboxed session uses the pre-warmed `.venv`
+instead, and `scripts/run-py` picks whichever works. See Rule 78.
 
 **8. `external_case_id` is required for HumanSample. It is NOT the same as `case_id`.**
 `external_case_id` = operator-issued anonymized ID or exemption code.
@@ -1731,6 +1733,63 @@ Tooling that genuinely needs the main checkout — the backlog's single copy, th
 worktree removal — lives in `scripts_jackpot`, outside any session's tree, and
 holds the shared lock while it works. A session's own file edits have no such
 claim.
+
+---
+
+**78 — `uv` starts inside the sandbox only because the profile allows one mach
+lookup. Prefer the pre-warmed venv anyway, and never touch dependencies there.**
+
+`uv` builds an HTTP client before it does anything else, even for a purely local
+`uv run python -c pass`. Building it reads the system proxy configuration, which
+on macOS is a mach-lookup of `com.apple.SystemConfiguration.configd`. With that
+lookup denied, `SCDynamicStoreCreate` returns NULL and uv panics in Rust before
+it reaches the interpreter ("Attempted to create a NULL object",
+`system-configuration-0.6.1/src/dynamic_store.rs:154`, surfacing as "Tokio
+executor failed"). No cache path, `UV_NO_CONFIG`, or empty
+`HTTP_PROXY`/`NO_PROXY` avoids it; the lookup happens regardless.
+
+`scripts_jackpot`'s profile now grants exactly that one name via
+`network.allowMachLookup`, which srt added in 0.0.79, so `uv --version`,
+`uv sync --frozen` and `uv run python` all work in a sandboxed session. Two
+things keep the venv path as the default anyway:
+
+- srt parses settings with zod's default `"strip"`, so an older srt drops the
+  key with no message and the panic comes back with nothing naming the cause.
+  `jackpot_batch` refuses to launch below 0.0.79 for that reason, but a sandbox
+  started by hand has no such guard.
+- `uv run <tool>` re-resolves dependencies, and the sandbox's egress allowlist
+  holds Anthropic and GitHub only — no PyPI. Anything that needs to fetch a
+  distribution fails on the network instead of on the mach lookup.
+
+So in a sandboxed session:
+
+- Run tests as `python -m pytest ...`, with the worktree's `.venv/bin` first on
+  `PATH` and `VIRTUAL_ENV` pointed at it. The launcher in `scripts_jackpot` sets
+  both.
+- Run anything else through `scripts/run-py`, which execs `.venv/bin/python`
+  when the venv is there and falls back to `uv run python` when it is not. Every
+  `.pre-commit-config.yaml` hook already routes through it, so hooks work in
+  both worlds.
+- A script under `scripts/` that spawns a subprocess spawns `sys.executable` (or
+  an entry point next to it), never `uv run`. Routing the hook through
+  `scripts/run-py` buys nothing if the script it starts re-enters uv one level
+  down: that is how `status-regen` and `schema-regen-check` kept failing inside
+  the sandbox with a Rust panic naming neither the hook nor the schema.
+- `git commit` does not work inside the sandbox when the session is in a linked
+  worktree. Git writes `index.lock` into the worktree's real gitdir, which lives
+  under the main checkout and outside the profile's `allowWrite`, so every
+  index-writing command fails with `Operation not permitted`. Commit from an
+  unsandboxed session, or run `pre-commit run --all-files`, which needs no index.
+- **Never change dependencies.** `uv add`, `uv lock` and any `uv sync` that is
+  not already satisfied have to reach PyPI, which the egress allowlist denies.
+  `pyproject.toml` and `uv.lock` are in the profile's `denyWrite` besides. A
+  dependency change is made in an unsandboxed session, which re-syncs the venv;
+  editing `pyproject.toml` without re-syncing leaves a venv that disagrees with
+  the lock file for every later session on that worktree.
+
+The venv is pre-warmed outside the sandbox before launch (`uv sync` plus
+`pre-commit install-hooks`, with worktree-local `UV_CACHE_DIR` and
+`PRE_COMMIT_HOME`), so a sandboxed session never needs the network for either.
 
 ---
 
