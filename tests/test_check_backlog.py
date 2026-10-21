@@ -59,7 +59,33 @@ def test_unknown_status_is_reported():
 
 def test_blocked_decision_is_a_valid_status():
     """Reject it and a `jackpot-loop` park reads as a broken backlog."""
-    assert messages([entry("A-1", "blocked_decision")]) == ""
+    assert messages([entry("A-1", "blocked_decision", decision_needed="pick a backend")]) == ""
+
+
+def test_blocked_decision_without_a_question_is_reported():
+    """The question is the whole content of a park.
+
+    Without it the entry says only that a session stopped, and whoever opens
+    the backlog next has to go read a log to find out what was asked.
+    """
+    assert "decision_needed" in messages([entry("A-1", "blocked_decision")])
+
+
+def test_blocked_decision_with_an_empty_question_is_reported():
+    """A present-but-empty field reads as answered to any `.get()` check."""
+    assert "decision_needed" in messages([entry("A-1", "blocked_decision", decision_needed="  ")])
+
+
+@pytest.mark.parametrize("field", ["blocked_by", "blocked_by_external"])
+def test_blocked_decision_carrying_a_blocker_field_is_reported(field):
+    """A park waits on a person, not on an entry.
+
+    The two statuses are worked differently: a blocker clears itself when the
+    thing it names ships, a question does not clear until someone answers it.
+    """
+    assert field in messages(
+        [entry("A-1", "blocked_decision", decision_needed="pick a backend", **{field: "P0c"})]
+    )
 
 
 def test_duplicate_id_is_reported():
