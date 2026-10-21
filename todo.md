@@ -12,8 +12,8 @@
 > `active_backlog.yaml` is now canonical for actionable work — it already
 > encodes commitment level (`open` / `blocked` / `blocked_external` /
 > `blocked_decision` / `tracked_not_scheduled` / `shipped`) and dependency
-> edges, which is exactly
-> the structure this file was being asked to carry in prose.
+> edges, which is exactly the structure this file was being asked to carry
+> in prose.
 >
 > What stays here: the completed record, per-phase narrative, and the
 > reasoning behind decisions as they were made. Unchecked boxes below are

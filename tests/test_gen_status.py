@@ -115,20 +115,13 @@ def test_test_count_runs_the_current_interpreter_not_uv(monkeypatch):
 
 
 def test_a_parked_entry_stays_in_the_active_queue(tmp_path, monkeypatch):
-    """`blocked_decision` is waiting on a human, which is the queue's point.
-
-    A session that hits a design decision parks its entry as
-    `blocked_decision` with the question in `decision_needed`. Leaving that
-    status out of ACTIVE_STATUSES drops the entry out of the only generated
-    view of the backlog, so the one item that needs a person is the one item
-    STATUS.md stops mentioning.
-    """
+    """Out of ACTIVE_STATUSES, the one entry waiting on a person is the one
+    entry STATUS.md stops mentioning."""
     (tmp_path / "active_backlog.yaml").write_text(
         "sessions:\n"
         "  - id: B-ONE\n"
         "    phase: test_phase\n"
         "    status: blocked_decision\n"
-        "    decision_needed: pick a storage backend\n"
         "  - id: B-TWO\n"
         "    phase: test_phase\n"
         "    status: shipped\n",
@@ -138,5 +131,5 @@ def test_a_parked_entry_stays_in_the_active_queue(tmp_path, monkeypatch):
 
     lines = gen_status.active_queue()
 
-    assert lines[0].startswith("1 active of 2 entries")
-    assert any("B-ONE" in line and "blocked_decision" in line for line in lines)
+    assert lines[0] == "1 active of 2 entries."
+    assert "| B-ONE | test_phase | blocked_decision |" in lines
