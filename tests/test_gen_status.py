@@ -112,3 +112,24 @@ def test_test_count_runs_the_current_interpreter_not_uv(monkeypatch):
     assert gen_status.test_count() == "41"
     assert sys.executable in seen[0]
     assert "uv run" not in seen[0]
+
+
+def test_a_parked_entry_stays_in_the_active_queue(tmp_path, monkeypatch):
+    """Out of ACTIVE_STATUSES, the one entry waiting on a person is the one
+    entry STATUS.md stops mentioning."""
+    (tmp_path / "active_backlog.yaml").write_text(
+        "sessions:\n"
+        "  - id: B-ONE\n"
+        "    phase: test_phase\n"
+        "    status: blocked_decision\n"
+        "  - id: B-TWO\n"
+        "    phase: test_phase\n"
+        "    status: shipped\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    lines = gen_status.active_queue()
+
+    assert lines[0] == "1 active of 2 entries."
+    assert "| B-ONE | test_phase | blocked_decision |" in lines

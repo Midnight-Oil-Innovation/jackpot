@@ -65,6 +65,10 @@ STATUS_VALUES = {
     "open",
     "blocked",
     "blocked_external",
+    # An autonomous session that hit a design decision instead of merging; the
+    # question is in `decision_needed`. Needs no blocker fields: what it waits
+    # on is an answer from a person, not another entry.
+    "blocked_decision",
     "tracked_not_scheduled",
 }
 
@@ -234,6 +238,30 @@ def check(entries: list[dict]) -> list[Violation]:
             out.append(
                 Violation(eid, "status is 'blocked' with no depends_on and no blocked_by_external")
             )
+
+        # 6. A park with nothing to answer, or waiting on the wrong thing.
+        if status == "blocked_decision":
+            if not (entry.get("decision_needed") or "").strip():
+                out.append(
+                    Violation(
+                        eid,
+                        "status is 'blocked_decision' with no decision_needed — the "
+                        "question is the whole content of a park; without it the entry "
+                        "says only that a session stopped",
+                    )
+                )
+            for field in ("blocked_by", "blocked_by_external"):
+                if entry.get(field):
+                    out.append(
+                        Violation(
+                            eid,
+                            f"status is 'blocked_decision' but {field} is set — a park "
+                            "waits on a person, not on an entry. A blocker clears itself "
+                            "when the thing it names ships; a question does not clear "
+                            f"until someone answers it. Use 'blocked_external' if {field} "
+                            "is what it is really waiting on",
+                        )
+                    )
 
     out.extend(check_merge_sha(entries))
 
