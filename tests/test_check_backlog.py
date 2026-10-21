@@ -57,6 +57,18 @@ def test_unknown_status_is_reported():
     assert "unknown status" in messages([entry("A-1", "in_progress")])
 
 
+def test_blocked_decision_is_a_valid_status():
+    """An autonomous session that hits a design decision parks its entry here.
+
+    jackpot_loop writes `status: blocked_decision` plus a `decision_needed`
+    question when a session diverges rather than merging. If the guard rejects
+    the status, the park lands a backlog this check calls broken, and the next
+    session's preflight refuses to launch over the park that is working as
+    designed.
+    """
+    assert messages([entry("A-1", "blocked_decision")]) == ""
+
+
 def test_duplicate_id_is_reported():
     assert "duplicate id" in messages([entry("A-1", "open"), entry("A-1", "shipped")])
 

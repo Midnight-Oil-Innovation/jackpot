@@ -65,6 +65,10 @@ STATUS_VALUES = {
     "open",
     "blocked",
     "blocked_external",
+    # An autonomous session that hit a design decision instead of merging; the
+    # question is in `decision_needed`. Needs no blocker fields: what it waits
+    # on is an answer from a person, not another entry.
+    "blocked_decision",
     "tracked_not_scheduled",
 }
 

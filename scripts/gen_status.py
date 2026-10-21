@@ -46,7 +46,7 @@ from check_docs import (  # noqa: E402
     unscheduled_headline,
 )
 
-ACTIVE_STATUSES = ("open", "blocked", "blocked_external")
+ACTIVE_STATUSES = ("open", "blocked", "blocked_external", "blocked_decision")
 OUT = Path("docs/STATUS.md")
 
 
