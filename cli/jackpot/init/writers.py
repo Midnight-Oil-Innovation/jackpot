@@ -145,6 +145,37 @@ def _serialise_defaults_block(
 # ── .env.local ───────────────────────────────────────────────────────────
 
 
+#: Where a filesystem-backed install keeps its buckets. A constant rather
+#: than a ScenarioDefaults field: adding a scenario knob is a schema change
+#: and no scenario wants a different answer yet. Operators who do edit the
+#: emitted line, which is the reason it is emitted at all.
+DEFAULT_LOCAL_STORAGE_ROOT = "/data/jackpot-uploads"
+
+
+def _local_storage_env_lines() -> list[str]:
+    """The extra `.env.local` keys a `storage_backend = "local"` install needs.
+
+    `LOCAL_STORAGE_ROOT` is live config — `storage/factory.py` raises
+    StorageError without it, deliberately, because guessing a root writes an
+    operator's data somewhere they did not choose.
+
+    The presign secret is a credential, not a setting: it is read through
+    CredentialFacade as `local_storage_presign_secret`, i.e. the env var
+    `JACKPOT_CRED_LOCAL_STORAGE_PRESIGN_SECRET`. It is named here and not
+    assigned, for the same reason SECRET_KEY is only named below — an empty
+    assignment in a file docker-compose reads as `env_file` exports the empty
+    string and shadows whatever the operator's secret loader set, which fails
+    later and less legibly than no line at all.
+    """
+    return [
+        f"LOCAL_STORAGE_ROOT={DEFAULT_LOCAL_STORAGE_ROOT}",
+        "# JACKPOT_CRED_LOCAL_STORAGE_PRESIGN_SECRET: required when",
+        "# STORAGE_BACKEND=local. At least 32 characters — LocalFSStorageBackend",
+        "# raises at construction on anything shorter. Supply it from the same",
+        "# secret loader as SECRET_KEY, before `docker compose up`.",
+    ]
+
+
 def render_env_local(
     *,
     scenario: Scenario,
@@ -202,7 +233,15 @@ def render_env_local(
         f"GOOGLE_OAUTH_REDIRECT_URL={'postmessage' if defaults.auth_method == 'oauth' else ''}",
         "",
         "# ── Storage ────────────────────────────────────────────────────────",
+        # Name the backend. Omitting it is what B-STORAGE-LOCAL-FALLTHROUGH
+        # was about: with STORAGE_BACKEND unset, config.py infers from
+        # whether STORAGE_ENDPOINT is empty, and empty reads as "therefore
+        # GCS" — so a scenario defaulting to filesystem storage produced a
+        # Compose install talking to storage.googleapis.com. The Helm values
+        # payload has carried this line since P0e; `.env.local` did not.
+        f"STORAGE_BACKEND={defaults.storage_backend}",
         f"STORAGE_ENDPOINT={'http://minio:9000' if defaults.storage_backend == 'minio' else ''}",
+        *(_local_storage_env_lines() if defaults.storage_backend == "local" else []),
         f"STORAGE_BUCKET_SEQUENCES={defaults.bucket_sequences}",
         f"STORAGE_BUCKET_RAW={defaults.bucket_raw}",
         f"STORAGE_BUCKET_STAGING={defaults.bucket_staging}",

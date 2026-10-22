@@ -30,7 +30,9 @@ members = ["backend", "cli", "schema"]
 # member, so its tests are run separately by the pipelines CI job.
 [tool.pytest.ini_options]
 asyncio_mode  = "auto"
-testpaths     = ["tests", "schema/tests", "cli/tests"]
+testpaths     = ["tests", "schema/tests", "cli/tests", "backend/tests"]
+# No exclusions: tests/test_every_test_file_is_collected.py fails on the next
+# test_*.py to land outside this list, and carries why that guard exists.
 pythonpath    = [".", "backend", "tests"]  # "tests" so tests/container_images.py
                                            # keeps importing if tests/ ever gains
                                            # an __init__.py or the import mode

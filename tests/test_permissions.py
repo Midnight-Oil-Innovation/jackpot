@@ -19,6 +19,7 @@ from unittest.mock import patch
 import pytest
 from fastapi import HTTPException
 
+import backend.auth.guards as guards_module
 from backend.auth.guards import require_capability
 from backend.authz import CapabilityGrant, Principal, PrincipalKind, Resource, scope_uri
 
@@ -127,6 +128,22 @@ class TestNoLegacyShortcut:
     def test_admin_flag_does_not_bypass_a_lab_scope(self):
         with pytest.raises(HTTPException):
             guard("user:manage", make_user(is_platform_admin=True), lab_id=5)
+
+    def test_the_role_named_guards_are_gone(self):
+        """M2-B1 removed these four. The flags being inert is the behaviour;
+        the name is what a route would reach for if someone re-added the
+        structural ladder under its old spelling.
+        """
+        for name in (
+            "require_platform_admin",
+            "require_lab_role",
+            "require_lab_director",
+            "require_lab_access",
+        ):
+            assert getattr(guards_module, name, None) is None, (
+                f"{name} is back on backend.auth.guards — authorization is "
+                "permit() over grants, not a role-named guard (access_model.md §5)"
+            )
 
 
 class TestScopeSelection:

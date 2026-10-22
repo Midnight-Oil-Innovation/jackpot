@@ -14,7 +14,9 @@ guardrails:
 	@uv run python scripts/verify_licenses.py --skip-python --report
 
 test:
-	@uv run pytest tests/ schema/tests/ cli/tests/
+	# No path arguments: pytest reads testpaths from pyproject.toml, which is
+	# what CI runs on. Spelling the paths here let the two drift apart.
+	@uv run pytest
 
 lint:
 	@uv run ruff check .
