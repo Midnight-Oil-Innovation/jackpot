@@ -2,14 +2,65 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import jwt
 from fastapi import HTTPException
-from jose import jwt
 
 from backend.config import get_settings
 from backend.credentials import credentials
 from backend.database import execute_query, execute_write
 
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+
+JWT_ALGORITHM = "HS256"
+
+# Every claim a self-issued token must carry. PyJWT only validates a claim
+# it finds, so a token minted without ``exp`` would otherwise verify
+# forever; ``require`` turns each absent claim into a hard failure.
+REQUIRED_CLAIMS = ["exp", "iss", "aud", "sub", "type"]
+
+
+class InvalidTokenTypeError(jwt.InvalidTokenError):
+    """A token of the wrong ``type`` for the call site that decoded it.
+
+    An ``InvalidTokenError`` subclass so a caller that does not care about
+    the distinction still catches it with everything else; the two call
+    sites that answer with their own message catch this one first.
+    """
+
+
+def decode_token(raw: str, *, expected_type: str, verify_exp: bool = True) -> dict:
+    """Verify a self-issued JWT and return its claims.
+
+    The single seam every verifying decode goes through: the access cookie
+    in ``auth/guards.py``, the refresh endpoint and logout in
+    ``routers/auth.py``. Algorithm, required claims, audience, issuer and
+    the ``type`` claim are pinned here once rather than re-specified at each
+    call site. A rejected token raises a ``jwt.InvalidTokenError`` subclass.
+
+    ``expected_type`` is how a call site says which kind of token belongs
+    there — ``"access"`` for the session cookie, ``"refresh"`` for the
+    refresh and logout endpoints. Logout shipped as the call site that
+    forgot to check, so an access token could revoke a refresh row. It is
+    required, with no default: an optional check is one a future call site
+    can forget in exactly the way logout did, which defeats the point of
+    moving enforcement to this seam.
+
+    ``verify_exp=False`` exists for logout, which revokes an
+    expired-but-otherwise-valid refresh token. Signature, issuer, audience,
+    claim presence and ``type`` are still enforced in that mode.
+    """
+    settings = get_settings()
+    payload = jwt.decode(
+        raw,
+        credentials.get("jwt_signing_key"),
+        algorithms=[JWT_ALGORITHM],
+        audience=settings.jwt_audience,
+        issuer=settings.jwt_issuer,
+        options={"require": REQUIRED_CLAIMS, "verify_exp": verify_exp},
+    )
+    if payload.get("type") != expected_type:
+        raise InvalidTokenTypeError(f"token type is not {expected_type!r}")
+    return payload
 
 
 async def exchange_google_code(code: str, redirect_uri: str) -> dict[str, str]:
@@ -28,7 +79,43 @@ async def exchange_google_code(code: str, redirect_uri: str) -> dict[str, str]:
         )
     if resp.status_code != 200:
         raise HTTPException(status_code=400, detail="Failed to exchange Google auth code.")
-    payload = jwt.decode(resp.json()["id_token"], key="", options={"verify_signature": False})
+    try:
+        id_token = resp.json()["id_token"]
+    except (KeyError, ValueError) as exc:
+        # A 200 from the token endpoint carrying no id_token (or no JSON at
+        # all) is the same class of problem as the non-200 above: nothing the
+        # server did wrong, and nothing a retry fixes. Without this the
+        # KeyError escapes the login route as a 500.
+        raise HTTPException(
+            status_code=400, detail="Google token response carried no id_token."
+        ) from exc
+    # The id_token came straight from Google's token endpoint over TLS in
+    # the call above, so its signature is trusted via the transport rather
+    # than by fetching Google's JWKS. OpenID Connect Core 1.0 §3.1.3.7
+    # ("ID Token Validation") permits exactly this: "If the ID Token is
+    # received via direct communication between the Client and the Token
+    # Endpoint (which it is in this flow), the TLS server validation MAY be
+    # used to validate the issuer in place of checking the token signature."
+    # The claims it carries are still checked: an id_token minted for another
+    # client, or an expired one, must not mint a JACKPOT session.
+    try:
+        payload = jwt.decode(
+            id_token,
+            audience=settings.google_oauth_client_id,
+            issuer=settings.google_id_token_issuers,
+            options={
+                "verify_signature": False,
+                "verify_exp": True,
+                "verify_aud": True,
+                "verify_iss": True,
+                "require": ["exp", "aud", "iss", "email"],
+            },
+        )
+    except jwt.InvalidTokenError as exc:
+        # A bad id_token is a caller-side failure, same class of problem as
+        # the non-200 above — not a server fault. Without this it would
+        # surface as a 500 from the login route, which awaits this bare.
+        raise HTTPException(status_code=400, detail="Failed to verify Google id_token.") from exc
     return {"email": payload["email"], "name": payload.get("name", "")}
 
 
@@ -54,9 +141,11 @@ def issue_access_token(user_id: int, email: str, *, jti: str | None = None) -> s
             "exp": datetime.now(UTC) + timedelta(seconds=settings.access_token_lifetime_seconds),
             "type": "access",
             "jti": jti or _new_jti(),
+            "iss": settings.jwt_issuer,
+            "aud": settings.jwt_audience,
         },
         credentials.get("jwt_signing_key"),
-        algorithm="HS256",
+        algorithm=JWT_ALGORITHM,
     )
 
 
@@ -86,9 +175,11 @@ def issue_refresh_token(
             "exp": expires_at,
             "type": "refresh",
             "jti": token_jti,
+            "iss": settings.jwt_issuer,
+            "aud": settings.jwt_audience,
         },
         credentials.get("jwt_signing_key"),
-        algorithm="HS256",
+        algorithm=JWT_ALGORITHM,
     )
     return encoded, token_jti, issued_at, expires_at
 
@@ -137,7 +228,14 @@ def check_domain_whitelist(email: str) -> bool:
 
 def get_user_by_email(email: str) -> dict | None:
     rows = execute_query(
-        "SELECT * FROM users WHERE email = :e AND is_active = TRUE LIMIT 1",
+        """
+        SELECT id, email, name, organization_id, is_active,
+               created_by_id, deleted_by_id, reactivated_by_id,
+               created_at, updated_at
+          FROM users
+         WHERE email = :e AND is_active = TRUE
+         LIMIT 1
+        """,
         {"e": email},
     )
     return rows[0] if rows else None

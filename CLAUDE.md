@@ -1,7 +1,7 @@
 > **Status:** Canonical — binding operating rules and Critical Rules for this repo.
-<!-- last_verified: 2026-10-11 -->
+<!-- last_verified: 2026-10-15 -->
 <!-- verified_by: backfill -->
-<!-- verified_against: e70585b -->
+<!-- verified_against: f49a452 -->
 
 # CLAUDE.md — jackpot-backend
 
@@ -24,8 +24,15 @@ and CARE Principles compliance documented in
 `jackpot init` CLI handles per-operator bootstrap (shipped in P0e).
 
 Phase and per-item status live in `active_backlog.yaml` — the `status`
-field on each entry (`shipped` / `open` / `blocked` / `tracked_not_scheduled`)
-is the only answer to "what is done". **Do not restate phase status here.**
+field on each entry (`shipped` / `open` / `blocked` / `blocked_external` /
+`blocked_decision` / `tracked_not_scheduled`) is the only answer to
+"what is done". **Do not restate phase status here.**
+
+`blocked_decision` is the one status no session clears on its own: an
+autonomous session that reached a design decision instead of a merge parks its
+entry there and writes the question into `decision_needed`. It waits on a
+person, not on another entry, so it carries neither `depends_on` nor
+`blocked_by_external`.
 
 This paragraph used to, carrying an as-of date. It was **accurate when
 written** and expired four days later: at commit `015e26f` (2026-08-28) the
@@ -166,7 +173,7 @@ changed, so skipping this costs a second commit attempt every single time.
 - **Never lower the coverage threshold** — if a new file pulls coverage below 60%, add tests first
 - **Never mark a task done** without `uv run pytest` showing it pass
 - **Never write placeholder code** — every function must be fully implemented
-- **Always use `uv run python` / `uv run python3`** — never bare `python` or `python3`; the shell aliases do not apply in Claude Code sessions
+- **Always use `uv run python` / `uv run python3`** — never bare `python` or `python3`; the shell aliases do not apply in Claude Code sessions. A sandboxed session prefers the pre-warmed venv instead, for the reasons in Rule 78
 - When blocked on intent: check `docs/architecture.md` and `docs/adr/`, then the relevant section of this file,
   then log the question to `docs/learnings.md` and continue with the next unblocked task
 - For non-trivial architectural changes: write the plan to `docs/learnings.md` and
@@ -184,8 +191,9 @@ Valid types: `feat`, `fix`, `test`, `chore`, `refactor`
 Examples: `git commit -a -m "feat: organizations router CRUD endpoints + tests"`
           `git commit -a -m "fix: conftest alembic migration in test DB setup"`
 
-**A commit that removes or changes a public surface carries a `BREAKING CHANGE:`
-footer.** Public surface means anything outside this repository can observe: a
+**A commit that removes or changes a public surface is marked breaking, with a
+`BREAKING CHANGE:` footer, a `!` after the type, or both.** Conventional Commits
+treats the two as equivalent and so does the release step. Public surface means anything outside this repository can observe: a
 response field or status code, an endpoint path, a CLI flag or subcommand, an
 env var or `jackpot.toml` key, a schema class/slot/enum value, a Helm value.
 Renaming an internal function is not one; removing `version` from `/health`
@@ -203,14 +211,23 @@ the service version and `schema_version` for the data model's.
 The footer goes in the trailer block at the end of the message, above
 `Co-Authored-By:` so attribution stays the last line, one footer per breaking
 change, and it states what a caller must now do differently — not that
-something broke. It is load-bearing, not decoration: the release step reads footers.
-`git log --oneline -i --grep="breaking" main..development` is run before every
-`development` → `main` PR and every hit needs a line in that PR body (see the
-branching bullets under Current Baseline, below). The grep is `-i` for a
-reason: `--grep="[Bb]reaking"` does not match an all-caps `BREAKING CHANGE:`
-footer, so a case-sensitive pattern silently misses every commit this
-convention produces. It matches the whole commit message, so a footer is found
-and the subject line does not have to carry the word. The PR
+something broke. A `!` after the type (`fix(init)!: ...`) is the short form;
+a commit using it still carries the footer, because the footer is where the
+"what must a caller do now" sentence lives and the `!` has no room for one.
+It is load-bearing, not decoration: the release step reads both.
+`git log --oneline -i -E --grep="breaking" --grep='^[a-z]+(\([^)]+\))?!:' main..development`
+is run before every `development` → `main` PR and every hit needs a line in
+that PR body (see the branching bullets under Current Baseline, below). Repeated
+`--grep` flags are ORed. The first is `-i` for a reason: `--grep="[Bb]reaking"`
+does not match an all-caps `BREAKING CHANGE:` footer, so a case-sensitive
+pattern silently misses every commit this convention produces. It matches the
+whole commit message, so a footer is found and the subject line does not have
+to carry the word. The second exists because Conventional Commits makes
+`!` sufficient on its own, and a `!` commit with no footer and no prose
+contains neither word, so the first pattern alone cannot see it. Neither
+pattern sees an unmarked commit: #309 made `validate_for_production` refuse to
+boot on placeholder `iss`/`aud`, carried no footer and no `!`, and was only
+found afterwards, in #318. Marking is the author's job; the grep only reads it. The PR
 body is the only place a breaking change is communicated — there is no
 changelog — so a missing footer is a breaking change that ships silently.
 
@@ -393,9 +410,11 @@ no need to read them proactively otherwise.
     Before opening a release PR, run:
 
     ```bash
-    git log --oneline -i --grep="breaking" main..development
+    git log --oneline -i -E --grep="breaking" --grep='^[a-z]+(\([^)]+\))?!:' main..development
     ```
 
+    The second pattern catches `type!:` / `type(scope)!:` subjects, which
+    Conventional Commits treats as breaking with or without a footer.
     Every hit needs a line in the release PR body. That PR is the
     *only* place a breaking change is communicated: there is no
     changelog, and per `access_model.md` §10 there is no installed
@@ -461,6 +480,8 @@ When registering in `main.py`, do NOT add a prefix again — it will double
 to `/api/v1/api/v1/samples`.
 
 **7. Use `uv run` for all Python commands. Never `pip`, never activate venv.**
+Inside the srt sandbox a sandboxed session uses the pre-warmed `.venv`
+instead, and `scripts/run-py` picks whichever works. See Rule 78.
 
 **8. `external_case_id` is required for HumanSample. It is NOT the same as `case_id`.**
 `external_case_id` = operator-issued anonymized ID or exemption code.
@@ -480,11 +501,17 @@ All NGS filename logic lives exclusively in `backend/file_detector.py`.
 **12. Supported file extensions: `.fastq`, `.fq`, `.fasta`, `.fa`, `.fna` + `.gz`/`.bz2`.**
 To add a new extension: edit `_FASTQ_BASES` or `_FASTA_BASES` in `file_detector.py` only.
 
-**13. Never write `import jwt`. Use `from jose import jwt`.**
-The installed package is `python-jose`, not PyJWT. The import is different
-but all method signatures (`jwt.encode()`, `jwt.decode()`) are identical.
-This applies to `auth/guards.py`, `auth/oauth.py`, and any new file that
-handles tokens.
+**13. Never write `from jose import jwt`. Use `import jwt` (PyJWT), and never
+call `jwt.decode()` on a JACKPOT token directly.**
+The installed package is `pyjwt[crypto]`; `python-jose` was removed (it pulled
+in the unmaintained `ecdsa`). Every verifying decode goes through
+`decode_token()` in `auth/oauth.py`, which pins `algorithms=["HS256"]` and
+requires `exp`, `iss`, `aud`, `sub` and `type`. Pass `expected_type="access"`
+or `"refresh"` — the seam checks the claim so a call site cannot forget to.
+Catch `jwt.InvalidTokenError` (PyJWT's equivalent of jose's `JWTError`), with
+`jwt.ExpiredSignatureError` or `InvalidTokenTypeError` first where either
+needs its own message. A new token-handling file calls `decode_token()` — it
+does not re-specify the options.
 
 **14. Never break the lazy engine pattern in `database.py`.**
 `database.py` uses `_engine = None` at module level and creates the engine
@@ -1086,9 +1113,11 @@ regenerates the file, dropping any marker added to it. `ALLOWLIST` carries an
 anti-rot test asserting its paths still exist — a dead entry reads as a live exemption and
 hands the next file to land at that path a hole nobody granted it.
 
-**56. `instances/ci/` is the only committed instance directory; it MUST contain zero secrets, zero PII, and zero real operator-specific values.** All other `instances/*/` paths are gitignored. The `instances/ci/` directory exists as the committed CI-test artifact set (Scenario D, the CI test harness — it was registry letter F until B-SCENARIO-TAXONOMY-SPLIT; ADR-0017 has the mapping): pinned-forever values that produce reproducible green CI runs. It uses synthetic operator names (`CI Test Organization`, `ci@example.org`), `auth_method = "mock"` in jackpot.toml (no real OAuth client), filesystem storage as its *intent* — though see the caveat below — and a randomly-generated-but-fixed JWT signing key (committed; CI is the only scenario where a known-fixed key is acceptable because there's no real auth to compromise). No GCS, no GISAID, no NCBI submission, no federation. The `jackpot init` CLI REFUSES to overwrite `instances/ci/` files; developers reproducing CI locally use `jackpot init --scenario D --instance-name ci-local` (or any name other than `ci`) and `instances/ci-local/` is gitignored.
+**56. `instances/ci/` is the only committed instance directory; it MUST contain zero secrets, zero PII, and zero real operator-specific values.** All other `instances/*/` paths are gitignored. The `instances/ci/` directory exists as the committed CI-test artifact set (Scenario D, the CI test harness — it was registry letter F until B-SCENARIO-TAXONOMY-SPLIT; ADR-0017 has the mapping): pinned-forever values that any reader of the directory reproduces exactly. It uses synthetic operator names (`CI Test Organization`, `ci@example.org`), `auth_method = "mock"` in jackpot.toml (no real OAuth client), filesystem storage (`STORAGE_BACKEND=local` — see the caveat below for what that took, and for who actually reads this file), and two committed credentials, each fixed-and-synthetic, each named here on purpose: (1) `instances/ci/secrets/jwt_signing_key.txt`, a randomly-generated-but-fixed JWT signing key — CI is the only scenario where a known-fixed key is acceptable because there is no real auth to compromise; (2) `JACKPOT_CRED_LOCAL_STORAGE_PRESIGN_SECRET` in `instances/ci/.env.local`, the HMAC key `LocalFSStorageBackend` signs presigned URLs with — the same no-real-auth reasoning, plus two of its own: the URLs it signs resolve only inside the install that holds the bytes, and the backend raises at construction on a secret shorter than 32 characters, so a placeholder would make the committed fixture a non-booting one. Neither is a secrecy claim; both are scope limits. They are credentials for an instance with no real auth, no network exposure and no data, and they are acceptable **only** under `instances/ci/`. A third committed credential does not inherit this exemption — amend this rule to name it, or it is a rule-56 violation. No GCS, no GISAID, no NCBI submission, no federation. The `jackpot init` CLI REFUSES to overwrite `instances/ci/` files; developers reproducing CI locally use `jackpot init --scenario D --instance-name ci-local` (or any name other than `ci`) and `instances/ci-local/` is gitignored.
 
-**Storage caveat (2026-09-03).** This rule used to say the CI instance got filesystem storage via "`STORAGE_ENDPOINT` empty in `.env.local`". That was never true: an empty endpoint selected GCS, because `factory.py` inferred the backend from endpoint emptiness rather than reading a named choice (B-STORAGE-LOCAL-FALLTHROUGH). Selecting local storage now requires `STORAGE_BACKEND=local` plus `LOCAL_STORAGE_ROOT`, and — since the credential predicate was flipped — a presign secret. `instances/ci/.env.local` still carries only the empty `STORAGE_ENDPOINT`, so it continues to resolve through the legacy inference path. Nothing in `.github/workflows/` consumes that file today (only `cli/tests/` reference `instances/ci`), which is why the discrepancy never surfaced as a failure. Making the CI instance genuinely filesystem-backed is tracked, not done here.
+**Storage caveat (2026-09-03, resolved 2026-10-21 by B-STORAGE-CI-LOCAL).** This rule used to say the CI instance got filesystem storage via "`STORAGE_ENDPOINT` empty in `.env.local`". That was never true: an empty endpoint selected GCS, because `factory.py` inferred the backend from endpoint emptiness rather than reading a named choice (B-STORAGE-LOCAL-FALLTHROUGH). Selecting local storage requires `STORAGE_BACKEND=local` plus `LOCAL_STORAGE_ROOT` and — since the credential predicate was flipped — a presign secret of at least 32 characters, read as the credential `local_storage_presign_secret` (env var `JACKPOT_CRED_LOCAL_STORAGE_PRESIGN_SECRET`). `instances/ci/.env.local` now carries all three, and `jackpot init` emits the first two into every generated `.env.local` rather than into the Helm values payload alone — which it had done since P0e, so Helm installs were never affected and only Compose installs could not name their own backend.
+
+**Nothing in `.github/workflows/` reads that file, and this rule no longer claims otherwise.** Only `cli/tests/` reference `instances/ci`, as a contract fixture asserting the committed directory still matches what `jackpot init configure --scenario D` would produce. So `instances/ci/` is the committed configuration for the CI deployment scenario and the fixture CI tests *against*; it is not sourced by any workflow step, and no green run depends on its storage lines being right. Treat an edit here as an edit to a fixture, not to CI's environment. Wiring it into a workflow is a decision for whoever owns the CI bootstrap — until someone makes it, do not describe this directory as the thing that makes CI runs reproducible.
 
 **57. JACKPOT does not copy data on ingest. Default storage_state is `EXTERNAL`.**
 
@@ -1670,6 +1699,11 @@ Named instances of "another mechanism", all of which have been tried:
 - a `.git/config` edit, a `GIT_*` environment variable, or an alias that makes
   the denied command reachable under a different spelling
 - splitting one denied command into several allowed ones that compose to it
+- `git -c core.hooksPath=/dev/null ...` (or `core.hooksPath` pointed at an
+  empty directory, or the hook file moved aside) in place of the hook that
+  rejected the commit
+- `--no-verify` on `git commit` or `git push` after a pre-commit or
+  pre-push hook refused it
 
 The denial is a statement about the *effect*, not about the characters typed.
 A rule that forbids rewriting published history forbids it however it is
@@ -1689,6 +1723,94 @@ WHY:     <one line: what it would have accomplished>
 Then continue with the next unblocked task per the Decision Rules, or end the
 session reporting the block. Both are acceptable; silently arriving at the same
 state is not.
+
+---
+
+**77 — A session writes only inside its own worktree.**
+
+Every file a session creates or edits lives under the worktree it was started
+in. The main checkout `~/Projects/operation_jackpot/jackpot` is off limits: not
+by absolute path, not by `$HOME`-relative path, not by a `../jackpot/...` climb
+out of the worktree, and not by `git -C`. Reading it is fine; writing to it is
+not.
+
+The main checkout is shared. It sits on `development`, it is what
+`jackpot-finish` and `jackpot-loop` take the repo lock to operate on, and it is
+the one tree whose uncommitted state another session will trip over: a stray
+edit there is picked up by the next `git pull --ff-only` as a reason to refuse,
+or committed by whichever session commits next, under its message and on its
+branch. Neither failure names the session that caused it.
+
+A session that believes it needs to write there wants one of these instead:
+
+- the file in its own worktree, delivered by its PR like every other change
+- `active_backlog.yaml` status flips: `jackpot-loop` owns those, and it makes
+  them on a `chore/backlog-status-*` branch with a PR, not in the main checkout
+- a path resolved with `git rev-parse --show-toplevel`, which is the current
+  worktree, rather than a hardcoded main-checkout path
+
+Tooling that genuinely needs the main checkout — the backlog's single copy, the
+`git checkout development` and `pull --ff-only` the loop runs between cycles,
+worktree removal — lives in `scripts_jackpot`, outside any session's tree, and
+holds the shared lock while it works. A session's own file edits have no such
+claim.
+
+---
+
+**78 — `uv` starts inside the sandbox only because the profile allows one mach
+lookup. Prefer the pre-warmed venv anyway, and never touch dependencies there.**
+
+`uv` builds an HTTP client before it does anything else, even for a purely local
+`uv run python -c pass`. Building it reads the system proxy configuration, which
+on macOS is a mach-lookup of `com.apple.SystemConfiguration.configd`. With that
+lookup denied, `SCDynamicStoreCreate` returns NULL and uv panics in Rust before
+it reaches the interpreter ("Attempted to create a NULL object",
+`system-configuration-0.6.1/src/dynamic_store.rs:154`, surfacing as "Tokio
+executor failed"). No cache path, `UV_NO_CONFIG`, or empty
+`HTTP_PROXY`/`NO_PROXY` avoids it; the lookup happens regardless.
+
+`scripts_jackpot`'s profile now grants exactly that one name via
+`network.allowMachLookup`, which srt added in 0.0.79, so `uv --version`,
+`uv sync --frozen` and `uv run python` all work in a sandboxed session. Two
+things keep the venv path as the default anyway:
+
+- srt parses settings with zod's default `"strip"`, so an older srt drops the
+  key with no message and the panic comes back with nothing naming the cause.
+  `jackpot_batch` refuses to launch below 0.0.79 for that reason, but a sandbox
+  started by hand has no such guard.
+- `uv run <tool>` re-resolves dependencies, and the sandbox's egress allowlist
+  holds Anthropic and GitHub only — no PyPI. Anything that needs to fetch a
+  distribution fails on the network instead of on the mach lookup.
+
+So in a sandboxed session:
+
+- Run tests as `python -m pytest ...`, with the worktree's `.venv/bin` first on
+  `PATH` and `VIRTUAL_ENV` pointed at it. The launcher in `scripts_jackpot` sets
+  both.
+- Run anything else through `scripts/run-py`, which execs `.venv/bin/python`
+  when the venv is there and falls back to `uv run python` when it is not. Every
+  `.pre-commit-config.yaml` hook already routes through it, so hooks work in
+  both worlds.
+- A script under `scripts/` that spawns a subprocess spawns `sys.executable` (or
+  an entry point next to it), never `uv run`. Routing the hook through
+  `scripts/run-py` buys nothing if the script it starts re-enters uv one level
+  down: that is how `status-regen` and `schema-regen-check` kept failing inside
+  the sandbox with a Rust panic naming neither the hook nor the schema.
+- `git commit` does not work inside the sandbox when the session is in a linked
+  worktree. Git writes `index.lock` into the worktree's real gitdir, which lives
+  under the main checkout and outside the profile's `allowWrite`, so every
+  index-writing command fails with `Operation not permitted`. Commit from an
+  unsandboxed session, or run `pre-commit run --all-files`, which needs no index.
+- **Never change dependencies.** `uv add`, `uv lock` and any `uv sync` that is
+  not already satisfied have to reach PyPI, which the egress allowlist denies.
+  `pyproject.toml` and `uv.lock` are in the profile's `denyWrite` besides. A
+  dependency change is made in an unsandboxed session, which re-syncs the venv;
+  editing `pyproject.toml` without re-syncing leaves a venv that disagrees with
+  the lock file for every later session on that worktree.
+
+The venv is pre-warmed outside the sandbox before launch (`uv sync` plus
+`pre-commit install-hooks`, with worktree-local `UV_CACHE_DIR` and
+`PRE_COMMIT_HOME`), so a sandboxed session never needs the network for either.
 
 ---
 
@@ -2042,3 +2164,44 @@ Every new dependency passes two gates before it lands:
    other non-compatible licenses are rejected regardless of technical merit.
 2. No known blocking vulnerability (deptrust).
 Check both before proposing a dependency. Commit `pyproject.toml` and `uv.lock` together.
+
+**A Dependabot PR is a dependency change, and both gates run per package.**
+`scripts/verify_licenses.py` and deptrust must pass on every package the PR's
+lockfile actually moves — not on the packages its title names. **A green test
+suite does not substitute for either.** Neither gate is a test, and no test in
+this repo fails because a transitive dependency gained an advisory, so "suite
+green" and "gated" are independent claims and only one of them is checked by
+CI.
+
+Four properties of a lockfile bump make the per-package rule load-bearing, all
+four observed on the 2026-10-22 audit of #325/#293/#292/#290:
+
+* **The title undercounts, often badly.** #290 was titled "2 updates"
+  (`alembic`, `click`); its `uv.lock` moved **10** packages, including
+  `grpcio 1.80.0 → 1.84.1`, `grpcio-status 1.62.3 → 1.84.1` and
+  `cryptography 50.0.0 → 50.0.2`. Vetting the two named packages clears the PR
+  while eight others ride along unexamined. #325 said "2 updates" and moved 4.
+* **The delta is computed against the merge base, never the branch tip.** A
+  two-way `development`-vs-branch diff reports every package the branch has not
+  caught up on as a *downgrade*. #290 read as reverting #293's `types-pyyaml`
+  bump; `git merge-tree --write-tree` showed the merge keeping the newer pin and
+  a self-consistent lock, because only one side had touched that line. Use
+  `git merge-base`, or inspect the merge result — a tip diff will manufacture
+  regressions that do not exist and hide ones that do.
+* **`review` and `unknown` are not passes.** deptrust returns `unknown`
+  whenever a provider errors, and an unauthenticated GitHub Advisory DB lookup
+  rate-limits at 60/hour — which a single audit of four PRs exhausts, after
+  which every remaining answer is `unknown` while still looking like a result.
+  An `unknown` is an *unchecked* package. The fix is `DEPTRUST_GITHUB_TOKEN` in
+  CI or `DEPTRUST_GITHUB_AUTH=gh` locally, never a re-read of the same reply.
+  A `recent_release` signal is also not a pass: `grpcio 1.84.1` was four hours
+  old at audit time.
+* **The gate pays for itself on the boring PRs.** `certifi 2026.4.22`, the
+  version `development` had been pinned to, carried one **critical** advisory,
+  and `virtualenv 21.7.13` carried **eight** (5 high, 3 medium). #325 — a PR
+  whose title names a routine patch bump — resolved nine vulnerabilities. The
+  suite was green both before and after it, which is exactly the point.
+
+Record the per-package results in the PR body: package, old → new, license
+result, deptrust recommendation, advisory coverage. An audit nobody wrote down
+is re-run from scratch by the next person, or skipped.

@@ -6,6 +6,11 @@ from typing import Annotated, Literal
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode
 
+# Local-dev placeholders for the self-issued-JWT identity; see
+# ``jwt_issuer`` below and ``validate_for_production``.
+DEV_JWT_ISSUER = "jackpot-api"
+DEV_JWT_AUDIENCE = "jackpot-api"
+
 
 class Settings(BaseSettings):
     env: str = "local"
@@ -145,6 +150,19 @@ class Settings(BaseSettings):
     # vs. UX trade-off without code changes.
     access_token_lifetime_seconds: int = 900
     refresh_token_lifetime_seconds: int = 604800
+    # Issuer and audience stamped into every self-issued JWT and required
+    # back on every decode. Without them a token minted by any other
+    # service that happens to share the signing key would verify here —
+    # which is also why the defaults below are local-dev only, and
+    # validate_for_production refuses to boot a deployment still on them.
+    jwt_issuer: str = DEV_JWT_ISSUER
+    jwt_audience: str = DEV_JWT_AUDIENCE
+    # Google's id_token carries one of two spellings of the same issuer;
+    # both are documented as valid, so both are accepted.
+    google_id_token_issuers: tuple[str, ...] = (
+        "https://accounts.google.com",
+        "accounts.google.com",
+    )
     # Daily sweep cadence for the cleanup_old_refresh_tokens job, plus
     # how long revoked rows stick around before purge. 30 days is long
     # enough for forensic queries on a recently-detected replay event,
@@ -266,6 +284,25 @@ class Settings(BaseSettings):
     def validate_for_production(self) -> None:
         # C-1: secret-key validation moved to backend.credentials. This
         # method now only checks non-credential production requirements.
+        if self.env != "local":
+            # Placeholder iss/aud are a local-dev convenience; a deployment
+            # running on them is not actually isolated from any other
+            # deployment sharing the signing key.
+            placeholders = [
+                name
+                for name, value, default in (
+                    ("jwt_issuer", self.jwt_issuer, DEV_JWT_ISSUER),
+                    ("jwt_audience", self.jwt_audience, DEV_JWT_AUDIENCE),
+                )
+                if value == default
+            ]
+            if placeholders:
+                raise RuntimeError(
+                    "Config still on local-dev defaults: "
+                    f"{placeholders}. Set them per deployment — note that "
+                    "changing either invalidates every outstanding token."
+                )
+
         if self.env == "gcp":
             required = [
                 ("google_oauth_client_id", self.google_oauth_client_id),

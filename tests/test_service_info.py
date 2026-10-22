@@ -101,6 +101,10 @@ def test_production_refuses_to_start_without_a_configured_service_id():
         env="gcp",
         google_oauth_client_id="x",
         gcp_project_id="y",
+        # Any deployed env also has to name its own JWT iss/aud, which
+        # validate_for_production checks ahead of service_id.
+        jwt_issuer="https://jackpot.acme-health.org",
+        jwt_audience="https://jackpot.acme-health.org/api",
     )
     with _pytest.raises(RuntimeError, match="service_id"):
         Settings(**base, service_id="").validate_for_production()

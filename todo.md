@@ -11,8 +11,9 @@
 >
 > `active_backlog.yaml` is now canonical for actionable work — it already
 > encodes commitment level (`open` / `blocked` / `blocked_external` /
-> `tracked_not_scheduled` / `shipped`) and dependency edges, which is exactly
-> the structure this file was being asked to carry in prose.
+> `blocked_decision` / `tracked_not_scheduled` / `shipped`) and dependency
+> edges, which is exactly the structure this file was being asked to carry
+> in prose.
 >
 > What stays here: the completed record, per-phase narrative, and the
 > reasoning behind decisions as they were made. Unchecked boxes below are
@@ -227,6 +228,27 @@ The P1 + P0g G-1+G-2 + ruff-pin work surfaced these small follow-up items. None 
 - [x] **Fix `uv run pre-commit` prefix in CLAUDE.md ruff section.** Closed in PR #27 (`2c9c77a`) along with Critical Rule 61.
 
 - [x] **Spec.md follow-up: drop the ⚠️ note from §13 fix #5.** Closed in PR #27 (`2c9c77a`).
+
+- [x] **B-STORAGE-CI-LOCAL — nothing could produce a filesystem-backed install.**
+  The backend could select local storage after B-STORAGE-LOCAL-FALLTHROUGH, but
+  `jackpot init` emitted `STORAGE_BACKEND` into the Helm values payload only, so a
+  Compose install could not name its own backend and `config.py` inferred one from
+  an empty `STORAGE_ENDPOINT` — which resolves to GCS. A scenario defaulting to
+  filesystem storage therefore produced an install talking to
+  storage.googleapis.com. Scenario A worked by accident (it defaults to minio).
+  - `cli/jackpot/init/writers.py` — `render_env_local` emits `STORAGE_BACKEND`, plus
+    `_local_storage_env_lines()` (`LOCAL_STORAGE_ROOT` and the named-not-assigned
+    `JACKPOT_CRED_LOCAL_STORAGE_PRESIGN_SECRET`) when the backend is `local`.
+  - `instances/ci/.env.local` — names `local` explicitly instead of resolving
+    through the legacy inference.
+  - `instances/ci/README.md` — records that **no** workflow sources this file; it is
+    a cli-test contract fixture, not CI's environment. That gap is the finding as
+    much as the fix, so it is written down rather than left implicit.
+  - `CLAUDE.md` — Scenario F → Scenario D throughout (ADR-0017 retirement mapping).
+  - Tests: `cli/tests/test_init_writers.py` (local + minio emission, and the
+    `ScenarioDefaults` Literal rejecting an unknown backend);
+    `backend/tests/storage/test_local_presign_contract.py` (the 32-character presign
+    minimum, pinned from the backend side — the writer only names it).
 
 ---
 

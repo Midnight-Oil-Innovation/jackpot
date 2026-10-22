@@ -44,7 +44,7 @@ def occupied_port() -> Generator[int, None, None]:
 
 
 def test_retry_recovers_when_the_chosen_port_is_taken(
-    occupied_port: int, monkeypatch: pytest.MonkeyPatch
+    docker_or_skip: None, occupied_port: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     real_free_port = storage_conftest._free_host_port
     attempts: list[int] = []
@@ -56,7 +56,7 @@ def test_retry_recovers_when_the_chosen_port_is_taken(
     monkeypatch.setattr(storage_conftest, "_free_host_port", hand_out_a_taken_port_twice)
     monkeypatch.setattr(storage_conftest, "_PROBE_TIMEOUT_SECONDS", 1.0)
 
-    fixture: Any = storage_conftest.fake_gcs_container.__wrapped__()
+    fixture: Any = storage_conftest.fake_gcs_container.__wrapped__(None)
     container, port = next(fixture)
     try:
         # Three is the floor, not the count: two misses are injected, so a live
@@ -99,7 +99,7 @@ def port_held_by_a_stranger() -> Generator[int, None, None]:
 
 
 def test_retry_fires_when_the_port_answers_but_is_not_fake_gcs(
-    port_held_by_a_stranger: int, monkeypatch: pytest.MonkeyPatch
+    docker_or_skip: None, port_held_by_a_stranger: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A reachable port is not a correct port.
 
@@ -118,7 +118,7 @@ def test_retry_fires_when_the_port_answers_but_is_not_fake_gcs(
     monkeypatch.setattr(storage_conftest, "_free_host_port", hand_out_the_strangers_port_twice)
     monkeypatch.setattr(storage_conftest, "_PROBE_TIMEOUT_SECONDS", 1.0)
 
-    fixture: Any = storage_conftest.fake_gcs_container.__wrapped__()
+    fixture: Any = storage_conftest.fake_gcs_container.__wrapped__(None)
     container, port = next(fixture)
     try:
         # >= for the same reason as the test above: an extra real miss is the

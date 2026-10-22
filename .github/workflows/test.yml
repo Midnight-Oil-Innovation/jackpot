@@ -7,6 +7,7 @@ on:
       - 'backend/**'
       - 'cli/**'
       - 'schema/**'
+      - 'pipelines/**'
       - 'tests/**'
       - 'pyproject.toml'
       - 'uv.lock'
@@ -18,13 +19,18 @@ on:
     #
     # No `paths:` filter here, unlike the push trigger above. "Backend +
     # workspace tests" is the one required status check on the `development`
-    # ruleset, with `bypass_actors: []` and strict mode on. A path filter means
-    # a PR touching nothing in the list never produces that check, and GitHub
-    # does not count a check that never ran as satisfied -- it stays pending,
-    # indefinitely. #286 (49 lines of .github/dependabot.yml, nothing else) sat
-    # at MERGEABLE/BLOCKED with every check that did run green and no way to
-    # clear the one that did not. Six minutes of CI on a docs-only PR is
-    # cheaper than a required check the diffs it gates cannot satisfy.
+    # ruleset, with `bypass_actors: []` and strict mode on. A path filter on
+    # the trigger means a PR touching nothing in the list never produces that
+    # check, and GitHub does not count a check that never ran as satisfied --
+    # it stays pending, indefinitely. #286 (49 lines of .github/dependabot.yml,
+    # nothing else) sat at MERGEABLE/BLOCKED with every check that did run
+    # green and no way to clear the one that did not.
+    #
+    # The path filter instead lives per-job (see the `changes` job and each
+    # job's `if:` below) behind the `required-check` aggregator job, which
+    # always runs and carries this required name. That gets both properties:
+    # the required check always reports, and the expensive jobs still skip on
+    # a diff that cannot affect them (B-CI-AGGREGATOR-1).
     branches: [development, main]
 
 permissions:
@@ -42,8 +48,89 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    # Hooks run over `--all-files`, so this is repo-wide and must not be
+    # gated by the `changes` path filter -- a cli/-only or docs/-only PR
+    # still has to pass ruff, detect-secrets and the other hooks below.
+    name: Pre-commit hooks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install workspace dependencies
+        run: uv sync --frozen
+
+      - name: Run pre-commit hooks
+        # .pre-commit-config.yaml lives at the workspace root (moved
+        # from backend/ during the P0d follow-up). The pre-commit binary
+        # comes from backend's dev dependency group via uv sync.
+        run: SKIP=docs-guard uv run pre-commit run --all-files
+
+  changes:
+    name: Detect changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      cli: ${{ steps.filter.outputs.cli }}
+      pipelines: ${{ steps.filter.outputs.pipelines }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - id: filter
+        env:
+          # github.event.before is the zero SHA on a branch's first push and
+          # can be absent from the clone after a force-push; `git cat-file -e`
+          # rejects both. On pull_request this is the base branch SHA GitHub
+          # recorded, never attacker-controlled text.
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          all=false
+          if git cat-file -e "$BASE_SHA" 2>/dev/null; then
+            # --no-renames: the default rename-detection diff shows only the
+            # new path of a move, so a file that moves OUT of backend/ (into
+            # a directory this filter does not cover) would never mark
+            # backend as changed, even though backend/ lost a file.
+            #
+            # core.quotePath=false: git otherwise octal-escapes and quotes any
+            # path with a non-ASCII byte (`"backend/\346\227\245....py"`),
+            # which the patterns below would never match -- a change to a
+            # non-ASCII-named backend file would silently skip the backend job.
+            changed=$(git -c core.quotePath=false diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA")
+          else
+            # No usable base -- run everything rather than guess a parent
+            # (e.g. HEAD~1), which would under-diff a multi-commit push and
+            # silently skip jobs for paths changed earlier in the push.
+            changed=""
+            all=true
+          fi
+          echo "$changed"
+          # Here-string, not a pipe: Actions runs bash with `-o pipefail`, and
+          # `grep -q` exiting on the first hit can SIGPIPE the writer on a large
+          # diff, turning a match into "false" and skipping the tests.
+          match() {
+            [ "$all" = true ] && { echo true; return; }
+            grep -Eq "$1" <<< "$changed" && echo true || echo false
+          }
+          {
+            echo "backend=$(match '^(backend/|schema/|tests/|pyproject\.toml$|uv\.lock$|\.github/workflows/test\.yml$)')"
+            echo "cli=$(match '^(cli/|pyproject\.toml$|uv\.lock$|\.github/workflows/test\.yml$)')"
+            echo "pipelines=$(match '^(pipelines/|\.github/workflows/test\.yml$)')"
+          } >> "$GITHUB_OUTPUT"
+
   test:
-    name: Backend + workspace tests
+    name: Backend tests (filtered)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -84,12 +171,6 @@ jobs:
       - name: Install workspace dependencies
         run: uv sync --frozen
 
-      - name: Run pre-commit hooks
-        # .pre-commit-config.yaml lives at the workspace root (moved
-        # from backend/ during the P0d follow-up). The pre-commit binary
-        # comes from backend's dev dependency group via uv sync.
-        run: SKIP=docs-guard uv run pre-commit run --all-files
-
       - name: Run Alembic migrations against the CI Postgres
         env:
           DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test  # pragma: allowlist secret
@@ -102,7 +183,7 @@ jobs:
         # permissions block above), so this login is required rather than
         # belt-and-braces. The failure without it is an unauthorized pull
         # that reads exactly like the withdrawn-image failure this replaced.
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -156,6 +237,15 @@ jobs:
       - name: Run pytest
         env:
           DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test  # pragma: allowlist secret
+          # Same database as DATABASE_URL above, and the point is what stops
+          # happening: without it the `test_db_url` fixture starts a SECOND
+          # Postgres through testcontainers while the `services:` container
+          # next to it goes unread by every test. tests/conftest.py resolves
+          # the container fixture lazily, so setting this means it is never
+          # started. The ryuk reaper still runs, because tests/storage/ starts
+          # MinIO and fake-gcs-server; what goes away is one postgres:16
+          # container and its startup wait, not testcontainers itself.
+          TEST_DATABASE_URL: postgresql://jackpot:jackpot@localhost:5432/jackpot_test  # pragma: allowlist secret
           ENV: local
         run: uv run pytest --cov=backend --cov-report=xml
 
@@ -166,6 +256,8 @@ jobs:
 
   cli-test:
     name: CLI tests (separate coverage scope)
+    needs: changes
+    if: needs.changes.outputs.cli == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -188,6 +280,8 @@ jobs:
 
   pipelines-test:
     name: Pipelines parser tests (jackpot-nf)
+    needs: changes
+    if: needs.changes.outputs.pipelines == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # pipelines/ keeps its own pyproject.toml outside the workspace per
@@ -211,3 +305,20 @@ jobs:
       - name: Run pipelines pytest (excludes integration markers)
         working-directory: pipelines
         run: uv run pytest
+
+  required-check:
+    # The one required status check on the `development` ruleset
+    # (tests/test_required_check_is_satisfiable.py). Carries the name the
+    # filtered `test` job used to carry, so it always reports regardless of
+    # which of its dependencies the `changes` job skipped -- that is the
+    # whole point of putting the path filter on the jobs instead of the
+    # trigger (B-CI-AGGREGATOR-1).
+    name: Backend + workspace tests
+    needs: [lint, changes, test, cli-test, pipelines-test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail if a dependency failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

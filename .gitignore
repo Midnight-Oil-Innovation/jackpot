@@ -111,3 +111,14 @@ repomix-output.xml
 skills-lock.json
 *.bak.*
 .jackpot/
+
+# pytest's basetemp, when it lands in the repo instead of under TMPDIR.
+# A sandboxed session has no writable /tmp, so pytest falls back to the
+# working directory and every run leaves a `pytest-of-<user>/` tree at the
+# root and under cli/. Pure regenerable test output.
+pytest-of-*/
+
+# Claude Code per-session scratch (holds only a slot lock). Ignored for the
+# same reason `.claude/` above is: an agent-side artifact that would otherwise
+# be swept into a commit by `gac`'s `git add -A`.
+claude-security-guidance-*/
