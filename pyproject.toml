@@ -33,7 +33,9 @@ asyncio_mode  = "auto"
 testpaths     = ["tests", "schema/tests", "cli/tests", "backend/tests/storage"]
 # backend/tests/storage, not backend/tests: the rest of that tree (backend/tests/auth)
 # predates this entry, was collected by nothing, and 3 of its 5 tests fail today. Adding
-# the parent would turn CI red on unrelated rot; fixing that rot is its own task.
+# the parent would turn CI red on unrelated rot; fixing that rot is
+# B-TEST-BACKEND-AUTH-1, which also owns the guard that would have caught
+# a test_*.py sitting outside testpaths in the first place.
 pythonpath    = [".", "backend", "tests"]  # "tests" so tests/container_images.py
                                            # keeps importing if tests/ ever gains
                                            # an __init__.py or the import mode
