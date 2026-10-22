@@ -18,11 +18,30 @@ no scheduler.
 
 ## Use
 
-The CI workflow runs:
+**Nothing in `.github/workflows/` reads this directory.** This README
+used to open by saying "the CI workflow runs" the compose command below,
+and no workflow step has ever sourced `.env.local` — `grep -rn
+"instances/ci" .github/workflows/` returns nothing. The only inbound
+references are in `cli/tests/`, which use the committed directory as a
+contract fixture asserting it still matches what `jackpot init configure
+--scenario D` would produce.
+
+So this is the committed *configuration* for the CI deployment scenario
+and the fixture the cli tests check against — not the environment any
+green run executes in. Treat an edit here as an edit to a fixture. In
+particular, no CI run would catch a wrong storage line: that is the
+finding B-STORAGE-CI-LOCAL recorded alongside its fix, and the reason
+`cli/tests/test_init_writers.py` pins the writer's output directly
+rather than trusting this file to be exercised.
+
+Wiring it into a workflow is a separate decision with its own risk
+surface, and belongs to whoever owns the CI bootstrap.
+
+The command the directory is *shaped* for, should someone run it by
+hand:
 
 ```bash
 docker compose --env-file instances/ci/.env.local up -d
-uv run pytest
 ```
 
 `COMPOSE_PROFILES=ci` in `.env.local` activates the `postgres + minio +
