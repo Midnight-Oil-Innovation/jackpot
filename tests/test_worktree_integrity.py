@@ -18,9 +18,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def worktree_problems(porcelain: str) -> list[str]:
     """Problems in `git worktree list --porcelain` output; [] when sound."""
-    problems, owner = [], {}
+    problems = []
+    owner = {}
     for block in porcelain.strip().split("\n\n"):
-        fields = dict(line.partition(" ")[::2] for line in block.splitlines())
+        fields = {}
+        for line in block.splitlines():
+            key, _, value = line.partition(" ")
+            fields[key] = value
         path = fields.get("worktree", "?")
         if "bare" in fields:
             problems.append(f"{path} is listed as bare (core.bare=true on a checkout)")

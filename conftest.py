@@ -12,10 +12,10 @@ poisons every checkout.
 write to either is as silent and as permanent, and does more damage. What wrote
 the 2026-10-22 `core.bare = true` is not established (`git init --bare` under a
 leaked GIT_DIR was tried and does not do it). `core.bare = true` on a checkout
-is the worse of the two: git then treats the
-main worktree as bare and stops refusing to check its branch out in a linked
-one (2026-10-22: `gh pr merge --delete-branch` put `development` in two
-worktrees, and the main checkout's index and files froze behind its ref).
+is the worse of the two: git then treats the main worktree as bare and stops
+refusing to check its branch out in a linked one (2026-10-22: `gh pr merge
+--delete-branch` put `development` in two worktrees, and the main checkout's
+index and files froze behind its ref).
 `core.worktree` repoints the main checkout at another worktree's files.
 
 This guard snapshots those keys in the config files of this repo and its
@@ -85,7 +85,7 @@ def assert_not_poisoned(snap: dict[Path, str]) -> None:
         for line in text.splitlines():
             key, _, value = line.partition(" ")
             if key == "core.worktree" or (
-                key == "core.bare" and value.lower() in ("true", "yes", "on", "1")
+                key == "core.bare" and value.lower() in ("", "true", "yes", "on", "1")
             ):
                 bad.setdefault(f, []).append(line)
     assert not bad, (
