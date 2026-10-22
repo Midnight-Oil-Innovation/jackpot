@@ -191,8 +191,9 @@ Valid types: `feat`, `fix`, `test`, `chore`, `refactor`
 Examples: `git commit -a -m "feat: organizations router CRUD endpoints + tests"`
           `git commit -a -m "fix: conftest alembic migration in test DB setup"`
 
-**A commit that removes or changes a public surface carries a `BREAKING CHANGE:`
-footer.** Public surface means anything outside this repository can observe: a
+**A commit that removes or changes a public surface is marked breaking, with a
+`BREAKING CHANGE:` footer, a `!` after the type, or both.** Conventional Commits
+treats the two as equivalent and so does the release step. Public surface means anything outside this repository can observe: a
 response field or status code, an endpoint path, a CLI flag or subcommand, an
 env var or `jackpot.toml` key, a schema class/slot/enum value, a Helm value.
 Renaming an internal function is not one; removing `version` from `/health`
@@ -210,14 +211,23 @@ the service version and `schema_version` for the data model's.
 The footer goes in the trailer block at the end of the message, above
 `Co-Authored-By:` so attribution stays the last line, one footer per breaking
 change, and it states what a caller must now do differently — not that
-something broke. It is load-bearing, not decoration: the release step reads footers.
-`git log --oneline -i --grep="breaking" main..development` is run before every
-`development` → `main` PR and every hit needs a line in that PR body (see the
-branching bullets under Current Baseline, below). The grep is `-i` for a
-reason: `--grep="[Bb]reaking"` does not match an all-caps `BREAKING CHANGE:`
-footer, so a case-sensitive pattern silently misses every commit this
-convention produces. It matches the whole commit message, so a footer is found
-and the subject line does not have to carry the word. The PR
+something broke. A `!` after the type (`fix(init)!: ...`) is the short form;
+a commit using it still carries the footer, because the footer is where the
+"what must a caller do now" sentence lives and the `!` has no room for one.
+It is load-bearing, not decoration: the release step reads both.
+`git log --oneline -i -E --grep="breaking" --grep='^[a-z]+(\([^)]+\))?!:' main..development`
+is run before every `development` → `main` PR and every hit needs a line in
+that PR body (see the branching bullets under Current Baseline, below). Repeated
+`--grep` flags are ORed. The first is `-i` for a reason: `--grep="[Bb]reaking"`
+does not match an all-caps `BREAKING CHANGE:` footer, so a case-sensitive
+pattern silently misses every commit this convention produces. It matches the
+whole commit message, so a footer is found and the subject line does not have
+to carry the word. The second exists because Conventional Commits makes
+`!` sufficient on its own, and a `!` commit with no footer and no prose
+contains neither word, so the first pattern alone cannot see it. Neither
+pattern sees an unmarked commit: #309 made `validate_for_production` refuse to
+boot on placeholder `iss`/`aud`, carried no footer and no `!`, and was only
+found afterwards, in #318. Marking is the author's job; the grep only reads it. The PR
 body is the only place a breaking change is communicated — there is no
 changelog — so a missing footer is a breaking change that ships silently.
 
@@ -400,9 +410,11 @@ no need to read them proactively otherwise.
     Before opening a release PR, run:
 
     ```bash
-    git log --oneline -i --grep="breaking" main..development
+    git log --oneline -i -E --grep="breaking" --grep='^[a-z]+(\([^)]+\))?!:' main..development
     ```
 
+    The second pattern catches `type!:` / `type(scope)!:` subjects, which
+    Conventional Commits treats as breaking with or without a footer.
     Every hit needs a line in the release PR body. That PR is the
     *only* place a breaking change is communicated: there is no
     changelog, and per `access_model.md` §10 there is no installed
