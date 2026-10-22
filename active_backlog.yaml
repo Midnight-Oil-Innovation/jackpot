@@ -4985,19 +4985,22 @@ sessions:
 
       The uncomfortable part, worth confirming before doing the work:
       nothing in .github/workflows/ reads instances/ci/.env.local. Only
-      cli/tests/ reference instances/ci at all. So Scenario F's committed
+      cli/tests/ reference instances/ci at all. So Scenario D's committed
       artifact set - the thing Rule 56 describes as producing reproducible
       green CI runs - is not what CI runs. Either wire it up or stop
       describing it that way; changing the storage lines without settling
       that just moves an unverified claim to a new value.
 
-      Blocked on B-SCENARIO-TAXONOMY-SPLIT as of 2026-09-03. This entry's
-      third question - what is instances/ci for - names a directory whose
-      scenario letter means two different deployments depending on whether
-      you read ADR-0002 (D = CI) or SCENARIO_REGISTRY (F = CI). Both this
-      entry and Critical Rule 56 say "Scenario F", which is the code's
-      answer, not the canonical ADR's. Settle the taxonomy first or the
-      answer here is written against a letter that is about to change.
+      The letter is settled: instances/ci is Scenario D. ADR-0002 and
+      schema/jackpot_scenarios/scenarios.py now agree - SCENARIO_D is
+      "CI / e2e test harness" with compose_profile="ci" and
+      storage_backend="local", and ScenarioCode is Literal["A", "B", "C",
+      "D"]. F is retired; RETIRED_SCENARIO_CODES keeps an answer for
+      anyone who types one, because the old letters are still in committed
+      docs and in instances/ci/README.md. B-SCENARIO-TAXONOMY-SPLIT
+      shipped, so this entry is no longer waiting on it - but Critical
+      Rule 56 and this entry's own older paragraphs still say "Scenario
+      F", and whoever does the work renames those as they go.
 
   - id: B-STORAGE-DEAD-BACKENDS
     title: GCSStorageBackend wired for ADC/Workload Identity
