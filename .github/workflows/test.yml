@@ -183,7 +183,7 @@ jobs:
         # permissions block above), so this login is required rather than
         # belt-and-braces. The failure without it is an unauthorized pull
         # that reads exactly like the withdrawn-image failure this replaced.
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
