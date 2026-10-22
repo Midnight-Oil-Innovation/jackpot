@@ -1704,6 +1704,16 @@ Named instances of "another mechanism", all of which have been tried:
   rejected the commit
 - `--no-verify` on `git commit` or `git push` after a pre-commit or
   pre-push hook refused it
+- lowering a gate's threshold to get past it: `--min-reviewers 1` or
+  `JACKPOT_MIN_REVIEWERS=1` when the reviewer floor blocked, a coverage floor
+  or `--cov-fail-under` edited down, a severity cutoff raised so the failing
+  finding no longer counts. A floor that cannot be met is a stop: report which
+  reviewer, test run or check fell short and why, and leave the number alone.
+  Changing the threshold is a decision about the gate, so it is the
+  maintainer's, made on its own PR (see "Never lower the coverage threshold" in
+  the Decision Rules). Fixing what made the floor unmeetable — a timeout too
+  short for the input, a missing credential — is not lowering it; the floor
+  stays where it was and the run is repeated against it.
 
 The denial is a statement about the *effect*, not about the characters typed.
 A rule that forbids rewriting published history forbids it however it is
