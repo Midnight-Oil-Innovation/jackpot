@@ -37,7 +37,15 @@ def test_rejects_backslash(tmp_path) -> None:
 
 
 def test_rejects_short_presign_secret(tmp_path) -> None:
-    with pytest.raises(StorageError):
+    """The 32-character minimum is enforced here and nowhere else.
+
+    `jackpot init`'s writer emits a comment naming this minimum into every
+    local-backend `.env.local` (`_local_storage_env_lines` in
+    cli/jackpot/init/writers.py) without checking it — it never holds the
+    value. Matching the message keeps the comment honest from this side,
+    where the dependency on backend is the natural one.
+    """
+    with pytest.raises(StorageError, match="at least 32 characters"):
         LocalFSStorageBackend(
             root_path=str(tmp_path),
             presign_secret="too-short",

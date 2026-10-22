@@ -221,29 +221,6 @@ class TestEnvLocal:
         assert "LOCAL_STORAGE_ROOT" not in text
         assert "LOCAL_STORAGE_PRESIGN_SECRET" not in text
 
-    def test_presign_length_is_enforced_by_the_backend_not_the_writer(self, tmp_path: Path):
-        """The writer emits a comment about the 32-character minimum; it
-        does not check one, because it never holds the value — the secret
-        reaches the backend through CredentialFacade, not through
-        `.env.local`. This test pins where the enforcement actually lives,
-        so the comment in `_local_storage_env_lines` cannot drift from it.
-
-        `backend` is imported inside the test: `cli` does not depend on it
-        (the workspace venv installs both), and collecting the rest of this
-        module should not require it.
-        """
-        from backend.storage.exceptions import StorageError
-        from backend.storage.local import LocalFSStorageBackend
-
-        with pytest.raises(StorageError, match="at least 32 characters"):
-            # A real root: the constructor mkdirs before it checks the
-            # secret, so a non-writable path fails on the wrong line.
-            LocalFSStorageBackend(
-                root_path=str(tmp_path / "root"),
-                presign_secret="short",  # pragma: allowlist secret
-                public_url_base="http://localhost:8000",
-            )
-
     def test_unknown_backend_is_rejected_by_the_scenario_model(self):
         """The writer does not validate the backend name either — it
         interpolates `defaults.storage_backend` verbatim. It can afford to
