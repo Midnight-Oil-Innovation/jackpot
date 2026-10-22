@@ -87,7 +87,10 @@ sessions:
     pr_title_template:
     branch_name_template:
     role_framing:
-    notes: "Shipped pre-2026-05; reference pattern for PRV-A, CRY-A. Provenance not establishable: shipped before the PR workflow began (PR #1 was 2026-05-03), so no merge commit exists to record in merge_sha. Searched git log for the id and found only incidental mentions in unrelated commits — deliberately left empty rather than filled with a plausible-looking SHA, because a wrong provenance record looks authoritative and nobody re-derives it."
+    notes: "Shipped pre-2026-05; reference pattern for PRV-A, CRY-A. Provenance not establishable: shipped before the PR workflow
+      began (PR #1 was 2026-05-03), so no merge commit exists to record in merge_sha. Searched git log for the id and found
+      only incidental mentions in unrelated commits — deliberately left empty rather than filled with a plausible-looking
+      SHA, because a wrong provenance record looks authoritative and nobody re-derives it."
 
   - id: PRV-A
     title: Privacy scaffold (HRRT + DLP + AISPrivacyHooks)
@@ -1007,9 +1010,9 @@ sessions:
     branch_name_template:
     role_framing:
     notes: "Pluggable featurizer registry at backend/backend/immune/algorithms/featurizers/. Track 2 site for the TCR-Gen
-      / catELMo embedding approach. Candidate featurizers: AutoXAI4Omics + SHAP per Bansal et al. 2025 (Trends in Food Science & Technology)
-      for explainable anomaly detection; FunGeneTyper adapters per Zhang et al. 2024 (Briefings in Bioinformatics) for privacy-preserving
-      AMR/VFG classification (see B-IMMUNE-FUNGENE-1)."
+      / catELMo embedding approach. Candidate featurizers: AutoXAI4Omics + SHAP per Bansal et al. 2025 (Trends in Food Science
+      & Technology) for explainable anomaly detection; FunGeneTyper adapters per Zhang et al. 2024 (Briefings in Bioinformatics)
+      for privacy-preserving AMR/VFG classification (see B-IMMUNE-FUNGENE-1)."
 
   - id: B-AMAND-1
     title: AMAnD canonical anomaly detector
@@ -2160,7 +2163,9 @@ sessions:
       leaks lab existence, which org isolation treats as the secret (§3.2). preflight.py froze the old ladder as legacy_ladder()
       so the divergence registry keeps meaning something; TestRealGuardIsPermitBacked asserts guard == permit() per cell.
       Also fixed two pre-existing test-hygiene bugs the change surfaced: the preflight teardown deleted ALL grants, and fixtures
-      must materialize grants after creating a user or membership. Recovered 2026-09-03: the fragment 'real guard. Legacy columns still exist, so this batch is revertible.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
+      must materialize grants after creating a user or membership. Recovered 2026-09-03: the fragment 'real guard. Legacy
+      columns still exist, so this batch is revertible.' was found glued onto this entry's merge_sha line, where YAML read
+      it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
     merged_at: '2026-08-31'
     merge_sha: "aa1fb75"
 
@@ -2213,7 +2218,9 @@ sessions:
       SQL halves can evaluate them — a lambda would have been unimplementable in SQL. requires_capability added for the principal
       half of the surveillance rung. Ownership shipped as a POLICY, deviating from §5's mapping table which calls it a Sample-scope
       grant: as a grant it would need a row written per sample creation and deleted per transfer. Unmapped attribute RAISES
-      — a dropped term widens an ALLOW and neuters a DENY. Recovered 2026-09-03: the fragment 'cross-checked on the same fixtures as M1.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
+      — a dropped term widens an ALLOW and neuters a DENY. Recovered 2026-09-03: the fragment 'cross-checked on the same fixtures
+      as M1.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather
+      than deleted; the sentence it belonged to is lost, so it is not reconstructed."
     merged_at: '2026-08-31'
     merge_sha: "b31f0e4"
 
@@ -2289,7 +2296,9 @@ sessions:
       grant with NO clock denies. Stored as a column, not a conditions key, since conditions mean equality and expiry is a
       comparison. Exposed the real coupling hazard of a migration calling app code — not deleting reseed() but CHANGING ITS
       SHAPE, which broke b2f47c1a9e30 on a fresh DB; fixed with an idempotent ALTER there plus c93e1f5a7b02 for already-migrated
-      databases. Recovered 2026-09-03: the fragment 'expiry is enforced.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
+      databases. Recovered 2026-09-03: the fragment 'expiry is enforced.' was found glued onto this entry's merge_sha line,
+      where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it
+      is not reconstructed."
     merged_at: '2026-08-31'
     merge_sha: "193a4e7"
 
@@ -2826,29 +2835,25 @@ sessions:
     pr_title_function:
     branch_name_template: m2-drop-pre
     role_framing:
-    notes: "SLICE 1 ONLY shipped (merge 7bb6211, deletion:self_approve). jackpot-finish matched the branch name
-      m2-drop-pre to this entry and marked the whole thing shipped, which flipped M2-DROP to open — i.e. the
-      backlog briefly said the irreversible column drop was ready to start while 31 legacy-column readers were
-      still live. Reopened by hand. The helper keys on branch name, so a multi-slice entry must not reuse its own
-      id as a branch name; name future slices m2-drop-pre-slice2 or similar.
-      Concern 2 step 1 SHIPPED (branch fix/instance-grant-sync): sync_instance_grants() is the Instance-scope twin
-      of M2-B5's sync_membership_grants(), wired into PATCH /users/{id} and both halves of POST /auth/dev-login.
-      Writing users.is_platform_admin had changed nobody's authorization since M2-B1 while arming the next reseed
-      to make it real later. M2-B5 had also missed the identical lab_membership INSERT in auth.py, so dev-login
-      lab roles granted nothing either; fixed in the same pass. Step 2 (the flags become a preset name) belongs to
-      M2-DROP itself, and is mechanical now that grant issuance is the thing that happens.
-      Slice 2's review turned up an M3 defect on a route it did not touch: request-deletion's comment claimed
-      ownership survived as a LADDER_POLICIES owner_id rung and no such rung existed, so an owner holding no grant
-      over the sample could not request deletion of their own row. Fixed separately (branch
-      fix/deletion-request-ownership-rung), with §5.3 gaining an enumerated ownership roster that
-      tests/authz/test_ownership_rung.py holds the policy list to in both directions.
-      Slice 2 also raised the endpoint-map row count 128 -> 132: the four deletion-plane routes existed only as
-      prose in a Residue section, so the preflight parser never counted them. A route described but uncounted is
-      the same drift as a route counted but undescribed, and only one of the two had a guard.
-      Adding §4 verbs means editing access_model.md §4 AND the §8.2 preset blocks together — test_reseed_presets_match_the_documented_ones
-      enforces the pair, and it correctly rejected an M3 draft that changed only the code. Every preset change also needs
-      a reseed migration: PRESET_GRANTS is a template and the grants are rows, so a preset edit reaches nobody until a reseed
-      runs."
+    notes: "SLICE 1 ONLY shipped (merge 7bb6211, deletion:self_approve). jackpot-finish matched the branch name m2-drop-pre
+      to this entry and marked the whole thing shipped, which flipped M2-DROP to open — i.e. the backlog briefly said the
+      irreversible column drop was ready to start while 31 legacy-column readers were still live. Reopened by hand. The helper
+      keys on branch name, so a multi-slice entry must not reuse its own id as a branch name; name future slices m2-drop-pre-slice2
+      or similar. Concern 2 step 1 SHIPPED (branch fix/instance-grant-sync): sync_instance_grants() is the Instance-scope
+      twin of M2-B5's sync_membership_grants(), wired into PATCH /users/{id} and both halves of POST /auth/dev-login. Writing
+      users.is_platform_admin had changed nobody's authorization since M2-B1 while arming the next reseed to make it real
+      later. M2-B5 had also missed the identical lab_membership INSERT in auth.py, so dev-login lab roles granted nothing
+      either; fixed in the same pass. Step 2 (the flags become a preset name) belongs to M2-DROP itself, and is mechanical
+      now that grant issuance is the thing that happens. Slice 2's review turned up an M3 defect on a route it did not touch:
+      request-deletion's comment claimed ownership survived as a LADDER_POLICIES owner_id rung and no such rung existed, so
+      an owner holding no grant over the sample could not request deletion of their own row. Fixed separately (branch fix/deletion-request-ownership-rung),
+      with §5.3 gaining an enumerated ownership roster that tests/authz/test_ownership_rung.py holds the policy list to in
+      both directions. Slice 2 also raised the endpoint-map row count 128 -> 132: the four deletion-plane routes existed only
+      as prose in a Residue section, so the preflight parser never counted them. A route described but uncounted is the same
+      drift as a route counted but undescribed, and only one of the two had a guard. Adding §4 verbs means editing access_model.md
+      §4 AND the §8.2 preset blocks together — test_reseed_presets_match_the_documented_ones enforces the pair, and it correctly
+      rejected an M3 draft that changed only the code. Every preset change also needs a reseed migration: PRESET_GRANTS is
+      a template and the grants are rows, so a preset edit reaches nobody until a reseed runs."
 
     merged_at:
     merge_sha:
@@ -2934,37 +2939,24 @@ sessions:
     pr_title_function:
     branch_name_template: m2-drop-legacy-columns
     role_framing:
-    notes: "SHIPPED 2026-09-02 as PRs #201 (retire the writers) and #202 (the
-      migration). Split deliberately: this entry's own ORDER line says convert
-      every reader, verify the full suite, drop last, and doing the migration
-      first turned 177 tests red at once — where a real regression and fixture
-      noise are indistinguishable. #201 is green against the schema #202
-      removes, verified on a fresh container with a probe confirming the
-      columns present, so the drop flips one thing and reverting it leaves a
-      correct tree.
-
-      'shipped' here means MERGED, per this repo's convention: P0b — also a
-      schema migration — is shipped and dated by its merge, check 6 of
-      scripts/check_backlog.py treats a merged commit as shipped-evidence, and
-      blocked_by_external (null here) is the field that exists for work
-      gated on something outside the repo. APPLYING the migration is a
-      separate operational step, which is what 'manual flow only' in the title
-      warns about: note the PITR timestamp (Critical Rule 35) and run alembic
-      upgrade head against a restored copy before staging.
-
-      Scope: the two boolean columns only. permission_groups is NOT dropped —
-      see B-PERMGROUPS-DROP for why the §10.1 instruction to delete it
-      conflicts with Critical Rule 1 and may simply be stale.
-
-      Was UNBLOCKED 2026-09-02: M2-DROP-PRE is complete through slice 8 (dev-login),
-      and no production reader of either column remains. Read M2-DROP-PRE's HANDOFF
-      section for this item's real inventory — the per-site list in short_description
-      predates slices 3-8 and is stale in both directions. Was blocked on M3 rather
-      than merely sequenced after it: the endpoint capability map assigns the deletion-lifecycle
-      checks (samples.py 643/652/717/734, deletion.py:184) to M3's sovereignty policies, and M3 depends_on M2. Dropping the
-      columns before M3 converts those checks would break them. The M2 entry originally contained this work on the premise
-      that nothing read the columns; see M2's notes for why that was wrong. access_model.md §10 (greenfield, no shim) still
-      governs — no compatibility shim, no dual-read period."
+    notes: "SHIPPED 2026-09-02 as PRs #201 (retire the writers) and #202 (the migration). Split deliberately: this entry's
+      own ORDER line says convert every reader, verify the full suite, drop last, and doing the migration first turned 177
+      tests red at once — where a real regression and fixture noise are indistinguishable. #201 is green against the schema
+      #202 removes, verified on a fresh container with a probe confirming the columns present, so the drop flips one thing
+      and reverting it leaves a correct tree.\n'shipped' here means MERGED, per this repo's convention: P0b — also a schema
+      migration — is shipped and dated by its merge, check 6 of scripts/check_backlog.py treats a merged commit as shipped-evidence,
+      and blocked_by_external (null here) is the field that exists for work gated on something outside the repo. APPLYING
+      the migration is a separate operational step, which is what 'manual flow only' in the title warns about: note the PITR
+      timestamp (Critical Rule 35) and run alembic upgrade head against a restored copy before staging.\nScope: the two boolean
+      columns only. permission_groups is NOT dropped — see B-PERMGROUPS-DROP for why the §10.1 instruction to delete it conflicts
+      with Critical Rule 1 and may simply be stale.\nWas UNBLOCKED 2026-09-02: M2-DROP-PRE is complete through slice 8 (dev-login),
+      and no production reader of either column remains. Read M2-DROP-PRE's HANDOFF section for this item's real inventory
+      — the per-site list in short_description predates slices 3-8 and is stale in both directions. Was blocked on M3 rather
+      than merely sequenced after it: the endpoint capability map assigns the deletion-lifecycle checks (samples.py 643/652/717/734,
+      deletion.py:184) to M3's sovereignty policies, and M3 depends_on M2. Dropping the columns before M3 converts those checks
+      would break them. The M2 entry originally contained this work on the premise that nothing read the columns; see M2's
+      notes for why that was wrong. access_model.md §10 (greenfield, no shim) still governs — no compatibility shim, no dual-read
+      period."
 
   - id: M2-SAMPLE-ACCESS-SYNC
     title: Approving a sample-access request must issue a capability grant
@@ -3708,7 +3700,8 @@ sessions:
     phase: p0_series
     status: blocked_external
     depends_on: []
-    blocked_by_external: "Real MIRA-NF and PHoeNIx output layouts - directory nesting, output filenames, and the header line of each TSV the parser reads. Not obtainable from anything in this repo."
+    blocked_by_external: "Real MIRA-NF and PHoeNIx output layouts - directory nesting, output filenames, and the header line
+      of each TSV the parser reads. Not obtainable from anything in this repo."
     parallel_safe: true
     parallel_safe_reason: "Two new directories under pipelines/pipelines/. No shared module edits beyond catalog registration."
     effort_sessions: 2
@@ -5335,7 +5328,7 @@ sessions:
     status: tracked_not_scheduled
     depends_on:
       - M2-DROP
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: false
     effort_sessions: 3
     primary_files:
@@ -5350,9 +5343,9 @@ sessions:
     source_of_truth_views:
       - docs/access_model.md
       - CLAUDE.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       Raised 2026-09-02 out of M2-DROP, which scoped itself to its TITLE (the
       two boolean role columns) rather than its short_description (which also
@@ -5405,8 +5398,8 @@ sessions:
     phase: p0_series
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: First real operator deployment; until then the
-      premise the practice would replace is still true.
+    blocked_by_external: First real operator deployment; until then the premise the practice would replace is still
+      true.
     parallel_safe: true
     effort_sessions: 1
     primary_files:
@@ -5560,7 +5553,7 @@ sessions:
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     effort_sessions: 20
     primary_files: []
@@ -5568,9 +5561,9 @@ sessions:
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
       - docs/archived/epistorm_integration.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       EPY-S1/S2/S3 (the schema half) DID land in docs/archived/epistorm_integration.md
       and docs/domain_reference.md; the 18 implementation items did not. That
@@ -5590,7 +5583,7 @@ sessions:
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     effort_sessions: 18
     primary_files: []
@@ -5598,9 +5591,9 @@ sessions:
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
       - docs/wastewater.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       Reconciliation pass done 2026-09-01 — the overlap is small, and it is a
       conflict rather than a duplication. Effort revised 20 -> 18 sessions.
@@ -5645,16 +5638,16 @@ sessions:
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     effort_sessions: 10
     primary_files: []
     test_files: []
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       Partly generic: TEST-6's property-based approach would pay off against the
       authz engine today, independent of whether the ML phases ever run. Worth
@@ -5671,7 +5664,7 @@ sessions:
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     effort_sessions: 12
     primary_files: []
@@ -5679,9 +5672,9 @@ sessions:
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
       - docs/federation.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       ML-1 and OBS-3 are referenced from docs/federation.md and
       docs/archived/schema_sufficiency_observatory.md, so parts of the schema half
@@ -5697,16 +5690,16 @@ sessions:
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     effort_sessions: 8
     primary_files: []
     test_files: []
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       DEC-7 is the one item here with a bearing on shipped code: demo fixtures
       naming a specific operator would violate Rule 55 in the same way the
@@ -5724,16 +5717,16 @@ sessions:
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     effort_sessions: 4
     primary_files: []
     test_files: []
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       Documentation deliverables only. The outreach items this entry used to
       carry named individuals and institutions; they were outreach targets
@@ -5757,7 +5750,7 @@ sessions:
     phase: p0_series
     status: open
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: >-
       Doc extraction plus citation repointing. No authorization path, no schema,
@@ -5773,7 +5766,7 @@ sessions:
     source_of_truth_views:
       - docs/architecture.md
       - docs/external_refs.yaml
-    pr_title_template: null
+    pr_title_template:
     branch_name_template: docs/immune-seam-canon
     role_framing: >-
       Two things only come back into the repo: the Track 1/Track 2 seam pattern
@@ -5827,7 +5820,7 @@ sessions:
     phase: p0_series
     status: open
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: Documentation only.
     effort_sessions: 1
@@ -5836,9 +5829,9 @@ sessions:
     test_files: []
     source_of_truth_views:
       - docs/learning_strategic_vision.md
-    pr_title_template: null
+    pr_title_template:
     branch_name_template: docs/grant-strategy-canon
-    role_framing: null
+    role_framing:
     notes: >-
       Named individuals and institutions appear in the citing sections. Rule 55
       does not reach docs, but the content is outreach targets recorded in a
@@ -5865,7 +5858,7 @@ sessions:
     phase: p0_series
     status: open
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: Documentation only, one new file.
     effort_sessions: 1
@@ -5877,7 +5870,7 @@ sessions:
       - todo.md
     pr_title_template: "docs: B-DOCS-CONTRIBUTING-1 — contributor guide and the commit sequence"
     branch_name_template: docs/contributing
-    role_framing: null
+    role_framing:
     notes: >-
       Scoped by what a contributor cannot discover by reading the code: the
       pre-commit abort, the development-branch flow, and which test invocation
@@ -5899,9 +5892,9 @@ sessions:
       docs/staging_access.md is deploy/docs/staging_access.md. Rewrite the
       prefix, delete the key from docs/lint_baseline.txt.
     phase: p0_series
-    status: open
+    status: blocked_decision
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: Path rewriting in markdown. No source, schema or authorization change.
     effort_sessions: 1
@@ -5911,9 +5904,9 @@ sessions:
       - tests/test_check_docs.py
     source_of_truth_views:
       - docs/STATUS.md
-    pr_title_template: null
+    pr_title_template:
     branch_name_template: docs/stale-path-prefixes
-    role_framing: null
+    role_framing:
     notes: >-
       No dependency: every target already exists, so this is a prefix rewrite
       and nothing has to be decided first. That is the whole reason it is split
@@ -5936,6 +5929,12 @@ sessions:
       tests/test_check_docs.py::test_baseline_entries_are_all_still_reachable
       fails on a key the guard can no longer produce.
 
+    decision_needed: The sandbox profile denies all writes under scripts/ (touch scripts/check_docs.py fails with EPERM,
+      no fs flags), so the required scripts/fix_stale_doc_prefixes.py (AC1/AC2) and the tests that import it cannot be
+      created.
+    decision_recommended: "Re-run unsandboxed (or with scripts/ in the profile's allowWrite) after correcting the prompt:
+      baseline keys are `pathref:<file> -> <target>`, rule 6b matches backticked `docs/...` spans (no `](` links exist, so
+      AC3's grep is vacuous), 23 keys over 8 targets rather than 32, and docs/CLAUDE.md resolves unambiguously to root CLAUDE.md."
   - id: B-DOCS-PATHREF-1b
     title: The immune_platform path references, after the seam doc exists
     short_description: >-
@@ -5957,7 +5956,7 @@ sessions:
     status: open
     depends_on:
       - B-DOCS-IMMUNE-SEAM-1
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: Path rewriting in markdown. No source, schema or authorization change.
     effort_sessions: 1
@@ -5967,9 +5966,9 @@ sessions:
       - tests/test_check_docs.py
     source_of_truth_views:
       - docs/STATUS.md
-    pr_title_template: null
+    pr_title_template:
     branch_name_template: docs/immune-platform-pathrefs
-    role_framing: null
+    role_framing:
     notes: >-
       Sequenced after B-DOCS-IMMUNE-SEAM-1 on purpose: doing it first means
       doing it twice, once into docs/archived/ and again into the successor.
@@ -6002,7 +6001,7 @@ sessions:
     phase: p0_series
     status: open
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: Documentation only.
     effort_sessions: 2
@@ -6012,9 +6011,9 @@ sessions:
       - tests/test_check_docs.py
     source_of_truth_views:
       - docs/STATUS.md
-    pr_title_template: null
+    pr_title_template:
     branch_name_template: docs/unwritten-doc-claims
-    role_framing: null
+    role_framing:
     notes: >-
       Split out as a third entry rather than folded into 1a because the work is
       not the same kind: 1a is a prefix rewrite, this is 29 remaining
@@ -6049,7 +6048,7 @@ sessions:
     phase: p0_series
     status: open
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: >-
       Deployment infrastructure and one documentation section; touches no
@@ -6063,9 +6062,9 @@ sessions:
     test_files: []
     source_of_truth_views:
       - CLAUDE.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: >-
       The two options, neither picked here:
 
@@ -6111,7 +6110,7 @@ sessions:
     phase: p0_series
     status: open
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: >-
       Deletes two generated documentation files and adds one ignore rule. No
@@ -6124,7 +6123,7 @@ sessions:
     test_files: []
     source_of_truth_views:
       - docs/architecture.md
-    pr_title_template: null
+    pr_title_template:
     branch_name_template: docs/go-public-tree-hygiene
     role_framing: >-
       This is the home for go-public tree hygiene, so later items belong here
@@ -6229,7 +6228,7 @@ sessions:
     phase: p0_series
     status: open
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: >-
       Dependency pins, one lock file and two frontend display files; touches
@@ -6243,9 +6242,9 @@ sessions:
     test_files: []
     source_of_truth_views:
       - backend/pyproject.toml
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: >-
       DO NOT START BEFORE 2026-10-29. streamlit 1.66.1 was published
       2026-10-21 and deptrust returned `review` on it for a recent release
