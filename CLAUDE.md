@@ -1392,9 +1392,9 @@ full design.
 3. `gh pr merge --squash --delete-branch`
 4. `git -C ~/Projects/operation_jackpot/jackpot fetch --prune`
 5. `git -C ~/Projects/operation_jackpot/jackpot pull --ff-only origin development`
-6. Session summary reports PR URL, merge SHA, main checkout HEAD SHA after sync, and an explicit "maintainer next step: run `jackpot-finish <branch>` from outside the session to remove the worktree and delete the local branch"
+6. Session summary reports PR URL, merge SHA, main checkout HEAD SHA after sync, and the worktree and branch removal done per the Rule 77 exception
 
-The session MUST NOT include `git worktree remove` of the current worktree — git refuses to remove the in-use worktree, and the maintainer's `jackpot-finish` helper handles this from outside. Out of Scope sections must include this exclusion explicitly.
+Removing the session's own worktree and local branch after the merge is the final step, run from the main checkout per the Rule 77 exception; `jackpot-finish` remains for sessions that could not.
 
 Every code-commit session prompt structure must follow `docs/session_prompt_template.md`: required sections (Operating Rules, Role, Session Task, Acceptance Criteria, Out of Scope, Closing Steps, Source-of-truth docs to verify before coding), required acceptance criteria for the push/PR/merge/sync sequence, and the PR body template.
 
@@ -1751,9 +1751,27 @@ A session that believes it needs to write there wants one of these instead:
 
 Tooling that genuinely needs the main checkout — the backlog's single copy, the
 `git checkout development` and `pull --ff-only` the loop runs between cycles,
-worktree removal — lives in `scripts_jackpot`, outside any session's tree, and
-holds the shared lock while it works. A session's own file edits have no such
-claim.
+removal of any worktree but the session's own — lives in `scripts_jackpot`,
+outside any session's tree, and holds the shared lock while it works. A
+session's own file edits have no such claim.
+
+**Exception: a session removes its own worktree and branch once its PR is
+merged.** As its final step, from the main checkout:
+
+```bash
+git -C ~/Projects/operation_jackpot/jackpot worktree remove <own worktree path>
+git -C ~/Projects/operation_jackpot/jackpot branch -D <own branch>
+```
+
+`-D` because a squash-merge leaves the local branch looking unmerged. This
+touches `.git/worktrees/` and `refs/heads/`, not the main checkout's working
+files, so it is not a violation of this rule, and it replaces asking the
+maintainer to run `jackpot-finish`. It is limited to the session's own
+worktree and branch: never another session's, and never before the PR has
+merged. If the removal is refused (uncommitted files, the shell still inside
+the worktree), report the exact command and stop per Rule 76; do not pass
+`--force`. Syncing the main checkout (`fetch --prune`, `pull --ff-only`) stays
+the loop's job.
 
 ---
 
