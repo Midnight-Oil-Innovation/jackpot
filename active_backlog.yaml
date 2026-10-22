@@ -49,7 +49,7 @@
 
 meta:
   version: 1
-  last_updated: "2026-09-01"
+  last_updated: "2026-10-22"
   source_documents:
     - todo.md
     - docs/archived/jackpot_session_summary_and_backlog.md
@@ -4945,7 +4945,7 @@ sessions:
       instances/ci/.env.local still carries only an empty STORAGE_ENDPOINT
       and resolves through the legacy inference.
     phase: p0_series
-    status: open
+    status: shipped
     depends_on: ["B-STORAGE-LOCAL-FALLTHROUGH", "B-SCENARIO-TAXONOMY-SPLIT"]
     blocked_by_external:
     parallel_safe: true
@@ -5001,6 +5001,9 @@ sessions:
       shipped, so this entry is no longer waiting on it - but Critical
       Rule 56 and this entry's own older paragraphs still say "Scenario
       F", and whoever does the work renames those as they go.
+    merged_at: "2026-10-22"
+    merge_sha: "c351abc"
+    pr: 323
 
   - id: B-STORAGE-DEAD-BACKENDS
     title: GCSStorageBackend wired for ADC/Workload Identity
