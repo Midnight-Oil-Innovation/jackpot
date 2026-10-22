@@ -49,7 +49,7 @@
 
 meta:
   version: 1
-  last_updated: "2026-09-01"
+  last_updated: "2026-10-22"
   source_documents:
     - todo.md
     - docs/archived/jackpot_session_summary_and_backlog.md
@@ -4945,7 +4945,7 @@ sessions:
       instances/ci/.env.local still carries only an empty STORAGE_ENDPOINT
       and resolves through the legacy inference.
     phase: p0_series
-    status: open
+    status: shipped
     depends_on: ["B-STORAGE-LOCAL-FALLTHROUGH", "B-SCENARIO-TAXONOMY-SPLIT"]
     blocked_by_external:
     parallel_safe: true
@@ -4985,19 +4985,25 @@ sessions:
 
       The uncomfortable part, worth confirming before doing the work:
       nothing in .github/workflows/ reads instances/ci/.env.local. Only
-      cli/tests/ reference instances/ci at all. So Scenario F's committed
+      cli/tests/ reference instances/ci at all. So Scenario D's committed
       artifact set - the thing Rule 56 describes as producing reproducible
       green CI runs - is not what CI runs. Either wire it up or stop
       describing it that way; changing the storage lines without settling
       that just moves an unverified claim to a new value.
 
-      Blocked on B-SCENARIO-TAXONOMY-SPLIT as of 2026-09-03. This entry's
-      third question - what is instances/ci for - names a directory whose
-      scenario letter means two different deployments depending on whether
-      you read ADR-0002 (D = CI) or SCENARIO_REGISTRY (F = CI). Both this
-      entry and Critical Rule 56 say "Scenario F", which is the code's
-      answer, not the canonical ADR's. Settle the taxonomy first or the
-      answer here is written against a letter that is about to change.
+      The letter is settled: instances/ci is Scenario D. ADR-0002 and
+      schema/jackpot_scenarios/scenarios.py now agree - SCENARIO_D is
+      "CI / e2e test harness" with compose_profile="ci" and
+      storage_backend="local", and ScenarioCode is Literal["A", "B", "C",
+      "D"]. F is retired; RETIRED_SCENARIO_CODES keeps an answer for
+      anyone who types one, because the old letters are still in committed
+      docs and in instances/ci/README.md. B-SCENARIO-TAXONOMY-SPLIT
+      shipped, so this entry is no longer waiting on it - but Critical
+      Rule 56 and this entry's own older paragraphs still say "Scenario
+      F", and whoever does the work renames those as they go.
+    merged_at: "2026-10-22"
+    merge_sha: "c351abc"
+    pr: 323
 
   - id: B-STORAGE-DEAD-BACKENDS
     title: GCSStorageBackend wired for ADC/Workload Identity
@@ -6137,3 +6143,72 @@ sessions:
       entries, and through todo.md, docs/planning_2026-05-11_deferred_phases.md
       and docs/archived/backlog_consolidation_report.md. None existed, which is
       why this entry creates one instead of appending to one.
+
+  - id: B-TEST-BACKEND-AUTH-1
+    title: backend/tests/auth fails 3 of its 5 tests and is collected by nothing
+    short_description: |
+      pyproject.toml's testpaths never named backend/tests, so
+      backend/tests/auth/test_guards.py has run in no CI job and no local
+      `make test` since it landed. Collected by hand on 2026-10-22 it reports
+      3 failed, 2 passed. The three are authorization-guard tests, which is
+      what makes this high priority: the only tests covering
+      backend/backend/auth/guards.py's permit path are the ones nothing runs.
+    phase: access_model_redesign
+    status: open
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: false
+    parallel_safe_reason: >-
+      Changes testpaths, so it changes what every other session's test run
+      collects. A second session measuring a count or a coverage floor at the
+      same time reads a moving target.
+    effort_sessions: 1
+    primary_files:
+      - backend/tests/auth/test_guards.py
+      - pyproject.toml
+      - scripts/check_test_collection.py
+    test_files:
+      - backend/tests/auth/test_guards.py
+    source_of_truth_views: []
+    pr_title_template:
+    branch_name_template: "fix/collect-backend-tests"
+    role_framing: >-
+      Three steps, in order, and the first one is not optional. Classify each
+      of the three failures as stale (the test encodes a contract the code has
+      since replaced) or regression (the code is wrong and nobody heard about
+      it, because the test that would have said so was uncollected). The two
+      verdicts have opposite fixes, and a test deleted as "stale" that was
+      actually reporting a regression removes the only witness. Record the
+      verdict per test in the PR body.
+
+      Then fix, then widen testpaths from backend/tests/storage to
+      backend/tests, which is the real deliverable: a passing suite nothing
+      collects is worth the same as no suite.
+
+      Last, the guard: a check that fails when a test_*.py sits outside
+      testpaths. It needs its own canary (Critical Rule 74) — walk the tree,
+      assert the walk found files at all, then assert every one of them
+      resolves under a testpaths entry. Without the canary a guard that
+      silently matches nothing reads exactly like a clean tree, which is the
+      failure mode that let this directory rot in the first place.
+    notes: >-
+      Surfaced 2026-10-22 on PR #323, which needed one new backend test
+      collected and found backend/tests/ absent from testpaths. That PR added
+      backend/tests/storage only, deliberately: collecting the parent would
+      have failed the PR on these three pre-existing failures.
+
+      All three fail the same way, which is a hint about the classification
+      but not an answer to it:
+
+        psycopg2.errors.UndefinedTable: relation "authz_capability_grants"
+        does not exist
+        [SQL: SELECT capability, scope_ref, conditions, source, not_after
+        FROM authz_capability_grants WHERE principal_id = %(pid)s]
+
+      So the tests reach a real database and find no schema. Root tests/ get
+      theirs from tests/conftest.py; backend/tests has no conftest.py at all.
+      Whether that makes them stale (the fixture moved and they were left
+      behind) or a regression (the guard path now queries a table it should
+      not reach for an unprivileged principal) is the thing to settle first.
+      All three assert a principal or a 403, none asserts a query, so the
+      table lookup is incidental to what they were written to check.

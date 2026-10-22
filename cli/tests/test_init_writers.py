@@ -8,9 +8,10 @@ import pytest
 import toml
 import yaml
 from jackpot_scenarios import get_scenario
-from jackpot_scenarios.scenarios import CURRENT_SCHEMA_VERSION
+from jackpot_scenarios.scenarios import CURRENT_SCHEMA_VERSION, ScenarioDefaults
 
 from jackpot.init.writers import (
+    DEFAULT_LOCAL_STORAGE_ROOT,
     is_secret_path,
     render_env_local,
     render_jackpot_toml,
@@ -176,6 +177,63 @@ class TestEnvLocal:
         )
         assert "DLP_ENABLED=false" in text
         assert "SCHEDULER_ENABLED=false" in text
+
+    def test_local_backend_names_itself_and_its_root(self):
+        """`storage_backend = "local"` has to reach `.env.local`.
+
+        Before B-STORAGE-CI-LOCAL only the Helm values payload carried
+        STORAGE_BACKEND, so a Compose install left it unset and
+        config.py fell back to inferring the backend from an empty
+        STORAGE_ENDPOINT — which resolves to GCS. The assertion on
+        LOCAL_STORAGE_ROOT is the second half: `storage/factory.py`
+        raises StorageError when the backend is local and the root is
+        blank, so emitting the name without the root just moves the
+        failure.
+        """
+        text = render_env_local(
+            scenario=get_scenario("D"),
+            operator_overrides={},
+            instance_dir=Path("instances/ci-local"),
+        )
+        assert "STORAGE_BACKEND=local" in text
+        assert f"LOCAL_STORAGE_ROOT={DEFAULT_LOCAL_STORAGE_ROOT}" in text
+        # The presign secret is named but deliberately not assigned — see
+        # _local_storage_env_lines. Assert on the commented form so the
+        # test fails if someone turns it into an empty assignment, which
+        # would shadow the operator's secret loader under env_file.
+        assert "# JACKPOT_CRED_LOCAL_STORAGE_PRESIGN_SECRET: required when" in text
+        assert "\nJACKPOT_CRED_LOCAL_STORAGE_PRESIGN_SECRET=" not in text
+
+    def test_minio_backend_emits_no_local_storage_keys(self):
+        """Scenario A is MinIO-backed: it names minio and nothing else.
+
+        The local-only keys are inert for an S3 backend, but a
+        LOCAL_STORAGE_ROOT in a MinIO `.env.local` reads as a second,
+        contradictory answer to where the bytes go.
+        """
+        text = render_env_local(
+            scenario=get_scenario("A"),
+            operator_overrides={},
+            instance_dir=Path("instances/a-local"),
+        )
+        assert "STORAGE_BACKEND=minio" in text
+        assert "STORAGE_ENDPOINT=http://minio:9000" in text
+        assert "LOCAL_STORAGE_ROOT" not in text
+        assert "LOCAL_STORAGE_PRESIGN_SECRET" not in text
+
+    def test_unknown_backend_is_rejected_by_the_scenario_model(self):
+        """The writer does not validate the backend name either — it
+        interpolates `defaults.storage_backend` verbatim. It can afford to
+        because ScenarioDefaults types the field as a Literal, so an
+        unknown value cannot reach the writer at all. Asserted here rather
+        than assumed: a widening of that field to `str` would silently
+        produce an `.env.local` naming a backend the factory cannot build.
+        """
+        with pytest.raises(ValueError, match="storage_backend"):
+            # Pyright rejects this literal, which is the static half of the
+            # same guarantee; the ignore is what lets the runtime half be
+            # asserted at all.
+            ScenarioDefaults(storage_backend="ftp")  # type: ignore[arg-type]
 
     def test_operator_overrides_applied(self):
         scenario = get_scenario("B")
