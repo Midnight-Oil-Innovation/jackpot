@@ -5883,16 +5883,16 @@ sessions:
   - id: B-DOCS-PATHREF-1a
     title: Stale `docs/` prefixes whose target still exists somewhere
     short_description: >-
-      32 of the 95 baselined rule-6b keys name a
-      document that exists, at a different path: docs/todo.md, docs/spec.md and
-      docs/CLAUDE.md are at the repo root; docs/detection_landscape.md,
-      docs/fhir-mapping.md, docs/architecture/jackpot_architecture.md and
-      docs/jackpot_immune_collaboration_scaffolding.md are under
-      docs/archived/; docs/governance/... is governance/...; and
-      docs/staging_access.md is deploy/docs/staging_access.md. Rewrite the
-      prefix, delete the key from docs/lint_baseline.txt.
+      23 of the 55 baselined rule-6b (`pathref:`) keys, over 8 distinct
+      targets, name a document that exists at a different path: docs/todo.md,
+      docs/spec.md and docs/CLAUDE.md are at the repo root (docs/CLAUDE.md is
+      the root CLAUDE.md, not backend/ or deploy/); docs/detection_landscape.md,
+      docs/fhir-mapping.md and docs/architecture/jackpot_architecture.md are
+      under docs/archived/; docs/governance/... is governance/...; and
+      docs/staging_access.md is deploy/docs/staging_access.md. Edit each citing
+      doc's prefix, delete the key from docs/lint_baseline.txt.
     phase: p0_series
-    status: blocked_decision
+    status: open
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -5908,33 +5908,34 @@ sessions:
     branch_name_template: docs/stale-path-prefixes
     role_framing:
     notes: >-
-      No dependency: every target already exists, so this is a prefix rewrite
-      and nothing has to be decided first. That is the whole reason it is split
-      from 1b and 1c.
-
-      One ambiguity to resolve by reading the citing sentence rather than
-      guessing: `docs/CLAUDE.md` matches three files (CLAUDE.md,
-      backend/CLAUDE.md, deploy/CLAUDE.md). The citations are about the project
-      operating rules, so the root one is almost certainly meant — but
-      "almost certainly" is what Rule 70 is about, and a wrong repoint reads as
-      fixed.
-
-      Classification measured 2026-10-12 by resolving each key's target
-      basename against `git ls-files`, falling back to
-      `git log --all --diff-filter=R`. It was first written down as 25, and
-      the 7 missing keys were ones a hand pass had put in 1c — the count a
-      comment carries has no test behind it, so re-measure rather than cite
-      it. Deleting a key from
-      docs/lint_baseline.txt is mandatory once its violation is fixed —
+      Acceptance criteria. Runs sandboxed: the loop's profile denies writes
+      under scripts/, so no new script. (1) Fix each stale prefix by editing
+      the citing doc directly. (2) Delete each fixed key from
+      docs/lint_baseline.txt. (3) Any new test goes under tests/ only.
+      (4) `uv run python scripts/check_docs.py` is clean and
       tests/test_check_docs.py::test_baseline_entries_are_all_still_reachable
-      fails on a key the guard can no longer produce.
+      passes. The lint_baseline count in docs/STATUS.md drops by exactly the
+      number of keys deleted.
 
-    decision_needed: The sandbox profile denies all writes under scripts/ (touch scripts/check_docs.py fails with EPERM,
-      no fs flags), so the required scripts/fix_stale_doc_prefixes.py (AC1/AC2) and the tests that import it cannot be
-      created.
-    decision_recommended: "Re-run unsandboxed (or with scripts/ in the profile's allowWrite) after correcting the prompt:
-      baseline keys are `pathref:<file> -> <target>`, rule 6b matches backticked `docs/...` spans (no `](` links exist, so
-      AC3's grep is vacuous), 23 keys over 8 targets rather than 32, and docs/CLAUDE.md resolves unambiguously to root CLAUDE.md."
+      Facts, each re-measured 2026-10-22 against HEAD. Baseline keys have the
+      shape `pathref:<citing file> -> <target>`. Rule 6b (PATH_REF in
+      scripts/check_docs.py) matches only a backticked `docs/...` span; there
+      is no `](` markdown-link form to check, so a grep for one is vacuous.
+      The 23 keys per target: docs/CLAUDE.md 8, docs/spec.md 5, docs/todo.md 4,
+      docs/detection_landscape.md 2, and 1 each for
+      docs/architecture/jackpot_architecture.md, docs/fhir-mapping.md,
+      docs/governance/care-principles-and-tribal-data-sovereignty.md and
+      docs/staging_access.md. An earlier draft of this entry listed
+      docs/jackpot_immune_collaboration_scaffolding.md and counted 32; it has
+      no pathref key (its only baseline key is a rule-6 `perref:` to a
+      `_copy.md` that is not tracked), so it is not in scope here.
+
+      Resolved ambiguity, per Rule 70, by reading the citing sentences:
+      `docs/CLAUDE.md` matches three files by basename, but all 8 citations
+      are about the project operating rules and Critical Rules, which is the
+      root CLAUDE.md (it even says "Re-read this file (`docs/CLAUDE.md`)" about
+      itself). Repoint to `CLAUDE.md`. The count a comment carries has no test
+      behind it, so re-measure rather than cite it.
   - id: B-DOCS-PATHREF-1b
     title: The immune_platform path references, after the seam doc exists
     short_description: >-
