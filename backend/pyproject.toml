@@ -73,7 +73,7 @@ dev = [
     "pytest-xdist>=3.8.0",
     "respx==0.23.1",
     "ruff==0.11.6",
-    "testcontainers[postgres]==4.5.1",
+    "testcontainers[postgres]==4.15.0",
     # Not imported here — arrives via httpx2, which floors it at >=0.10.
     # Held one release back: 0.10.5 published 47h before this branch and
     # deptrust flags it review/risk 30 on a recent_release signal.
