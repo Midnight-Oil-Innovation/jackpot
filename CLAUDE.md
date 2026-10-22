@@ -24,8 +24,15 @@ and CARE Principles compliance documented in
 `jackpot init` CLI handles per-operator bootstrap (shipped in P0e).
 
 Phase and per-item status live in `active_backlog.yaml` — the `status`
-field on each entry (`shipped` / `open` / `blocked` / `tracked_not_scheduled`)
-is the only answer to "what is done". **Do not restate phase status here.**
+field on each entry (`shipped` / `open` / `blocked` / `blocked_external` /
+`blocked_decision` / `tracked_not_scheduled`) is the only answer to
+"what is done". **Do not restate phase status here.**
+
+`blocked_decision` is the one status no session clears on its own: an
+autonomous session that reached a design decision instead of a merge parks its
+entry there and writes the question into `decision_needed`. It waits on a
+person, not on another entry, so it carries neither `depends_on` nor
+`blocked_by_external`.
 
 This paragraph used to, carrying an as-of date. It was **accurate when
 written** and expired four days later: at commit `015e26f` (2026-08-28) the
