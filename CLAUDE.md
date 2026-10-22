@@ -2152,3 +2152,44 @@ Every new dependency passes two gates before it lands:
    other non-compatible licenses are rejected regardless of technical merit.
 2. No known blocking vulnerability (deptrust).
 Check both before proposing a dependency. Commit `pyproject.toml` and `uv.lock` together.
+
+**A Dependabot PR is a dependency change, and both gates run per package.**
+`scripts/verify_licenses.py` and deptrust must pass on every package the PR's
+lockfile actually moves — not on the packages its title names. **A green test
+suite does not substitute for either.** Neither gate is a test, and no test in
+this repo fails because a transitive dependency gained an advisory, so "suite
+green" and "gated" are independent claims and only one of them is checked by
+CI.
+
+Four properties of a lockfile bump make the per-package rule load-bearing, all
+four observed on the 2026-10-22 audit of #325/#293/#292/#290:
+
+* **The title undercounts, often badly.** #290 was titled "2 updates"
+  (`alembic`, `click`); its `uv.lock` moved **10** packages, including
+  `grpcio 1.80.0 → 1.84.1`, `grpcio-status 1.62.3 → 1.84.1` and
+  `cryptography 50.0.0 → 50.0.2`. Vetting the two named packages clears the PR
+  while eight others ride along unexamined. #325 said "2 updates" and moved 4.
+* **The delta is computed against the merge base, never the branch tip.** A
+  two-way `development`-vs-branch diff reports every package the branch has not
+  caught up on as a *downgrade*. #290 read as reverting #293's `types-pyyaml`
+  bump; `git merge-tree --write-tree` showed the merge keeping the newer pin and
+  a self-consistent lock, because only one side had touched that line. Use
+  `git merge-base`, or inspect the merge result — a tip diff will manufacture
+  regressions that do not exist and hide ones that do.
+* **`review` and `unknown` are not passes.** deptrust returns `unknown`
+  whenever a provider errors, and an unauthenticated GitHub Advisory DB lookup
+  rate-limits at 60/hour — which a single audit of four PRs exhausts, after
+  which every remaining answer is `unknown` while still looking like a result.
+  An `unknown` is an *unchecked* package. The fix is `DEPTRUST_GITHUB_TOKEN` in
+  CI or `DEPTRUST_GITHUB_AUTH=gh` locally, never a re-read of the same reply.
+  A `recent_release` signal is also not a pass: `grpcio 1.84.1` was four hours
+  old at audit time.
+* **The gate pays for itself on the boring PRs.** `certifi 2026.4.22`, the
+  version `development` had been pinned to, carried one **critical** advisory,
+  and `virtualenv 21.7.13` carried **eight** (5 high, 3 medium). #325 — a PR
+  whose title names a routine patch bump — resolved nine vulnerabilities. The
+  suite was green both before and after it, which is exactly the point.
+
+Record the per-package results in the PR body: package, old → new, license
+result, deptrust recommendation, advisory coverage. An audit nobody wrote down
+is re-run from scratch by the next person, or skipped.
