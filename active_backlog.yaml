@@ -6212,3 +6212,95 @@ sessions:
       not reach for an unprivileged principal) is the thing to settle first.
       All three assert a principal or a 403, none asserts a query, so the
       table lookup is incidental to what they were written to check.
+
+  - id: B-DEPS-STREAMLIT-1
+    title: Bump streamlit 1.54.0 to >=1.66.1, the first release that allows Pillow 13
+    short_description: >-
+      Pillow 13.0.0 cannot be installed. `streamlit==1.54.0`
+      (backend/pyproject.toml:50) declares `pillow>=7.1.0,<13`, and every
+      Streamlit from 1.55.0 through 1.66.0 does too; 1.66.1 (published
+      2026-10-21) is the first with `pillow<14,>=9.2.0`. The bump clears the
+      39 open Pillow alerts (4 critical, 23 high, 12 medium; all name 13.0.0
+      as the first patched version) and, because Streamlit 1.61.0 drops
+      GitPython, the open GitPython alert (GHSA-83vg-56qc-22m7). It also
+      requires moving the `uvicorn[standard]==0.29.0` pin
+      (backend/pyproject.toml:52) to `>=0.30`, since 1.66.1 requires
+      `uvicorn>=0.30`.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external: null
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Dependency pins, one lock file and two frontend display files; touches
+      no authorization path and adds no migration.
+    effort_sessions: 1
+    primary_files:
+      - backend/pyproject.toml
+      - uv.lock
+      - frontend/components/badges.py
+      - frontend/pages/import_spreadsheet.py
+    test_files: []
+    source_of_truth_views:
+      - backend/pyproject.toml
+    pr_title_template: null
+    branch_name_template: null
+    role_framing: null
+    notes: >-
+      DO NOT START BEFORE 2026-10-29. streamlit 1.66.1 was published
+      2026-10-21 and deptrust returned `review` on it for a recent release
+      (a risk signal, not a vulnerability: no advisories, full coverage). The
+      date is the release-age wait agreed 2026-10-22; re-run deptrust on the
+      exact target version when picking this up, and take whatever newer
+      1.66.x exists if it is clean. If the result is still `review` for
+      anything other than age, stop and report.
+
+      Work, in order:
+
+      1. Raise the pillow floor in backend/pyproject.toml to >=13.0.0 and the
+      streamlit pin to the chosen >=1.66.1 release; move
+      `uvicorn[standard]==0.29.0` to >=0.30 (1.66.1 requires uvicorn>=0.30).
+      Relock. Run verify_licenses.py and deptrust on every package the lock
+      diff moves, transitive ones included (the per-package gate in
+      CLAUDE.md). Streamlit 1.57 replaced Tornado with Starlette/uvicorn and
+      1.66.1 requires websockets>=12,<18 (lock has 16.0, in range); check
+      what leaves the lock as well as what enters it.
+
+      2. Check, in the real app rather than by reading the notes:
+        - st.rerun and st.switch_page. 1.63.0 made both work inside
+          callbacks; "apps that relied on the previous no-op will now
+          rerun". frontend/ calls them in my_samples.py, broken_files.py,
+          search.py, data_entry.py, access_requests.py and
+          import_spreadsheet.py. Find any call inside an on_click/on_change
+          callback; that is the only shape whose behavior changes.
+        - javascript: links under unsafe_allow_html. 1.58.0 makes
+          st.markdown block `javascript:` and `vbscript:` links.
+          unsafe_allow_html is used at frontend/components/badges.py:142 and
+          frontend/pages/import_spreadsheet.py:235. Expected to be a no-op
+          (badges, not links), but confirm what each builds.
+
+      3. Not found in frontend/ by grep on 2026-10-22, so expected clean but
+      worth one re-grep against the pinned version's own notes: st.cache,
+      st.image use_column_width, st.plotly_chart / st.vega_lite_chart
+      use_container_width, st.bokeh_chart, add_rows,
+      _get_websocket_headers, st.pyplot without a figure.
+      use_container_width on st.altair_chart, st.dataframe and st.button
+      (wastewater.py:164, wastewater_multi_target.py:95, search.py) is not
+      listed as removed but was not verified.
+
+      Reachability context, so this is not mistaken for an emergency: a
+      source search found no st.image, PIL or matplotlib use anywhere in
+      frontend/, backend/, cli/, pipelines/, scripts/ or schema/; the only
+      image-like argument is the emoji page_icon at frontend/app.py:25 and
+      frontend/pages/wastewater_multi_target.py:24; every st.file_uploader
+      takes non-image types (upload.py:130-131, import_spreadsheet.py:118,
+      submissions.py:516, byop_register.py:240). That is a statement about
+      what JACKPOT code hands Pillow, not an analysis of Streamlit's own use
+      of it or of each advisory's vulnerable function.
+
+      Surfaced 2026-10-22 on the v5.2.0 release PR (#330), where an attempt
+      to raise the floor failed to resolve: "streamlit==1.54.0 depends on
+      pillow>=7.1.0,<13". The comment above the pillow floor in
+      backend/pyproject.toml ("capped it below its patched version until the
+      1.54 bump") describes the 12.3.0 situation and needs rewriting in the
+      same PR.
