@@ -135,7 +135,7 @@ unblocked item.
 
   - **PR #23 (docs)** — bundle refresh of `docs/archived/jackpot_session_summary_and_backlog.md` from v3.2 → v4.0 covering all four Session 20 I-track PRs (C-1 / I-3a / I-3b / I-3c) plus the I-track-complete milestone. Pure docs change, auto-merged.
 
-  - **PR #25 (chore: ruff pin)** — permanent fix for the recurring "format-clean-locally, fail-on-CI" loop that bit PR #21 and PR #22 on first runs. Aligns ruff version across all three sources of truth: `.pre-commit-config.yaml` (already at `v0.11.6`), `backend/pyproject.toml` (was `==0.4.4`, now `==0.11.6`), `cli/pyproject.toml` (was `>=0.4.0`, now `==0.11.6`), `uv.lock` (was `0.4.4`, regenerated to `0.11.6`). Plus new `docs/CLAUDE.md` section documenting the three-source pin and the post-bump ritual. Note that the documented ritual uses bare `pre-commit clean` etc. — should be `uv run pre-commit clean` for environments where pre-commit isn't on global PATH (small follow-up; see "Post-Sessions-21+ housekeeping" below).
+  - **PR #25 (chore: ruff pin)** — permanent fix for the recurring "format-clean-locally, fail-on-CI" loop that bit PR #21 and PR #22 on first runs. Aligns ruff version across all three sources of truth: `.pre-commit-config.yaml` (already at `v0.11.6`), `backend/pyproject.toml` (was `==0.4.4`, now `==0.11.6`), `cli/pyproject.toml` (was `>=0.4.0`, now `==0.11.6`), `uv.lock` (was `0.4.4`, regenerated to `0.11.6`). Plus new `CLAUDE.md` section documenting the three-source pin and the post-bump ritual. Note that the documented ritual uses bare `pre-commit clean` etc. — should be `uv run pre-commit clean` for environments where pre-commit isn't on global PATH (small follow-up; see "Post-Sessions-21+ housekeeping" below).
 
   - **Recovery saga** (Sessions 20-21): Severe worktree contamination during parallel-track execution. P1 work ended up in a stash labeled "phase-24.5: WIP across branches before rebase" because P1's agent was working in the main clone (which had been switched to phase-24-5 branch) instead of in a dedicated p1 worktree. Recovery required: (1) creating a fresh `~/Projects/jackpot-p1` worktree, (2) extracting only the truly-pure-P1 files via `git checkout 'stash@{0}' -- <pathspec>` (skipping the contaminated schema files which contained both P0g and P1 additions), (3) discovering the agent had skipped the `RefreshToken` LinkML class entirely (only added the migration), (4) committing what was extracted, (5) resuming a fresh agent in the new worktree to add the LinkML class + write tests + open PR. Logged in `learnings.md` "Worktree contamination — Sessions 20-21" entry. Going-forward mitigation: every Claude Code session in a worktree starts with a verification ritual that asserts `pwd` matches the expected worktree path AND `git branch --show-current` matches the expected branch; refuse to proceed if either fails.
 
@@ -154,7 +154,7 @@ accumulate. Worth a coordinated cleanup pass before P0f F-3 starts.
       integration branch. Feature PRs target `development`; release
       PRs go `development` → `main`; `staging` branch push triggers
       the GCP staging deploy (`.github/workflows/deploy-staging.yml`,
-      unchanged). Documented in `docs/CLAUDE.md` "Current Baseline";
+      unchanged). Documented in `CLAUDE.md` "Current Baseline";
       `.github/workflows/test.yml` updated so PRs to `development`
       trigger CI. The interim option (a) used for PRs #1 and #4 is
       called out as historical in CLAUDE.md.
@@ -223,7 +223,7 @@ The P1 + P0g G-1+G-2 + ruff-pin work surfaced these small follow-up items. None 
 
 - [ ] **Audit and delete obsolete local feature branches.** `p0f-f8-pre-launch-verification` and others may still be present locally. Quick `git branch --merged development | grep -v development | xargs git branch -d` after each merge would keep this hygienic.
 
-- [x] **Recovery saga learnings — add verification ritual to all worktree-based Claude Code sessions.** First thing every parallel-track session should run is a guard that asserts `pwd` matches the expected worktree path AND `git branch --show-current` matches the expected branch; refuse to proceed if either fails. Prevents the cross-tree contamination that happened in Sessions 20-21. Logged in `learnings.md`; codified as **Critical Rule 61** in `docs/CLAUDE.md` (PR #27, commit `2c9c77a`).
+- [x] **Recovery saga learnings — add verification ritual to all worktree-based Claude Code sessions.** First thing every parallel-track session should run is a guard that asserts `pwd` matches the expected worktree path AND `git branch --show-current` matches the expected branch; refuse to proceed if either fails. Prevents the cross-tree contamination that happened in Sessions 20-21. Logged in `learnings.md`; codified as **Critical Rule 61** in `CLAUDE.md` (PR #27, commit `2c9c77a`).
 
 - [x] **Fix `uv run pre-commit` prefix in CLAUDE.md ruff section.** Closed in PR #27 (`2c9c77a`) along with Critical Rule 61.
 
@@ -462,9 +462,9 @@ These were the blocking bugs resolved before any router session began.
 - [x] **Q-6: Staging smoke test suite** — `scripts/staging_smoke_test.sh`
   exists, runs in CI, currently uses `kubectl port-forward` (tactical
   Session 5 fix).
-- [x] **Q-7: Document staging access** — `docs/staging_access.md`
-  exists in `jackpot-iac/docs/`. Updated Session 5 with bootstrap Job
-  YAML, troubleshooting runbook, cost controls.
+- [x] **Q-7: Document staging access** — `deploy/docs/staging_access.md`
+  exists. Updated Session 5 with bootstrap Job YAML, troubleshooting
+  runbook, cost controls.
 - [ ] **Q-8: Commit and tag `month-2-complete`** — blocked on Q-5 and
   the permanent fixes in Phase 20.
 
@@ -519,7 +519,7 @@ Baseline revision: **`5adf11b77c19`** (`baseline schema from init.sql`).
 - [x] Renamed `db/init.sql` → `db/SCHEMA.sql` (read-only reference
       snapshot with header). Removed Postgres entrypoint mount from
       `docker-compose.yml`.
-- [x] Added Critical Rule 52 to `docs/CLAUDE.md`. Amended Rule 44 to
+- [x] Added Critical Rule 52 to `CLAUDE.md`. Amended Rule 44 to
       drop the bootstrap-Job/Q-9-pending caveats.
 - [x] Documented cut-over path in `docs/staging_access.md §6`:
       one-time `kubectl exec ... alembic stamp 5adf11b77c19` for
@@ -541,7 +541,7 @@ bumped to `>=2.3.0,<3` (resolved 2.14.0) so `NoDecode` is importable.
       (was `==2.2.1`). `uv lock` regenerated.
 - [x] Reverted `jackpot-iac/helm/jackpot-api/values-staging.yaml` line
       24 CORS_ORIGINS to plain comma-separated form.
-- [x] Added Critical Rule 53 to `docs/CLAUDE.md`. Amended Rule 45 to
+- [x] Added Critical Rule 53 to `CLAUDE.md`. Amended Rule 45 to
       drop the cors-specific Q-10 backlog caveat (mirrors Q-9's
       Rule 44 ↔ Rule 52 split).
 - [x] 560 tests passing, 87.62% coverage (was 549/87.56% baseline — drift-ok
@@ -789,13 +789,13 @@ Combined — same act of writing.
 
 ### B-CARE-2: Add Scenario T to spec.md scenarios list (reframed in May 2026 Cluster A merge as sovereignty-as-runtime-policy on Scenario A — see `docs/architecture.md` §22)
 
-- [x] Update spec.md §1 scenarios table from 6 entries to 7 — added **T (Tribal-sovereignty deployment)** in the §1 pivot blockquote. *(Historical: the spec.md was updated as described. The Cluster A merge in May 2026 subsequently consolidated to 4 install scenarios A/B/C/D with sovereignty as a runtime-policy configuration, so spec.md §1 now shows 4 scenarios rather than 7. See `docs/spec.md` and `docs/architecture.md` §22 for the current framing.)*
+- [x] Update spec.md §1 scenarios table from 6 entries to 7 — added **T (Tribal-sovereignty deployment)** in the §1 pivot blockquote. *(Historical: the spec.md was updated as described. The Cluster A merge in May 2026 subsequently consolidated to 4 install scenarios A/B/C/D with sovereignty as a runtime-policy configuration, so spec.md §1 now shows 4 scenarios rather than 7. See `spec.md` and `docs/architecture.md` §22 for the current framing.)*
 - [x] Brief mention in CLAUDE.md project header. (Bumped from "6 install scenarios" to "7" with the T variant called out.) *(Historical: see note above.)*
 - [x] Effort: half a session.
 
 ### B-DMI-1: FHIR-translatable data model documentation
 
-- [x] Add `docs/fhir-mapping.md` documenting how JACKPOT's LinkML schema entities map to FHIR R5 resources. (Landed in P0d.)
+- [x] Add `docs/archived/fhir-mapping.md` documenting how JACKPOT's LinkML schema entities map to FHIR R5 resources. (Landed in P0d.)
 - [x] Pure documentation; no implementation. Sets up `B-DMI-2` (actual FHIR ingest router) for Year 2.
 - [x] Effort: 2 sessions of writing.
 
@@ -821,7 +821,7 @@ By the time P0d is otherwise complete:
 - [x] `governance/` directory exists with all 8 markdown files
 - [x] spec.md has Scenario T, layer-cake diagram, single-entry-point framing *(historical: Scenario T was subsequently reframed in May 2026 Cluster A merge as sovereignty-as-runtime-policy on Scenario A)*
 - [x] `docs/deploy/stlt/` has all 5 STLT deploy guides
-- [x] `docs/fhir-mapping.md` documents FHIR-translatable schema
+- [x] `docs/archived/fhir-mapping.md` documents FHIR-translatable schema
 - [x] CLAUDE.md mentions Scenario T in the project header *(historical: subsequently reframed in May 2026 Cluster A merge)*
 - [x] README.md links to governance/ directory
 
@@ -1535,7 +1535,7 @@ phase to lock in the dedup-primitive + EXTERNAL-default model.
       `sample_id`, `uri`, `last_verification_status`) plus a
       `suggestion` field telling the user how to unblock.
 - [x] Add `BROKEN_INPUTS` to the standard error codes table in
-      `docs/CLAUDE.md` and the F-8 detail to `spec.md`.
+      `CLAUDE.md` and the F-8 detail to `spec.md`.
 - [x] Integration test: pipeline launch refuses to start with a
       `BROKEN` input.
 
@@ -1911,7 +1911,7 @@ docker-cluster`) for unit-level testing.
       review can grep for overrides without joining `audit_log`
       against `pipeline_runs.metadata`.
 - [x] CLAUDE.md framing: deferred to H-10's `docs/slurm_executor.md`
-      operator guide. Critical Rule 60 in `docs/CLAUDE.md` ("Cluster-
+      operator guide. Critical Rule 60 in `CLAUDE.md` ("Cluster-
       bound runs must work whether or not compute nodes can reach the
       API") was drafted ahead and aligned to shipped reality in H-10
       (PR #42).
@@ -2053,7 +2053,7 @@ docker-cluster`) for unit-level testing.
       clarifying that scenario codes (A/B/C/D/E/F/T) govern API-
       server placement while compute environment is an orthogonal
       `execution_profiles` choice; links to `docs/slurm_executor.md`.
-- [x] Critical Rule 60 in `docs/CLAUDE.md` updated to align with
+- [x] Critical Rule 60 in `CLAUDE.md` updated to align with
       shipped H-4 reality. The maintainer drafted Rule 60 ahead of the H-4 PR
       landing and described a flag-gated poller (`weblog_reachable=
       false`) under `backend/pipelines/log_poller.py`; reality
@@ -2527,7 +2527,7 @@ Lower-priority for sequencing-based surveillance (most STH and filarial work is 
 
 - `docs/immune_platform.md` Part 1 §15 (post-Cluster-B merge; was `jackpot_immune_platform_plan.md` §14, the original "Phase 26-31" backlog with sequential numeric IDs `B-001` through `B-049`)
 - `docs/immune_platform.md` Part 2 §§22-29 (post-Cluster-B merge; was `jackpot_immune_collaboration_scaffolding.md` §§3-10, Phase 26-collab scaffolding items, originally without IDs)
-- `docs/detection_landscape.md` §6 (24 component-tier adoption items in mnemonic-ID format; the doc itself is unchanged in name post-Cluster-B except for filename canonicalization)
+- `docs/archived/detection_landscape.md` §6 (24 component-tier adoption items in mnemonic-ID format; the doc itself is unchanged in name post-Cluster-B except for filename canonicalization)
 
 The consolidation rationale, full mapping of source IDs to canonical IDs, and overlap-merge decisions are documented in `docs/archived/backlog_consolidation_report.md` (preserved as audit trail; the consolidation it describes has been executed in this file).
 
@@ -2850,7 +2850,7 @@ A new contributor: (1) clones repo, (2) runs `jackpot init --profile academy`, (
 
 ## Pipeline Zoo Additions from Detection Landscape (Tracked, Not Scheduled)
 
-**Source:** `docs/detection_landscape.md` §6 (canonical name post-Cluster-B/E consistency pass). Eight items that are pipeline-zoo additions strengthening JACKPOT's outbreak-genomics and surveillance capabilities, but not specific to any Immune Platform pillar. They land independently of Phase IM-* sequencing whenever pipeline-zoo work happens.
+**Source:** `docs/archived/detection_landscape.md` §6 (canonical name post-Cluster-B/E consistency pass). Eight items that are pipeline-zoo additions strengthening JACKPOT's outbreak-genomics and surveillance capabilities, but not specific to any Immune Platform pillar. They land independently of Phase IM-* sequencing whenever pipeline-zoo work happens.
 
 ### A. Bacterial-aware variant callers (4 items)
 

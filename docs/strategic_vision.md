@@ -24,15 +24,15 @@ It does **not** carry the architectural detail. Per the May 2026 Cluster F restr
 |---|---|
 | Platform architecture, deployment scenarios, `jackpot init`, distribution packages, execution profiles | `docs/architecture.md` v6.0 (post-Cluster-A merge) |
 | Immune Platform vision, five pillars, dual-AIS thesis, Phase 26+ roadmap | `docs/immune_platform.md` (post-Cluster-B merge) |
-| Component-tier adoption catalog (~85 OSS tools across 14 categories) | `docs/detection_landscape.md` |
+| Component-tier adoption catalog (~85 OSS tools across 14 categories) | `docs/archived/detection_landscape.md` |
 | Platform-tier comparative landscape (Loculus, Pathogenwatch, etc.) | `docs/platform_landscape.md` (post-Cluster-E consistency pass) |
 | JACKPOT Learn — Academy, Field Edition, SENTINEL, WILDFIRE | `docs/learning_strategic_vision.md` + `docs/learning_curriculum_design.md` |
 | Federation architecture (3 levels) | `docs/federation.md` + `docs/federation_operations.md` |
 | Wastewater-based epidemiology | `docs/wastewater.md` + `docs/wastewater_software_landscape.md` |
 | Governance / standards alignment (WHO, GA4GH, North Star, FAIR+CARE) | `docs/governance_alignment.md` (Cluster F sibling) |
 | GCP deployment guide | `docs/deploy/gcp.md` (Cluster F sibling, was `sovereign_portal_delta.md`) |
-| Operational spec / current state | `docs/spec.md` |
-| Backlog / roadmap detail | `docs/todo.md` |
+| Operational spec / current state | `spec.md` |
+| Backlog / roadmap detail | `todo.md` |
 
 **Companion document:** `jackpot_status_and_roadmap_may_2026.md` (concrete accomplishments, current blockers, sequencing of work in flight).
 
@@ -199,7 +199,7 @@ The five pillars:
 
 The full strategic vision plus implementation plan, schema extensions, OSS integration strategy, threat model integration, implementation roadmap (Phases IM-1 through IM-6), research/partnership/publication pipeline, and component adoption strategy is in `docs/immune_platform.md` (post-Cluster-B merge — 4,175 lines spanning three parts).
 
-The component-tier survey of ~85 open-source detection tools that the pillars adopt from is in `docs/detection_landscape.md`. The training and gaming docs are `docs/learning_strategic_vision.md` and `docs/learning_curriculum_design.md`.
+The component-tier survey of ~85 open-source detection tools that the pillars adopt from is in `docs/archived/detection_landscape.md`. The training and gaming docs are `docs/learning_strategic_vision.md` and `docs/learning_curriculum_design.md`.
 
 This section is the strategic frame; read those four docs for the operational detail.
 
@@ -318,4 +318,4 @@ Both papers' seed material is in `docs/immune_platform.md` (post-Cluster-B merge
 
 ---
 
-*End of strategic vision summary v2.0. The strategic narrative arc is preserved; the architectural and implementation detail lives in the canonical reference docs listed in the Document Map at the top of this file. The 90-day-window content from the v1.0 §14 was stripped in the Cluster F restructure (the window had elapsed; current sprint priorities live in `docs/todo.md` and `jackpot_status_and_roadmap_may_2026.md`).*
+*End of strategic vision summary v2.0. The strategic narrative arc is preserved; the architectural and implementation detail lives in the canonical reference docs listed in the Document Map at the top of this file. The 90-day-window content from the v1.0 §14 was stripped in the Cluster F restructure (the window had elapsed; current sprint priorities live in `todo.md` and `jackpot_status_and_roadmap_may_2026.md`).*

@@ -12,9 +12,9 @@
 
 **Companion documents:**
 
-- `docs/CLAUDE.md` — Claude Code context file (read at the start of every Claude Code session)
-- `docs/spec.md` — operational spec (current as-built state, deployment topology, and active priorities)
-- `docs/todo.md` — phase tracking and backlog
+- `CLAUDE.md` — Claude Code context file (read at the start of every Claude Code session)
+- `spec.md` — operational spec (current as-built state, deployment topology, and active priorities)
+- `todo.md` — phase tracking and backlog
 - `docs/federation.md` — federation architecture detail
 - `docs/wastewater.md` — wastewater surveillance design
 - `docs/architecture_diagrams.html` — platform architecture and ingest pipeline diagrams
@@ -250,7 +250,7 @@ Within the four scenarios, maturity differs across deployment shapes:
 
 - **Bulletproof from day one** — A (laptop through small server), D (CI). These are tested continuously, work for new operators with minimal hand-holding, and have the most polished documentation.
 - **Production-hardened** — A (multi-server / agency scale), B (HPC), C (cloud). These work but require more operator expertise. Documentation is more reference-oriented; assumes the operator has run similar infrastructure before.
-- **Stable but emerging** — Multi-org tenancy, federation participation, sovereignty policy enforcement. These are real architectural commitments with implementation in progress. Specific capability maturity tracked in §24 and `docs/todo.md`.
+- **Stable but emerging** — Multi-org tenancy, federation participation, sovereignty policy enforcement. These are real architectural commitments with implementation in progress. Specific capability maturity tracked in §24 and `todo.md`.
 
 ---
 
@@ -1452,7 +1452,7 @@ Sovereignty enforcement primitives are tracked in the backlog as `B-CARE-3`, `B-
 - Pre-publish review checklist: in design (B-CARE-5)
 - Audit portal: planned
 
-See `docs/todo.md` for current status.
+See `todo.md` for current status.
 
 ### 22.6 Authority model
 
@@ -1496,7 +1496,7 @@ jackpot peers set-transport --peer <peer_id> --transport dtn --config <json>
 
 The HTTPS default means existing peer records and existing deployments are unaffected: a peer added without a transport flag is an HTTPS peer and behaves exactly as before this capability existed.
 
-**Implementation status.** The schema foundation is shipped: `federated_instances.transport_type` (TEXT + CHECK) and `transport_config` (JSONB), mirrored on the `FederatedInstance` model, in migration `2daeecbe082d`. The store-and-forward transports themselves are staged: HTTPS is the current federation behavior; SNEAKERNET bundle export/import is near-term Track 1 work; DTN and LoRa are experimental Track 2, gated behind environment flags. The per-peer transport dispatch point and the L2 push payload's reference-vs-bundle fork are wired when the L2/L3 federation IO is built (see `docs/todo.md`, Phase 29). Full transport design lives in `docs/federation.md` and the Phase 29 rural / network-denied work.
+**Implementation status.** The schema foundation is shipped: `federated_instances.transport_type` (TEXT + CHECK) and `transport_config` (JSONB), mirrored on the `FederatedInstance` model, in migration `2daeecbe082d`. The store-and-forward transports themselves are staged: HTTPS is the current federation behavior; SNEAKERNET bundle export/import is near-term Track 1 work; DTN and LoRa are experimental Track 2, gated behind environment flags. The per-peer transport dispatch point and the L2 push payload's reference-vs-bundle fork are wired when the L2/L3 federation IO is built (see `todo.md`, Phase 29). Full transport design lives in `docs/federation.md` and the Phase 29 rural / network-denied work.
 
 ---
 
@@ -1622,7 +1622,7 @@ JACKPOT documentation is structured in tiers to serve different audiences:
 
 **Tier 2 — Operator-facing.** How to install, configure, and operate JACKPOT. Lives in `docs/deployment/*.md`, `docs/runbooks/*.md`. For operators (lab IT, agency platform teams, university RC teams, cloud operations).
 
-**Tier 3 — Architecture and developer-facing.** This document, `docs/spec.md`, `docs/federation.md`, `docs/wastewater.md`, `docs/CLAUDE.md`. For developers, architects, and detailed analysis of design decisions.
+**Tier 3 — Architecture and developer-facing.** This document, `spec.md`, `docs/federation.md`, `docs/wastewater.md`, `CLAUDE.md`. For developers, architects, and detailed analysis of design decisions.
 
 **Tier 4 — Archived and historical.** Files in `docs/archived/` preserve content that has been superseded but retains historical value. These files are not active documentation; they exist for traceability.
 
@@ -1632,7 +1632,7 @@ The documentation roadmap includes consolidating fragmented documents (Cluster w
 
 ## 26. Critical Rules quick reference
 
-JACKPOT has accumulated a set of operational rules captured in `docs/CLAUDE.md`. These are the architectural-relevance subset:
+JACKPOT has accumulated a set of operational rules captured in `CLAUDE.md`. These are the architectural-relevance subset:
 
 | # | Rule | Where it applies |
 |---|---|---|
@@ -1645,7 +1645,7 @@ JACKPOT has accumulated a set of operational rules captured in `docs/CLAUDE.md`.
 | 68 | Session prompt template: Operating Rules, Role, Session Task, Acceptance Criteria, Out of Scope, Closing Steps | All Claude Code session prompts |
 | 69 | SNP thresholds for surveillance reportable_organisms: per-pathogen, configurable | `reportable_organisms` table |
 
-See `docs/CLAUDE.md` for the full rule list (currently 54+ rules).
+See `CLAUDE.md` for the full rule list (currently 54+ rules).
 
 ---
 
@@ -1670,9 +1670,9 @@ Additional diagrams in `docs/diagrams/`:
 
 ### 28.1 In-repo cross-references
 
-- `docs/CLAUDE.md` — Claude Code context, critical rules, project conventions
-- `docs/spec.md` — operational spec, current as-built state
-- `docs/todo.md` — phase tracking and backlog
+- `CLAUDE.md` — Claude Code context, critical rules, project conventions
+- `spec.md` — operational spec, current as-built state
+- `todo.md` — phase tracking and backlog
 - `docs/federation.md` — federation architecture detail
 - `docs/wastewater.md` — wastewater surveillance design
 - `docs/architecture_diagrams.html` — visual architecture references
@@ -1700,7 +1700,7 @@ The platform's architectural commitments are anchored in published guidance:
 
 **Federated learning frameworks and benchmarks.**
 - Roth HR, et al. *NVIDIA FLARE: Federated Learning from Simulation to Real-World.* arXiv:2210.13291. 2022.
-- Riedel et al. *FL framework comparison.* 2024. (Per the 9-paper review; full citation in `docs/spec.md` deltas.)
+- Riedel et al. *FL framework comparison.* 2024. (Per the 9-paper review; full citation in `spec.md` deltas.)
 
 **cryptWWDB and privacy-preserving federated computation.**
 - Driver et al. *cryptWWDB: A privacy-preserving cross-municipal wastewater database.* 2024.

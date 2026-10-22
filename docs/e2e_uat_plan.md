@@ -619,7 +619,7 @@ each script.
 - `spec.md` — Submissions, Credentials, P0f file references, P0g
   execution profiles, I-1 spreadsheet importer, I-2 submission
   packages, I-3 backend execution.
-- `docs/CLAUDE.md` — Critical Rules 1–62. Rules 8 (mock user), 22
+- `CLAUDE.md` — Critical Rules 1–62. Rules 8 (mock user), 22
   (lab tenancy), 24 (response envelopes), 55 (no operator-specific
   defaults in source), 57 (no copy on ingest), 61 (branch
   verification), 62 (credential abstraction) are the ones the UAT

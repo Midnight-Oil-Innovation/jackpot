@@ -62,7 +62,7 @@ the Current Baseline section documents for the test count.
    `docs/adr/`; for what a term means read `CONTEXT.md`. (`spec.md` was demoted to a
    redirect stub on 2026-08-28 — it is no longer the specification.)
 2. Read `todo.md` — find the next unchecked task
-3. Re-read this file (`docs/CLAUDE.md`) — every Critical Rule applies at all times
+3. Re-read this file (`CLAUDE.md`) — every Critical Rule applies at all times
 4. Confirm the baseline is stable: `uv run pytest tests/ schema/tests/ cli/tests/` from the workspace root. The expected test count is `test_count` in `docs/STATUS.md` — never a number quoted in prose here or elsewhere. Coverage must stay at or above the CI threshold of 80%. The post-P0d 39% number we carried briefly was a pytest-cov misconfiguration (omit list wasn't reaching the report-time matcher); fixed by making `--cov-config=pyproject.toml` explicit in addopts — see `docs/learnings.md` "Coverage measurement bug" entry. P0e (`docs/architecture/jackpot-init-cli.md`) shipped `jackpot init` operator-bootstrap CLI plus 13 absorbed Phase 22 cleanup items; see the P0e entry in `docs/learnings.md`.
 
 ## Session-start checklist
