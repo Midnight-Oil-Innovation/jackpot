@@ -5892,7 +5892,7 @@ sessions:
       docs/staging_access.md is deploy/docs/staging_access.md. Edit each citing
       doc's prefix, delete the key from docs/lint_baseline.txt.
     phase: p0_series
-    status: open
+    status: shipped
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -5936,6 +5936,9 @@ sessions:
       root CLAUDE.md (it even says "Re-read this file (`docs/CLAUDE.md`)" about
       itself). Repoint to `CLAUDE.md`. The count a comment carries has no test
       behind it, so re-measure rather than cite it.
+    merged_at: '2026-10-22'
+    merge_sha: f6c85a6
+    pr: 339
   - id: B-DOCS-PATHREF-1b
     title: The immune_platform path references, after the seam doc exists
     short_description: >-
