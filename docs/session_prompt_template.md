@@ -1,9 +1,9 @@
 # JACKPOT session prompt template
 
 > **Status:** Canonical — source-of-truth template for every session prompt that produces a code commit.
-<!-- last_verified: 2026-08-17 -->
+<!-- last_verified: 2026-10-22 -->
 <!-- verified_by: backfill -->
-<!-- verified_against: 40dd2e5 -->
+<!-- verified_against: f6c85a6 -->
 
 **Canonical structure for every JACKPOT session prompt that produces a code commit.** Referenced by Critical Rule N+5. All future session prompts must follow this template; chat-Claude drafting prompts and Claude Code executing them both treat this as the source of truth.
 
@@ -13,8 +13,8 @@
 2. **Operating Rules** — Critical Rule references (N pre-action verification, N+1 manual-edits threshold, N+3 stale upload detection, N+5 closing steps), language constraints, commit discipline, gac usage
 3. **Role** — one-paragraph framing of what Claude Code is doing this session
 4. **Session Task** — concrete deliverables, file structure, code skeletons where appropriate
-5. **Acceptance Criteria** — numbered list, must include criteria 13–17 for the push/PR/merge/sync sequence (see below)
-6. **Out of Scope** — bullet list, must include the `git worktree remove` exclusion
+5. **Acceptance Criteria** — numbered list, must include criteria 13–17 for the push/PR/merge/cleanup sequence (see below)
+6. **Out of Scope** — bullet list, must include the main-checkout exclusion
 7. **Closing Steps** — the paste-ready bash block (see canonical block below)
 8. **Source-of-truth docs to verify before coding** — bash `view` commands
 
@@ -36,9 +36,9 @@ In addition to session-specific criteria, every prompt must include these as the
 ```
 13. `git push -u origin <branch>` succeeded
 14. `gh pr create` succeeded; PR URL captured in session summary
-15. `gh pr merge --squash --delete-branch` succeeded; merge SHA captured in session summary
-16. `git -C ~/Projects/operation_jackpot/jackpot fetch --prune` and `git -C ~/Projects/operation_jackpot/jackpot pull --ff-only origin development` succeeded; main checkout HEAD now contains the merge commit
-17. Session summary reports: PR URL, merge SHA, main checkout HEAD SHA after sync, and explicit "maintainer next step: run `jackpot-finish <branch>` from outside the session to remove the worktree and delete the local branch"
+15. `gh pr merge --squash` succeeded once checks were green (no `--delete-branch`: remote branches delete themselves on merge); merge SHA captured in session summary
+16. The session's own worktree and local branch removed per the Rule 77 exception, after the merge: `git -C ~/Projects/operation_jackpot/jackpot worktree remove <own worktree path>` and `git -C ~/Projects/operation_jackpot/jackpot branch -D <own branch>` (no `--force`)
+17. Session summary reports: PR URL, merge SHA, and the worktree and branch removal
 ```
 
 ## Required Out of Scope (every code-commit session)
@@ -46,7 +46,7 @@ In addition to session-specific criteria, every prompt must include these as the
 In addition to session-specific exclusions, every prompt must include:
 
 ```
-- **`git worktree remove` of the current worktree** — git refuses to remove the in-use worktree, and the maintainer's `jackpot-finish` helper handles this from outside
+- **Any git command that modifies the main checkout** — no `fetch`, `pull`, `checkout` or `merge` in `~/Projects/operation_jackpot/jackpot` (Rules 68 and 77); syncing it is the loop's job. The one exception is removing the session's own worktree and branch after the merge
 ```
 
 ## Canonical Closing Steps block (paste-ready)
@@ -89,31 +89,32 @@ pytest <test-target> -v
 EOF
 )"
 
-# Merge the PR (squash + delete remote branch)
-gh pr merge --squash --delete-branch
+# Merge the PR once checks are green (remote branch deletes itself on merge)
+gh pr merge --squash
 
-# Sync the main checkout so it has the merge commit
-git -C ~/Projects/operation_jackpot/jackpot fetch --prune
-git -C ~/Projects/operation_jackpot/jackpot pull --ff-only origin development
-git -C ~/Projects/operation_jackpot/jackpot log --oneline -3
+# Remove this session's own worktree and local branch (Rule 77 exception).
+# Run from the main checkout; -D because a squash-merge leaves the branch looking unmerged.
+git -C ~/Projects/operation_jackpot/jackpot worktree remove <own worktree path>
+git -C ~/Projects/operation_jackpot/jackpot branch -D <own branch>
 ```
-> **`gh pr merge --delete-branch` deletes only the remote branch on GitHub (`origin/<branch>`).** The local branch ref is intentionally NOT deleted from inside the session — it's checked out in the current worktree, so git refuses to delete it anyway. The local branch is deleted by `jackpot-finish` after the worktree is removed.
+
+> **Never fetch or pull the main checkout, and never pass `--delete-branch` or `--force`.** The removal touches `.git/worktrees/` and `refs/heads/`, not the main checkout's working files. If it is refused (uncommitted files, shell still inside the worktree), report the exact command and stop per Rule 76.
 
 After running the closing steps, the session summary must include:
 
 - **PR URL:** (captured from `gh pr create` output)
-- **Merge SHA:** (captured from `gh pr merge` output)
-- **Main checkout HEAD after sync:** (captured from `git log --oneline -3` output above)
-- **Maintainer next step:** Run `jackpot-finish <branch>` from `~/Projects/operation_jackpot/jackpot` to remove the worktree and delete the local branch
+- **Merge SHA:** (from `gh pr view <n> --json mergeCommit`)
+- **Cleanup:** the worktree and local branch removed per the Rule 77 exception (or the exact refused command, if it was refused)
 
-**Do NOT run `git worktree remove` from inside the session.** Git refuses to remove the current worktree, and the maintainer's `jackpot-finish` helper handles this from outside.
+`jackpot-finish <branch>` remains for sessions that could not remove their own worktree.
 
 ## Maintainer-side helpers (in `~/.zshrc`)
 
 These shell functions are prerequisites for the workflow:
 
 - **`jackpot-worktree <branch>`** — creates worktree at `~/Projects/operation_jackpot/jackpot_<branch>` branched from `origin/development`, cd's into it. Maintainer runs this before launching Claude Code.
-- **`jackpot-finish <branch>`** — post-Claude-Code cleanup: syncs `development`, removes worktree at `~/Projects/operation_jackpot/jackpot_<branch>`, deletes local branch. Maintainer runs this after the session reports success.
+- **`cc-jackpot [branch]`** — provisions the same worktree and launches Claude Code in it, nothing else. `--autopilot` restores the old unattended path (backlog autopick, push, PR, consult); `jackpot-loop` is the default autonomous path.
+- **`jackpot-finish <branch>`** — fallback cleanup for sessions that could not remove their own worktree: syncs `development`, removes worktree at `~/Projects/operation_jackpot/jackpot_<branch>`, deletes local branch. Maintainer runs this only when the session's own removal was refused.
 
 ## Sessions exempt from this template
 
