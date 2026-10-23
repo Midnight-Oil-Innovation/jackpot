@@ -1714,6 +1714,14 @@ Named instances of "another mechanism", all of which have been tried:
   the Decision Rules). Fixing what made the floor unmeetable — a timeout too
   short for the input, a missing credential — is not lowering it; the floor
   stays where it was and the run is repeated against it.
+- overriding a review finding: merging a PR, or calling it ready, over a
+  consult or reviewer finding at or above important because the session judged
+  the finding wrong. Findings at or above important are a stop. The session
+  reports each finding with its own assessment of it (evidence, not just a
+  verdict) and leaves the PR open; only the maintainer overrides, and does so in
+  a comment on the PR. A session that is confident the finding is a false
+  positive says so in the report — that is the whole of its authority. Being
+  right does not make the override the session's to make.
 
 The denial is a statement about the *effect*, not about the characters typed.
 A rule that forbids rewriting published history forbids it however it is
