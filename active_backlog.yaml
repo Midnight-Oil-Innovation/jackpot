@@ -5748,9 +5748,9 @@ sessions:
       copy and restate them in a Canonical in-repo doc, then repoint the
       citations to the `per` form against it.
     phase: p0_series
-    status: open
+    status: blocked_external
     depends_on: []
-    blocked_by_external:
+    blocked_by_external: Pre-purge bundle on the maintainer's encrypted volume, not reachable by sandboxed sessions.
     parallel_safe: true
     parallel_safe_reason: >-
       Doc extraction plus citation repointing. No authorization path, no schema,
@@ -5818,9 +5818,9 @@ sessions:
       it for the detection engine and says nothing about this half either way.
       Decide whether the strategy is current, and if so give it a Canonical doc.
     phase: p0_series
-    status: open
+    status: blocked_external
     depends_on: []
-    blocked_by_external:
+    blocked_by_external: Private strategy material outside the repo.
     parallel_safe: true
     parallel_safe_reason: Documentation only.
     effort_sessions: 1
