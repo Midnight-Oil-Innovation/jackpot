@@ -5856,7 +5856,7 @@ sessions:
       pre-commit sequence, and the gac function as a checked-in script or a
       documented snippet rather than a dotfile.
     phase: p0_series
-    status: open
+    status: blocked_decision
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -5880,6 +5880,11 @@ sessions:
       today, and a script under scripts/ is discoverable where a ~/.zshrc entry
       is not.
 
+    decision_needed: The sandbox denies all writes under scripts/ in this worktree (EPERM), so the required
+      scripts/gac.sh cannot be created. Commit via gac/uv is also unavailable in-sandbox (Rule 78).
+    decision_recommended: Run the session unsandboxed, or allow writes to scripts/, then re-run it. Alternatively create
+      scripts/gac.sh from the content above, then add the todo.md `[x]` entry, regenerate STATUS.md, and commit with
+      `gac` outside the sandbox.
   - id: B-DOCS-PATHREF-1a
     title: Stale `docs/` prefixes whose target still exists somewhere
     short_description: >-
