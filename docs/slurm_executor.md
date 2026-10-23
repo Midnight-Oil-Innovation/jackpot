@@ -353,7 +353,7 @@ combination before shipping the profile.
 - `pipelines/pipelines/<name>/apptainer_images.txt` — H-2 pre-
   staging manifests
 - `docs/archived/pipeline_apptainer_audit.md` — per-pipeline audit notes
-- `docs/CLAUDE.md` — Critical Rules 25 (per-run work_dir), 26
+- `CLAUDE.md` — Critical Rules 25 (per-run work_dir), 26
   (config generated fresh per-run), 27 (resourceLabels), 59
   (executor selection per run), 60 (cluster-bound run reachability)
 - `todo.md` lines 1697–1850 — full P0h spec

@@ -1534,7 +1534,7 @@ The Brazil project's offline-capable design is the right shape for field-deploya
 
 #### 3b. Federated-results-tier with another JACKPOT instance
 
-Once federation as a runtime configuration is real (on Scenario A, B, or C) and a second operator deploys, the federation tier in `docs/spec.md` gets exercised. Loculus's group-based ownership model (groups own sequences, users belong to multiple groups) is the closest pattern.
+Once federation as a runtime configuration is real (on Scenario A, B, or C) and a second operator deploys, the federation tier in `spec.md` gets exercised. Loculus's group-based ownership model (groups own sequences, users belong to multiple groups) is the closest pattern.
 
 ---
 
@@ -1744,7 +1744,7 @@ The platform-shutdown-data-portability plan is the one that actually distinguish
 | Original platform-comparison matrix (state-deployment framing) | `Open source alternatives to Jackpot` chat (2026-04-28) |
 | Original pivot announcement (independence + AGPL-3.0 + multi-deployment) | This session, first message after `jackpot_session_summary_and_backlog.md` upload |
 | Original Loculus repo audit (architecture, languages, license) | This session, thread B fetches |
-| Two-PII-gate architecture (scrubber + DLP) | `docs/architecture.md` v6.0 (post-Cluster-A merge) — see also `docs/spec.md` for the operational detail |
+| Two-PII-gate architecture (scrubber + DLP) | `docs/architecture.md` v6.0 (post-Cluster-A merge) — see also `spec.md` for the operational detail |
 | Pluggable preprocessing recommendation (A1) | This session, first version of comparison |
 | Other-8-platforms recommendations (Section 17) | This session, follow-up to thread B |
 

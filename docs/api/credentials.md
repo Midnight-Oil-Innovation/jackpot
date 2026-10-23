@@ -12,7 +12,7 @@ ENA, GISAID, federation, JWT) needs.
 
 For the design rationale see the **Phase C-1 Specification** section
 in [`spec.md`](../../spec.md). Critical Rule 62 in
-[`docs/CLAUDE.md`](../CLAUDE.md) sets the call-site contract.
+[`CLAUDE.md`](../../CLAUDE.md) sets the call-site contract.
 
 ## Backends — selector and shape
 

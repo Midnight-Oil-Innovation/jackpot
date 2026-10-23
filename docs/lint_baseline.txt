@@ -129,33 +129,20 @@ perref:docs/planning_2026-05-11_deferred_phases.md -> jackpot_immune_collaborati
 # owning item names a non-B ledger id (`DEC-13`, `WW-11` shape) that the
 # exemption does not recognise. Live count is reported as `lint_baseline:` in
 # docs/STATUS.md, never restated here.
-pathref:CLAUDE.md -> docs/CLAUDE.md
 pathref:README.md -> docs/jackpot_byop_and_eukaryotic_design.md
 pathref:README.md -> docs/jackpot_cdc_dmi_stlt_overview.md
 pathref:README.md -> docs/jackpot_pathoplexus_loculus_overview.md
-pathref:docs/agents/issue-tracker.md -> docs/todo.md
-pathref:docs/api/credentials.md -> docs/CLAUDE.md
-pathref:docs/architecture.md -> docs/CLAUDE.md
 pathref:docs/architecture.md -> docs/architecture_diagrams.html
 pathref:docs/architecture.md -> docs/diagrams/
-pathref:docs/architecture.md -> docs/spec.md
-pathref:docs/architecture.md -> docs/todo.md
 pathref:docs/architecture/README.md -> docs/jackpot_byop_and_eukaryotic_design.md
-pathref:docs/architecture/jackpot-init-cli.md -> docs/CLAUDE.md
-pathref:docs/architecture/jackpot-init-cli.md -> docs/governance/care-principles-and-tribal-data-sovereignty.md
 pathref:docs/architecture/jackpot-init-cli.md -> docs/jackpot_cdc_dmi_stlt_overview.md
-pathref:docs/architecture/sovereignty-compliant-deletion.md -> docs/CLAUDE.md
 pathref:docs/architecture/sovereignty-compliant-deletion.md -> docs/jackpot_byop_and_eukaryotic_design.md
 pathref:docs/cryptwwdb_integration.md -> docs/Jackpot_AIS.md
 pathref:docs/cryptwwdb_integration.md -> docs/immune_platform.md
 pathref:docs/demo_data_sources.md -> docs/immune_platform.md
 pathref:docs/deploy/stlt/state-health-department.md -> docs/install/quickstart.md
 pathref:docs/domain_reference.md -> docs/immune_platform.md
-pathref:docs/domain_reference.md -> docs/spec.md
-pathref:docs/domain_reference.md -> docs/todo.md
-pathref:docs/e2e_uat_plan.md -> docs/CLAUDE.md
 pathref:docs/federation_operations.md -> docs/Jackpot_AIS.md
-pathref:docs/federation_operations.md -> docs/architecture/jackpot_architecture.md
 pathref:docs/federation_operations.md -> docs/immune_platform.md
 pathref:docs/governance_alignment.md -> docs/trust.md
 pathref:docs/learning_curriculum_design.md -> docs/immune_platform.md
@@ -169,18 +156,8 @@ pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/ui/scenario-explorer
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/ui/scenario-explorer-wireframe.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/wastewater-deconvolution-comparison.md
 pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/wastewater-probe-capture.md
-pathref:docs/platform_landscape.md -> docs/spec.md
 pathref:docs/platform_landscape.md -> docs/trust.md
-pathref:docs/slurm_executor.md -> docs/CLAUDE.md
-pathref:docs/strategic_vision.md -> docs/detection_landscape.md
 pathref:docs/strategic_vision.md -> docs/immune_platform.md
-pathref:docs/strategic_vision.md -> docs/spec.md
-pathref:docs/strategic_vision.md -> docs/todo.md
-pathref:todo.md -> docs/CLAUDE.md
 pathref:todo.md -> docs/byop/manifest.md
-pathref:todo.md -> docs/detection_landscape.md
-pathref:todo.md -> docs/fhir-mapping.md
 pathref:todo.md -> docs/immune_platform.md
 pathref:todo.md -> docs/review_log.md
-pathref:todo.md -> docs/spec.md
-pathref:todo.md -> docs/staging_access.md
