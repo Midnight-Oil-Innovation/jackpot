@@ -5856,7 +5856,7 @@ sessions:
       pre-commit sequence, and the gac function as a checked-in script or a
       documented snippet rather than a dotfile.
     phase: p0_series
-    status: blocked_decision
+    status: open
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -5880,11 +5880,13 @@ sessions:
       today, and a script under scripts/ is discoverable where a ~/.zshrc entry
       is not.
 
-    decision_needed: The sandbox denies all writes under scripts/ in this worktree (EPERM), so the required
-      scripts/gac.sh cannot be created. Commit via gac/uv is also unavailable in-sandbox (Rule 78).
-    decision_recommended: Run the session unsandboxed, or allow writes to scripts/, then re-run it. Alternatively create
-      scripts/gac.sh from the content above, then add the todo.md `[x]` entry, regenerate STATUS.md, and commit with
-      `gac` outside the sandbox.
+      2026-10-22: parked once on the loop's sandbox denying every write under
+      scripts/, so scripts/gac.sh could not be created. The profile no longer
+      denies it (a session may write anything in its worktree except git
+      internals and .github/), so the script is writable. The loop's own commit
+      runs the hooks from a read-only copy of origin/development, not the
+      session's scripts/: a script added here is exercised by the PR's CI, and
+      by the loop only after it merges.
   - id: B-DOCS-PATHREF-1a
     title: Stale `docs/` prefixes whose target still exists somewhere
     short_description: >-
@@ -5913,8 +5915,9 @@ sessions:
     branch_name_template: docs/stale-path-prefixes
     role_framing:
     notes: >-
-      Acceptance criteria. Runs sandboxed: the loop's profile denies writes
-      under scripts/, so no new script. (1) Fix each stale prefix by editing
+      Acceptance criteria. Runs sandboxed. (Shipped under a profile that denied
+      writes under scripts/, which is why it added no script; since 2026-10-22
+      the profile no longer does.) (1) Fix each stale prefix by editing
       the citing doc directly. (2) Delete each fixed key from
       docs/lint_baseline.txt. (3) Any new test goes under tests/ only.
       (4) `uv run python scripts/check_docs.py` is clean and
@@ -6312,3 +6315,53 @@ sessions:
       backend/pyproject.toml ("capped it below its patched version until the
       1.54 bump") describes the 12.3.0 situation and needs rewriting in the
       same PR.
+
+  - id: B-LOOP-DEPS-1
+    title: Let the loop take dependency items — sandboxed sync and harness-side gates on the lockfile
+    short_description: >-
+      The loop cannot take an item that changes dependencies. A session may now
+      edit pyproject.toml and uv.lock, but nothing syncs them: the venv is
+      warmed once per worktree, unsandboxed, from the tree as created, and
+      `uv` cannot start inside the srt sandbox. A dependency edit therefore
+      ships untested against its own lockfile and is only exercised by CI.
+      Two pieces would change that.
+    phase: p0_series
+    status: tracked_not_scheduled
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: false
+    parallel_safe_reason: Edits the loop harness (scripts_jackpot), which has one owner; not a jackpot-repo change.
+    effort_sessions: 2
+    primary_files: []
+    test_files: []
+    source_of_truth_views: []
+    pr_title_template:
+    branch_name_template:
+    role_framing:
+    notes: >-
+      Not scheduled; recorded so the reasoning is not lost. Both pieces are
+      needed before the loop selects an item whose primary_files include
+      pyproject.toml or uv.lock; either alone is worse than none.
+
+      (1) A sandboxed dependency sync. `uv sync` inside srt fails today: uv
+      builds an HTTP client before parsing argv and panics on the macOS proxy
+      lookup unless com.apple.SystemConfiguration.configd is allowed
+      (allowMachLookup, srt >= 0.0.79, already in the profile), and it needs
+      PyPI, which the egress allowlist excludes. Decide whether the sync runs
+      inside the sandbox against a PyPI mirror allowance, or outside it on the
+      lockfile with `--frozen --no-build` so no build backend or sdist
+      executes. The second keeps the sandbox closed but must refuse any
+      package that only ships an sdist.
+
+      (2) Harness-side gates on the PR's lockfile, run by the loop before it
+      merges, not left to the session: scripts/verify_licenses.py over the
+      resolved set (the AGPL-3.0-compatibility screen the repo already
+      applies), and the deptrust check per package@version, taking `block` as
+      a hard stop and `unknown` as a halt, never a pass. Both read the lockfile
+      as data. They belong in the harness because a session that edits the
+      lockfile can also edit the checks that would catch it.
+
+      Context: dependency items are the one class the narrowed sandbox profile
+      (git internals and .github/ only) still cannot run end to end, and why
+      the loop's resume path no longer re-syncs a worktree. Until this lands,
+      such items are attended.
