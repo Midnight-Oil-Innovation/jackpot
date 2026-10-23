@@ -5937,7 +5937,7 @@ sessions:
       itself). Repoint to `CLAUDE.md`. The count a comment carries has no test
       behind it, so re-measure rather than cite it.
     merged_at: '2026-10-22'
-    merge_sha: f6c85a6
+    merge_sha: "f6c85a6a332b63b96f87a51ff44737f4d43a0c8d"
     pr: 339
   - id: B-DOCS-PATHREF-1b
     title: The immune_platform path references, after the seam doc exists

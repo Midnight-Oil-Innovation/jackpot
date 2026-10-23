@@ -23,7 +23,7 @@ repos:
     rev: v1.5.0
     hooks:
       - id: detect-secrets
-        args: [--baseline, .secrets.baseline]
+        args: [--baseline, .secrets.baseline, --exclude-lines, '^\s*merge_sha:']
         exclude: '^docs/archived/|^uv\.lock$|models_generated\.py$|\.gz$'
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
