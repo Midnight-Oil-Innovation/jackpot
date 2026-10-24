@@ -101,6 +101,9 @@ coverage.xml
 # Not a source document; the individual files under docs/ are canonical.
 docs/docs.md
 
+# Generated per-branch review artifacts — belongs in the private review store, not the public tree
+docs/reviews/
+
 
 # Generated analysis / tooling caches - never commit
 .ua/
