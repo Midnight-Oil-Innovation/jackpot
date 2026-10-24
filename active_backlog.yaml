@@ -6240,7 +6240,7 @@ sessions:
       (backend/pyproject.toml:52) to `>=0.30`, since 1.66.1 requires
       `uvicorn>=0.30`.
     phase: p0_series
-    status: open
+    status: blocked_decision
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -6318,6 +6318,11 @@ sessions:
       1.54 bump") describes the 12.3.0 situation and needs rewriting in the
       same PR.
 
+    decision_needed: The session prompt forbids starting before 2026-10-29 (streamlit 1.66.1 release-age wait) and today
+      is 2026-10-24. The mandatory `uv lock` relock cannot run in the sandbox, where uv panics on the macOS configd
+      mach-lookup and PyPI is not reachable.
+    decision_recommended: Re-run this session on or after 2026-10-29 from an unsandboxed session that can run `uv lock`,
+      or lift the date gate in the prompt if the age wait is waived. Re-run deptrust on streamlit 1.66.x first.
   - id: B-LOOP-DEPS-1
     title: Let the loop take dependency items — sandboxed sync and harness-side gates on the lockfile
     short_description: >-
