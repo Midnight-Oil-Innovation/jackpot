@@ -52,6 +52,7 @@ pythonpath    = [".", "backend", "tests"]  # "tests" so tests/container_images.p
 addopts       = "--cov --cov-config=pyproject.toml --cov-report=term-missing --cov-fail-under=80"
 markers       = [
     "integration: end-to-end tests that require Docker (testcontainers)",
+    "needs_docker_or_network: denied in the loop sandbox (JACKPOT_SANDBOXED); skipped there",
 ]
 
 [tool.coverage.run]
