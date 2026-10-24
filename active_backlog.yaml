@@ -49,7 +49,7 @@
 
 meta:
   version: 1
-  last_updated: "2026-10-22"
+  last_updated: "2026-10-24"
   source_documents:
     - todo.md
     - docs/archived/jackpot_session_summary_and_backlog.md
@@ -5856,7 +5856,7 @@ sessions:
       pre-commit sequence, and the gac function as a checked-in script or a
       documented snippet rather than a dotfile.
     phase: p0_series
-    status: open
+    status: shipped
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -5887,6 +5887,8 @@ sessions:
       runs the hooks from a read-only copy of origin/development, not the
       session's scripts/: a script added here is exercised by the PR's CI, and
       by the loop only after it merges.
+    merged_at: '2026-10-24'
+    pr: 351
   - id: B-DOCS-PATHREF-1a
     title: Stale `docs/` prefixes whose target still exists somewhere
     short_description: >-
