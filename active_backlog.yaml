@@ -6240,7 +6240,7 @@ sessions:
       (backend/pyproject.toml:52) to `>=0.30`, since 1.66.1 requires
       `uvicorn>=0.30`.
     phase: p0_series
-    status: blocked_decision
+    status: open
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -6318,8 +6318,6 @@ sessions:
       1.54 bump") describes the 12.3.0 situation and needs rewriting in the
       same PR.
 
-    decision_needed: b-deps-streamlit-1 has no commits ahead of origin/development — the session changed nothing, so
-      there is nothing to review or ship
   - id: B-LOOP-DEPS-1
     title: Let the loop take dependency items — sandboxed sync and harness-side gates on the lockfile
     short_description: >-
