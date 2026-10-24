@@ -6157,6 +6157,7 @@ sessions:
       and docs/archived/backlog_consolidation_report.md. None existed, which is
       why this entry creates one instead of appending to one.
     merged_at: '2026-10-24'
+    pr: 366
 
   - id: B-TEST-BACKEND-AUTH-1
     title: backend/tests/auth fails 3 of its 5 tests and is collected by nothing
