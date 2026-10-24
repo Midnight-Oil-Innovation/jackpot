@@ -2983,6 +2983,10 @@ All permanent fixes for these are tracked in Phase 20 Q-9 through Q-18.
 
 ---
 
+## Go-public tree hygiene
+
+- [x] **B-DOCS-GO-PUBLIC-1** Remove generated review artifacts before the repo is open-sourced. Shipped 2026-10-24: `git rm` of `docs/reviews/pr_117_review.md` and `docs/reviews/pr_268_review.md` (generated multi-model consult output, no finding worth keeping), plus a `docs/reviews/` entry in `.gitignore` so a future consult run cannot re-add output. History is not purged — a stale consult is not material that needed the stronger treatment. Later go-public items belong under this id. Status of record lives in `active_backlog.yaml`. <!-- drift-ok: the paths this line names were deleted by the item it records -->
+
 ## Notes for the next session
 
 **Fresh morning, 5 minutes first:** verify local development is in sync with origin and the post-merge state holds:
