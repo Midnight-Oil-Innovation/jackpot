@@ -6013,7 +6013,7 @@ sessions:
       either a document to write or a claim to delete, and that is a decision
       per path rather than a sweep.
     phase: p0_series
-    status: open
+    status: shipped
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -6044,6 +6044,8 @@ sessions:
       baselined while rewording the sentence around it, which produces a guard
       that passes and a document that still promises a file.
 
+    merged_at: '2026-10-24'
+    pr: 368
   - id: B-INFRA-STAGING-1
     title: The staging promotion slot is documented and wired but has never existed
     short_description: >-
