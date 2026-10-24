@@ -6167,7 +6167,7 @@ sessions:
       what makes this high priority: the only tests covering
       backend/backend/auth/guards.py's permit path are the ones nothing runs.
     phase: access_model_redesign
-    status: open
+    status: blocked_decision
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -6226,6 +6226,13 @@ sessions:
       All three assert a principal or a 403, none asserts a query, so the
       table lookup is incidental to what they were written to check.
 
+    decision_needed: The sandbox denies Docker socket access and proxies network calls to a 403, so 6 tests
+      (test_federation_deletion_propagation x2, test_p0g_g2_seed x1, test_rate_limiting x3) cannot run here and `make
+      status` cannot start (it calls uv). A fully green canonical run, `uv run pytest tests/ schema/tests/ cli/tests/`,
+      is therefore unreachable in this session.
+    decision_recommended: 'Run the canonical `uv run pytest tests/ schema/tests/ cli/tests/ -q` unsandboxed on fix/collect-backend-tests
+      (commits dbd3c65, a5bdbd5) to confirm the 6 pass. Task also duplicates #327 (51345f1); flip B-TEST-BACKEND-AUTH-1 to
+      shipped in active_backlog.yaml and push or discard the branch.'
   - id: B-DEPS-STREAMLIT-1
     title: Bump streamlit 1.54.0 to >=1.66.1, the first release that allows Pillow 13
     short_description: >-
