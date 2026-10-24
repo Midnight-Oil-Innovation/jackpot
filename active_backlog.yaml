@@ -5856,7 +5856,7 @@ sessions:
       pre-commit sequence, and the gac function as a checked-in script or a
       documented snippet rather than a dotfile.
     phase: p0_series
-    status: blocked_decision
+    status: open
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -5887,7 +5887,6 @@ sessions:
       runs the hooks from a read-only copy of origin/development, not the
       session's scripts/: a script added here is exercised by the PR's CI, and
       by the loop only after it merges.
-    decision_needed: 'review did not run against PR #351'
   - id: B-DOCS-PATHREF-1a
     title: Stale `docs/` prefixes whose target still exists somewhere
     short_description: >-
