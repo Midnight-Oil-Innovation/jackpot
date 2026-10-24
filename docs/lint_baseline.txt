@@ -131,8 +131,9 @@ perref:docs/planning_2026-05-11_deferred_phases.md -> jackpot_immune_collaborati
 # none of them. 12 were repointed to the document that absorbed the content or
 # had the claim deleted (the diagram files architecture.md describes, the
 # trust page, the retired quickstart pointer). 3 carry a scoped `drift-ok`
-# because the sentence says the path no longer exists. 9 planned artifacts now
-# exist as placeholder stubs that name the planning item owning them. The 9
+# because the sentence says the path no longer exists. 9 planned artifacts stay
+# unwritten, each citation carrying a scoped `drift-ok` rather than a stub file
+# that would pass for a real document. The 9
 # were not exempt because their ids (`DEC-13`, `WW-11` and B-ids no registry
 # carries yet) fail the planned-work test, not because the work was dead. Only
 # the 8 `docs/immune_platform.md` keys of B-DOCS-PATHREF-1b remain in this

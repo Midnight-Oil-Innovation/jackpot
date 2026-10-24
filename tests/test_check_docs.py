@@ -1044,21 +1044,6 @@ def test_prose_pins_the_schema_series_not_its_patch(tmp_path):
 
 # ------------------------------------------------- B-DOCS-PATHREF-1c: phantom claims
 
-# The nine planned artifacts of B-DOCS-PATHREF-1c, written as minimal stubs so the
-# planning doc's citations resolve. A stub must stay honest about being one.
-PLACEHOLDER_STUBS = (
-    "docs/adoption_verification_template.md",
-    "docs/deploy/forecasting-stack.md",
-    "docs/encyc-cloacae-comparison.md",
-    "docs/migrations/ww-refactor-rollback.md",
-    "docs/respipe-vs-funcscan.md",
-    "docs/ui/scenario-explorer-user-guide.md",
-    "docs/ui/scenario-explorer-wireframe.md",
-    "docs/wastewater-deconvolution-comparison.md",
-    "docs/wastewater-probe-capture.md",
-)
-
-
 _PHANTOM = "docs/nonexistent_invented.md"
 _PHANTOM_KEY = f"pathref:docs/citing.md -> {_PHANTOM}"
 
@@ -1080,23 +1065,6 @@ def test_the_real_repo_passes_the_guard(monkeypatch, capsys):
 
     assert check_docs.main() == 0
     assert "0 FAIL" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("stub", PLACEHOLDER_STUBS)
-def test_each_placeholder_stub_has_a_heading_a_sentence_and_a_status(stub):
-    path = REPO_ROOT / stub
-    assert path.is_file(), f"{stub} was written to satisfy a citation and is gone"
-
-    assert check_docs.parse_header_class(path) == "reference"
-    body = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    assert any(re.match(r"# \S", ln) for ln in body), "no level-1 heading"
-    assert any(not ln.startswith(("#", ">")) and len(ln.split()) > 5 for ln in body), (
-        "no descriptive sentence"
-    )
-    # A stub that stops saying it is one reads as the artifact the citation names.
-    assert any(ln.startswith("Placeholder:") for ln in body), (
-        "stub no longer says it is a placeholder"
-    )
 
 
 def test_a_baseline_key_for_a_path_nothing_mentions_is_dead(tmp_path, monkeypatch):
