@@ -9,7 +9,7 @@
 **Phase:** 24.5 — Architectural Design Lockdown Before P0b Schema Work
 **Authors:** the maintainer (decisions), Claude (synthesis)
 **Implementation phases:** Schema in P0b · Behavior in P0c (`B-CARE-3*`) · Federation propagation in P0c federation phase (`B-CARE-4`)
-**Sister document:** `docs/jackpot_byop_and_eukaryotic_design.md`
+**Sister document:** `docs/byop_and_eukaryotic_design.md`
 
 External collaborator review was deferred 2026-05-05 (PR #29 — timing, not
 substance). This lockdown proceeds solo so P0b can unblock; §14 open
@@ -447,7 +447,7 @@ These are explicitly marked as **open**: they are operator-policy knobs the lock
 
 ## 15. Cross-references
 
-- `docs/jackpot_byop_and_eukaryotic_design.md` — sister architectural lockdown also feeding P0b (BYOP infrastructure, eukaryotic pathogen schema additions). Phase 24.5 shipped both lockdowns together so P0b can land all the schema in one migration cycle.
+- `docs/byop_and_eukaryotic_design.md` — sister architectural lockdown also feeding P0b (BYOP infrastructure, eukaryotic pathogen schema additions). Phase 24.5 shipped both lockdowns together so P0b can land all the schema in one migration cycle.
 - `spec.md` §1.1 — JACKPOT's positioning as the single entry point for genomic data into a public-health agency. The deletion design is downstream of this positioning: a single entry point also means a single, accountable exit point.
 - `spec.md` §3 — Architecture Constraints. A cross-reference paragraph there names this doc and the BYOP/eukaryotic doc as the architectural lockdowns gating P0b.
 - `spec.md` Phase P0b — Schema v5.0 migration. The schema constraints in §12 of this doc are the build spec for P0b's deletion-related migration items.

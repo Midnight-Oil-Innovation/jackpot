@@ -2097,7 +2097,7 @@ Sorting by ROI and effort:
 
 #### Operational / governance
 
-14. **`B-SOLU-3` Trust portal docs** (`docs/trust.md`).
+14. **`B-SOLU-3` Trust portal docs.**
 15. **`B-BVBRC-2` Explicit publish ceremony** with citation generation.
 
 #### Probably skip
@@ -2360,7 +2360,7 @@ These are decisions where JACKPOT has converged on a pattern from this landscape
 | **EnteroBase HierCC concept (eventually native)** | EnteroBase's hierarchical clustering | B-EB-2 — JACKPOT-HC at 11 distance thresholds (Section 17.3a) | Algorithm pattern; JACKPOT could implement it natively without depending on EnteroBase's Salmonella/E.coli scope. |
 | **BV-BRC fast-track queue lane** | BV-BRC's two-tier job-queue architecture | B-BVBRC-1 — `<30s` jobs separate from long-running pipelines (Section 17.5a) | Queue-design pattern; JACKPOT's APScheduler/Cloud Scheduler stack is its own. |
 | **Solu rapid-triage pipeline shape** | Solu's "FASTQ in, intel out, in <5 minutes" UX | B-SOLU-1 — rapid-triage pipeline (Section 17.6a) | UX target + pipeline-architecture pattern. |
-| **Solu trust portal pattern** | Solu's `solugenomics.trust.site` | B-SOLU-3 — `docs/trust.md` for JACKPOT (Section 17.6c) | Documentation pattern; ties to the `governance/` directory work (B-GOV-1). |
+| **Solu trust portal pattern** | Solu's `solugenomics.trust.site` | B-SOLU-3 — a trust page for JACKPOT (Section 17.6c) | Documentation pattern; ties to the `governance/` directory work (B-GOV-1). |
 | **Pathogenwatch typing-tools-as-containers** | `pathogenwatch-oss/*` Docker images | B-PW-1 through B-PW-4 — speciator, mlst, seroba, vista, inctyper as zoo entries (Section 17.2a) | Direct integration as pipeline-zoo entries; the upstream containers are mature. (Adoption-as-pattern because JACKPOT's pipeline-zoo entry shape is its own.) |
 | **Sample Locator FHIR + CQL federation** | German Biobank Alliance (Section 5.3.1) | B-SL-1, B-SL-2 — study + optional FHIR adapter | Pattern study before JACKPOT Federation Level 1 implementation. |
 | **CDST hash-based privacy-preserving typing** | Section 5.5.1 | B-CDST-1, B-CDST-2, B-CDST-3 — pipeline + storage + federation overlap query | This is the only direct-adoption candidate from the new (5.2-5.5) categories that's a pipeline-zoo entry, not a pattern study. |

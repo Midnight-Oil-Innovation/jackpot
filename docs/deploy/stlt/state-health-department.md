@@ -56,7 +56,7 @@ JACKPOT's value proposition for this operator:
    community-contributable.
 
 2. **Run `jackpot init configure --scenario C`** (shipped in P0e — see
-   `docs/install/quickstart.md`). The CLI prompts for your state
+   `docs/architecture/jackpot-init-cli.md`). The CLI prompts for your state
    name, the contact email for platform-admin notifications, and the
    public API URL. Then `jackpot init secrets --instance <name>` to
    generate the JWT signing key, and `jackpot init bootstrap --instance

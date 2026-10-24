@@ -85,7 +85,7 @@ Backlog: `B-CWB-DASH-1` (TBD)
 
 [1] Driver et al. (2024). Encrypted data-sharing for preserving privacy in wastewater-based epidemiology. *Science of the Total Environment*, 940, 173315. https://doi.org/10.1016/j.scitotenv.2024.173315 — funded by NSF award 2115075.
 
-[2] JACKPOT AIS design — `docs/immune_platform.md` Part 1 (post-Cluster-B merge; absorbed `docs/Jackpot_AIS.md`). AIS framing for the JACKPOT immune platform, including the `AISPrivacyHooks` / `AISCryptoHooks` / `AISFederationHooks` Protocol surfaces that host cryptWWDB integration.
+[2] JACKPOT AIS design — `docs/immune_platform.md` Part 1 (post-Cluster-B merge; absorbed `docs/Jackpot_AIS.md`). AIS framing for the JACKPOT immune platform, including the `AISPrivacyHooks` / `AISCryptoHooks` / `AISFederationHooks` Protocol surfaces that host cryptWWDB integration. <!-- drift-ok: `docs/Jackpot_AIS.md` names the pre-merge path it no longer is -->
 
 [3] JACKPOT federation operations — `docs/federation_operations.md` (post-FED-A; B-CWB-DOC-1). Operator-facing reference for federation roles, the three federation levels, partner attestation, and the cryptWWDB three-party non-collusion assumption.
 

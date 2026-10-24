@@ -27,7 +27,7 @@ docs as their build spec.
 
 The BYOP + eukaryotic design — sister architectural lockdown to
 `sovereignty-compliant-deletion.md` — lives at
-`docs/jackpot_byop_and_eukaryotic_design.md` for historical reasons.
+`docs/byop_and_eukaryotic_design.md` for historical reasons.
 Future design docs land here under `docs/architecture/`. Both are named
 explicitly in `spec.md` §3 as the lockdowns gating P0b's schema
 migration.

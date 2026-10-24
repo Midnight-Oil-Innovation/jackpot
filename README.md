@@ -163,9 +163,9 @@ the active sprint, read [`todo.md`](./todo.md). For the design
 documents driving Phase 26 / 27 / 28 and the BYOP infrastructure work,
 see:
 
-- [`docs/jackpot_pathoplexus_loculus_overview.md`](./docs/jackpot_pathoplexus_loculus_overview.md) — Pathoplexus / Loculus + 8 peer platforms comparative analysis
-- [`docs/jackpot_cdc_dmi_stlt_overview.md`](./docs/jackpot_cdc_dmi_stlt_overview.md) — CDC DMI / North Star + STLT operators + CARE Principles
-- [`docs/jackpot_byop_and_eukaryotic_design.md`](./docs/jackpot_byop_and_eukaryotic_design.md) — BYOP infrastructure + eukaryotic pathogen support
+- [`docs/platform_landscape.md`](./docs/platform_landscape.md) — Pathoplexus / Loculus + 8 peer platforms comparative analysis
+- [`docs/strategic_vision.md`](./docs/strategic_vision.md) — CDC DMI / North Star + STLT operators + CARE Principles
+- [`docs/byop_and_eukaryotic_design.md`](./docs/byop_and_eukaryotic_design.md) — BYOP infrastructure + eukaryotic pathogen support
 
 ## Layer-cake positioning
 
@@ -195,7 +195,7 @@ see:
 ```
 
 JACKPOT integrates with these systems; it does not replace them. See
-[`docs/jackpot_cdc_dmi_stlt_overview.md §9`](./docs/jackpot_cdc_dmi_stlt_overview.md)
+[`docs/strategic_vision.md` §3.4](./docs/strategic_vision.md)
 for the detail.
 
 ## License

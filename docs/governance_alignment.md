@@ -302,7 +302,7 @@ This section gives prose detail only for the eight 🔶 Partial rows in matrix 1
 
 **Gap.** Trust portal — Solu-style explicit documentation of "here's what we do for security, data residency, encryption, audit, deletion lifecycle." Missing.
 
-**Fix.** `B-SOLU-3` — `docs/trust.md` (later promoted to a `trust.jackpot.health` subdomain) documenting security practices, data residency, encryption-at-rest/in-transit, audit log, DLP scanning, scrubber, deletion lifecycle. 4-6 hours of writing. Pairs with `B-GOV-1`.
+**Fix.** `B-SOLU-3` — a trust page (later promoted to a `trust.jackpot.health` subdomain) documenting security practices, data residency, encryption-at-rest/in-transit, audit log, DLP scanning, scrubber, deletion lifecycle. 4-6 hours of writing. Pairs with `B-GOV-1`.
 
 ### 3.6 Principle 11 — Transparency (🔶 Partial)
 

@@ -860,7 +860,7 @@ Items, all complete:
 
 Four-agent parallel review (Critical Rules, spec drift, coverage, TODOs)
 followed by four sequential security/deploy commits. Findings synthesized
-into `docs/review_log.md` (commit `9578d36`) — that file was the canonical
+into `docs/review_log.md` (commit `9578d36`) — that file was the canonical <!-- drift-ok: `docs/review_log.md` is the deleted file the next lines say was deleted -->
 output and carries the 19-item action list. (That file was deleted on 2026-05-08 as collateral in `f250f2e`, a schema-regeneration commit; recover it with `git show f250f2e^:docs/review_log.md`. `docs/learnings.md` is the log going forward.) Session 13 in
 `jackpot_session_summary_and_backlog.md` and the Phase 22 entry in
 `learnings.md` carry the play-by-play.
@@ -1093,7 +1093,7 @@ Driven by integration-readiness analysis vs Driver et al. 2024 *Sci Total Enviro
                tests against the real schema). Also lands
                `schema/byop-pipeline-manifest.schema.json` (the B-BYOP-1
                artefact) because Stage 1 cannot validate without it;
-               B-BYOP-1 remains open for `docs/byop/manifest.md`.
+               B-BYOP-1 remains open for the operator manifest documentation.
                Network-dependent parts of this item (registry
                reachability, tag existence, digest verification, HTTP
                HEAD on reference URLs) are deferred to B-BYOP-3 — Stage 1
@@ -2986,6 +2986,10 @@ All permanent fixes for these are tracked in Phase 20 Q-9 through Q-18.
 ## Go-public tree hygiene
 
 - [x] **B-DOCS-GO-PUBLIC-1** Remove generated review artifacts before the repo is open-sourced. Shipped 2026-10-24: `git rm` of `docs/reviews/pr_117_review.md` and `docs/reviews/pr_268_review.md` (generated multi-model consult output, no finding worth keeping), plus a `docs/reviews/` entry in `.gitignore` so a future consult run cannot re-add output. History is not purged — a stale consult is not material that needed the stronger treatment. Later go-public items belong under this id. Status of record lives in `active_backlog.yaml`. <!-- drift-ok: the paths this line names were deleted by the item it records -->
+
+## Documentation path references
+
+- [x] **B-DOCS-PATHREF-1c** Resolve the baselined rule-6b keys that named a document nothing ever wrote. Shipped 2026-10-24: 24 keys retired from `docs/lint_baseline.txt`, none replaced. 12 repointed or had the claim deleted (`README.md`, `docs/architecture.md`, `docs/architecture/`, `docs/governance_alignment.md`, `docs/platform_landscape.md`, `docs/deploy/stlt/state-health-department.md`), 3 carry a scoped suppression marker (`docs/cryptwwdb_integration.md`, `docs/federation_operations.md`, `todo.md`), 9 planned artifacts left unwritten, each citation in `docs/planning_2026-05-11_deferred_phases.md` waived by a scoped suppression marker (no stub files). Tests in `tests/test_check_docs.py`. Status of record lives in `active_backlog.yaml`.
 
 ## Notes for the next session
 
