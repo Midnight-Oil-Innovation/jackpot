@@ -543,6 +543,17 @@ def test_header_meta_is_parsed_from_the_real_canon(tmp_path):
     assert date.fromisoformat(meta["last_verified"])
 
 
+def _dead_baseline_keys(docs_dir: Path, status_file: Path, baseline_file: Path) -> set[str]:
+    """Baseline keys the guard can no longer produce from `docs_dir`.
+
+    The guard itself never reports these: a key nothing produces silences
+    nothing and fails nothing. The anti-rot test is the only thing that notices,
+    so the predicate lives here where both it and the fixture tests share it.
+    """
+    found = {v.key for v in check_docs.run(docs_dir, status_file) if v.key and v.severity != "WARN"}
+    return check_docs.load_baseline(baseline_file) - found
+
+
 def test_baseline_entries_are_all_still_reachable():
     """Anti-rot: every key in docs/lint_baseline.txt must still be produced.
 
@@ -555,15 +566,13 @@ def test_baseline_entries_are_all_still_reachable():
     baseline = check_docs.load_baseline(REPO_ROOT / "docs" / "lint_baseline.txt")
     assert baseline, "baseline file is empty or unreadable"
 
-    found = {
-        v.key
-        for v in check_docs.run(REPO_ROOT / "docs", REPO_ROOT / "docs" / "STATUS.md")
-        if v.key and v.severity != "WARN"
-    }
-
-    assert not (baseline - found), (
-        f"baselined keys no longer violate anything — delete them: {sorted(baseline - found)}"
+    dead = _dead_baseline_keys(
+        REPO_ROOT / "docs",
+        REPO_ROOT / "docs" / "STATUS.md",
+        REPO_ROOT / "docs" / "lint_baseline.txt",
     )
+
+    assert not dead, f"baselined keys no longer violate anything — delete them: {sorted(dead)}"
 
 
 # ------------------------------------------------------------------- rule 6b
@@ -1031,3 +1040,102 @@ def test_prose_pins_the_schema_series_not_its_patch(tmp_path):
     assert check_docs.check_drift(disagrees, status), (
         "a minor-version disagreement stopped firing -- the pin now compares nothing"
     )
+
+
+# ------------------------------------------------- B-DOCS-PATHREF-1c: phantom claims
+
+# The nine planned artifacts of B-DOCS-PATHREF-1c, written as minimal stubs so the
+# planning doc's citations resolve. A stub must stay honest about being one.
+PLACEHOLDER_STUBS = (
+    "docs/adoption_verification_template.md",
+    "docs/deploy/forecasting-stack.md",
+    "docs/encyc-cloacae-comparison.md",
+    "docs/migrations/ww-refactor-rollback.md",
+    "docs/respipe-vs-funcscan.md",
+    "docs/ui/scenario-explorer-user-guide.md",
+    "docs/ui/scenario-explorer-wireframe.md",
+    "docs/wastewater-deconvolution-comparison.md",
+    "docs/wastewater-probe-capture.md",
+)
+
+
+def _tmp_docs_repo(root: Path, body: str, baseline_keys: tuple[str, ...] = ()) -> Path:
+    """A throwaway tracked docs tree plus a baseline file; returns the baseline path."""
+    _init_repo(root)
+    _doc(root / "docs" / "citing.md", body, cls="Reference")
+    baseline = root / "docs" / "lint_baseline.txt"
+    baseline.write_text("".join(f"{k}\n" for k in baseline_keys), encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    return baseline
+
+
+def test_the_real_repo_passes_the_guard(monkeypatch, capsys):
+    """Happy path, through main(): no unbaselined finding anywhere in the tree."""
+    monkeypatch.chdir(REPO_ROOT)
+    monkeypatch.setattr(sys, "argv", ["check_docs.py"])
+
+    assert check_docs.main() == 0
+    assert "0 FAIL" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("stub", PLACEHOLDER_STUBS)
+def test_each_placeholder_stub_has_a_heading_a_sentence_and_a_status(stub):
+    path = REPO_ROOT / stub
+    assert path.is_file(), f"{stub} was written to satisfy a citation and is gone"
+
+    assert check_docs.parse_header_class(path) == "reference"
+    body = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert any(re.match(r"# \S", ln) for ln in body), "no level-1 heading"
+    assert any(not ln.startswith(("#", ">")) and len(ln.split()) > 5 for ln in body), (
+        "no descriptive sentence"
+    )
+
+
+def test_a_baseline_key_for_a_path_nothing_mentions_is_dead(tmp_path, monkeypatch):
+    """Circular suppression: an absent path, no citation of it, and a key anyway.
+
+    Run from inside the fixture with relative paths: keys are minted from the path
+    as scanned, so an absolute tmp path would match no key and pass vacuously.
+    """
+    phantom = "pathref:docs/citing.md -> docs/nonexistent_invented.md"
+    baseline = _tmp_docs_repo(tmp_path, "No path is named here.", (phantom,))
+    monkeypatch.chdir(tmp_path)
+
+    dead = _dead_baseline_keys(Path("docs"), Path("docs/STATUS.md"), baseline)
+
+    assert dead == {phantom}
+
+
+def test_a_baseline_key_for_a_live_citation_is_not_dead(tmp_path, monkeypatch):
+    """The other direction, so the test above cannot pass by flagging everything."""
+    live = "pathref:docs/citing.md -> docs/nonexistent_invented.md"
+    baseline = _tmp_docs_repo(tmp_path, "See `docs/nonexistent_invented.md`.", (live,))
+    monkeypatch.chdir(tmp_path)
+
+    dead = _dead_baseline_keys(Path("docs"), Path("docs/STATUS.md"), baseline)
+
+    assert dead == set()
+
+
+def test_an_unbaselined_claim_about_a_document_nobody_wrote_fails(tmp_path, monkeypatch, capsys):
+    baseline = _tmp_docs_repo(tmp_path, "The design lives in `docs/nonexistent_invented.md`.")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["check_docs.py", "--baseline", str(baseline)])
+
+    assert check_docs.main() == 1
+    out = capsys.readouterr().out
+    assert "docs/nonexistent_invented.md" in out
+    assert "1 FAIL" in out
+
+
+def test_the_same_claim_passes_only_because_a_baseline_key_waives_it(tmp_path, monkeypatch, capsys):
+    """Pins that the failing run above fails on the claim, not on some fixture accident."""
+    key = "pathref:docs/citing.md -> docs/nonexistent_invented.md"
+    baseline = _tmp_docs_repo(
+        tmp_path, "The design lives in `docs/nonexistent_invented.md`.", (key,)
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["check_docs.py", "--baseline", str(baseline)])
+
+    assert check_docs.main() == 0
+    assert "0 FAIL" in capsys.readouterr().out

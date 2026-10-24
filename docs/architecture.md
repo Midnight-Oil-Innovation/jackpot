@@ -17,7 +17,6 @@
 - `todo.md` — phase tracking and backlog
 - `docs/federation.md` — federation architecture detail
 - `docs/wastewater.md` — wastewater surveillance design
-- `docs/architecture_diagrams.html` — platform architecture and ingest pipeline diagrams
 - `schema/schema/jackpot_schema.yaml` — LinkML schema source of truth
 
 ---
@@ -570,7 +569,7 @@ For ingest workflows that bypass the API server (rsync/rclone direct to S3, brow
 
 ## 8. System architecture overview
 
-The platform follows a five-layer architecture. See `docs/architecture_diagrams.html` SVG 1 for the visual.
+The platform follows a five-layer architecture.
 
 ### 8.1 The five layers
 
@@ -968,7 +967,7 @@ Submitters use the appropriate template for their workflow. DataHarmonizer (brow
 
 ### 14.5 The ingest pipeline sequence
 
-Every ingest method follows the same downstream sequence (see `docs/architecture_diagrams.html` SVG 2 for visualization):
+Every ingest method follows the same downstream sequence:
 
 1. **Lab upload** via one of the six methods
 2. **`file_detector.py`** classifies file types, pairs paired-end reads, merges multi-lane
@@ -1651,18 +1650,7 @@ See `CLAUDE.md` for the full rule list (currently 54+ rules).
 
 ## 27. Diagram reference
 
-Visual architecture diagrams are maintained as standalone SVG content in `docs/architecture_diagrams.html`:
-
-- **SVG 1: Platform architecture** — Five-layer architecture diagram showing User Interfaces / FastAPI Backend / Business Logic / Storage / External Integrations with cross-cutting concerns highlighted (transaction isolation, schema-first pipeline, JWT refresh missing, APScheduler scaling concerns).
-- **SVG 2: Ingest pipeline data flow** — Six-stage data flow from lab upload through file_detector to validate_sample to compute_epiweeks/compute_surveillance_relevant to the single database transaction containing INSERT + audit + stage_file.
-
-The HTML file is self-contained and renders in any modern browser. Print to PDF for a static export.
-
-Additional diagrams in `docs/diagrams/`:
-
-- Data model entity-relationship diagram (planned)
-- Federation level taxonomy diagram (planned)
-- Sovereignty policy enablement workflow (planned)
+No standalone diagram files are maintained; the architecture is specified in the sections above.
 
 ---
 
@@ -1675,7 +1663,6 @@ Additional diagrams in `docs/diagrams/`:
 - `todo.md` — phase tracking and backlog
 - `docs/federation.md` — federation architecture detail
 - `docs/wastewater.md` — wastewater surveillance design
-- `docs/architecture_diagrams.html` — visual architecture references
 - `schema/schema/jackpot_schema.yaml` — schema source of truth
 
 ### 28.2 Foundational academic sources
