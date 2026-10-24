@@ -5856,7 +5856,7 @@ sessions:
       pre-commit sequence, and the gac function as a checked-in script or a
       documented snippet rather than a dotfile.
     phase: p0_series
-    status: blocked_decision
+    status: open
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -5887,11 +5887,6 @@ sessions:
       runs the hooks from a read-only copy of origin/development, not the
       session's scripts/: a script added here is exercised by the PR's CI, and
       by the loop only after it merges.
-    decision_needed: "`git commit` fails in the sandbox: the pre-commit hook, installed from the main checkout's venv, tries
-      to build a new ruff hook environment, which needs a usable temp dir and PyPI, and `scripts/gac.sh`'s `pre-commit run
-      --all-files` also fails because `end-of-file-fixer` cannot write `.github/*`."
-    decision_recommended: 'From an unsandboxed shell in jackpot_docs-contributing, run `bash scripts/gac.sh \"docs: B-DOCS-CONTRIBUTING-1
-      — contributor guide and the commit sequence\"`; the five files are already staged.'
   - id: B-DOCS-PATHREF-1a
     title: Stale `docs/` prefixes whose target still exists somewhere
     short_description: >-
