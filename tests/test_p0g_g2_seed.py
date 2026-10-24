@@ -91,6 +91,7 @@ def test_seed_idempotent_under_double_upgrade(test_db_url):
     assert after == 1
 
 
+@pytest.mark.needs_docker_or_network
 @pytest.mark.integration
 def test_seed_skipped_when_users_table_empty():
     """A fresh testcontainer with no users must complete the migration

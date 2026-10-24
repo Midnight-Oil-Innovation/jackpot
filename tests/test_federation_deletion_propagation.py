@@ -475,6 +475,7 @@ def test_suspend_on_n_policy_waits_for_threshold(signer, monkeypatch):
 # ── lifecycle triggers: tombstone/vacuum transitions enqueue events ──────────
 
 
+@pytest.mark.needs_docker_or_network
 def test_approve_deletion_enqueues_tombstone_events():
     from backend.deletion import approve_deletion
 
@@ -503,6 +504,7 @@ def test_approve_deletion_enqueues_tombstone_events():
     assert events and all(e["event_type"] == "TOMBSTONE" for e in events)
 
 
+@pytest.mark.needs_docker_or_network
 def test_vacuum_sample_enqueues_vacuum_events():
     from backend.deletion import vacuum_sample
 
