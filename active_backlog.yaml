@@ -6122,7 +6122,7 @@ sessions:
       Deleting the two files is the whole task; `git rm` plus a .gitignore
       entry for docs/reviews/ so a future consult run cannot re-add them.
     phase: p0_series
-    status: open
+    status: shipped
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -6156,6 +6156,7 @@ sessions:
       entries, and through todo.md, docs/planning_2026-05-11_deferred_phases.md
       and docs/archived/backlog_consolidation_report.md. None existed, which is
       why this entry creates one instead of appending to one.
+    merged_at: '2026-10-24'
 
   - id: B-TEST-BACKEND-AUTH-1
     title: backend/tests/auth fails 3 of its 5 tests and is collected by nothing
