@@ -6122,7 +6122,7 @@ sessions:
       Deleting the two files is the whole task; `git rm` plus a .gitignore
       entry for docs/reviews/ so a future consult run cannot re-add them.
     phase: p0_series
-    status: open
+    status: blocked_decision
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -6157,6 +6157,13 @@ sessions:
       and docs/archived/backlog_consolidation_report.md. None existed, which is
       why this entry creates one instead of appending to one.
 
+    decision_needed: 'The canonical run `python -m pytest tests/ schema/tests/ cli/tests/ -q` cannot exit 0 in this sandbox.
+      6 tests fail on denials: the Docker socket gives `PermissionError: [Errno 1] Operation not permitted`, and outbound
+      network gives `httpx.ProxyError: 403 Forbidden`. They are `test_federation_deletion_propagation` (2), `test_p0g_g2_seed`
+      (1) and `test_rate_limiting` (3), the same six that parked B-TEST-BACKEND-AUTH-1 in commit 8f07158.'
+    decision_recommended: Run `uv run pytest tests/ schema/tests/ cli/tests/ -q` unsandboxed (Docker and network
+      available) on branch docs/go-public-tree-hygiene before the caller pushes, and confirm it exits 0. Expect all 6 to
+      pass there, since the branch changes no code under test. Then push and review.
   - id: B-TEST-BACKEND-AUTH-1
     title: backend/tests/auth fails 3 of its 5 tests and is collected by nothing
     short_description: |
