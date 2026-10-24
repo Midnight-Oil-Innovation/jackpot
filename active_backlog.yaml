@@ -5856,7 +5856,7 @@ sessions:
       pre-commit sequence, and the gac function as a checked-in script or a
       documented snippet rather than a dotfile.
     phase: p0_series
-    status: open
+    status: blocked_decision
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -5887,6 +5887,8 @@ sessions:
       runs the hooks from a read-only copy of origin/development, not the
       session's scripts/: a script added here is exercised by the PR's CI, and
       by the loop only after it merges.
+    decision_needed: 'git commit of the B-DOCS-CONTRIBUTING-1 status flip failed — /opt/homebrew/bin/bash: line 1: core.hooksPath=~/Projects/operation_jackpot/scripts_jackpot/logs/trusted/ab5b9acf490edafa79205d365a832609b2bd65df/githooks:
+      No such file or directory'
   - id: B-DOCS-PATHREF-1a
     title: Stale `docs/` prefixes whose target still exists somewhere
     short_description: >-
