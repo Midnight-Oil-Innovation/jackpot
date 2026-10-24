@@ -1093,6 +1093,10 @@ def test_each_placeholder_stub_has_a_heading_a_sentence_and_a_status(stub):
     assert any(not ln.startswith(("#", ">")) and len(ln.split()) > 5 for ln in body), (
         "no descriptive sentence"
     )
+    # A stub that stops saying it is one reads as the artifact the citation names.
+    assert any(ln.startswith("Placeholder:") for ln in body), (
+        "stub no longer says it is a placeholder"
+    )
 
 
 def test_a_baseline_key_for_a_path_nothing_mentions_is_dead(tmp_path, monkeypatch):

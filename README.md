@@ -195,7 +195,7 @@ see:
 ```
 
 JACKPOT integrates with these systems; it does not replace them. See
-[`docs/strategic_vision.md`](./docs/strategic_vision.md)
+[`docs/strategic_vision.md` §3.4](./docs/strategic_vision.md)
 for the detail.
 
 ## License
