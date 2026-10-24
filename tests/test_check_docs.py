@@ -543,15 +543,19 @@ def test_header_meta_is_parsed_from_the_real_canon(tmp_path):
     assert date.fromisoformat(meta["last_verified"])
 
 
-def _dead_baseline_keys(docs_dir: Path, status_file: Path, baseline_file: Path) -> set[str]:
+def _dead_baseline_keys(docs_dir: Path) -> set[str]:
     """Baseline keys the guard can no longer produce from `docs_dir`.
 
     The guard itself never reports these: a key nothing produces silences
     nothing and fails nothing. The anti-rot test is the only thing that notices,
     so the predicate lives here where both it and the fixture tests share it.
     """
-    found = {v.key for v in check_docs.run(docs_dir, status_file) if v.key and v.severity != "WARN"}
-    return check_docs.load_baseline(baseline_file) - found
+    found = {
+        v.key
+        for v in check_docs.run(docs_dir, docs_dir / "STATUS.md")
+        if v.key and v.severity != "WARN"
+    }
+    return check_docs.load_baseline(docs_dir / "lint_baseline.txt") - found
 
 
 def test_baseline_entries_are_all_still_reachable():
@@ -566,11 +570,7 @@ def test_baseline_entries_are_all_still_reachable():
     baseline = check_docs.load_baseline(REPO_ROOT / "docs" / "lint_baseline.txt")
     assert baseline, "baseline file is empty or unreadable"
 
-    dead = _dead_baseline_keys(
-        REPO_ROOT / "docs",
-        REPO_ROOT / "docs" / "STATUS.md",
-        REPO_ROOT / "docs" / "lint_baseline.txt",
-    )
+    dead = _dead_baseline_keys(REPO_ROOT / "docs")
 
     assert not dead, f"baselined keys no longer violate anything — delete them: {sorted(dead)}"
 
@@ -1059,6 +1059,10 @@ PLACEHOLDER_STUBS = (
 )
 
 
+_PHANTOM = "docs/nonexistent_invented.md"
+_PHANTOM_KEY = f"pathref:docs/citing.md -> {_PHANTOM}"
+
+
 def _tmp_docs_repo(root: Path, body: str, baseline_keys: tuple[str, ...] = ()) -> Path:
     """A throwaway tracked docs tree plus a baseline file; returns the baseline path."""
     _init_repo(root)
@@ -1097,43 +1101,38 @@ def test_a_baseline_key_for_a_path_nothing_mentions_is_dead(tmp_path, monkeypatc
     Run from inside the fixture with relative paths: keys are minted from the path
     as scanned, so an absolute tmp path would match no key and pass vacuously.
     """
-    phantom = "pathref:docs/citing.md -> docs/nonexistent_invented.md"
-    baseline = _tmp_docs_repo(tmp_path, "No path is named here.", (phantom,))
+    _tmp_docs_repo(tmp_path, "No path is named here.", (_PHANTOM_KEY,))
     monkeypatch.chdir(tmp_path)
 
-    dead = _dead_baseline_keys(Path("docs"), Path("docs/STATUS.md"), baseline)
+    dead = _dead_baseline_keys(Path("docs"))
 
-    assert dead == {phantom}
+    assert dead == {_PHANTOM_KEY}
 
 
 def test_a_baseline_key_for_a_live_citation_is_not_dead(tmp_path, monkeypatch):
     """The other direction, so the test above cannot pass by flagging everything."""
-    live = "pathref:docs/citing.md -> docs/nonexistent_invented.md"
-    baseline = _tmp_docs_repo(tmp_path, "See `docs/nonexistent_invented.md`.", (live,))
+    _tmp_docs_repo(tmp_path, f"See `{_PHANTOM}`.", (_PHANTOM_KEY,))
     monkeypatch.chdir(tmp_path)
 
-    dead = _dead_baseline_keys(Path("docs"), Path("docs/STATUS.md"), baseline)
+    dead = _dead_baseline_keys(Path("docs"))
 
     assert dead == set()
 
 
 def test_an_unbaselined_claim_about_a_document_nobody_wrote_fails(tmp_path, monkeypatch, capsys):
-    baseline = _tmp_docs_repo(tmp_path, "The design lives in `docs/nonexistent_invented.md`.")
+    baseline = _tmp_docs_repo(tmp_path, f"The design lives in `{_PHANTOM}`.")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "argv", ["check_docs.py", "--baseline", str(baseline)])
 
     assert check_docs.main() == 1
     out = capsys.readouterr().out
-    assert "docs/nonexistent_invented.md" in out
+    assert _PHANTOM in out
     assert "1 FAIL" in out
 
 
 def test_the_same_claim_passes_only_because_a_baseline_key_waives_it(tmp_path, monkeypatch, capsys):
     """Pins that the failing run above fails on the claim, not on some fixture accident."""
-    key = "pathref:docs/citing.md -> docs/nonexistent_invented.md"
-    baseline = _tmp_docs_repo(
-        tmp_path, "The design lives in `docs/nonexistent_invented.md`.", (key,)
-    )
+    baseline = _tmp_docs_repo(tmp_path, f"The design lives in `{_PHANTOM}`.", (_PHANTOM_KEY,))
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "argv", ["check_docs.py", "--baseline", str(baseline)])
 
