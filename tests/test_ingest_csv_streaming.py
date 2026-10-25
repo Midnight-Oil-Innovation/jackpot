@@ -11,6 +11,8 @@ here depends on a database: what is under test is how rows reach the reader.
 """
 
 import io
+import tempfile
+import threading
 
 import pytest
 from starlette.datastructures import UploadFile
@@ -99,3 +101,55 @@ async def test_ingest_csv_endpoint_does_not_call_file_read(client, stubbed_endpo
     assert resp.status_code == 200, resp.text
     assert resp.json()["data"]["success"] == 2
     assert stubbed_endpoint == ["STREAM-001", "STREAM-002"]
+
+
+async def test_ingest_csv_upload_spilled_to_disk_is_fully_ingested(client, stubbed_endpoint):
+    # Past Starlette's spool threshold the upload is rolled to a real file, and
+    # the endpoint must rewind it after the UTF-8 pass: the rewind is what
+    # hands the reader the whole file rather than an empty tail.
+    rows = 20000
+    body = (
+        _HEADER
+        + "".join(
+            f"STREAM-{i:05d},Salmonella enterica,1,STREAM-{i:05d}_R1.fastq.gz\n"
+            for i in range(rows)
+        )
+    ).encode()
+    assert len(body) > 1024 * 1024
+
+    resp = await client.post(
+        "/api/v1/ingest/csv",
+        files={"file": ("big.csv", body, "text/csv")},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["success"] == rows
+    assert len(stubbed_endpoint) == rows
+
+
+async def test_ingest_csv_utf8_prescan_runs_off_the_event_loop(
+    client, stubbed_endpoint, monkeypatch
+):
+    # The pre-scan reads the whole upload in chunks; done inline in the async
+    # handler those reads stall every other request for as long as the file is
+    # large. The test runs on the event-loop thread, so a read on any other
+    # thread was handed off.
+    loop_thread = threading.get_ident()
+    scan_threads: list[int] = []
+    real_read = tempfile.SpooledTemporaryFile.read
+
+    def spying_read(self, size=-1):
+        if size == ingest._CSV_UTF8_CHUNK_BYTES:  # the pre-scan's reads
+            scan_threads.append(threading.get_ident())
+        return real_read(self, size)
+
+    monkeypatch.setattr(tempfile.SpooledTemporaryFile, "read", spying_read)
+
+    resp = await client.post(
+        "/api/v1/ingest/csv",
+        files={"file": ("batch.csv", _MIXED_CSV.encode(), "text/csv")},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert scan_threads, "the pre-scan read nothing"
+    assert loop_thread not in scan_threads

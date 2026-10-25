@@ -12,6 +12,7 @@ from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from backend.audit import AuditActions, log_audit
@@ -770,6 +771,24 @@ def run_csv_ingest(*, csv_text: str | io.TextIOBase, user: dict, db) -> dict:
     }
 
 
+def _require_utf8(fileobj) -> None:
+    """422 unless the whole file decodes as UTF-8, read in fixed-size chunks.
+
+    Done before any row is created: a stream that failed to decode midway
+    would leave the rows before the bad byte already committed. One chunk is
+    held at a time.
+    """
+    decoder = codecs.getincrementaldecoder("utf-8")()
+    try:
+        chunk = fileobj.read(_CSV_UTF8_CHUNK_BYTES)
+        while chunk:
+            next_chunk = fileobj.read(_CSV_UTF8_CHUNK_BYTES)
+            decoder.decode(chunk, final=not next_chunk)
+            chunk = next_chunk
+    except UnicodeDecodeError as exc:
+        raise HTTPException(status_code=422, detail=f"CSV must be UTF-8 encoded: {exc}") from exc
+
+
 @router.post("/csv")
 @limiter.limit(_INGEST_LIMIT)
 async def ingest_csv(
@@ -778,18 +797,9 @@ async def ingest_csv(
     db=Depends(get_db_dep),  # noqa: B008
 ):
     user = get_current_user(request)
-    # Validate UTF-8 in one pass over fixed-size chunks before any row is
-    # created: a stream that failed to decode midway would leave the rows
-    # before the bad byte already committed. One chunk is held at a time.
-    decoder = codecs.getincrementaldecoder("utf-8")()
-    try:
-        chunk = file.file.read(_CSV_UTF8_CHUNK_BYTES)
-        while chunk:
-            next_chunk = file.file.read(_CSV_UTF8_CHUNK_BYTES)
-            decoder.decode(chunk, final=not next_chunk)
-            chunk = next_chunk
-    except UnicodeDecodeError as exc:
-        raise HTTPException(status_code=422, detail=f"CSV must be UTF-8 encoded: {exc}") from exc
+    # Off the event loop: the pass reads the whole upload, so inline it would
+    # stall every other request for as long as the file is large.
+    await run_in_threadpool(_require_utf8, file.file)
 
     file.file.seek(0)
     stream = io.TextIOWrapper(file.file, encoding="utf-8", newline="")
