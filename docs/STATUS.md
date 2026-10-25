@@ -2,13 +2,13 @@
 <!-- status: reference -->
 
 head_sha: b01e298
-generated_at: 2026-10-25T07:39:55Z
+generated_at: 2026-10-25T07:47:18Z
 
 python_version: 3.12
 schema_version: v5.0.0
 scenario_count: 4
 alembic_head: cab9f75533cb
-test_count: 3445
+test_count: 3410
 lint_baseline: 65
 
 ## Active queue (`active_backlog.yaml`)
@@ -29,7 +29,7 @@ lint_baseline: 65
 | B-DOCS-PATHREF-1b | p0_series | open |
 | B-INFRA-STAGING-1 | p0_series | open |
 | B-DEPS-STREAMLIT-1 | p0_series | blocked_decision |
-| B-LOC-4 | p0_series | open |
+| B-LOC-4 | p0_series | blocked_decision |
 
 ## Canonical docs — verification age
 
