@@ -22,6 +22,9 @@ This is by design: NCBI/GISAID accept YYYY dates; epiweeks require day/month.
 
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel
 
 # ── Tier 1 (PRELIMINARY) — hard errors if absent ──────────────────────────
 # Minimum to identify the sample, its pathogen, its origin, and its
@@ -227,6 +230,29 @@ VALID_SECTORS = {
 }
 
 
+class FieldRef(BaseModel):
+    """An input field named by a ProcessingIssue (Loculus preprocessing contract).
+
+    Every field a sample carries here is Metadata. NucleotideSequence exists so
+    the contract's shape is complete; nothing in this module emits it.
+    """
+
+    type: Literal["Metadata", "NucleotideSequence"]
+    name: str
+
+
+class ProcessingIssue(BaseModel):
+    """One validation message paired with the input fields that caused it."""
+
+    unprocessed_fields: list[FieldRef] = []
+    processed_fields: list[FieldRef] = []
+    message: str
+
+
+def _metadata_refs(*names: str) -> list[FieldRef]:
+    return [FieldRef(type="Metadata", name=name) for name in names]
+
+
 @dataclass
 class ValidationResult:
     valid: bool
@@ -234,6 +260,11 @@ class ValidationResult:
     sector: str = ""  # derived or supplied sector value
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # Structured twins of errors / warnings. Invariant, for every input:
+    # [i.message for i in error_issues] == errors, and the same for warnings.
+    error_issues: list[ProcessingIssue] = field(default_factory=list)
+    warning_issues: list[ProcessingIssue] = field(default_factory=list)
+    validator_version: int = 1
     tier2_missing: list[str] = field(default_factory=list)
     tier3_missing: list[str] = field(default_factory=list)
 
@@ -247,61 +278,93 @@ def _is_absent(val: object) -> bool:
     return bool(isinstance(val, list) and not val)
 
 
-def _check_base_required(data: dict, errors: list[str]) -> None:
+def _check_base_required(
+    data: dict, errors: list[str], error_issues: list[ProcessingIssue]
+) -> None:
     """Tier 1: base required fields."""
     for field_name in BASE_REQUIRED:
         if _is_absent(data.get(field_name)):
-            errors.append(f"Missing required field: {field_name}")
+            _msg = f"Missing required field: {field_name}"
+            errors.append(_msg)
+            error_issues.append(
+                ProcessingIssue(unprocessed_fields=_metadata_refs(field_name), message=_msg)
+            )
 
 
-def _derive_sector(data: dict, source_type: str, errors: list[str]) -> str:
+def _derive_sector(
+    data: dict, source_type: str, errors: list[str], error_issues: list[ProcessingIssue]
+) -> str:
     """Auto-derive sector from source_type; allow explicit override."""
     supplied_sector = data.get("sector", "")
     derived_sector = SECTOR_FROM_SOURCE_TYPE.get(source_type, "")
 
     if supplied_sector:
         if supplied_sector not in VALID_SECTORS:
-            errors.append(
-                f"Invalid sector '{supplied_sector}'. Must be one of: {sorted(VALID_SECTORS)}"
+            _msg = f"Invalid sector '{supplied_sector}'. Must be one of: {sorted(VALID_SECTORS)}"
+            errors.append(_msg)
+            error_issues.append(
+                ProcessingIssue(unprocessed_fields=_metadata_refs("sector"), message=_msg)
             )
         return supplied_sector
     return derived_sector  # empty string if source_type not yet validated
 
 
-def _check_enums(data: dict, source_type: str, errors: list[str]) -> None:
+def _check_enums(
+    data: dict, source_type: str, errors: list[str], error_issues: list[ProcessingIssue]
+) -> None:
     """Enum validation for source_type, platform, experiment type, sharing, vadr."""
     if source_type and source_type not in VALID_SOURCE_TYPES:
-        errors.append(
-            f"Invalid source_type '{source_type}'. Must be one of: {sorted(VALID_SOURCE_TYPES)}"
+        _msg = f"Invalid source_type '{source_type}'. Must be one of: {sorted(VALID_SOURCE_TYPES)}"
+        errors.append(_msg)
+        error_issues.append(
+            ProcessingIssue(unprocessed_fields=_metadata_refs("source_type"), message=_msg)
         )
 
     platform = data.get("sequencing_platform", "")
     if platform and platform not in VALID_PLATFORMS:
-        errors.append(
+        _msg = (
             f"Invalid sequencing_platform '{platform}'. Must be one of: {sorted(VALID_PLATFORMS)}"
+        )
+        errors.append(_msg)
+        error_issues.append(
+            ProcessingIssue(unprocessed_fields=_metadata_refs("sequencing_platform"), message=_msg)
         )
 
     exp_type = data.get("type_of_experiment", "")
     if exp_type and exp_type not in VALID_EXPERIMENT_TYPES:
-        errors.append(
+        _msg = (
             f"Invalid type_of_experiment '{exp_type}'. "
             f"Must be one of: {sorted(VALID_EXPERIMENT_TYPES)}"
+        )
+        errors.append(_msg)
+        error_issues.append(
+            ProcessingIssue(unprocessed_fields=_metadata_refs("type_of_experiment"), message=_msg)
         )
 
     sharing = data.get("sharing_level")
     if sharing is not None and sharing not in VALID_SHARING_LEVELS:
-        errors.append(
-            f"Invalid sharing_level '{sharing}'. Must be one of: {sorted(VALID_SHARING_LEVELS)}"
+        _msg = f"Invalid sharing_level '{sharing}'. Must be one of: {sorted(VALID_SHARING_LEVELS)}"
+        errors.append(_msg)
+        error_issues.append(
+            ProcessingIssue(unprocessed_fields=_metadata_refs("sharing_level"), message=_msg)
         )
 
     vadr = data.get("vadr_status", "")
     if vadr and vadr not in VALID_VADR_STATUSES:
-        errors.append(
-            f"Invalid vadr_status '{vadr}'. Must be one of: {sorted(VALID_VADR_STATUSES)}"
+        _msg = f"Invalid vadr_status '{vadr}'. Must be one of: {sorted(VALID_VADR_STATUSES)}"
+        errors.append(_msg)
+        error_issues.append(
+            ProcessingIssue(unprocessed_fields=_metadata_refs("vadr_status"), message=_msg)
         )
 
 
-def _check_dates(data: dict, errors: list[str], warnings: list[str]) -> None:
+def _check_dates(
+    data: dict,
+    errors: list[str],
+    warnings: list[str],
+    error_issues: list[ProcessingIssue],
+    warning_issues: list[ProcessingIssue],
+) -> None:
     """date_collected and date_sequenced validation."""
     raw_date = data.get("date_collected")
     if raw_date:
@@ -313,14 +376,30 @@ def _check_dates(data: dict, errors: list[str], warnings: list[str]) -> None:
             else:
                 raise ValueError("not a date")
             if collected > date.today():
-                errors.append("date_collected cannot be in the future.")
+                _msg = "date_collected cannot be in the future."
+                errors.append(_msg)
+                error_issues.append(
+                    ProcessingIssue(
+                        unprocessed_fields=_metadata_refs("date_collected"), message=_msg
+                    )
+                )
             elif (date.today() - collected).days > 365 * 5:
-                warnings.append(
+                _msg = (
                     "date_collected is more than 5 years in the past — "
                     "please verify this is correct."
                 )
+                warnings.append(_msg)
+                warning_issues.append(
+                    ProcessingIssue(
+                        unprocessed_fields=_metadata_refs("date_collected"), message=_msg
+                    )
+                )
         except ValueError:
-            errors.append(f"date_collected '{raw_date}' is not a valid ISO 8601 date (YYYY-MM-DD).")
+            _msg = f"date_collected '{raw_date}' is not a valid ISO 8601 date (YYYY-MM-DD)."
+            errors.append(_msg)
+            error_issues.append(
+                ProcessingIssue(unprocessed_fields=_metadata_refs("date_collected"), message=_msg)
+            )
 
     raw_seq_date = data.get("date_sequenced")
     if raw_seq_date and raw_date:
@@ -331,20 +410,43 @@ def _check_dates(data: dict, errors: list[str], warnings: list[str]) -> None:
             if not isinstance(seq_date, date):
                 raise ValueError
             if seq_date > date.today():
-                errors.append("date_sequenced cannot be in the future.")
+                _msg = "date_sequenced cannot be in the future."
+                errors.append(_msg)
+                error_issues.append(
+                    ProcessingIssue(
+                        unprocessed_fields=_metadata_refs("date_sequenced"), message=_msg
+                    )
+                )
             coll = date.fromisoformat(raw_date) if isinstance(raw_date, str) else raw_date
             if seq_date < coll:
-                errors.append("date_sequenced cannot be before date_collected.")
+                _msg = "date_sequenced cannot be before date_collected."
+                errors.append(_msg)
+                error_issues.append(
+                    ProcessingIssue(
+                        unprocessed_fields=_metadata_refs("date_sequenced", "date_collected"),
+                        message=_msg,
+                    )
+                )
         except ValueError:
-            errors.append(f"date_sequenced '{raw_seq_date}' is not a valid ISO 8601 date.")
+            _msg = f"date_sequenced '{raw_seq_date}' is not a valid ISO 8601 date."
+            errors.append(_msg)
+            error_issues.append(
+                ProcessingIssue(unprocessed_fields=_metadata_refs("date_sequenced"), message=_msg)
+            )
 
 
-def _check_source_specific_required(data: dict, source_type: str, errors: list[str]) -> None:
+def _check_source_specific_required(
+    data: dict, source_type: str, errors: list[str], error_issues: list[ProcessingIssue]
+) -> None:
     """Tier 1: source-type-specific required fields."""
     if source_type in SOURCE_REQUIRED:
         for field_name in SOURCE_REQUIRED[source_type]:
             if _is_absent(data.get(field_name)):
-                errors.append(f"Missing required field for {source_type} samples: {field_name}")
+                _msg = f"Missing required field for {source_type} samples: {field_name}"
+                errors.append(_msg)
+                error_issues.append(
+                    ProcessingIssue(unprocessed_fields=_metadata_refs(field_name), message=_msg)
+                )
 
 
 _NUMERIC_RANGES: dict[str, tuple[float, float]] = {
@@ -358,7 +460,13 @@ _NUMERIC_RANGES: dict[str, tuple[float, float]] = {
 }
 
 
-def _check_numeric_ranges(data: dict, errors: list[str], warnings: list[str]) -> None:
+def _check_numeric_ranges(
+    data: dict,
+    errors: list[str],
+    warnings: list[str],
+    error_issues: list[ProcessingIssue],
+    warning_issues: list[ProcessingIssue],
+) -> None:
     """Numeric range checks."""
     for field_name, (lo, hi) in _NUMERIC_RANGES.items():
         val = data.get(field_name)
@@ -367,16 +475,30 @@ def _check_numeric_ranges(data: dict, errors: list[str], warnings: list[str]) ->
                 fval = float(val)
                 if not (lo <= fval <= hi):
                     if field_name == "turbidity_ntu" and fval > 4000:
-                        warnings.append(
+                        _msg = (
                             f"turbidity_ntu={fval} is above 4000 NTU — "
                             "please confirm (possible decimal error)."
                         )
+                        warnings.append(_msg)
+                        warning_issues.append(
+                            ProcessingIssue(
+                                unprocessed_fields=_metadata_refs(field_name), message=_msg
+                            )
+                        )
                     else:
-                        errors.append(
-                            f"{field_name}={fval} is outside expected range [{lo}, {hi}]."
+                        _msg = f"{field_name}={fval} is outside expected range [{lo}, {hi}]."
+                        errors.append(_msg)
+                        error_issues.append(
+                            ProcessingIssue(
+                                unprocessed_fields=_metadata_refs(field_name), message=_msg
+                            )
                         )
             except (TypeError, ValueError):
-                errors.append(f"{field_name} must be numeric, got '{val}'.")
+                _msg = f"{field_name} must be numeric, got '{val}'."
+                errors.append(_msg)
+                error_issues.append(
+                    ProcessingIssue(unprocessed_fields=_metadata_refs(field_name), message=_msg)
+                )
 
 
 # Schemes a storage backend can actually dereference. Keep in step with
@@ -392,14 +514,20 @@ def _check_numeric_ranges(data: dict, errors: list[str], warnings: list[str]) ->
 RESOLVABLE_URI_SCHEMES = ("gs://", "s3://")
 
 
-def _check_uri_schemes(data: dict, warnings: list[str]) -> None:
+def _check_uri_schemes(
+    data: dict, warnings: list[str], warning_issues: list[ProcessingIssue]
+) -> None:
     """URI scheme check. Advisory — unrecognised schemes warn, never error."""
     expected = ", ".join(RESOLVABLE_URI_SCHEMES)
     for uri_field in ("fastq_r1_uri", "fastq_r2_uri", "consensus_fasta_uri"):
         uri = data.get(uri_field)
         if uri and not uri.startswith(RESOLVABLE_URI_SCHEMES):
-            warnings.append(
+            _msg = (
                 f"{uri_field} '{uri}' does not use a recognised URI scheme (expected {expected})."
+            )
+            warnings.append(_msg)
+            warning_issues.append(
+                ProcessingIssue(unprocessed_fields=_metadata_refs(uri_field), message=_msg)
             )
 
 
@@ -427,13 +555,19 @@ def _collect_tier3_missing(data: dict, source_type: str) -> list[str]:
     return [f for f in t3_check if _is_absent(data.get(f))]
 
 
-def _check_recommended(data: dict, warnings: list[str]) -> None:
+def _check_recommended(
+    data: dict, warnings: list[str], warning_issues: list[ProcessingIssue]
+) -> None:
     """Recommended (non-required) fields."""
     for field_name in RECOMMENDED:
         if _is_absent(data.get(field_name)):
-            warnings.append(
+            _msg = (
                 f"Recommended field '{field_name}' is missing. "
                 "Consider providing it for better data quality."
+            )
+            warnings.append(_msg)
+            warning_issues.append(
+                ProcessingIssue(unprocessed_fields=_metadata_refs(field_name), message=_msg)
             )
 
 
@@ -471,19 +605,21 @@ def validate_sample(data: dict) -> ValidationResult:
     """
     errors: list[str] = []
     warnings: list[str] = []
+    error_issues: list[ProcessingIssue] = []
+    warning_issues: list[ProcessingIssue] = []
 
     source_type = data.get("source_type", "")
 
-    _check_base_required(data, errors)
-    sector = _derive_sector(data, source_type, errors)
-    _check_enums(data, source_type, errors)
-    _check_dates(data, errors, warnings)
-    _check_source_specific_required(data, source_type, errors)
-    _check_numeric_ranges(data, errors, warnings)
-    _check_uri_schemes(data, warnings)
+    _check_base_required(data, errors, error_issues)
+    sector = _derive_sector(data, source_type, errors, error_issues)
+    _check_enums(data, source_type, errors, error_issues)
+    _check_dates(data, errors, warnings, error_issues, warning_issues)
+    _check_source_specific_required(data, source_type, errors, error_issues)
+    _check_numeric_ranges(data, errors, warnings, error_issues, warning_issues)
+    _check_uri_schemes(data, warnings, warning_issues)
     tier2_missing = _collect_tier2_missing(data)
     tier3_missing = _collect_tier3_missing(data, source_type)
-    _check_recommended(data, warnings)
+    _check_recommended(data, warnings, warning_issues)
     tier = _compute_tier(data, errors, tier2_missing, tier3_missing)
 
     return ValidationResult(
@@ -492,6 +628,8 @@ def validate_sample(data: dict) -> ValidationResult:
         sector=sector,
         errors=errors,
         warnings=warnings,
+        error_issues=error_issues,
+        warning_issues=warning_issues,
         tier2_missing=tier2_missing,
         tier3_missing=tier3_missing,
     )
