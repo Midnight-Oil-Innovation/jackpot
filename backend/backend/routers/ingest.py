@@ -1,3 +1,4 @@
+import codecs
 import contextlib
 import csv
 import hashlib
@@ -11,6 +12,7 @@ from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from backend.audit import AuditActions, log_audit
@@ -649,16 +651,25 @@ _CSV_STORAGE_INTENT_MISSING_WARNING = (
 )
 
 
-def run_csv_ingest(*, csv_text: str, user: dict, db) -> dict:
-    """Process a CSV string through the standard ingest pipeline.
+_CSV_UTF8_CHUNK_BYTES = 64 * 1024
+
+
+def run_csv_ingest(*, csv_text: str | io.TextIOBase, user: dict, db) -> dict:
+    """Process a CSV through the standard ingest pipeline.
 
     I-1 extracted this as a standalone callable so the importer wizard
     (``backend/imports.py::execute_import``) can submit a CSV without
     going through HTTP. The HTTP endpoint :func:`ingest_csv` delegates
     here. Returns the envelope-shaped result dict (``data`` plus
     optional ``warnings``); callers re-wrap as needed.
+
+    ``csv_text`` is either the whole CSV as a string (the importer wizard)
+    or an open text stream (the HTTP endpoint, which hands over the
+    upload's spooled file so the file is never held in memory whole). The
+    keyword keeps its old name so ``imports.py`` is untouched.
     """
-    reader = csv.DictReader(io.StringIO(csv_text))
+    source = io.StringIO(csv_text) if isinstance(csv_text, str) else csv_text
+    reader = csv.DictReader(source)
     fieldnames = reader.fieldnames or []
     storage_intent_column_present = "storage_intent" in fieldnames
     successes = 0
@@ -760,6 +771,24 @@ def run_csv_ingest(*, csv_text: str, user: dict, db) -> dict:
     }
 
 
+def _require_utf8(fileobj) -> None:
+    """422 unless the whole file decodes as UTF-8, read in fixed-size chunks.
+
+    Done before any row is created: a stream that failed to decode midway
+    would leave the rows before the bad byte already committed. One chunk is
+    held at a time.
+    """
+    decoder = codecs.getincrementaldecoder("utf-8")()
+    try:
+        chunk = fileobj.read(_CSV_UTF8_CHUNK_BYTES)
+        while chunk:
+            next_chunk = fileobj.read(_CSV_UTF8_CHUNK_BYTES)
+            decoder.decode(chunk, final=not next_chunk)
+            chunk = next_chunk
+    except UnicodeDecodeError as exc:
+        raise HTTPException(status_code=422, detail=f"CSV must be UTF-8 encoded: {exc}") from exc
+
+
 @router.post("/csv")
 @limiter.limit(_INGEST_LIMIT)
 async def ingest_csv(
@@ -768,13 +797,13 @@ async def ingest_csv(
     db=Depends(get_db_dep),  # noqa: B008
 ):
     user = get_current_user(request)
-    content = await file.read()
-    try:
-        text = content.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        raise HTTPException(status_code=422, detail=f"CSV must be UTF-8 encoded: {exc}") from exc
+    # Off the event loop: the pass reads the whole upload, so inline it would
+    # stall every other request for as long as the file is large.
+    await run_in_threadpool(_require_utf8, file.file)
 
-    result = run_csv_ingest(csv_text=text, user=user, db=db)
+    file.file.seek(0)
+    stream = io.TextIOWrapper(file.file, encoding="utf-8", newline="")
+    result = run_csv_ingest(csv_text=stream, user=user, db=db)
     return success(data=result["data"], warnings=result["warnings"])
 
 
