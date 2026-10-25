@@ -6446,3 +6446,77 @@ sessions:
       Then push `feat/validation-issues` (commit `83c7b85`).
     merged_at: '2026-10-25'
     pr: 372
+
+  - id: B-LOC-5
+    title: Stream the CSV upload through the ingest endpoint instead of holding it in memory
+    short_description: >-
+      POST /api/v1/ingest/csv reads the whole upload into bytes, decodes it
+      into a second full-size string, and wraps that in a StringIO before
+      csv.DictReader sees a row, so peak memory grows with the file. Loculus's
+      ingest feeds records through as a stream. Make the endpoint feed the
+      reader from the upload's spooled file in chunks, so the file itself never
+      sits in memory whole.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Edits routers/ingest.py and adds one test file. The importer wizard
+      (imports.py) and its tests are out of scope, and no other open entry
+      names routers/ingest.py.
+    effort_sessions: 1
+    primary_files:
+      - backend/backend/routers/ingest.py
+    test_files:
+      - tests/test_ingest_csv_streaming.py
+    source_of_truth_views: []
+    pr_title_template:
+    branch_name_template: "feat/csv-ingest-streaming"
+    role_framing: >-
+      Behavior-preserving. The todo.md wording says "NDJSON"; no NDJSON format
+      is introduced here. The upload stays a CSV and the response envelope is
+      unchanged. What changes is that rows are read as a stream.
+
+      Today `ingest_csv` does `content = await file.read()`, decodes it, and
+      passes the string to `run_csv_ingest(csv_text=...)`, which wraps it in
+      `io.StringIO`. Change `run_csv_ingest` to accept either a `str` (the
+      importer wizard in `backend/backend/imports.py` still passes one, and must
+      keep working untouched) or an open text stream, and hand
+      `csv.DictReader` the stream directly. In `ingest_csv`, build that stream
+      over `file.file` (the upload's `SpooledTemporaryFile`) with
+      `io.TextIOWrapper(file.file, encoding="utf-8", newline="")`; do not call
+      `file.read()`.
+
+      The UTF-8 contract must not weaken: today an undecodable file is rejected
+      with a 422 `CSV must be UTF-8 encoded: ...` before any row is created. A
+      stream would otherwise fail midway with some rows already committed. So
+      before ingesting, make one pass over the file in fixed-size chunks through
+      `codecs.getincrementaldecoder("utf-8")()` (final=True on the last chunk),
+      raise the same 422 on `UnicodeDecodeError`, then `seek(0)` and ingest.
+      That pass holds one chunk at a time.
+
+      Tests (new file `tests/test_ingest_csv_streaming.py`, import the app code
+      as `from backend.routers.ingest import run_csv_ingest` and the client
+      the way `tests/test_ingest_csv_storage_intent.py` does; the repo's pytest
+      `pythonpath` is `[".", "backend", "tests"]`, run from the repo root):
+      (1) `run_csv_ingest` fed a text stream returns the same envelope as when
+      fed the equivalent string, for a mixed file with good rows and a bad row
+      (compare `success`, `failed`, `errors`); (2) `/api/v1/ingest/csv` with a
+      file that has valid rows followed by invalid UTF-8 returns 422 and creates
+      no sample; (3) the endpoint never calls `UploadFile.read` (patch it to
+      raise and post a valid file), which is what pins the streaming. Put the
+      existing CSV ingest tests (`tests/test_ingest_api.py`,
+      `tests/test_ingest_csv_storage_intent.py`, `tests/test_p0f_cross_cutting.py`,
+      `tests/test_m2_b2_route_guards.py`) in the run as the regression check;
+      do not edit them. Tests that need Postgres carry the
+      `needs_docker_or_network` marker so the sandboxed run skips them; run the
+      unmarked ones.
+
+      Out of scope, deliberately: the importer wizard path (`convert_to_csv`
+      still builds a whole string), the response lists (`created_ids` and
+      `errors` still grow with the row count), a streaming response, an upload
+      size cap, and any new endpoint or NDJSON format. Say in the PR body that
+      memory for the response lists is still O(rows).
+    notes: >-
+      Scheduled 2026-10-25 from the unscheduled todo.md item of the same id.
