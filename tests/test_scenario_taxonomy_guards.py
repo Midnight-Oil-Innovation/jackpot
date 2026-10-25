@@ -28,8 +28,10 @@ import yaml
 from jackpot_scenarios.scenarios import (
     SCENARIO_REGISTRY,
     ComposeProfile,
+    ContainerEngine,
     ScenarioCode,
     ScenarioDefaults,
+    get_scenario,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -183,6 +185,38 @@ def test_reader_scan_matches_reads_and_not_writes(snippet: str, expected: bool) 
     """
     found = "storage_backend" in read_field_names(ast.parse(snippet))
     assert found is expected
+
+
+# --------------------- guard: one vocabulary with execution_profiles
+
+
+def test_container_engine_vocabulary_is_the_execution_profiles_enum() -> None:
+    """B-SCENARIO-B-HPC: the registry's engine names are the backend enum's,
+    member for member. A drift means `jackpot init` could seed a value
+    `execution_profiles` would reject. Lives here, not in schema/tests,
+    because it imports `backend` and the schema package must test alone."""
+    from backend.models_generated import ContainerEngineEnum
+
+    assert set(get_args(ContainerEngine)) == {m.value for m in ContainerEngineEnum}
+
+
+@pytest.mark.parametrize("code", sorted(SCENARIO_REGISTRY))
+def test_every_scenario_executor_is_an_execution_profiles_executor_type(code: str) -> None:
+    """The registry spells executors lower-case (`gcp_batch`); the backend
+    spells the same word upper-case. `.upper()` must land on a real
+    `executor_type`, read from the scenario rather than retyped here, or a
+    scenario could name an executor no profile can express. It covers the
+    executors scenarios use, not every `PipelineExecutor` member:
+    `k8s_jobs` is spelled `KUBERNETES` in the backend and no scenario
+    selects it yet."""
+    from backend.models_generated import ExecutorTypeEnum
+
+    backend_types = {m.value for m in ExecutorTypeEnum}
+    executor = get_scenario(code).defaults.pipeline_executor
+    assert executor.upper() in backend_types, (
+        f"Scenario {code} uses executor {executor!r}; execution_profiles has no "
+        f"{executor.upper()!r} (it has {sorted(backend_types)})."
+    )
 
 
 # ----------------------------------------------- guard 3: the letters

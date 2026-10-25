@@ -16,6 +16,8 @@ the four fields it asserted had no reader; ADR-0017), `TestScenarioFederation`
 are Terraform's, not this registry's).
 """
 
+from typing import get_args
+
 import pytest
 from jackpot_scenarios import (
     ALL_SCENARIOS,
@@ -27,6 +29,7 @@ from jackpot_scenarios.scenarios import (
     CURRENT_SCHEMA_VERSION,
     RETIRED_SCENARIO_CODES,
     SECRET_FIELD_NAMES,
+    PipelineExecutor,
     retired_code_hint,
 )
 from pydantic import ValidationError
@@ -303,3 +306,53 @@ class TestExtraFieldsForbidden:
         model is still constructible at all."""
         assert ScenarioDefaults(dlp_enabled=True).dlp_enabled is True
         assert ScenarioDefaults.model_config["extra"] == "forbid"
+
+
+class TestScenarioBHpc:
+    """B-SCENARIO-B-HPC: B's install-time identity is Slurm + Apptainer +
+    a mounted institutional filesystem, none of which the registry could
+    express before `slurm` and `container_engine` existed."""
+
+    def test_scenario_b_executor_is_slurm(self):
+        assert get_scenario("B").defaults.pipeline_executor == "slurm"
+        assert "slurm" in get_args(PipelineExecutor)
+
+    def test_scenario_b_container_engine_is_apptainer(self):
+        # Exact spelling of execution_profiles.container_engine, not a
+        # second vocabulary.
+        assert get_scenario("B").defaults.container_engine == "APPTAINER"
+
+    def test_scenario_b_compose_profile_is_none(self):
+        assert get_scenario("B").defaults.compose_profile is None
+
+    def test_scenario_b_storage_is_mounted_path(self):
+        defaults = get_scenario("B").defaults
+        # `storage_backend` is a backend kind; the local kind reads a mount,
+        # and the mount is `local_storage_root`.
+        assert defaults.storage_backend == "local"
+        assert defaults.local_storage_root is not None
+        assert defaults.local_storage_root.startswith("/")
+
+    def test_scenario_defaults_container_engine_field_exists(self):
+        assert "container_engine" in ScenarioDefaults.model_fields
+        assert "local_storage_root" in ScenarioDefaults.model_fields
+
+    def test_scenario_b_storage_not_object_store(self):
+        """Failure path: B must never resolve to an object store, by kind
+        or by path."""
+        defaults = get_scenario("B").defaults
+        root = defaults.local_storage_root
+        assert root is not None
+        assert defaults.storage_backend not in {"minio", "gcs", "s3"}
+        assert not root.startswith(("s3://", "gs://"))
+
+    def test_container_engine_rejects_a_spelling_outside_the_vocabulary(self):
+        """Failure path: lower-case `apptainer` is a second vocabulary."""
+        with pytest.raises(ValidationError):
+            ScenarioDefaults(container_engine="apptainer")  # type: ignore[arg-type]
+
+    def test_other_scenarios_do_not_fix_a_container_engine(self):
+        """A takes whichever runtime the host has; C and D are not HPC. Only
+        B's cluster policy forces one."""
+        for code in ("A", "C", "D"):
+            assert get_scenario(code).defaults.container_engine is None

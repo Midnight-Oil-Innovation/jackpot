@@ -145,14 +145,14 @@ def _serialise_defaults_block(
 # ── .env.local ───────────────────────────────────────────────────────────
 
 
-#: Where a filesystem-backed install keeps its buckets. A constant rather
-#: than a ScenarioDefaults field: adding a scenario knob is a schema change
-#: and no scenario wants a different answer yet. Operators who do edit the
-#: emitted line, which is the reason it is emitted at all.
+#: Where a filesystem-backed install keeps its buckets when its scenario does
+#: not name a root. B does (`ScenarioDefaults.local_storage_root`, a mounted
+#: institutional filesystem); A and D take this. Operators who edit the
+#: emitted line either way are the reason it is emitted at all.
 DEFAULT_LOCAL_STORAGE_ROOT = "/data/jackpot-uploads"
 
 
-def _local_storage_env_lines() -> list[str]:
+def _local_storage_env_lines(root: str, *, compose: bool) -> list[str]:
     """The extra `.env.local` keys a `storage_backend = "local"` install needs.
 
     `LOCAL_STORAGE_ROOT` is live config — `storage/factory.py` raises
@@ -167,12 +167,16 @@ def _local_storage_env_lines() -> list[str]:
     string and shadows whatever the operator's secret loader set, which fails
     later and less legibly than no line at all.
     """
+    # A non-compose install starts its services some other way (B: systemd
+    # units), so naming `docker compose up` there would tell an operator on a
+    # cluster that forbids Docker to run a command they cannot.
+    started_by = "`docker compose up`" if compose else "the services start"
     return [
-        f"LOCAL_STORAGE_ROOT={DEFAULT_LOCAL_STORAGE_ROOT}",
+        f"LOCAL_STORAGE_ROOT={root}",
         "# JACKPOT_CRED_LOCAL_STORAGE_PRESIGN_SECRET: required when",
         "# STORAGE_BACKEND=local. At least 32 characters — LocalFSStorageBackend",
         "# raises at construction on anything shorter. Supply it from the same",
-        "# secret loader as SECRET_KEY, before `docker compose up`.",
+        f"# secret loader as SECRET_KEY, before {started_by}.",
     ]
 
 
@@ -241,7 +245,14 @@ def render_env_local(
         # payload has carried this line since P0e; `.env.local` did not.
         f"STORAGE_BACKEND={defaults.storage_backend}",
         f"STORAGE_ENDPOINT={'http://minio:9000' if defaults.storage_backend == 'minio' else ''}",
-        *(_local_storage_env_lines() if defaults.storage_backend == "local" else []),
+        *(
+            _local_storage_env_lines(
+                defaults.local_storage_root or DEFAULT_LOCAL_STORAGE_ROOT,
+                compose=defaults.compose_profile is not None,
+            )
+            if defaults.storage_backend == "local"
+            else []
+        ),
         f"STORAGE_BUCKET_SEQUENCES={defaults.bucket_sequences}",
         f"STORAGE_BUCKET_RAW={defaults.bucket_raw}",
         f"STORAGE_BUCKET_STAGING={defaults.bucket_staging}",
@@ -438,6 +449,19 @@ def render_readme_md(
 ) -> str:
     """Auto-generated per-instance README explaining what this directory
     is and how to use it."""
+    # `.env.local` is only a compose env file when the scenario deploys
+    # through compose; B reads it as a systemd EnvironmentFile and C's
+    # Helm install ignores it in favour of values.local.yaml.
+    env_file_role = (
+        "docker-compose env vars"
+        if scenario.defaults.compose_profile is not None
+        else "service environment variables"
+    )
+    # Scenarios that fix a runtime (B: Apptainer) say so where the operator
+    # reads first. One line, so the dedent below is unaffected and scenarios
+    # that fix none render exactly as before.
+    container_engine = scenario.defaults.container_engine
+    runtime_note = f" — container runtime `{container_engine}`" if container_engine else ""
     return textwrap.dedent(
         f"""\
         # JACKPOT instance — `{instance_name}`
@@ -446,14 +470,14 @@ def render_readme_md(
 
         ## Scenario
 
-        **{scenario.code} — {scenario.name}**
+        **{scenario.code} — {scenario.name}**{runtime_note}
 
         {scenario.description}
 
         ## Files
 
         - `jackpot.toml` — canonical instance config (scenario + operator overrides)
-        - `.env.local` — docker-compose env vars
+        - `.env.local` — {env_file_role}
         - `values.local.yaml` — Helm values overlay (cloud scenarios)
         - `seed.sql` — operator seed data applied post-`alembic upgrade head`
         - `secrets/` — generated secrets (0600 perms, gitignored)
