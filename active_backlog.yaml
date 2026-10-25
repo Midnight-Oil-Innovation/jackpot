@@ -6457,7 +6457,7 @@ sessions:
       reader from the upload's spooled file in chunks, so the file itself never
       sits in memory whole.
     phase: p0_series
-    status: open
+    status: blocked_decision
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -6520,3 +6520,4 @@ sessions:
       memory for the response lists is still O(rows).
     notes: >-
       Scheduled 2026-10-25 from the unscheduled todo.md item of the same id.
+    decision_needed: '7 finding(s) at or above important on PR #377 — see ~/Projects/operation_jackpot/scripts_jackpot/reviews/jackpot/pr_377_review.md'
