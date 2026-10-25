@@ -6390,7 +6390,7 @@ sessions:
       input fields that caused it. Add that structure next to the strings, not
       in place of them.
     phase: p0_series
-    status: open
+    status: blocked_decision
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -6441,3 +6441,9 @@ sessions:
       Picked as the first code-touching entry the loop can run end to end:
       one source file, one test file, no database, no .github, no dependency
       change, and a self-checking acceptance test.
+    decision_needed: Acceptance criteria 3 and 6 name paths that don't exist (`backend.backend.validator`, and
+      `tests/test_validator.py` under `backend/`), and making them literally true would require out-of-scope shim or
+      test files that criteria 8 and 9 forbid.
+    decision_recommended: Correct the prompt to `from backend.validator import ...` and `python -m pytest
+      tests/test_validator.py` from the repo root, or tell me to add the extra files and accept widening criterion 8.
+      Then push `feat/validation-issues` (commit `83c7b85`).
