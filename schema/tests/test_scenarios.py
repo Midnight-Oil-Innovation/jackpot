@@ -16,8 +16,6 @@ the four fields it asserted had no reader; ADR-0017), `TestScenarioFederation`
 are Terraform's, not this registry's).
 """
 
-from typing import get_args
-
 import pytest
 from jackpot_scenarios import (
     ALL_SCENARIOS,
@@ -315,7 +313,17 @@ class TestScenarioBHpc:
 
     def test_scenario_b_executor_is_slurm(self):
         assert get_scenario("B").defaults.pipeline_executor == "slurm"
-        assert "slurm" in get_args(PipelineExecutor)
+        assert hasattr(PipelineExecutor, "slurm")
+        assert PipelineExecutor("slurm").name == "slurm"
+
+    @pytest.mark.parametrize("code", ["A", "B", "C", "D"])
+    def test_executor_is_stored_as_a_plain_string(self, code):
+        """`use_enum_values` keeps the enum out of every consumer: toml.dumps
+        renders a str-enum member unquoted (invalid TOML) and the writers
+        f-string it into .env.local. The model_dump is where it would leak."""
+        defaults = get_scenario(code).defaults
+        assert type(defaults.pipeline_executor) is str
+        assert type(defaults.model_dump()["pipeline_executor"]) is str
 
     def test_scenario_b_container_engine_is_apptainer(self):
         # Exact spelling of execution_profiles.container_engine, not a

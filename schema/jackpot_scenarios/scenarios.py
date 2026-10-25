@@ -32,6 +32,7 @@ perms, gitignored) rather than .env.local.
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -55,10 +56,24 @@ ScenarioCode = Literal["A", "B", "C", "D"]
 # deploys through Helm/Terraform and reads no COMPOSE_PROFILES. ADR-0017.
 ComposeProfile = Literal["laptop", "ci"]
 StorageBackend = Literal["local", "minio", "gcs", "s3"]
+
+
 # Spelled lower-case like the other members; the backend vocabulary in
 # `execution_profiles.executor_type` is the same word upper-cased (SLURM,
 # GCP_BATCH), and `.upper()` is the whole mapping.
-PipelineExecutor = Literal["local", "slurm", "gcp_batch", "aws_batch", "k8s_jobs"]
+#
+# An enum, unlike the Literals around it, so a member can be named
+# (`PipelineExecutor.slurm`). `ScenarioDefaults` sets `use_enum_values`, so
+# the stored field is the plain string: `.env.local`, TOML, JSON and the
+# backend never see an enum member.
+class PipelineExecutor(StrEnum):
+    local = "local"
+    slurm = "slurm"
+    gcp_batch = "gcp_batch"
+    aws_batch = "aws_batch"
+    k8s_jobs = "k8s_jobs"
+
+
 # Mirrors `execution_profiles.container_engine` (ContainerEngineEnum in
 # backend/models_generated.py) spelling for spelling — one vocabulary, not
 # a second one that needs translating.
@@ -90,7 +105,11 @@ class ScenarioDefaults(BaseModel):
     overrides land in instances/<name>/jackpot.toml's `[operator]` block.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    # `validate_default` so the "local" default is stored as the string too,
+    # not as the enum member that `use_enum_values` would otherwise leave.
+    model_config = ConfigDict(
+        frozen=True, extra="forbid", use_enum_values=True, validate_default=True
+    )
 
     # — Identity (required at install time, no scenario default; B.2.3
     #   `configure` prompts for these) —
@@ -144,7 +163,7 @@ class ScenarioDefaults(BaseModel):
     sets it because its storage is a mounted institutional filesystem,
     which `storage_backend` — an enum of backend kinds — cannot spell."""
 
-    pipeline_executor: PipelineExecutor = "local"
+    pipeline_executor: PipelineExecutor = PipelineExecutor.local
     """Where Nextflow runs."""
 
     container_engine: ContainerEngine | None = None
@@ -227,7 +246,7 @@ SCENARIO_A = Scenario(
         compose_profile="laptop",
         replica_count=1,
         storage_backend="minio",
-        pipeline_executor="local",
+        pipeline_executor=PipelineExecutor.local,
         auth_method="mock",
         scheduler_enabled=True,
     ),
@@ -264,7 +283,7 @@ SCENARIO_B = Scenario(
         # Slurm because dispatching to the cluster is the point of this
         # install. Run time stays per-run through execution_profiles
         # (Critical Rule 59); this is only what `jackpot init` seeds.
-        pipeline_executor="slurm",
+        pipeline_executor=PipelineExecutor.slurm,
         container_engine="APPTAINER",
         auth_method="oauth",
         scheduler_enabled=True,
@@ -292,7 +311,7 @@ SCENARIO_C = Scenario(
         compose_profile=None,
         replica_count=2,
         storage_backend="gcs",
-        pipeline_executor="gcp_batch",
+        pipeline_executor=PipelineExecutor.gcp_batch,
         auth_method="oauth",
         dlp_enabled=True,
         scheduler_enabled=True,
@@ -316,7 +335,7 @@ SCENARIO_D = Scenario(
         compose_profile="ci",
         replica_count=1,
         storage_backend="local",
-        pipeline_executor="local",
+        pipeline_executor=PipelineExecutor.local,
         auth_method="mock",
         # No scheduler, no DLP: the harness drives jobs itself.
         scheduler_enabled=False,
