@@ -153,3 +153,30 @@ async def test_ingest_csv_utf8_prescan_runs_off_the_event_loop(
     assert resp.status_code == 200, resp.text
     assert scan_threads, "the pre-scan read nothing"
     assert loop_thread not in scan_threads
+
+
+async def test_ingest_csv_char_split_across_prescan_chunks_is_accepted(client, stubbed_endpoint):
+    # A 3-byte character whose bytes straddle the 64 KiB read boundary is valid
+    # UTF-8; a decoder that treated each chunk on its own would reject it.
+    head = _HEADER.encode()
+    row_one = lambda pad: f"STREAM-001,{'x' * pad},1,a.fastq.gz\n".encode()  # noqa: E731
+    row_two_lead = b"STREAM-002,"
+    pad = ingest._CSV_UTF8_CHUNK_BYTES - 1 - len(head) - len(row_one(0)) - len(row_two_lead)
+    body = head + row_one(pad) + row_two_lead + "€".encode() + b",1,b.fastq.gz\n"
+    boundary = ingest._CSV_UTF8_CHUNK_BYTES
+    assert body[boundary - 1 : boundary + 2] == "€".encode()  # split: 1 byte | 2 bytes
+
+    resp = await client.post("/api/v1/ingest/csv", files={"file": ("s.csv", body, "text/csv")})
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["success"] == 2
+
+
+async def test_ingest_csv_bad_bytes_in_first_chunk_are_rejected(client, stubbed_endpoint):
+    body = _HEADER.encode() + b"\xff\xfe,Salmonella enterica,1,x.fastq.gz\n"
+
+    resp = await client.post("/api/v1/ingest/csv", files={"file": ("b.csv", body, "text/csv")})
+
+    assert resp.status_code == 422
+    assert "CSV must be UTF-8 encoded" in resp.text
+    assert stubbed_endpoint == []
