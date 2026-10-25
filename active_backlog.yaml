@@ -6379,3 +6379,65 @@ sessions:
       (git internals and .github/ only) still cannot run end to end, and why
       the loop's resume path no longer re-syncs a worktree. Until this lands,
       such items are attended.
+
+  - id: B-LOC-4
+    title: Give the sample validator structured issues alongside its message strings
+    short_description: >-
+      validate_sample() reports every problem as a bare string in
+      ValidationResult.errors / .warnings, so a caller that wants to light up
+      the offending column has to parse prose. Loculus's preprocessing
+      contract ("ProcessingIssue") pairs each message with the
+      input fields that caused it. Add that structure next to the strings, not
+      in place of them.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Edits validator.py and its test file only. No schema, migration, router
+      or CLI file, and no other open entry names validator.py.
+    effort_sessions: 1
+    primary_files:
+      - backend/backend/validator.py
+    test_files:
+      - tests/test_validator.py
+    source_of_truth_views: []
+    pr_title_template:
+    branch_name_template: "feat/validation-issues"
+    role_framing: >-
+      Additive only. `errors` and `warnings` stay `list[str]` with the exact
+      text they carry today: about 34 call sites across imports, submissions,
+      the routers and the CLI read them, and none of those files is in scope.
+      A test that pins the existing strings for a few representative inputs
+      goes in first and must stay green throughout.
+
+      Add two pydantic models to validator.py: `FieldRef(type:
+      Literal["Metadata", "NucleotideSequence"], name: str)` and
+      `ProcessingIssue(unprocessed_fields: list[FieldRef] = [],
+      processed_fields: list[FieldRef] = [], message: str)`. Give
+      ValidationResult `error_issues` and `warning_issues` lists of
+      ProcessingIssue (default empty) plus `validator_version: int = 1`. Every
+      field a sample carries is Metadata; the sequence type exists for the
+      contract and nothing here emits it. validate_sample() has 19 places that append a message; each emits
+      its string and its issue together, the issue naming the input field that
+      caused it in `unprocessed_fields` (empty when the problem is general,
+      e.g. a date-ordering error naming two fields lists both). Do not derive
+      the field from the message text.
+
+      The invariant that makes this safe to extend: for every input,
+      `[i.message for i in error_issues] == errors`, and the same for
+      warnings. Assert it over a spread of inputs that reach every one of the
+      19 sites, and give that assertion a canary (Critical Rule 74): count the
+      sites it exercised and fail if the count is not the 19 that exist, so a
+      newly added `errors.append` that skips the issue list cannot pass by
+      matching nothing.
+
+      Out of scope, deliberately: replacing the string lists, touching any
+      consumer, a schema or API change. If a consumer needs the issues, that is
+      a separate entry.
+    notes: >-
+      Scheduled 2026-10-25 from the unscheduled todo.md item of the same id.
+      Picked as the first code-touching entry the loop can run end to end:
+      one source file, one test file, no database, no .github, no dependency
+      change, and a self-checking acceptance test.
