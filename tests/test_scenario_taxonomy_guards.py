@@ -29,6 +29,7 @@ from jackpot_scenarios.scenarios import (
     SCENARIO_REGISTRY,
     ComposeProfile,
     ContainerEngine,
+    PipelineExecutor,
     ScenarioCode,
     ScenarioDefaults,
     get_scenario,
@@ -217,6 +218,31 @@ def test_every_scenario_executor_is_an_execution_profiles_executor_type(code: st
         f"Scenario {code} uses executor {executor!r}; execution_profiles has no "
         f"{executor.upper()!r} (it has {sorted(backend_types)})."
     )
+
+
+#: `PipelineExecutor` members whose `.upper()` is not an `ExecutorTypeEnum`
+#: value, with the member each should become. No scenario selects these, so
+#: the test above cannot see them; this is the whole known gap, written down.
+#: PR #385 review 01c92796: fixing it is a rename in schema/, after which the
+#: entry is deleted (the anti-rot assertion below fails until it is).
+UNMAPPED_EXECUTORS = {"k8s_jobs": "KUBERNETES"}
+
+
+def test_every_unmapped_executor_is_named_and_still_unmapped() -> None:
+    """The scenario-driven test only covers executors a scenario selects, so
+    a new `PipelineExecutor` member with no backend spelling would pass it.
+    Walk the enum itself: anything unmapped must be in `UNMAPPED_EXECUTORS`
+    (no new drift), and everything in it must still be unmapped (Rule 74
+    anti-rot) with a real backend target."""
+    from backend.models_generated import ExecutorTypeEnum
+
+    backend_types = {m.value for m in ExecutorTypeEnum}
+    unmapped = {m.value for m in PipelineExecutor if m.value.upper() not in backend_types}
+    assert unmapped == set(UNMAPPED_EXECUTORS), (
+        f"PipelineExecutor members with no ExecutorTypeEnum spelling: {sorted(unmapped)}; "
+        f"expected exactly {sorted(UNMAPPED_EXECUTORS)}."
+    )
+    assert set(UNMAPPED_EXECUTORS.values()) <= backend_types
 
 
 # ----------------------------------------------- guard 3: the letters
