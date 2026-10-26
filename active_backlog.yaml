@@ -6529,3 +6529,54 @@ sessions:
       Scheduled 2026-10-25 from the unscheduled todo.md item of the same id.
     merged_at: '2026-10-25'
     pr: 377
+  - id: B-CANARY-LOOP-1
+    title: epiweek's year/month precision contract and year-boundary weeks have no test
+    short_description: |
+      `compute_epiweeks` documents that `precision="year"` or `"month"` returns
+      all four values as None, and no test pins it. No test pins a year
+      boundary either, where the MMWR and ISO week systems disagree. Add tests
+      only; do not change `backend/backend/epiweek.py`.
+
+      Add to `tests/test_epiweek.py`: (1) for each of precision `"year"` and
+      `"month"`, `compute_epiweeks(date(2026, 3, 15), precision=...)` returns a
+      dict whose `mmwr_year`, `mmwr_week`, `iso_year` and `iso_week` are all
+      None; (2) one parametrized test of
+      (mmwr_year, mmwr_week, iso_year, iso_week) for these dates, which follow
+      from the week definitions (MMWR weeks start on Sunday and week 1 is the
+      first week with four days in the year; ISO weeks start on Monday and
+      belong to the year that holds their Thursday):
+
+          2020-12-31 -> 2020, 53, 2020, 53
+          2021-01-01 -> 2020, 53, 2020, 53
+          2021-01-02 -> 2020, 53, 2020, 53
+          2021-01-03 -> 2021, 1, 2020, 53
+          2021-01-04 -> 2021, 1, 2021, 1
+
+      Write the expected values as literals; do not recompute them with the
+      `epiweeks` library inside the test. Do not edit the existing tests in the
+      file. Nothing here needs Postgres or Docker, so the whole file runs in the
+      sandbox: run it (`uv run pytest tests/test_epiweek.py -q`).
+
+      This entry is a canary for the autonomous loop: small, test-only and
+      outside every protected path on purpose.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: Test-only, one file.
+    effort_sessions: 1
+    primary_files:
+      - tests/test_epiweek.py
+    test_files:
+      - tests/test_epiweek.py
+    source_of_truth_views:
+      - backend/backend/epiweek.py
+    pr_title_template: "test: B-CANARY-LOOP-1 — pin epiweek precision contract and year boundaries"
+    branch_name_template: "test/epiweek-contract"
+    role_framing:
+    notes: >-
+      Added 2026-10-26 as the first small mechanical entry to run through
+      jackpot-loop unattended all the way to a merge. The expected values were
+      checked against the epiweeks library on 2026-10-26; the test still uses
+      literals.
