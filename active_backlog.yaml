@@ -6580,3 +6580,68 @@ sessions:
       literals.
     merged_at: '2026-10-25'
     pr: 389
+
+  - id: B-CANARY-LOOP-2
+    title: paginate's sort whitelist, direction fallback and offset arithmetic have no direct test
+    short_description: |
+      `backend/backend/pagination.py::paginate` builds ORDER BY from a
+      whitelist (`ALLOWED_SORT_COLUMNS`) so a caller-supplied `sort_by` cannot
+      inject SQL, falls back to `created_at` and `desc` for bad input, and
+      turns `page`/`per_page` into LIMIT/OFFSET. No test calls it directly;
+      only router tests reach it, through a database. Add tests only; do not
+      change `backend/backend/pagination.py`.
+
+      Create `tests/test_pagination.py`. `paginate` imports `execute_query`
+      inside the function, so replace it with
+      `monkeypatch.setattr("backend.database.execute_query", fake)`, where
+      `fake(query, params=None)` appends `(query, params)` to a list and
+      returns `[{"total": 7}]` for a query that starts with
+      `SELECT COUNT(*)` and `[{"id": 1}]` otherwise. Assert on the two
+      recorded calls. Expected values are literals:
+
+      (1) `paginate("SELECT * FROM t", None, 3, 20, "name", "asc")` returns
+      `([{"id": 1}], 7)`; the count call is exactly
+      `SELECT COUNT(*) AS total FROM (SELECT * FROM t) AS _count_subquery`
+      with params None; the page call is exactly
+      `SELECT * FROM t ORDER BY name ASC LIMIT :_limit OFFSET :_offset` with
+      params `{"_limit": 20, "_offset": 40}`.
+
+      (2) A `sort_by` outside the whitelist, `"name; DROP TABLE t"`, ends up
+      as `ORDER BY created_at` in the page query and the string `DROP` is
+      absent from both recorded queries.
+
+      (3) Parametrized `sort_dir`: `"asc"`, `"ASC"`, `"Desc"` give `ASC`,
+      `ASC`, `DESC`; `"sideways"` and `""` give `DESC`.
+
+      (4) Caller params are merged, not mutated: passing
+      `{"org": "x"}` records `{"org": "x", "_limit": 10, "_offset": 0}` for
+      page 1, per_page 10, and the dict passed in still equals `{"org": "x"}`
+      afterwards.
+
+      (5) When the count query returns `[]`, the returned total is 0.
+
+      Do not edit existing tests. Nothing here needs Postgres or Docker; run
+      `uv run pytest tests/test_pagination.py -q --no-cov`.
+
+      This entry is the second canary for the autonomous loop: small,
+      test-only and outside every protected path on purpose.
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: Test-only, one new file.
+    effort_sessions: 1
+    primary_files:
+      - tests/test_pagination.py
+    test_files:
+      - tests/test_pagination.py
+    source_of_truth_views:
+      - backend/backend/pagination.py
+    pr_title_template: "test: B-CANARY-LOOP-2 — pin paginate's sort whitelist and offsets"
+    branch_name_template: "test/pagination-contract"
+    role_framing:
+    notes: >-
+      Added 2026-10-26 as the second clean-merge canary for jackpot-loop,
+      after B-CANARY-LOOP-1 (#389). Expected values follow from reading
+      pagination.py; the tests use literals.
