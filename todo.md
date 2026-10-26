@@ -2995,6 +2995,10 @@ All permanent fixes for these are tracked in Phase 20 Q-9 through Q-18.
 
 - [x] **B-DOCS-PATHREF-1c** Resolve the baselined rule-6b keys that named a document nothing ever wrote. Shipped 2026-10-24: 24 keys retired from `docs/lint_baseline.txt`, none replaced. 12 repointed or had the claim deleted (`README.md`, `docs/architecture.md`, `docs/architecture/`, `docs/governance_alignment.md`, `docs/platform_landscape.md`, `docs/deploy/stlt/state-health-department.md`), 3 carry a scoped suppression marker (`docs/cryptwwdb_integration.md`, `docs/federation_operations.md`, `todo.md`), 9 planned artifacts left unwritten, each citation in `docs/planning_2026-05-11_deferred_phases.md` waived by a scoped suppression marker (no stub files). Tests in `tests/test_check_docs.py`. Status of record lives in `active_backlog.yaml`.
 
+## Autonomous-loop canary
+
+- [x] **B-CANARY-LOOP-1** Pin epiweek's year/month precision contract and year-boundary weeks. Shipped 2026-10-26: `tests/test_epiweek.py` gains `test_precision_year_and_month_return_all_none` (precision `year` and `month` return `None` for all four fields) and `test_year_boundary_weeks` (five literal date/value cases, 2020-12-31 to 2021-01-04, where MMWR and ISO disagree on 2021-01-03). Test-only; `backend/backend/epiweek.py` is unchanged. Status of record lives in `active_backlog.yaml`.
+
 ## Notes for the next session
 
 **Fresh morning, 5 minutes first:** verify local development is in sync with origin and the post-merge state holds:

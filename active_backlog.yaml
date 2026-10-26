@@ -49,7 +49,7 @@
 
 meta:
   version: 1
-  last_updated: "2026-10-24"
+  last_updated: "2026-10-25"
   source_documents:
     - todo.md
     - docs/archived/jackpot_session_summary_and_backlog.md
@@ -6558,7 +6558,7 @@ sessions:
       This entry is a canary for the autonomous loop: small, test-only and
       outside every protected path on purpose.
     phase: p0_series
-    status: open
+    status: shipped
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -6578,3 +6578,5 @@ sessions:
       jackpot-loop unattended all the way to a merge. The expected values were
       checked against the epiweeks library on 2026-10-26; the test still uses
       literals.
+    merged_at: '2026-10-25'
+    pr: 389
