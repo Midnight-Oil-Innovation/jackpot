@@ -6560,7 +6560,7 @@ sessions:
       This entry is a canary for the autonomous loop: small, test-only and
       outside every protected path on purpose.
     phase: p0_series
-    status: open
+    status: blocked_decision
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -6580,3 +6580,9 @@ sessions:
       jackpot-loop unattended all the way to a merge. The expected values were
       checked against the epiweeks library on 2026-10-26; the test still uses
       literals.
+    decision_needed: The sandbox has no Docker (`/var/run/docker.sock` is missing), so the testcontainers-backed full
+      suite can't run and the suite-level 80% coverage threshold can't be measured; `git fetch` is also refused by the
+      sandbox proxy, so divergence from origin can't be checked.
+    decision_recommended: Before merging, let the caller run `uv run pytest tests/ schema/tests/ cli/tests/ -q` outside
+      the sandbox (where Docker works) to confirm the 80% threshold, and run `git fetch` there to check origin
+      divergence on test/epiweek-contract (commits 3886d7a, 4943b28; 13 passed in tests/test_epiweek.py).
