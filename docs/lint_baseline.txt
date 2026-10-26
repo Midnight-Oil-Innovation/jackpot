@@ -121,66 +121,29 @@ perref:docs/planning_2026-05-11_deferred_phases.md -> jackpot_immune_collaborati
 # why 1b's eight `docs/immune_platform.md` keys are phantoms rather than moved
 # files. Two halves of one partial repoint, landing in two populations.
 #
-# 26 of the 1c keys have since been deleted rather than fixed, and the
-# distinction matters: 21 were planned artifacts named inside an open task item
-# that now carries a B-ID, so rule 6b exempts them (the claim moved to rule 7,
-# which reports the id as unscheduled until active_backlog.yaml carries it),
-# and 5 are the false positives above. 9 planned keys remain because their
-# owning item names a non-B ledger id (`DEC-13`, `WW-11` shape) that the
-# exemption does not recognise. Live count is reported as `lint_baseline:` in
-# docs/STATUS.md, never restated here.
-pathref:CLAUDE.md -> docs/CLAUDE.md
-pathref:README.md -> docs/jackpot_byop_and_eukaryotic_design.md
-pathref:README.md -> docs/jackpot_cdc_dmi_stlt_overview.md
-pathref:README.md -> docs/jackpot_pathoplexus_loculus_overview.md
-pathref:docs/agents/issue-tracker.md -> docs/todo.md
-pathref:docs/api/credentials.md -> docs/CLAUDE.md
-pathref:docs/architecture.md -> docs/CLAUDE.md
-pathref:docs/architecture.md -> docs/architecture_diagrams.html
-pathref:docs/architecture.md -> docs/diagrams/
-pathref:docs/architecture.md -> docs/spec.md
-pathref:docs/architecture.md -> docs/todo.md
-pathref:docs/architecture/README.md -> docs/jackpot_byop_and_eukaryotic_design.md
-pathref:docs/architecture/jackpot-init-cli.md -> docs/CLAUDE.md
-pathref:docs/architecture/jackpot-init-cli.md -> docs/governance/care-principles-and-tribal-data-sovereignty.md
-pathref:docs/architecture/jackpot-init-cli.md -> docs/jackpot_cdc_dmi_stlt_overview.md
-pathref:docs/architecture/sovereignty-compliant-deletion.md -> docs/CLAUDE.md
-pathref:docs/architecture/sovereignty-compliant-deletion.md -> docs/jackpot_byop_and_eukaryotic_design.md
-pathref:docs/cryptwwdb_integration.md -> docs/Jackpot_AIS.md
+# 26 of the 1c keys were deleted rather than fixed, and the distinction
+# matters: 21 were planned artifacts named inside an open task item that now
+# carries a B-ID, so rule 6b exempts them (the claim moved to rule 7, which
+# reports the id as unscheduled until active_backlog.yaml carries it), and 5
+# are the false positives above.
+#
+# B-DOCS-PATHREF-1c closed the last 24, one judgement per path, and replaced
+# none of them. 12 were repointed to the document that absorbed the content or
+# had the claim deleted (the diagram files architecture.md describes, the
+# trust page, the retired quickstart pointer). 3 carry a scoped `drift-ok`
+# because the sentence says the path no longer exists. 9 planned artifacts stay
+# unwritten, each citation carrying a scoped `drift-ok` rather than a stub file
+# that would pass for a real document. The 9
+# were not exempt because their ids (`DEC-13`, `WW-11` and B-ids no registry
+# carries yet) fail the planned-work test, not because the work was dead. Only
+# the 8 `docs/immune_platform.md` keys of B-DOCS-PATHREF-1b remain in this
+# block. Live count is reported as `lint_baseline:` in docs/STATUS.md, never
+# restated here.
 pathref:docs/cryptwwdb_integration.md -> docs/immune_platform.md
 pathref:docs/demo_data_sources.md -> docs/immune_platform.md
-pathref:docs/deploy/stlt/state-health-department.md -> docs/install/quickstart.md
 pathref:docs/domain_reference.md -> docs/immune_platform.md
-pathref:docs/domain_reference.md -> docs/spec.md
-pathref:docs/domain_reference.md -> docs/todo.md
-pathref:docs/e2e_uat_plan.md -> docs/CLAUDE.md
-pathref:docs/federation_operations.md -> docs/Jackpot_AIS.md
-pathref:docs/federation_operations.md -> docs/architecture/jackpot_architecture.md
 pathref:docs/federation_operations.md -> docs/immune_platform.md
-pathref:docs/governance_alignment.md -> docs/trust.md
 pathref:docs/learning_curriculum_design.md -> docs/immune_platform.md
 pathref:docs/learning_strategic_vision.md -> docs/immune_platform.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/adoption_verification_template.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/deploy/forecasting-stack.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/encyc-cloacae-comparison.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/migrations/ww-refactor-rollback.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/respipe-vs-funcscan.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/ui/scenario-explorer-user-guide.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/ui/scenario-explorer-wireframe.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/wastewater-deconvolution-comparison.md
-pathref:docs/planning_2026-05-11_deferred_phases.md -> docs/wastewater-probe-capture.md
-pathref:docs/platform_landscape.md -> docs/spec.md
-pathref:docs/platform_landscape.md -> docs/trust.md
-pathref:docs/slurm_executor.md -> docs/CLAUDE.md
-pathref:docs/strategic_vision.md -> docs/detection_landscape.md
 pathref:docs/strategic_vision.md -> docs/immune_platform.md
-pathref:docs/strategic_vision.md -> docs/spec.md
-pathref:docs/strategic_vision.md -> docs/todo.md
-pathref:todo.md -> docs/CLAUDE.md
-pathref:todo.md -> docs/byop/manifest.md
-pathref:todo.md -> docs/detection_landscape.md
-pathref:todo.md -> docs/fhir-mapping.md
 pathref:todo.md -> docs/immune_platform.md
-pathref:todo.md -> docs/review_log.md
-pathref:todo.md -> docs/spec.md
-pathref:todo.md -> docs/staging_access.md

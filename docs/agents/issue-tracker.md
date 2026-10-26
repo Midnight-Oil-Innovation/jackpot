@@ -52,6 +52,6 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 - Branching: feature branches are cut from `development` and PR back into
   `development` (`gh pr create --base development`). Never target `main` or
   `staging` directly. See the Branching workflow section in `CLAUDE.md`.
-- `docs/todo.md` is the human-facing backlog and is **not** superseded by
+- `todo.md` is the human-facing backlog and is **not** superseded by
   GitHub Issues. Where a ticket corresponds to a backlog item, cross-reference
   the item ID (e.g. `P0f F-6`) in the issue body.

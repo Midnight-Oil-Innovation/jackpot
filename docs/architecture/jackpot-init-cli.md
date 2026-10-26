@@ -362,9 +362,9 @@ instances/<name>/
 
 ## Cross-references
 
-- `docs/CLAUDE.md` — Critical Rule 55 (operator-agnostic), Critical Rule 56 (instances/ci/ no-secrets)
-- `docs/jackpot_cdc_dmi_stlt_overview.md` — Section 6 (sovereignty-policy defaults), Section 8 (TEC federation)
-- `docs/governance/care-principles-and-tribal-data-sovereignty.md` — the behavioral requirements of the sovereignty policy posture
+- `CLAUDE.md` — Critical Rule 55 (operator-agnostic), Critical Rule 56 (instances/ci/ no-secrets)
+- `docs/strategic_vision.md` — §4 (Indigenous data sovereignty), §4.3 (Tribal Epidemiology Center federation pattern)
+- `governance/care-principles-and-tribal-data-sovereignty.md` — the behavioral requirements of the sovereignty policy posture
 - `todo.md` — B-STLT-4 (scenario detector), B-FED-1 (deferred central-CA federation)
 - `docs/learnings.md` — Phase 22 entry; that review's action items 9 (CLI Rule 55), 11 (inherited Rule 55) and 14 (spec drift) all closed in P0e
 

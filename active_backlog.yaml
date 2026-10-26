@@ -49,7 +49,7 @@
 
 meta:
   version: 1
-  last_updated: "2026-10-22"
+  last_updated: "2026-10-25"
   source_documents:
     - todo.md
     - docs/archived/jackpot_session_summary_and_backlog.md
@@ -87,7 +87,10 @@ sessions:
     pr_title_template:
     branch_name_template:
     role_framing:
-    notes: "Shipped pre-2026-05; reference pattern for PRV-A, CRY-A. Provenance not establishable: shipped before the PR workflow began (PR #1 was 2026-05-03), so no merge commit exists to record in merge_sha. Searched git log for the id and found only incidental mentions in unrelated commits — deliberately left empty rather than filled with a plausible-looking SHA, because a wrong provenance record looks authoritative and nobody re-derives it."
+    notes: "Shipped pre-2026-05; reference pattern for PRV-A, CRY-A. Provenance not establishable: shipped before the PR workflow
+      began (PR #1 was 2026-05-03), so no merge commit exists to record in merge_sha. Searched git log for the id and found
+      only incidental mentions in unrelated commits — deliberately left empty rather than filled with a plausible-looking
+      SHA, because a wrong provenance record looks authoritative and nobody re-derives it."
 
   - id: PRV-A
     title: Privacy scaffold (HRRT + DLP + AISPrivacyHooks)
@@ -1007,9 +1010,9 @@ sessions:
     branch_name_template:
     role_framing:
     notes: "Pluggable featurizer registry at backend/backend/immune/algorithms/featurizers/. Track 2 site for the TCR-Gen
-      / catELMo embedding approach. Candidate featurizers: AutoXAI4Omics + SHAP per Bansal et al. 2025 (Trends in Food Science & Technology)
-      for explainable anomaly detection; FunGeneTyper adapters per Zhang et al. 2024 (Briefings in Bioinformatics) for privacy-preserving
-      AMR/VFG classification (see B-IMMUNE-FUNGENE-1)."
+      / catELMo embedding approach. Candidate featurizers: AutoXAI4Omics + SHAP per Bansal et al. 2025 (Trends in Food Science
+      & Technology) for explainable anomaly detection; FunGeneTyper adapters per Zhang et al. 2024 (Briefings in Bioinformatics)
+      for privacy-preserving AMR/VFG classification (see B-IMMUNE-FUNGENE-1)."
 
   - id: B-AMAND-1
     title: AMAnD canonical anomaly detector
@@ -2160,7 +2163,9 @@ sessions:
       leaks lab existence, which org isolation treats as the secret (§3.2). preflight.py froze the old ladder as legacy_ladder()
       so the divergence registry keeps meaning something; TestRealGuardIsPermitBacked asserts guard == permit() per cell.
       Also fixed two pre-existing test-hygiene bugs the change surfaced: the preflight teardown deleted ALL grants, and fixtures
-      must materialize grants after creating a user or membership. Recovered 2026-09-03: the fragment 'real guard. Legacy columns still exist, so this batch is revertible.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
+      must materialize grants after creating a user or membership. Recovered 2026-09-03: the fragment 'real guard. Legacy
+      columns still exist, so this batch is revertible.' was found glued onto this entry's merge_sha line, where YAML read
+      it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
     merged_at: '2026-08-31'
     merge_sha: "aa1fb75"
 
@@ -2213,7 +2218,9 @@ sessions:
       SQL halves can evaluate them — a lambda would have been unimplementable in SQL. requires_capability added for the principal
       half of the surveillance rung. Ownership shipped as a POLICY, deviating from §5's mapping table which calls it a Sample-scope
       grant: as a grant it would need a row written per sample creation and deleted per transfer. Unmapped attribute RAISES
-      — a dropped term widens an ALLOW and neuters a DENY. Recovered 2026-09-03: the fragment 'cross-checked on the same fixtures as M1.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
+      — a dropped term widens an ALLOW and neuters a DENY. Recovered 2026-09-03: the fragment 'cross-checked on the same fixtures
+      as M1.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather
+      than deleted; the sentence it belonged to is lost, so it is not reconstructed."
     merged_at: '2026-08-31'
     merge_sha: "b31f0e4"
 
@@ -2289,7 +2296,9 @@ sessions:
       grant with NO clock denies. Stored as a column, not a conditions key, since conditions mean equality and expiry is a
       comparison. Exposed the real coupling hazard of a migration calling app code — not deleting reseed() but CHANGING ITS
       SHAPE, which broke b2f47c1a9e30 on a fresh DB; fixed with an idempotent ALTER there plus c93e1f5a7b02 for already-migrated
-      databases. Recovered 2026-09-03: the fragment 'expiry is enforced.' was found glued onto this entry's merge_sha line, where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it is not reconstructed."
+      databases. Recovered 2026-09-03: the fragment 'expiry is enforced.' was found glued onto this entry's merge_sha line,
+      where YAML read it as part of the SHA. Preserved here rather than deleted; the sentence it belonged to is lost, so it
+      is not reconstructed."
     merged_at: '2026-08-31'
     merge_sha: "193a4e7"
 
@@ -2826,29 +2835,25 @@ sessions:
     pr_title_function:
     branch_name_template: m2-drop-pre
     role_framing:
-    notes: "SLICE 1 ONLY shipped (merge 7bb6211, deletion:self_approve). jackpot-finish matched the branch name
-      m2-drop-pre to this entry and marked the whole thing shipped, which flipped M2-DROP to open — i.e. the
-      backlog briefly said the irreversible column drop was ready to start while 31 legacy-column readers were
-      still live. Reopened by hand. The helper keys on branch name, so a multi-slice entry must not reuse its own
-      id as a branch name; name future slices m2-drop-pre-slice2 or similar.
-      Concern 2 step 1 SHIPPED (branch fix/instance-grant-sync): sync_instance_grants() is the Instance-scope twin
-      of M2-B5's sync_membership_grants(), wired into PATCH /users/{id} and both halves of POST /auth/dev-login.
-      Writing users.is_platform_admin had changed nobody's authorization since M2-B1 while arming the next reseed
-      to make it real later. M2-B5 had also missed the identical lab_membership INSERT in auth.py, so dev-login
-      lab roles granted nothing either; fixed in the same pass. Step 2 (the flags become a preset name) belongs to
-      M2-DROP itself, and is mechanical now that grant issuance is the thing that happens.
-      Slice 2's review turned up an M3 defect on a route it did not touch: request-deletion's comment claimed
-      ownership survived as a LADDER_POLICIES owner_id rung and no such rung existed, so an owner holding no grant
-      over the sample could not request deletion of their own row. Fixed separately (branch
-      fix/deletion-request-ownership-rung), with §5.3 gaining an enumerated ownership roster that
-      tests/authz/test_ownership_rung.py holds the policy list to in both directions.
-      Slice 2 also raised the endpoint-map row count 128 -> 132: the four deletion-plane routes existed only as
-      prose in a Residue section, so the preflight parser never counted them. A route described but uncounted is
-      the same drift as a route counted but undescribed, and only one of the two had a guard.
-      Adding §4 verbs means editing access_model.md §4 AND the §8.2 preset blocks together — test_reseed_presets_match_the_documented_ones
-      enforces the pair, and it correctly rejected an M3 draft that changed only the code. Every preset change also needs
-      a reseed migration: PRESET_GRANTS is a template and the grants are rows, so a preset edit reaches nobody until a reseed
-      runs."
+    notes: "SLICE 1 ONLY shipped (merge 7bb6211, deletion:self_approve). jackpot-finish matched the branch name m2-drop-pre
+      to this entry and marked the whole thing shipped, which flipped M2-DROP to open — i.e. the backlog briefly said the
+      irreversible column drop was ready to start while 31 legacy-column readers were still live. Reopened by hand. The helper
+      keys on branch name, so a multi-slice entry must not reuse its own id as a branch name; name future slices m2-drop-pre-slice2
+      or similar. Concern 2 step 1 SHIPPED (branch fix/instance-grant-sync): sync_instance_grants() is the Instance-scope
+      twin of M2-B5's sync_membership_grants(), wired into PATCH /users/{id} and both halves of POST /auth/dev-login. Writing
+      users.is_platform_admin had changed nobody's authorization since M2-B1 while arming the next reseed to make it real
+      later. M2-B5 had also missed the identical lab_membership INSERT in auth.py, so dev-login lab roles granted nothing
+      either; fixed in the same pass. Step 2 (the flags become a preset name) belongs to M2-DROP itself, and is mechanical
+      now that grant issuance is the thing that happens. Slice 2's review turned up an M3 defect on a route it did not touch:
+      request-deletion's comment claimed ownership survived as a LADDER_POLICIES owner_id rung and no such rung existed, so
+      an owner holding no grant over the sample could not request deletion of their own row. Fixed separately (branch fix/deletion-request-ownership-rung),
+      with §5.3 gaining an enumerated ownership roster that tests/authz/test_ownership_rung.py holds the policy list to in
+      both directions. Slice 2 also raised the endpoint-map row count 128 -> 132: the four deletion-plane routes existed only
+      as prose in a Residue section, so the preflight parser never counted them. A route described but uncounted is the same
+      drift as a route counted but undescribed, and only one of the two had a guard. Adding §4 verbs means editing access_model.md
+      §4 AND the §8.2 preset blocks together — test_reseed_presets_match_the_documented_ones enforces the pair, and it correctly
+      rejected an M3 draft that changed only the code. Every preset change also needs a reseed migration: PRESET_GRANTS is
+      a template and the grants are rows, so a preset edit reaches nobody until a reseed runs."
 
     merged_at:
     merge_sha:
@@ -2934,37 +2939,24 @@ sessions:
     pr_title_function:
     branch_name_template: m2-drop-legacy-columns
     role_framing:
-    notes: "SHIPPED 2026-09-02 as PRs #201 (retire the writers) and #202 (the
-      migration). Split deliberately: this entry's own ORDER line says convert
-      every reader, verify the full suite, drop last, and doing the migration
-      first turned 177 tests red at once — where a real regression and fixture
-      noise are indistinguishable. #201 is green against the schema #202
-      removes, verified on a fresh container with a probe confirming the
-      columns present, so the drop flips one thing and reverting it leaves a
-      correct tree.
-
-      'shipped' here means MERGED, per this repo's convention: P0b — also a
-      schema migration — is shipped and dated by its merge, check 6 of
-      scripts/check_backlog.py treats a merged commit as shipped-evidence, and
-      blocked_by_external (null here) is the field that exists for work
-      gated on something outside the repo. APPLYING the migration is a
-      separate operational step, which is what 'manual flow only' in the title
-      warns about: note the PITR timestamp (Critical Rule 35) and run alembic
-      upgrade head against a restored copy before staging.
-
-      Scope: the two boolean columns only. permission_groups is NOT dropped —
-      see B-PERMGROUPS-DROP for why the §10.1 instruction to delete it
-      conflicts with Critical Rule 1 and may simply be stale.
-
-      Was UNBLOCKED 2026-09-02: M2-DROP-PRE is complete through slice 8 (dev-login),
-      and no production reader of either column remains. Read M2-DROP-PRE's HANDOFF
-      section for this item's real inventory — the per-site list in short_description
-      predates slices 3-8 and is stale in both directions. Was blocked on M3 rather
-      than merely sequenced after it: the endpoint capability map assigns the deletion-lifecycle
-      checks (samples.py 643/652/717/734, deletion.py:184) to M3's sovereignty policies, and M3 depends_on M2. Dropping the
-      columns before M3 converts those checks would break them. The M2 entry originally contained this work on the premise
-      that nothing read the columns; see M2's notes for why that was wrong. access_model.md §10 (greenfield, no shim) still
-      governs — no compatibility shim, no dual-read period."
+    notes: "SHIPPED 2026-09-02 as PRs #201 (retire the writers) and #202 (the migration). Split deliberately: this entry's
+      own ORDER line says convert every reader, verify the full suite, drop last, and doing the migration first turned 177
+      tests red at once — where a real regression and fixture noise are indistinguishable. #201 is green against the schema
+      #202 removes, verified on a fresh container with a probe confirming the columns present, so the drop flips one thing
+      and reverting it leaves a correct tree.\n'shipped' here means MERGED, per this repo's convention: P0b — also a schema
+      migration — is shipped and dated by its merge, check 6 of scripts/check_backlog.py treats a merged commit as shipped-evidence,
+      and blocked_by_external (null here) is the field that exists for work gated on something outside the repo. APPLYING
+      the migration is a separate operational step, which is what 'manual flow only' in the title warns about: note the PITR
+      timestamp (Critical Rule 35) and run alembic upgrade head against a restored copy before staging.\nScope: the two boolean
+      columns only. permission_groups is NOT dropped — see B-PERMGROUPS-DROP for why the §10.1 instruction to delete it conflicts
+      with Critical Rule 1 and may simply be stale.\nWas UNBLOCKED 2026-09-02: M2-DROP-PRE is complete through slice 8 (dev-login),
+      and no production reader of either column remains. Read M2-DROP-PRE's HANDOFF section for this item's real inventory
+      — the per-site list in short_description predates slices 3-8 and is stale in both directions. Was blocked on M3 rather
+      than merely sequenced after it: the endpoint capability map assigns the deletion-lifecycle checks (samples.py 643/652/717/734,
+      deletion.py:184) to M3's sovereignty policies, and M3 depends_on M2. Dropping the columns before M3 converts those checks
+      would break them. The M2 entry originally contained this work on the premise that nothing read the columns; see M2's
+      notes for why that was wrong. access_model.md §10 (greenfield, no shim) still governs — no compatibility shim, no dual-read
+      period."
 
   - id: M2-SAMPLE-ACCESS-SYNC
     title: Approving a sample-access request must issue a capability grant
@@ -3708,7 +3700,8 @@ sessions:
     phase: p0_series
     status: blocked_external
     depends_on: []
-    blocked_by_external: "Real MIRA-NF and PHoeNIx output layouts - directory nesting, output filenames, and the header line of each TSV the parser reads. Not obtainable from anything in this repo."
+    blocked_by_external: "Real MIRA-NF and PHoeNIx output layouts - directory nesting, output filenames, and the header line
+      of each TSV the parser reads. Not obtainable from anything in this repo."
     parallel_safe: true
     parallel_safe_reason: "Two new directories under pipelines/pipelines/. No shared module edits beyond catalog registration."
     effort_sessions: 2
@@ -4837,7 +4830,7 @@ sessions:
       ScenarioDefaults has no container_engine field at all. Retiring the
       four surplus letters does not create B - this does.
     phase: p0_series
-    status: open
+    status: shipped
     depends_on: ["B-SCENARIO-TAXONOMY-SPLIT"]
     blocked_by_external:
     parallel_safe: false
@@ -4881,6 +4874,11 @@ sessions:
       deltas of which six only said "self-hosted, not cloud") is what
       ADR-0017 is retiring.
 
+    merged_at: '2026-10-26'
+    pr: 385
+    decision_recommended: Accept the Literal-based equivalents for AC1 or reword it to `'slurm' in
+      typing.get_args(PipelineExecutor)`; if a real Enum is wanted, make that a separate decision since it changes how
+      the writers serialise the field. Run the origin-divergence check from an unsandboxed shell before pushing.
   - id: B-FEDERATION-PEERS-CLI
     title: "`jackpot peers add` is documented in four places and does not exist"
     short_description: |
@@ -5335,7 +5333,7 @@ sessions:
     status: tracked_not_scheduled
     depends_on:
       - M2-DROP
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: false
     effort_sessions: 3
     primary_files:
@@ -5350,9 +5348,9 @@ sessions:
     source_of_truth_views:
       - docs/access_model.md
       - CLAUDE.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       Raised 2026-09-02 out of M2-DROP, which scoped itself to its TITLE (the
       two boolean role columns) rather than its short_description (which also
@@ -5405,8 +5403,8 @@ sessions:
     phase: p0_series
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: First real operator deployment; until then the
-      premise the practice would replace is still true.
+    blocked_by_external: First real operator deployment; until then the premise the practice would replace is still
+      true.
     parallel_safe: true
     effort_sessions: 1
     primary_files:
@@ -5560,7 +5558,7 @@ sessions:
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     effort_sessions: 20
     primary_files: []
@@ -5568,9 +5566,9 @@ sessions:
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
       - docs/archived/epistorm_integration.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       EPY-S1/S2/S3 (the schema half) DID land in docs/archived/epistorm_integration.md
       and docs/domain_reference.md; the 18 implementation items did not. That
@@ -5590,7 +5588,7 @@ sessions:
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     effort_sessions: 18
     primary_files: []
@@ -5598,9 +5596,9 @@ sessions:
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
       - docs/wastewater.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       Reconciliation pass done 2026-09-01 — the overlap is small, and it is a
       conflict rather than a duplication. Effort revised 20 -> 18 sessions.
@@ -5645,16 +5643,16 @@ sessions:
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     effort_sessions: 10
     primary_files: []
     test_files: []
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       Partly generic: TEST-6's property-based approach would pay off against the
       authz engine today, independent of whether the ML phases ever run. Worth
@@ -5671,7 +5669,7 @@ sessions:
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     effort_sessions: 12
     primary_files: []
@@ -5679,9 +5677,9 @@ sessions:
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
       - docs/federation.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       ML-1 and OBS-3 are referenced from docs/federation.md and
       docs/archived/schema_sufficiency_observatory.md, so parts of the schema half
@@ -5697,16 +5695,16 @@ sessions:
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     effort_sessions: 8
     primary_files: []
     test_files: []
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       DEC-7 is the one item here with a bearing on shipped code: demo fixtures
       naming a specific operator would violate Rule 55 in the same way the
@@ -5724,16 +5722,16 @@ sessions:
     phase: deferred_planning
     status: tracked_not_scheduled
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     effort_sessions: 4
     primary_files: []
     test_files: []
     source_of_truth_views:
       - docs/planning_2026-05-11_deferred_phases.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: |
       Documentation deliverables only. The outreach items this entry used to
       carry named individuals and institutions; they were outreach targets
@@ -5755,9 +5753,9 @@ sessions:
       copy and restate them in a Canonical in-repo doc, then repoint the
       citations to the `per` form against it.
     phase: p0_series
-    status: open
+    status: blocked_external
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external: Pre-purge bundle on the maintainer's encrypted volume, not reachable by sandboxed sessions.
     parallel_safe: true
     parallel_safe_reason: >-
       Doc extraction plus citation repointing. No authorization path, no schema,
@@ -5773,7 +5771,7 @@ sessions:
     source_of_truth_views:
       - docs/architecture.md
       - docs/external_refs.yaml
-    pr_title_template: null
+    pr_title_template:
     branch_name_template: docs/immune-seam-canon
     role_framing: >-
       Two things only come back into the repo: the Track 1/Track 2 seam pattern
@@ -5825,9 +5823,9 @@ sessions:
       it for the detection engine and says nothing about this half either way.
       Decide whether the strategy is current, and if so give it a Canonical doc.
     phase: p0_series
-    status: open
+    status: blocked_external
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external: Private strategy material outside the repo.
     parallel_safe: true
     parallel_safe_reason: Documentation only.
     effort_sessions: 1
@@ -5836,9 +5834,9 @@ sessions:
     test_files: []
     source_of_truth_views:
       - docs/learning_strategic_vision.md
-    pr_title_template: null
+    pr_title_template:
     branch_name_template: docs/grant-strategy-canon
-    role_framing: null
+    role_framing:
     notes: >-
       Named individuals and institutions appear in the citing sections. Rule 55
       does not reach docs, but the content is outreach targets recorded in a
@@ -5863,9 +5861,9 @@ sessions:
       pre-commit sequence, and the gac function as a checked-in script or a
       documented snippet rather than a dotfile.
     phase: p0_series
-    status: open
+    status: shipped
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: Documentation only, one new file.
     effort_sessions: 1
@@ -5877,7 +5875,7 @@ sessions:
       - todo.md
     pr_title_template: "docs: B-DOCS-CONTRIBUTING-1 — contributor guide and the commit sequence"
     branch_name_template: docs/contributing
-    role_framing: null
+    role_framing:
     notes: >-
       Scoped by what a contributor cannot discover by reading the code: the
       pre-commit abort, the development-branch flow, and which test invocation
@@ -5887,21 +5885,30 @@ sessions:
       today, and a script under scripts/ is discoverable where a ~/.zshrc entry
       is not.
 
+      2026-10-22: parked once on the loop's sandbox denying every write under
+      scripts/, so scripts/gac.sh could not be created. The profile no longer
+      denies it (a session may write anything in its worktree except git
+      internals and .github/), so the script is writable. The loop's own commit
+      runs the hooks from a read-only copy of origin/development, not the
+      session's scripts/: a script added here is exercised by the PR's CI, and
+      by the loop only after it merges.
+    merged_at: '2026-10-24'
+    pr: 351
   - id: B-DOCS-PATHREF-1a
     title: Stale `docs/` prefixes whose target still exists somewhere
     short_description: >-
-      32 of the 95 baselined rule-6b keys name a
-      document that exists, at a different path: docs/todo.md, docs/spec.md and
-      docs/CLAUDE.md are at the repo root; docs/detection_landscape.md,
-      docs/fhir-mapping.md, docs/architecture/jackpot_architecture.md and
-      docs/jackpot_immune_collaboration_scaffolding.md are under
-      docs/archived/; docs/governance/... is governance/...; and
-      docs/staging_access.md is deploy/docs/staging_access.md. Rewrite the
-      prefix, delete the key from docs/lint_baseline.txt.
+      23 of the 55 baselined rule-6b (`pathref:`) keys, over 8 distinct
+      targets, name a document that exists at a different path: docs/todo.md,
+      docs/spec.md and docs/CLAUDE.md are at the repo root (docs/CLAUDE.md is
+      the root CLAUDE.md, not backend/ or deploy/); docs/detection_landscape.md,
+      docs/fhir-mapping.md and docs/architecture/jackpot_architecture.md are
+      under docs/archived/; docs/governance/... is governance/...; and
+      docs/staging_access.md is deploy/docs/staging_access.md. Edit each citing
+      doc's prefix, delete the key from docs/lint_baseline.txt.
     phase: p0_series
-    status: open
+    status: shipped
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: Path rewriting in markdown. No source, schema or authorization change.
     effort_sessions: 1
@@ -5911,31 +5918,42 @@ sessions:
       - tests/test_check_docs.py
     source_of_truth_views:
       - docs/STATUS.md
-    pr_title_template: null
+    pr_title_template:
     branch_name_template: docs/stale-path-prefixes
-    role_framing: null
+    role_framing:
     notes: >-
-      No dependency: every target already exists, so this is a prefix rewrite
-      and nothing has to be decided first. That is the whole reason it is split
-      from 1b and 1c.
-
-      One ambiguity to resolve by reading the citing sentence rather than
-      guessing: `docs/CLAUDE.md` matches three files (CLAUDE.md,
-      backend/CLAUDE.md, deploy/CLAUDE.md). The citations are about the project
-      operating rules, so the root one is almost certainly meant — but
-      "almost certainly" is what Rule 70 is about, and a wrong repoint reads as
-      fixed.
-
-      Classification measured 2026-10-12 by resolving each key's target
-      basename against `git ls-files`, falling back to
-      `git log --all --diff-filter=R`. It was first written down as 25, and
-      the 7 missing keys were ones a hand pass had put in 1c — the count a
-      comment carries has no test behind it, so re-measure rather than cite
-      it. Deleting a key from
-      docs/lint_baseline.txt is mandatory once its violation is fixed —
+      Acceptance criteria. Runs sandboxed. (Shipped under a profile that denied
+      writes under scripts/, which is why it added no script; since 2026-10-22
+      the profile no longer does.) (1) Fix each stale prefix by editing
+      the citing doc directly. (2) Delete each fixed key from
+      docs/lint_baseline.txt. (3) Any new test goes under tests/ only.
+      (4) `uv run python scripts/check_docs.py` is clean and
       tests/test_check_docs.py::test_baseline_entries_are_all_still_reachable
-      fails on a key the guard can no longer produce.
+      passes. The lint_baseline count in docs/STATUS.md drops by exactly the
+      number of keys deleted.
 
+      Facts, each re-measured 2026-10-22 against HEAD. Baseline keys have the
+      shape `pathref:<citing file> -> <target>`. Rule 6b (PATH_REF in
+      scripts/check_docs.py) matches only a backticked `docs/...` span; there
+      is no `](` markdown-link form to check, so a grep for one is vacuous.
+      The 23 keys per target: docs/CLAUDE.md 8, docs/spec.md 5, docs/todo.md 4,
+      docs/detection_landscape.md 2, and 1 each for
+      docs/architecture/jackpot_architecture.md, docs/fhir-mapping.md,
+      docs/governance/care-principles-and-tribal-data-sovereignty.md and
+      docs/staging_access.md. An earlier draft of this entry listed
+      docs/jackpot_immune_collaboration_scaffolding.md and counted 32; it has
+      no pathref key (its only baseline key is a rule-6 `perref:` to a
+      `_copy.md` that is not tracked), so it is not in scope here.
+
+      Resolved ambiguity, per Rule 70, by reading the citing sentences:
+      `docs/CLAUDE.md` matches three files by basename, but all 8 citations
+      are about the project operating rules and Critical Rules, which is the
+      root CLAUDE.md (it even says "Re-read this file (`docs/CLAUDE.md`)" about
+      itself). Repoint to `CLAUDE.md`. The count a comment carries has no test
+      behind it, so re-measure rather than cite it.
+    merged_at: '2026-10-22'
+    merge_sha: f6c85a6
+    pr: 339
   - id: B-DOCS-PATHREF-1b
     title: The immune_platform path references, after the seam doc exists
     short_description: >-
@@ -5957,7 +5975,7 @@ sessions:
     status: open
     depends_on:
       - B-DOCS-IMMUNE-SEAM-1
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: Path rewriting in markdown. No source, schema or authorization change.
     effort_sessions: 1
@@ -5967,9 +5985,9 @@ sessions:
       - tests/test_check_docs.py
     source_of_truth_views:
       - docs/STATUS.md
-    pr_title_template: null
+    pr_title_template:
     branch_name_template: docs/immune-platform-pathrefs
-    role_framing: null
+    role_framing:
     notes: >-
       Sequenced after B-DOCS-IMMUNE-SEAM-1 on purpose: doing it first means
       doing it twice, once into docs/archived/ and again into the successor.
@@ -6000,9 +6018,9 @@ sessions:
       either a document to write or a claim to delete, and that is a decision
       per path rather than a sweep.
     phase: p0_series
-    status: open
+    status: shipped
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: Documentation only.
     effort_sessions: 2
@@ -6012,9 +6030,9 @@ sessions:
       - tests/test_check_docs.py
     source_of_truth_views:
       - docs/STATUS.md
-    pr_title_template: null
+    pr_title_template:
     branch_name_template: docs/unwritten-doc-claims
-    role_framing: null
+    role_framing:
     notes: >-
       Split out as a third entry rather than folded into 1a because the work is
       not the same kind: 1a is a prefix rewrite, this is 29 remaining
@@ -6031,6 +6049,8 @@ sessions:
       baselined while rewording the sentence around it, which produces a guard
       that passes and a document that still promises a file.
 
+    merged_at: '2026-10-24'
+    pr: 368
   - id: B-INFRA-STAGING-1
     title: The staging promotion slot is documented and wired but has never existed
     short_description: >-
@@ -6049,7 +6069,7 @@ sessions:
     phase: p0_series
     status: open
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: >-
       Deployment infrastructure and one documentation section; touches no
@@ -6063,9 +6083,9 @@ sessions:
     test_files: []
     source_of_truth_views:
       - CLAUDE.md
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: >-
       The two options, neither picked here:
 
@@ -6109,9 +6129,9 @@ sessions:
       Deleting the two files is the whole task; `git rm` plus a .gitignore
       entry for docs/reviews/ so a future consult run cannot re-add them.
     phase: p0_series
-    status: open
+    status: shipped
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: >-
       Deletes two generated documentation files and adds one ignore rule. No
@@ -6124,7 +6144,7 @@ sessions:
     test_files: []
     source_of_truth_views:
       - docs/architecture.md
-    pr_title_template: null
+    pr_title_template:
     branch_name_template: docs/go-public-tree-hygiene
     role_framing: >-
       This is the home for go-public tree hygiene, so later items belong here
@@ -6143,6 +6163,8 @@ sessions:
       entries, and through todo.md, docs/planning_2026-05-11_deferred_phases.md
       and docs/archived/backlog_consolidation_report.md. None existed, which is
       why this entry creates one instead of appending to one.
+    merged_at: '2026-10-24'
+    pr: 366
 
   - id: B-TEST-BACKEND-AUTH-1
     title: backend/tests/auth fails 3 of its 5 tests and is collected by nothing
@@ -6154,7 +6176,7 @@ sessions:
       what makes this high priority: the only tests covering
       backend/backend/auth/guards.py's permit path are the ones nothing runs.
     phase: access_model_redesign
-    status: open
+    status: shipped
     depends_on: []
     blocked_by_external:
     parallel_safe: false
@@ -6212,6 +6234,9 @@ sessions:
       not reach for an unprivileged principal) is the thing to settle first.
       All three assert a principal or a 403, none asserts a query, so the
       table lookup is incidental to what they were written to check.
+    merged_at: '2026-10-22'
+    merge_sha: 51345f1
+    pr: 327
 
   - id: B-DEPS-STREAMLIT-1
     title: Bump streamlit 1.54.0 to >=1.66.1, the first release that allows Pillow 13
@@ -6227,9 +6252,9 @@ sessions:
       (backend/pyproject.toml:52) to `>=0.30`, since 1.66.1 requires
       `uvicorn>=0.30`.
     phase: p0_series
-    status: open
+    status: blocked_decision
     depends_on: []
-    blocked_by_external: null
+    blocked_by_external:
     parallel_safe: true
     parallel_safe_reason: >-
       Dependency pins, one lock file and two frontend display files; touches
@@ -6243,9 +6268,9 @@ sessions:
     test_files: []
     source_of_truth_views:
       - backend/pyproject.toml
-    pr_title_template: null
-    branch_name_template: null
-    role_framing: null
+    pr_title_template:
+    branch_name_template:
+    role_framing:
     notes: >-
       DO NOT START BEFORE 2026-10-29. streamlit 1.66.1 was published
       2026-10-21 and deptrust returned `review` on it for a recent release
@@ -6304,3 +6329,254 @@ sessions:
       backend/pyproject.toml ("capped it below its patched version until the
       1.54 bump") describes the 12.3.0 situation and needs rewriting in the
       same PR.
+
+    decision_needed: The session prompt forbids starting before 2026-10-29 (streamlit 1.66.1 release-age wait) and today
+      is 2026-10-24. The mandatory `uv lock` relock cannot run in the sandbox, where uv panics on the macOS configd
+      mach-lookup and PyPI is not reachable.
+    decision_recommended: Re-run this session on or after 2026-10-29 from an unsandboxed session that can run `uv lock`,
+      or lift the date gate in the prompt if the age wait is waived. Re-run deptrust on streamlit 1.66.x first.
+  - id: B-LOOP-DEPS-1
+    title: Let the loop take dependency items — sandboxed sync and harness-side gates on the lockfile
+    short_description: >-
+      The loop cannot take an item that changes dependencies. A session may now
+      edit pyproject.toml and uv.lock, but nothing syncs them: the venv is
+      warmed once per worktree, unsandboxed, from the tree as created, and
+      `uv` cannot start inside the srt sandbox. A dependency edit therefore
+      ships untested against its own lockfile and is only exercised by CI.
+      Two pieces would change that.
+    phase: p0_series
+    status: tracked_not_scheduled
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: false
+    parallel_safe_reason: Edits the loop harness (scripts_jackpot), which has one owner; not a jackpot-repo change.
+    effort_sessions: 2
+    primary_files: []
+    test_files: []
+    source_of_truth_views: []
+    pr_title_template:
+    branch_name_template:
+    role_framing:
+    notes: >-
+      Not scheduled; recorded so the reasoning is not lost. Both pieces are
+      needed before the loop selects an item whose primary_files include
+      pyproject.toml or uv.lock; either alone is worse than none.
+
+      (1) A sandboxed dependency sync. `uv sync` inside srt fails today: uv
+      builds an HTTP client before parsing argv and panics on the macOS proxy
+      lookup unless com.apple.SystemConfiguration.configd is allowed
+      (allowMachLookup, srt >= 0.0.79, already in the profile), and it needs
+      PyPI, which the egress allowlist excludes. Decide whether the sync runs
+      inside the sandbox against a PyPI mirror allowance, or outside it on the
+      lockfile with `--frozen --no-build` so no build backend or sdist
+      executes. The second keeps the sandbox closed but must refuse any
+      package that only ships an sdist.
+
+      (2) Harness-side gates on the PR's lockfile, run by the loop before it
+      merges, not left to the session: scripts/verify_licenses.py over the
+      resolved set (the AGPL-3.0-compatibility screen the repo already
+      applies), and the deptrust check per package@version, taking `block` as
+      a hard stop and `unknown` as a halt, never a pass. Both read the lockfile
+      as data. They belong in the harness because a session that edits the
+      lockfile can also edit the checks that would catch it.
+
+      Context: dependency items are the one class the narrowed sandbox profile
+      (git internals and .github/ only) still cannot run end to end, and why
+      the loop's resume path no longer re-syncs a worktree. Until this lands,
+      such items are attended.
+
+  - id: B-LOC-4
+    title: Give the sample validator structured issues alongside its message strings
+    short_description: >-
+      validate_sample() reports every problem as a bare string in
+      ValidationResult.errors / .warnings, so a caller that wants to light up
+      the offending column has to parse prose. Loculus's preprocessing
+      contract ("ProcessingIssue") pairs each message with the
+      input fields that caused it. Add that structure next to the strings, not
+      in place of them.
+    phase: p0_series
+    status: shipped
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Edits validator.py and its test file only. No schema, migration, router
+      or CLI file, and no other open entry names validator.py.
+    effort_sessions: 1
+    primary_files:
+      - backend/backend/validator.py
+    test_files:
+      - tests/test_validator.py
+    source_of_truth_views: []
+    pr_title_template:
+    branch_name_template: "feat/validation-issues"
+    role_framing: >-
+      Additive only. `errors` and `warnings` stay `list[str]` with the exact
+      text they carry today: about 34 call sites across imports, submissions,
+      the routers and the CLI read them, and none of those files is in scope.
+      A test that pins the existing strings for a few representative inputs
+      goes in first and must stay green throughout.
+
+      Add two pydantic models to validator.py: `FieldRef(type:
+      Literal["Metadata", "NucleotideSequence"], name: str)` and
+      `ProcessingIssue(unprocessed_fields: list[FieldRef] = [],
+      processed_fields: list[FieldRef] = [], message: str)`. Give
+      ValidationResult `error_issues` and `warning_issues` lists of
+      ProcessingIssue (default empty) plus `validator_version: int = 1`. Every
+      field a sample carries is Metadata; the sequence type exists for the
+      contract and nothing here emits it. validate_sample() has 19 places that append a message; each emits
+      its string and its issue together, the issue naming the input field that
+      caused it in `unprocessed_fields` (empty when the problem is general,
+      e.g. a date-ordering error naming two fields lists both). Do not derive
+      the field from the message text.
+
+      The invariant that makes this safe to extend: for every input,
+      `[i.message for i in error_issues] == errors`, and the same for
+      warnings. Assert it over a spread of inputs that reach every one of the
+      19 sites, and give that assertion a canary (Critical Rule 74): count the
+      sites it exercised and fail if the count is not the 19 that exist, so a
+      newly added `errors.append` that skips the issue list cannot pass by
+      matching nothing.
+
+      Out of scope, deliberately: replacing the string lists, touching any
+      consumer, a schema or API change. If a consumer needs the issues, that is
+      a separate entry.
+    notes: >-
+      Scheduled 2026-10-25 from the unscheduled todo.md item of the same id.
+      Picked as the first code-touching entry the loop can run end to end:
+      one source file, one test file, no database, no .github, no dependency
+      change, and a self-checking acceptance test.
+    decision_recommended: Correct the prompt to `from backend.validator import ...` and `python -m pytest
+      tests/test_validator.py` from the repo root, or tell me to add the extra files and accept widening criterion 8.
+      Then push `feat/validation-issues` (commit `83c7b85`).
+    merged_at: '2026-10-25'
+    pr: 372
+
+  - id: B-LOC-5
+    title: Stream the CSV upload through the ingest endpoint instead of holding it in memory
+    short_description: >-
+      POST /api/v1/ingest/csv reads the whole upload into bytes, decodes it
+      into a second full-size string, and wraps that in a StringIO before
+      csv.DictReader sees a row, so peak memory grows with the file. Loculus's
+      ingest feeds records through as a stream. Make the endpoint feed the
+      reader from the upload's spooled file in chunks, so the file itself never
+      sits in memory whole.
+    phase: p0_series
+    status: shipped
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Edits routers/ingest.py and adds one test file. The importer wizard
+      (imports.py) and its tests are out of scope, and no other open entry
+      names routers/ingest.py.
+    effort_sessions: 1
+    primary_files:
+      - backend/backend/routers/ingest.py
+    test_files:
+      - tests/test_ingest_csv_streaming.py
+    source_of_truth_views: []
+    pr_title_template:
+    branch_name_template: "feat/csv-ingest-streaming"
+    role_framing: >-
+      Behavior-preserving. The todo.md wording says "NDJSON"; no NDJSON format
+      is introduced here. The upload stays a CSV and the response envelope is
+      unchanged. What changes is that rows are read as a stream.
+
+      Today `ingest_csv` does `content = await file.read()`, decodes it, and
+      passes the string to `run_csv_ingest(csv_text=...)`, which wraps it in
+      `io.StringIO`. Change `run_csv_ingest` to accept either a `str` (the
+      importer wizard in `backend/backend/imports.py` still passes one, and must
+      keep working untouched) or an open text stream, and hand
+      `csv.DictReader` the stream directly. In `ingest_csv`, build that stream
+      over `file.file` (the upload's `SpooledTemporaryFile`) with
+      `io.TextIOWrapper(file.file, encoding="utf-8", newline="")`; do not call
+      `file.read()`.
+
+      The UTF-8 contract must not weaken: today an undecodable file is rejected
+      with a 422 `CSV must be UTF-8 encoded: ...` before any row is created. A
+      stream would otherwise fail midway with some rows already committed. So
+      before ingesting, make one pass over the file in fixed-size chunks through
+      `codecs.getincrementaldecoder("utf-8")()` (final=True on the last chunk),
+      raise the same 422 on `UnicodeDecodeError`, then `seek(0)` and ingest.
+      That pass holds one chunk at a time.
+
+      Tests (new file `tests/test_ingest_csv_streaming.py`, import the app code
+      as `from backend.routers.ingest import run_csv_ingest` and the client
+      the way `tests/test_ingest_csv_storage_intent.py` does; the repo's pytest
+      `pythonpath` is `[".", "backend", "tests"]`, run from the repo root):
+      (1) `run_csv_ingest` fed a text stream returns the same envelope as when
+      fed the equivalent string, for a mixed file with good rows and a bad row
+      (compare `success`, `failed`, `errors`); (2) `/api/v1/ingest/csv` with a
+      file that has valid rows followed by invalid UTF-8 returns 422 and creates
+      no sample; (3) the endpoint never calls `UploadFile.read` (patch it to
+      raise and post a valid file), which is what pins the streaming. Put the
+      existing CSV ingest tests (`tests/test_ingest_api.py`,
+      `tests/test_ingest_csv_storage_intent.py`, `tests/test_p0f_cross_cutting.py`,
+      `tests/test_m2_b2_route_guards.py`) in the run as the regression check;
+      do not edit them. Tests that need Postgres carry the
+      `needs_docker_or_network` marker so the sandboxed run skips them; run the
+      unmarked ones.
+
+      Out of scope, deliberately: the importer wizard path (`convert_to_csv`
+      still builds a whole string), the response lists (`created_ids` and
+      `errors` still grow with the row count), a streaming response, an upload
+      size cap, and any new endpoint or NDJSON format. Say in the PR body that
+      memory for the response lists is still O(rows).
+    notes: >-
+      Scheduled 2026-10-25 from the unscheduled todo.md item of the same id.
+    merged_at: '2026-10-25'
+    pr: 377
+  - id: B-CANARY-LOOP-1
+    title: epiweek's year/month precision contract and year-boundary weeks have no test
+    short_description: |
+      `compute_epiweeks` documents that `precision="year"` or `"month"` returns
+      all four values as None, and no test pins it. No test pins a year
+      boundary either, where the MMWR and ISO week systems disagree. Add tests
+      only; do not change `backend/backend/epiweek.py`.
+
+      Add to `tests/test_epiweek.py`: (1) for each of precision `"year"` and
+      `"month"`, `compute_epiweeks(date(2026, 3, 15), precision=...)` returns a
+      dict whose `mmwr_year`, `mmwr_week`, `iso_year` and `iso_week` are all
+      None; (2) one parametrized test of
+      (mmwr_year, mmwr_week, iso_year, iso_week) for these dates, which follow
+      from the week definitions (MMWR weeks start on Sunday and week 1 is the
+      first week with four days in the year; ISO weeks start on Monday and
+      belong to the year that holds their Thursday):
+
+          2020-12-31 -> 2020, 53, 2020, 53
+          2021-01-01 -> 2020, 53, 2020, 53
+          2021-01-02 -> 2020, 53, 2020, 53
+          2021-01-03 -> 2021, 1, 2020, 53
+          2021-01-04 -> 2021, 1, 2021, 1
+
+      Write the expected values as literals; do not recompute them with the
+      `epiweeks` library inside the test. Do not edit the existing tests in the
+      file. Nothing here needs Postgres or Docker, so the whole file runs in the
+      sandbox: run it (`uv run pytest tests/test_epiweek.py -q`).
+
+      This entry is a canary for the autonomous loop: small, test-only and
+      outside every protected path on purpose.
+    phase: p0_series
+    status: shipped
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: Test-only, one file.
+    effort_sessions: 1
+    primary_files:
+      - tests/test_epiweek.py
+    test_files:
+      - tests/test_epiweek.py
+    source_of_truth_views:
+      - backend/backend/epiweek.py
+    pr_title_template: "test: B-CANARY-LOOP-1 — pin epiweek precision contract and year boundaries"
+    branch_name_template: "test/epiweek-contract"
+    role_framing:
+    notes: >-
+      Added 2026-10-26 as the first small mechanical entry to run through
+      jackpot-loop unattended all the way to a merge. The expected values were
+      checked against the epiweeks library on 2026-10-26; the test still uses
+      literals.
+    merged_at: '2026-10-25'
+    pr: 389

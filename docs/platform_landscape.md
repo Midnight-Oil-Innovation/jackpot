@@ -1534,7 +1534,7 @@ The Brazil project's offline-capable design is the right shape for field-deploya
 
 #### 3b. Federated-results-tier with another JACKPOT instance
 
-Once federation as a runtime configuration is real (on Scenario A, B, or C) and a second operator deploys, the federation tier in `docs/spec.md` gets exercised. Loculus's group-based ownership model (groups own sequences, users belong to multiple groups) is the closest pattern.
+Once federation as a runtime configuration is real (on Scenario A, B, or C) and a second operator deploys, the federation tier in `spec.md` gets exercised. Loculus's group-based ownership model (groups own sequences, users belong to multiple groups) is the closest pattern.
 
 ---
 
@@ -1744,7 +1744,7 @@ The platform-shutdown-data-portability plan is the one that actually distinguish
 | Original platform-comparison matrix (state-deployment framing) | `Open source alternatives to Jackpot` chat (2026-04-28) |
 | Original pivot announcement (independence + AGPL-3.0 + multi-deployment) | This session, first message after `jackpot_session_summary_and_backlog.md` upload |
 | Original Loculus repo audit (architecture, languages, license) | This session, thread B fetches |
-| Two-PII-gate architecture (scrubber + DLP) | `docs/architecture.md` v6.0 (post-Cluster-A merge) — see also `docs/spec.md` for the operational detail |
+| Two-PII-gate architecture (scrubber + DLP) | `docs/architecture.md` v6.0 (post-Cluster-A merge) — see also `spec.md` for the operational detail |
 | Pluggable preprocessing recommendation (A1) | This session, first version of comparison |
 | Other-8-platforms recommendations (Section 17) | This session, follow-up to thread B |
 
@@ -2097,7 +2097,7 @@ Sorting by ROI and effort:
 
 #### Operational / governance
 
-14. **`B-SOLU-3` Trust portal docs** (`docs/trust.md`).
+14. **`B-SOLU-3` Trust portal docs.**
 15. **`B-BVBRC-2` Explicit publish ceremony** with citation generation.
 
 #### Probably skip
@@ -2360,7 +2360,7 @@ These are decisions where JACKPOT has converged on a pattern from this landscape
 | **EnteroBase HierCC concept (eventually native)** | EnteroBase's hierarchical clustering | B-EB-2 — JACKPOT-HC at 11 distance thresholds (Section 17.3a) | Algorithm pattern; JACKPOT could implement it natively without depending on EnteroBase's Salmonella/E.coli scope. |
 | **BV-BRC fast-track queue lane** | BV-BRC's two-tier job-queue architecture | B-BVBRC-1 — `<30s` jobs separate from long-running pipelines (Section 17.5a) | Queue-design pattern; JACKPOT's APScheduler/Cloud Scheduler stack is its own. |
 | **Solu rapid-triage pipeline shape** | Solu's "FASTQ in, intel out, in <5 minutes" UX | B-SOLU-1 — rapid-triage pipeline (Section 17.6a) | UX target + pipeline-architecture pattern. |
-| **Solu trust portal pattern** | Solu's `solugenomics.trust.site` | B-SOLU-3 — `docs/trust.md` for JACKPOT (Section 17.6c) | Documentation pattern; ties to the `governance/` directory work (B-GOV-1). |
+| **Solu trust portal pattern** | Solu's `solugenomics.trust.site` | B-SOLU-3 — a trust page for JACKPOT (Section 17.6c) | Documentation pattern; ties to the `governance/` directory work (B-GOV-1). |
 | **Pathogenwatch typing-tools-as-containers** | `pathogenwatch-oss/*` Docker images | B-PW-1 through B-PW-4 — speciator, mlst, seroba, vista, inctyper as zoo entries (Section 17.2a) | Direct integration as pipeline-zoo entries; the upstream containers are mature. (Adoption-as-pattern because JACKPOT's pipeline-zoo entry shape is its own.) |
 | **Sample Locator FHIR + CQL federation** | German Biobank Alliance (Section 5.3.1) | B-SL-1, B-SL-2 — study + optional FHIR adapter | Pattern study before JACKPOT Federation Level 1 implementation. |
 | **CDST hash-based privacy-preserving typing** | Section 5.5.1 | B-CDST-1, B-CDST-2, B-CDST-3 — pipeline + storage + federation overlap query | This is the only direct-adoption candidate from the new (5.2-5.5) categories that's a pipeline-zoo entry, not a pattern study. |

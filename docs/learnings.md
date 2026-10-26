@@ -4155,3 +4155,17 @@ removes it.
   pre-rewrite history outside GitHub's unreachable objects, which makes it
   simultaneously the recovery path and the one remaining artifact holding
   the content the purge existed to remove.
+
+---
+
+## Scenario B (HPC) gets an install-time identity — 2026-10-25
+
+**What was built:** `PipelineExecutor` gained `slurm`, `ScenarioDefaults` gained `container_engine` and `local_storage_root`, and Scenario B is now Slurm + Apptainer + a mounted filesystem with no compose profile (`B-SCENARIO-B-HPC`).
+
+**Key decisions:**
+
+- The session prompt assumed an enum, a dataclass and a `storage_backend` that could hold a path. None of those matched: `PipelineExecutor` is a `Literal`, `storage_backend` is a backend-kind `Literal` the backend reads as `local|minio|gcs|s3`, and the registry is `SCENARIO_REGISTRY[code].defaults`. Putting `/mnt/...` into `storage_backend` would have broken `config.py`, so the mount became its own field, `local_storage_root`, which is what the `DEFAULT_LOCAL_STORAGE_ROOT` comment in `writers.py` said would happen the first time a scenario wanted a different answer.
+- `slurm` is lower-case because every other `PipelineExecutor` member is (`gcp_batch`), and `.upper()` is the whole mapping to `execution_profiles.executor_type`. `container_engine` is upper-case (`APPTAINER`) because it mirrors that enum spelling for spelling; a test compares the two vocabularies member by member so they cannot drift.
+- `cli/jackpot/cli/init.py` needed no edit: it reads the registry generically. The Docker wording that leaked into B's output lived in `writers.py` (the presign-secret note and the README file list) and in B's own description, so those were made conditional on `compose_profile` rather than rewritten for everyone.
+
+**Watch out for:** `PIPELINE_EXECUTOR=slurm` is now emitted into B's `.env.local`, but `Settings.pipeline_executor` (`config.py`) does read it, but the only consumers are `pipeline_config/legacy.py`, which renames `gcp_batch` to `google-batch` and otherwise passes the value through as Nextflow's `executor` (and refuses to render without `gcp_project_id`), and `batch_submitter.py`, which only logs it. Real Slurm runs go through `execution_profiles` (Critical Rule 59), so the env value decides nothing for B. `container_engine` likewise reaches only `jackpot.toml`, not an env var, because no backend setting reads one.

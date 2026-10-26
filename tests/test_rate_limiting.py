@@ -62,6 +62,7 @@ def enable_limiter(monkeypatch):
     limiter.enabled = False
 
 
+@pytest.mark.needs_docker_or_network
 @pytest.mark.asyncio
 async def test_auth_login_rate_limit_blocks_after_quota(enable_limiter, client):
     # 5/minute on /api/v1/auth/google/login. Send 6 requests; the first 5
@@ -81,6 +82,7 @@ async def test_auth_login_rate_limit_blocks_after_quota(enable_limiter, client):
     assert body.get("error", {}).get("code") == "HTTP_429"
 
 
+@pytest.mark.needs_docker_or_network
 @pytest.mark.asyncio
 async def test_rate_limit_429_carries_retry_after_header(enable_limiter, client):
     # Trip the auth limit (5/min), then verify the 6th response carries
@@ -105,6 +107,7 @@ async def test_rate_limit_429_carries_retry_after_header(enable_limiter, client)
     assert int(headers_lower["x-ratelimit-remaining"]) == 0
 
 
+@pytest.mark.needs_docker_or_network
 @pytest.mark.asyncio
 async def test_rate_limiter_disabled_by_default_in_tests(client):
     # The conftest override sets RATE_LIMIT_ENABLED=false. Verify the

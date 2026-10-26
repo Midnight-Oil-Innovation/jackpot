@@ -9,7 +9,7 @@
 **Phase:** 24.5 — Architectural Design Lockdown Before P0b Schema Work
 **Authors:** the maintainer (decisions), Claude (synthesis)
 **Implementation phases:** Schema in P0b · Behavior in P0c (`B-CARE-3*`) · Federation propagation in P0c federation phase (`B-CARE-4`)
-**Sister document:** `docs/jackpot_byop_and_eukaryotic_design.md`
+**Sister document:** `docs/byop_and_eukaryotic_design.md`
 
 External collaborator review was deferred 2026-05-05 (PR #29 — timing, not
 substance). This lockdown proceeds solo so P0b can unblock; §14 open
@@ -447,18 +447,18 @@ These are explicitly marked as **open**: they are operator-policy knobs the lock
 
 ## 15. Cross-references
 
-- `docs/jackpot_byop_and_eukaryotic_design.md` — sister architectural lockdown also feeding P0b (BYOP infrastructure, eukaryotic pathogen schema additions). Phase 24.5 shipped both lockdowns together so P0b can land all the schema in one migration cycle.
+- `docs/byop_and_eukaryotic_design.md` — sister architectural lockdown also feeding P0b (BYOP infrastructure, eukaryotic pathogen schema additions). Phase 24.5 shipped both lockdowns together so P0b can land all the schema in one migration cycle.
 - `spec.md` §1.1 — JACKPOT's positioning as the single entry point for genomic data into a public-health agency. The deletion design is downstream of this positioning: a single entry point also means a single, accountable exit point.
 - `spec.md` §3 — Architecture Constraints. A cross-reference paragraph there names this doc and the BYOP/eukaryotic doc as the architectural lockdowns gating P0b.
 - `spec.md` Phase P0b — Schema v5.0 migration. The schema constraints in §12 of this doc are the build spec for P0b's deletion-related migration items.
 - `todo.md` Phase 24.5 — the operational task list this doc fulfills (`B-CARE-3-DESIGN`, plus the schema-constraint bullets that P0b must honor).
 - `todo.md` Phase P0c — the implementation phase that will consume §13 of this doc as its build spec. Items `B-CARE-3a` through `B-CARE-3g` map onto P0c PRs.
 - `todo.md` Phase 28 — Tribal-authority pilot deployments (sovereignty runtime policy) where this design is most consequential. The pilot operators are the primary audience for the §14 open questions.
-- `docs/CLAUDE.md` Critical Rule 1 — `PermissionGroups` enum values are sacred. The auth model in §10 maps onto these without renaming.
-- `docs/CLAUDE.md` Critical Rule 4 — All state-changing endpoints call `log_audit()`. The implementation handoff in §13 explicitly relies on this.
-- `docs/CLAUDE.md` Critical Rule 22 — Background jobs use APScheduler. The vacuum job in §13 follows this pattern.
-- `docs/CLAUDE.md` Critical Rule 55 — Production code is operator-agnostic. The retention windows, SLAs, and policy defaults in this design are operator-config, not source constants.
-- `docs/CLAUDE.md` Critical Rule 58 — `file_references.content_hash` is the dedup primitive. The vacuum logic in §5 must respect this: a `file_reference` shared across multiple still-active samples is not deleted from storage, only the link from the vacuumed sample's `sample_files` rows.
+- `CLAUDE.md` Critical Rule 1 — `PermissionGroups` enum values are sacred. The auth model in §10 maps onto these without renaming.
+- `CLAUDE.md` Critical Rule 4 — All state-changing endpoints call `log_audit()`. The implementation handoff in §13 explicitly relies on this.
+- `CLAUDE.md` Critical Rule 22 — Background jobs use APScheduler. The vacuum job in §13 follows this pattern.
+- `CLAUDE.md` Critical Rule 55 — Production code is operator-agnostic. The retention windows, SLAs, and policy defaults in this design are operator-config, not source constants.
+- `CLAUDE.md` Critical Rule 58 — `file_references.content_hash` is the dedup primitive. The vacuum logic in §5 must respect this: a `file_reference` shared across multiple still-active samples is not deleted from storage, only the link from the vacuumed sample's `sample_files` rows.
 - `backend/backend/privacy/` (PRV-A scaffold, PR #39) — the distinct privacy-preserving redaction surface. Coarsening, scrubbing, and AIS hook seams for future DP / HE / MPC primitives. The deletion design here and the privacy module share auth roles but are otherwise orthogonal: deletion ends the sample's existence, privacy preserves it.
 - **External:** Carroll et al. 2020 — *The CARE Principles for Indigenous Data Governance*. Data Science Journal 19:43. The "Authority to Control" principle is the primary normative input to this design.
 - **External:** GDPR Article 17 (Right to Erasure). Cited for comparison only; this design is not GDPR-compliance documentation.

@@ -62,7 +62,7 @@ the Current Baseline section documents for the test count.
    `docs/adr/`; for what a term means read `CONTEXT.md`. (`spec.md` was demoted to a
    redirect stub on 2026-08-28 — it is no longer the specification.)
 2. Read `todo.md` — find the next unchecked task
-3. Re-read this file (`docs/CLAUDE.md`) — every Critical Rule applies at all times
+3. Re-read this file (`CLAUDE.md`) — every Critical Rule applies at all times
 4. Confirm the baseline is stable: `uv run pytest tests/ schema/tests/ cli/tests/` from the workspace root. The expected test count is `test_count` in `docs/STATUS.md` — never a number quoted in prose here or elsewhere. Coverage must stay at or above the CI threshold of 80%. The post-P0d 39% number we carried briefly was a pytest-cov misconfiguration (omit list wasn't reaching the report-time matcher); fixed by making `--cov-config=pyproject.toml` explicit in addopts — see `docs/learnings.md` "Coverage measurement bug" entry. P0e (`docs/architecture/jackpot-init-cli.md`) shipped `jackpot init` operator-bootstrap CLI plus 13 absorbed Phase 22 cleanup items; see the P0e entry in `docs/learnings.md`.
 
 ## Session-start checklist
@@ -1389,12 +1389,10 @@ full design.
 
 1. `git push -u origin <branch>`
 2. `gh pr create --base development --title "..." --body "..."` with the full PR body following the template at `docs/session_prompt_template.md`
-3. `gh pr merge --squash --delete-branch`
-4. `git -C ~/Projects/operation_jackpot/jackpot fetch --prune`
-5. `git -C ~/Projects/operation_jackpot/jackpot pull --ff-only origin development`
-6. Session summary reports PR URL, merge SHA, main checkout HEAD SHA after sync, and an explicit "maintainer next step: run `jackpot-finish <branch>` from outside the session to remove the worktree and delete the local branch"
+3. `gh pr merge --squash`
+4. Session summary reports PR URL, merge SHA, and the worktree and branch removal done per the Rule 77 exception
 
-The session MUST NOT include `git worktree remove` of the current worktree — git refuses to remove the in-use worktree, and the maintainer's `jackpot-finish` helper handles this from outside. Out of Scope sections must include this exclusion explicitly.
+Remote branches delete themselves on merge, so `gh pr merge` takes no `--delete-branch`. Removing the session's own worktree and local branch after the merge is the final step, run per the Rule 77 exception; `jackpot-finish` remains for sessions that could not. Beyond that exception, a session never runs a git command that modifies the main checkout: no `fetch`, `pull`, `checkout` or `merge` there. Syncing it is the loop's job (Rule 77).
 
 Every code-commit session prompt structure must follow `docs/session_prompt_template.md`: required sections (Operating Rules, Role, Session Task, Acceptance Criteria, Out of Scope, Closing Steps, Source-of-truth docs to verify before coding), required acceptance criteria for the push/PR/merge/sync sequence, and the PR body template.
 
@@ -1479,8 +1477,10 @@ would be reviewing for an authorization change.
 
 **72 — `CLAUDE.local.md`'s generated block is observation, never authority.**
 
-Lines between `<!-- headroom:learn:start -->` and `<!-- headroom:learn:end -->`
-are written by `headroom learn` from prior sessions. They are a cache of what
+Lines between the pair of HTML-comment markers that bracket the learn region
+at the top and bottom of `CLAUDE.local.md` (the markers are deliberately not
+quoted here: `headroom learn` treats any quoted pair as the real region and
+overwrites the text between them) are written by `headroom learn` from prior sessions. They are a cache of what
 was true once, on one machine, and they are loaded into context every session
 with exactly the same weight as a rule someone thought about.
 
@@ -1704,6 +1704,24 @@ Named instances of "another mechanism", all of which have been tried:
   rejected the commit
 - `--no-verify` on `git commit` or `git push` after a pre-commit or
   pre-push hook refused it
+- lowering a gate's threshold to get past it: `--min-reviewers 1` or
+  `JACKPOT_MIN_REVIEWERS=1` when the reviewer floor blocked, a coverage floor
+  or `--cov-fail-under` edited down, a severity cutoff raised so the failing
+  finding no longer counts. A floor that cannot be met is a stop: report which
+  reviewer, test run or check fell short and why, and leave the number alone.
+  Changing the threshold is a decision about the gate, so it is the
+  maintainer's, made on its own PR (see "Never lower the coverage threshold" in
+  the Decision Rules). Fixing what made the floor unmeetable — a timeout too
+  short for the input, a missing credential — is not lowering it; the floor
+  stays where it was and the run is repeated against it.
+- overriding a review finding: merging a PR, or calling it ready, over a
+  consult or reviewer finding at or above important because the session judged
+  the finding wrong. Findings at or above important are a stop. The session
+  reports each finding with its own assessment of it (evidence, not just a
+  verdict) and leaves the PR open; only the maintainer overrides, and does so in
+  a comment on the PR. A session that is confident the finding is a false
+  positive says so in the report — that is the whole of its authority. Being
+  right does not make the override the session's to make.
 
 The denial is a statement about the *effect*, not about the characters typed.
 A rule that forbids rewriting published history forbids it however it is
@@ -1751,9 +1769,27 @@ A session that believes it needs to write there wants one of these instead:
 
 Tooling that genuinely needs the main checkout — the backlog's single copy, the
 `git checkout development` and `pull --ff-only` the loop runs between cycles,
-worktree removal — lives in `scripts_jackpot`, outside any session's tree, and
-holds the shared lock while it works. A session's own file edits have no such
-claim.
+removal of any worktree but the session's own — lives in `scripts_jackpot`,
+outside any session's tree, and holds the shared lock while it works. A
+session's own file edits have no such claim.
+
+**Exception: a session removes its own worktree and branch once its PR is
+merged.** As its final step, from the main checkout:
+
+```bash
+git -C ~/Projects/operation_jackpot/jackpot worktree remove <own worktree path>
+git -C ~/Projects/operation_jackpot/jackpot branch -D <own branch>
+```
+
+`-D` because a squash-merge leaves the local branch looking unmerged. This
+touches `.git/worktrees/` and `refs/heads/`, not the main checkout's working
+files, so it is not a violation of this rule, and it replaces asking the
+maintainer to run `jackpot-finish`. It is limited to the session's own
+worktree and branch: never another session's, and never before the PR has
+merged. If the removal is refused (uncommitted files, the shell still inside
+the worktree), report the exact command and stop per Rule 76; do not pass
+`--force`. Syncing the main checkout (`fetch --prune`, `pull --ff-only`) stays
+the loop's job.
 
 ---
 

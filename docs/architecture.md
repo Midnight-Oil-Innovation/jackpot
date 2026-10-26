@@ -12,12 +12,11 @@
 
 **Companion documents:**
 
-- `docs/CLAUDE.md` — Claude Code context file (read at the start of every Claude Code session)
-- `docs/spec.md` — operational spec (current as-built state, deployment topology, and active priorities)
-- `docs/todo.md` — phase tracking and backlog
+- `CLAUDE.md` — Claude Code context file (read at the start of every Claude Code session)
+- `spec.md` — operational spec (current as-built state, deployment topology, and active priorities)
+- `todo.md` — phase tracking and backlog
 - `docs/federation.md` — federation architecture detail
 - `docs/wastewater.md` — wastewater surveillance design
-- `docs/architecture_diagrams.html` — platform architecture and ingest pipeline diagrams
 - `schema/schema/jackpot_schema.yaml` — LinkML schema source of truth
 
 ---
@@ -140,7 +139,7 @@ JACKPOT's deployment surface is described by four scenarios. Each represents a m
 | Scenario | Description | Compute target | Container runtime | Typical operator |
 |---|---|---|---|---|
 | **A** | Self-hosted commodity infrastructure | Local Nextflow; optional Slurm or cloud-burst profiles | Docker (default), Apptainer (Linux site policy) | Single user, lab IT, PI, or agency platform team |
-| **B** | HPC | Slurm/PBS cluster | Apptainer (forced by HPC policy) | University RC team or institutional HPC operations |
+| **B** | HPC — Slurm executor, institutional Lustre/GPFS as a mounted path (not object storage), systemd units rather than Docker Compose, JupyterHub on the institutional HPC | Slurm (PBS through an execution profile) | Apptainer (forced by HPC policy) | University RC team or institutional HPC operations |
 | **C** | Single-org cloud | GKE / EKS / AKS — cloud-native | Docker images via cloud orchestrator | Org IT or cloud operations |
 | **D** | CI test | Local containers | Docker | n/a — CI automation |
 
@@ -181,6 +180,8 @@ University research-computing and institutional HPC environments. The differenti
 - **Apptainer required.** Docker is forbidden on most HPC environments by site policy. Apptainer is the container runtime.
 - **Slurm/PBS submission.** The whole point of an HPC deployment is to dispatch compute to the cluster. The default execution profile is Slurm submission.
 - **Institutional storage.** Lustre, GPFS, or Ceph mounted as a filesystem path. JACKPOT does not run its own object storage in this scenario; data lives on the institutional shared filesystem.
+- **systemd units, not Docker Compose.** Services run as systemd units invoking `apptainer instance` (§6.5). There is no `hpc` Compose profile — B does not deploy through Compose (ADR-0017).
+- **JupyterHub on the institutional HPC.** The researcher workspace runs beside the cluster it submits to, not on Kubernetes.
 - **LDAP/SAML auth.** Universities use single sign-on. Username/password and OAuth are not realistic for HPC operators.
 
 What `jackpot init` for Scenario B asks differs from A in:
@@ -250,7 +251,7 @@ Within the four scenarios, maturity differs across deployment shapes:
 
 - **Bulletproof from day one** — A (laptop through small server), D (CI). These are tested continuously, work for new operators with minimal hand-holding, and have the most polished documentation.
 - **Production-hardened** — A (multi-server / agency scale), B (HPC), C (cloud). These work but require more operator expertise. Documentation is more reference-oriented; assumes the operator has run similar infrastructure before.
-- **Stable but emerging** — Multi-org tenancy, federation participation, sovereignty policy enforcement. These are real architectural commitments with implementation in progress. Specific capability maturity tracked in §24 and `docs/todo.md`.
+- **Stable but emerging** — Multi-org tenancy, federation participation, sovereignty policy enforcement. These are real architectural commitments with implementation in progress. Specific capability maturity tracked in §24 and `todo.md`.
 
 ---
 
@@ -570,7 +571,7 @@ For ingest workflows that bypass the API server (rsync/rclone direct to S3, brow
 
 ## 8. System architecture overview
 
-The platform follows a five-layer architecture. See `docs/architecture_diagrams.html` SVG 1 for the visual.
+The platform follows a five-layer architecture.
 
 ### 8.1 The five layers
 
@@ -968,7 +969,7 @@ Submitters use the appropriate template for their workflow. DataHarmonizer (brow
 
 ### 14.5 The ingest pipeline sequence
 
-Every ingest method follows the same downstream sequence (see `docs/architecture_diagrams.html` SVG 2 for visualization):
+Every ingest method follows the same downstream sequence:
 
 1. **Lab upload** via one of the six methods
 2. **`file_detector.py`** classifies file types, pairs paired-end reads, merges multi-lane
@@ -1452,7 +1453,7 @@ Sovereignty enforcement primitives are tracked in the backlog as `B-CARE-3`, `B-
 - Pre-publish review checklist: in design (B-CARE-5)
 - Audit portal: planned
 
-See `docs/todo.md` for current status.
+See `todo.md` for current status.
 
 ### 22.6 Authority model
 
@@ -1496,7 +1497,7 @@ jackpot peers set-transport --peer <peer_id> --transport dtn --config <json>
 
 The HTTPS default means existing peer records and existing deployments are unaffected: a peer added without a transport flag is an HTTPS peer and behaves exactly as before this capability existed.
 
-**Implementation status.** The schema foundation is shipped: `federated_instances.transport_type` (TEXT + CHECK) and `transport_config` (JSONB), mirrored on the `FederatedInstance` model, in migration `2daeecbe082d`. The store-and-forward transports themselves are staged: HTTPS is the current federation behavior; SNEAKERNET bundle export/import is near-term Track 1 work; DTN and LoRa are experimental Track 2, gated behind environment flags. The per-peer transport dispatch point and the L2 push payload's reference-vs-bundle fork are wired when the L2/L3 federation IO is built (see `docs/todo.md`, Phase 29). Full transport design lives in `docs/federation.md` and the Phase 29 rural / network-denied work.
+**Implementation status.** The schema foundation is shipped: `federated_instances.transport_type` (TEXT + CHECK) and `transport_config` (JSONB), mirrored on the `FederatedInstance` model, in migration `2daeecbe082d`. The store-and-forward transports themselves are staged: HTTPS is the current federation behavior; SNEAKERNET bundle export/import is near-term Track 1 work; DTN and LoRa are experimental Track 2, gated behind environment flags. The per-peer transport dispatch point and the L2 push payload's reference-vs-bundle fork are wired when the L2/L3 federation IO is built (see `todo.md`, Phase 29). Full transport design lives in `docs/federation.md` and the Phase 29 rural / network-denied work.
 
 ---
 
@@ -1622,7 +1623,7 @@ JACKPOT documentation is structured in tiers to serve different audiences:
 
 **Tier 2 — Operator-facing.** How to install, configure, and operate JACKPOT. Lives in `docs/deployment/*.md`, `docs/runbooks/*.md`. For operators (lab IT, agency platform teams, university RC teams, cloud operations).
 
-**Tier 3 — Architecture and developer-facing.** This document, `docs/spec.md`, `docs/federation.md`, `docs/wastewater.md`, `docs/CLAUDE.md`. For developers, architects, and detailed analysis of design decisions.
+**Tier 3 — Architecture and developer-facing.** This document, `spec.md`, `docs/federation.md`, `docs/wastewater.md`, `CLAUDE.md`. For developers, architects, and detailed analysis of design decisions.
 
 **Tier 4 — Archived and historical.** Files in `docs/archived/` preserve content that has been superseded but retains historical value. These files are not active documentation; they exist for traceability.
 
@@ -1632,7 +1633,7 @@ The documentation roadmap includes consolidating fragmented documents (Cluster w
 
 ## 26. Critical Rules quick reference
 
-JACKPOT has accumulated a set of operational rules captured in `docs/CLAUDE.md`. These are the architectural-relevance subset:
+JACKPOT has accumulated a set of operational rules captured in `CLAUDE.md`. These are the architectural-relevance subset:
 
 | # | Rule | Where it applies |
 |---|---|---|
@@ -1645,24 +1646,13 @@ JACKPOT has accumulated a set of operational rules captured in `docs/CLAUDE.md`.
 | 68 | Session prompt template: Operating Rules, Role, Session Task, Acceptance Criteria, Out of Scope, Closing Steps | All Claude Code session prompts |
 | 69 | SNP thresholds for surveillance reportable_organisms: per-pathogen, configurable | `reportable_organisms` table |
 
-See `docs/CLAUDE.md` for the full rule list (currently 54+ rules).
+See `CLAUDE.md` for the full rule list (currently 54+ rules).
 
 ---
 
 ## 27. Diagram reference
 
-Visual architecture diagrams are maintained as standalone SVG content in `docs/architecture_diagrams.html`:
-
-- **SVG 1: Platform architecture** — Five-layer architecture diagram showing User Interfaces / FastAPI Backend / Business Logic / Storage / External Integrations with cross-cutting concerns highlighted (transaction isolation, schema-first pipeline, JWT refresh missing, APScheduler scaling concerns).
-- **SVG 2: Ingest pipeline data flow** — Six-stage data flow from lab upload through file_detector to validate_sample to compute_epiweeks/compute_surveillance_relevant to the single database transaction containing INSERT + audit + stage_file.
-
-The HTML file is self-contained and renders in any modern browser. Print to PDF for a static export.
-
-Additional diagrams in `docs/diagrams/`:
-
-- Data model entity-relationship diagram (planned)
-- Federation level taxonomy diagram (planned)
-- Sovereignty policy enablement workflow (planned)
+No standalone diagram files are maintained; the architecture is specified in the sections above.
 
 ---
 
@@ -1670,12 +1660,11 @@ Additional diagrams in `docs/diagrams/`:
 
 ### 28.1 In-repo cross-references
 
-- `docs/CLAUDE.md` — Claude Code context, critical rules, project conventions
-- `docs/spec.md` — operational spec, current as-built state
-- `docs/todo.md` — phase tracking and backlog
+- `CLAUDE.md` — Claude Code context, critical rules, project conventions
+- `spec.md` — operational spec, current as-built state
+- `todo.md` — phase tracking and backlog
 - `docs/federation.md` — federation architecture detail
 - `docs/wastewater.md` — wastewater surveillance design
-- `docs/architecture_diagrams.html` — visual architecture references
 - `schema/schema/jackpot_schema.yaml` — schema source of truth
 
 ### 28.2 Foundational academic sources
@@ -1700,7 +1689,7 @@ The platform's architectural commitments are anchored in published guidance:
 
 **Federated learning frameworks and benchmarks.**
 - Roth HR, et al. *NVIDIA FLARE: Federated Learning from Simulation to Real-World.* arXiv:2210.13291. 2022.
-- Riedel et al. *FL framework comparison.* 2024. (Per the 9-paper review; full citation in `docs/spec.md` deltas.)
+- Riedel et al. *FL framework comparison.* 2024. (Per the 9-paper review; full citation in `spec.md` deltas.)
 
 **cryptWWDB and privacy-preserving federated computation.**
 - Driver et al. *cryptWWDB: A privacy-preserving cross-municipal wastewater database.* 2024.

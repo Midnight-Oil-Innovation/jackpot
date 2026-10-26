@@ -116,6 +116,18 @@ class TestScenarioInfo:
         assert payload["defaults"]["dlp_enabled"] is True
         assert payload["defaults"]["replica_count"] == 2
 
+    def test_scenario_info_b_reports_the_hpc_identity(self, runner: CliRunner) -> None:
+        """`scenario-info` dumps the model, so it is the one init path that
+        would KeyError or drop a field the registry gained. B carries all
+        three of this item's additions."""
+        result = runner.invoke(init, ["scenario-info", "B", "--json"])
+        assert result.exit_code == 0, result.output
+        defaults = json.loads(result.output)["defaults"]
+        assert defaults["pipeline_executor"] == "slurm"
+        assert defaults["container_engine"] == "APPTAINER"
+        assert defaults["compose_profile"] is None
+        assert defaults["local_storage_root"].startswith("/")
+
     def test_scenario_info_unknown_rejected(self, runner: CliRunner) -> None:
         result = runner.invoke(init, ["scenario-info", "X"])
         assert result.exit_code != 0

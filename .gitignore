@@ -101,6 +101,9 @@ coverage.xml
 # Not a source document; the individual files under docs/ are canonical.
 docs/docs.md
 
+# Generated per-branch review artifacts — belongs in the private review store, not the public tree
+docs/reviews/
+
 
 # Generated analysis / tooling caches - never commit
 .ua/
@@ -122,3 +125,7 @@ pytest-of-*/
 # same reason `.claude/` above is: an agent-side artifact that would otherwise
 # be swept into a commit by `gac`'s `git add -A`.
 claude-security-guidance-*/
+
+# Review-triage answers a session writes for its caller to read
+# (`.jackpot-triage/dispositions.json`). Per-run output, never committed.
+.jackpot-triage/

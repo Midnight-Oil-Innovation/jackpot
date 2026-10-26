@@ -31,6 +31,8 @@ from pathlib import Path
 
 import pytest
 
+pytest_plugins = ["sandbox_skip"]  # tests/ is on pythonpath
+
 _ROOT = Path(__file__).resolve().parent
 # Linked worktrees share the common dir's config, so `rev-parse` is the answer
 # for both the main checkout and any worktree of it.
