@@ -28,8 +28,11 @@ import yaml
 from jackpot_scenarios.scenarios import (
     SCENARIO_REGISTRY,
     ComposeProfile,
+    ContainerEngine,
+    PipelineExecutor,
     ScenarioCode,
     ScenarioDefaults,
+    get_scenario,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -183,6 +186,63 @@ def test_reader_scan_matches_reads_and_not_writes(snippet: str, expected: bool) 
     """
     found = "storage_backend" in read_field_names(ast.parse(snippet))
     assert found is expected
+
+
+# --------------------- guard: one vocabulary with execution_profiles
+
+
+def test_container_engine_vocabulary_is_the_execution_profiles_enum() -> None:
+    """B-SCENARIO-B-HPC: the registry's engine names are the backend enum's,
+    member for member. A drift means `jackpot init` could seed a value
+    `execution_profiles` would reject. Lives here, not in schema/tests,
+    because it imports `backend` and the schema package must test alone."""
+    from backend.models_generated import ContainerEngineEnum
+
+    assert set(get_args(ContainerEngine)) == {m.value for m in ContainerEngineEnum}
+
+
+@pytest.mark.parametrize("code", sorted(SCENARIO_REGISTRY))
+def test_every_scenario_executor_is_an_execution_profiles_executor_type(code: str) -> None:
+    """The registry spells executors lower-case (`gcp_batch`); the backend
+    spells the same word upper-case. `.upper()` must land on a real
+    `executor_type`, read from the scenario rather than retyped here, or a
+    scenario could name an executor no profile can express. It covers the
+    executors scenarios use, not every `PipelineExecutor` member:
+    `k8s_jobs` is spelled `KUBERNETES` in the backend and no scenario
+    selects it yet."""
+    from backend.models_generated import ExecutorTypeEnum
+
+    backend_types = {m.value for m in ExecutorTypeEnum}
+    executor = get_scenario(code).defaults.pipeline_executor
+    assert executor.upper() in backend_types, (
+        f"Scenario {code} uses executor {executor!r}; execution_profiles has no "
+        f"{executor.upper()!r} (it has {sorted(backend_types)})."
+    )
+
+
+#: `PipelineExecutor` members whose `.upper()` is not an `ExecutorTypeEnum`
+#: value, with the member each should become. No scenario selects these, so
+#: the test above cannot see them; this is the whole known gap, written down.
+#: PR #385 review 01c92796: fixing it is a rename in schema/, after which the
+#: entry is deleted (the anti-rot assertion below fails until it is).
+UNMAPPED_EXECUTORS = {"k8s_jobs": "KUBERNETES"}
+
+
+def test_every_unmapped_executor_is_named_and_still_unmapped() -> None:
+    """The scenario-driven test only covers executors a scenario selects, so
+    a new `PipelineExecutor` member with no backend spelling would pass it.
+    Walk the enum itself: anything unmapped must be in `UNMAPPED_EXECUTORS`
+    (no new drift), and everything in it must still be unmapped (Rule 74
+    anti-rot) with a real backend target."""
+    from backend.models_generated import ExecutorTypeEnum
+
+    backend_types = {m.value for m in ExecutorTypeEnum}
+    unmapped = {m.value for m in PipelineExecutor if m.value.upper() not in backend_types}
+    assert unmapped == set(UNMAPPED_EXECUTORS), (
+        f"PipelineExecutor members with no ExecutorTypeEnum spelling: {sorted(unmapped)}; "
+        f"expected exactly {sorted(UNMAPPED_EXECUTORS)}."
+    )
+    assert set(UNMAPPED_EXECUTORS.values()) <= backend_types
 
 
 # ----------------------------------------------- guard 3: the letters

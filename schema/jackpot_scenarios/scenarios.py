@@ -19,7 +19,8 @@ ADR-0017 "Letters" exists to record.
 
 The defaults are the most-restrictive-safe choice for each scenario:
 - Cloud (C) defaults to OAuth + DLP + object storage + 2 replicas
-- HPC (B) defaults to OAuth + institutional filesystem, no compose profile
+- HPC (B) defaults to OAuth + institutional filesystem + Slurm + Apptainer,
+  no compose profile
 - CI (D) defaults to mock auth + filesystem storage + scheduler off
 - Self-hosted commodity (A) is the least restrictive — it spans a single
   laptop through an agency datacenter, where scale is `replica_count`
@@ -31,6 +32,7 @@ perms, gitignored) rather than .env.local.
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -54,7 +56,28 @@ ScenarioCode = Literal["A", "B", "C", "D"]
 # deploys through Helm/Terraform and reads no COMPOSE_PROFILES. ADR-0017.
 ComposeProfile = Literal["laptop", "ci"]
 StorageBackend = Literal["local", "minio", "gcs", "s3"]
-PipelineExecutor = Literal["local", "gcp_batch", "aws_batch", "k8s_jobs"]
+
+
+# Spelled lower-case like the other members; the backend vocabulary in
+# `execution_profiles.executor_type` is the same word upper-cased (SLURM,
+# GCP_BATCH), and `.upper()` is the whole mapping.
+#
+# An enum, unlike the Literals around it, so a member can be named
+# (`PipelineExecutor.slurm`). `ScenarioDefaults` sets `use_enum_values`, so
+# the stored field is the plain string: `.env.local`, TOML, JSON and the
+# backend never see an enum member.
+class PipelineExecutor(StrEnum):
+    local = "local"
+    slurm = "slurm"
+    gcp_batch = "gcp_batch"
+    aws_batch = "aws_batch"
+    k8s_jobs = "k8s_jobs"
+
+
+# Mirrors `execution_profiles.container_engine` (ContainerEngineEnum in
+# backend/models_generated.py) spelling for spelling — one vocabulary, not
+# a second one that needs translating.
+ContainerEngine = Literal["DOCKER", "APPTAINER", "SINGULARITY", "NONE"]
 AuthMethod = Literal["mock", "oauth", "sso"]
 
 
@@ -82,7 +105,11 @@ class ScenarioDefaults(BaseModel):
     overrides land in instances/<name>/jackpot.toml's `[operator]` block.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    # `validate_default` so the "local" default is stored as the string too,
+    # not as the enum member that `use_enum_values` would otherwise leave.
+    model_config = ConfigDict(
+        frozen=True, extra="forbid", use_enum_values=True, validate_default=True
+    )
 
     # — Identity (required at install time, no scenario default; B.2.3
     #   `configure` prompts for these) —
@@ -129,8 +156,21 @@ class ScenarioDefaults(BaseModel):
     storage_backend: StorageBackend = "local"
     """Object-storage flavour the backend talks to."""
 
-    pipeline_executor: PipelineExecutor = "local"
+    local_storage_root: str | None = None
+    """Absolute mount path the `local` storage backend writes under
+    (`LOCAL_STORAGE_ROOT`). Only meaningful when `storage_backend` is
+    `local`; None lets `jackpot init` fall back to its own default. B
+    sets it because its storage is a mounted institutional filesystem,
+    which `storage_backend` — an enum of backend kinds — cannot spell."""
+
+    pipeline_executor: PipelineExecutor = PipelineExecutor.local
     """Where Nextflow runs."""
+
+    container_engine: ContainerEngine | None = None
+    """Container runtime the install is built around. None means the
+    scenario does not fix one (A takes whichever the operator's host
+    has). B fixes APPTAINER because cluster policy forbids the
+    alternative."""
 
     # — Auth shape —
     auth_method: AuthMethod = "mock"
@@ -206,7 +246,7 @@ SCENARIO_A = Scenario(
         compose_profile="laptop",
         replica_count=1,
         storage_backend="minio",
-        pipeline_executor="local",
+        pipeline_executor=PipelineExecutor.local,
         auth_method="mock",
         scheduler_enabled=True,
     ),
@@ -216,11 +256,13 @@ SCENARIO_B = Scenario(
     code="B",
     name="HPC cluster",
     description=(
-        "University or institutional HPC. Apptainer rather than Docker — "
-        "forced by cluster policy, not a preference (architecture.md 3.1) — "
-        "institutional Lustre/GPFS storage rather than object storage, and "
-        "Slurm/PBS for execution. Operated by an RC team, on the "
-        "institution's own Postgres and its own backup schedule."
+        "University or institutional HPC. Apptainer is the container "
+        "runtime — forced by cluster policy, not a preference "
+        "(architecture.md 3.1) — storage is institutional Lustre/GPFS "
+        "mounted as a filesystem path rather than object storage, execution "
+        "is Slurm (PBS through an execution profile), and services run as "
+        "systemd units. Operated by an RC team, on the institution's own "
+        "Postgres and its own backup schedule."
     ),
     defaults=ScenarioDefaults(
         host_organization_name="Research Computing",
@@ -232,12 +274,17 @@ SCENARIO_B = Scenario(
         compose_profile=None,
         replica_count=1,
         # Institutional parallel filesystem, mounted. Not object storage:
-        # an HPC operator has Lustre or GPFS and no S3 endpoint.
+        # an HPC operator has Lustre or GPFS and no S3 endpoint. `local` is
+        # the backend kind that reads a mount; the path is `local_storage_root`.
+        # A placeholder mount point — the operator edits it to wherever the
+        # RC team provisioned their allocation.
         storage_backend="local",
-        # The install-time default only. Any scenario can add executor
-        # profiles post-install (architecture.md 1058), which is how a
-        # laptop reaches a Slurm cluster.
-        pipeline_executor="local",
+        local_storage_root="/mnt/jackpot-data",
+        # Slurm because dispatching to the cluster is the point of this
+        # install. Run time stays per-run through execution_profiles
+        # (Critical Rule 59); this is only what `jackpot init` seeds.
+        pipeline_executor=PipelineExecutor.slurm,
+        container_engine="APPTAINER",
         auth_method="oauth",
         scheduler_enabled=True,
     ),
@@ -264,7 +311,7 @@ SCENARIO_C = Scenario(
         compose_profile=None,
         replica_count=2,
         storage_backend="gcs",
-        pipeline_executor="gcp_batch",
+        pipeline_executor=PipelineExecutor.gcp_batch,
         auth_method="oauth",
         dlp_enabled=True,
         scheduler_enabled=True,
@@ -288,7 +335,7 @@ SCENARIO_D = Scenario(
         compose_profile="ci",
         replica_count=1,
         storage_backend="local",
-        pipeline_executor="local",
+        pipeline_executor=PipelineExecutor.local,
         auth_method="mock",
         # No scheduler, no DLP: the harness drives jobs itself.
         scheduler_enabled=False,

@@ -98,7 +98,7 @@ D is hosted multi-tenant SaaS. Retirement mapping, by measured field delta:
 | ADR scenario | From registry | Note |
 |---|---|---|
 | A self-hosted commodity | A | Scaling up a self-hosted install is `replica_count`, not a new scenario |
-| B HPC | — | Does not exist yet: `PipelineExecutor` has no `slurm` member and `ScenarioDefaults` has no `container_engine` field. `B-SCENARIO-B-HPC` |
+| B HPC | — | Had no registry predecessor; added by `B-SCENARIO-B-HPC` as `PipelineExecutor` `slurm` plus `ScenarioDefaults.container_engine` and `local_storage_root` |
 | C single-org cloud | B, C | They differ in two fields — `replica_count` and backup retention. Agency scale is a setting |
 | D CI test | F | |
 | deleted | D, E, T | Hosted SaaS, multi-agency federation, and sovereignty are runtime configuration per ADR-0002 |

@@ -139,7 +139,7 @@ JACKPOT's deployment surface is described by four scenarios. Each represents a m
 | Scenario | Description | Compute target | Container runtime | Typical operator |
 |---|---|---|---|---|
 | **A** | Self-hosted commodity infrastructure | Local Nextflow; optional Slurm or cloud-burst profiles | Docker (default), Apptainer (Linux site policy) | Single user, lab IT, PI, or agency platform team |
-| **B** | HPC | Slurm/PBS cluster | Apptainer (forced by HPC policy) | University RC team or institutional HPC operations |
+| **B** | HPC — Slurm executor, institutional Lustre/GPFS as a mounted path (not object storage), systemd units rather than Docker Compose, JupyterHub on the institutional HPC | Slurm (PBS through an execution profile) | Apptainer (forced by HPC policy) | University RC team or institutional HPC operations |
 | **C** | Single-org cloud | GKE / EKS / AKS — cloud-native | Docker images via cloud orchestrator | Org IT or cloud operations |
 | **D** | CI test | Local containers | Docker | n/a — CI automation |
 
@@ -180,6 +180,8 @@ University research-computing and institutional HPC environments. The differenti
 - **Apptainer required.** Docker is forbidden on most HPC environments by site policy. Apptainer is the container runtime.
 - **Slurm/PBS submission.** The whole point of an HPC deployment is to dispatch compute to the cluster. The default execution profile is Slurm submission.
 - **Institutional storage.** Lustre, GPFS, or Ceph mounted as a filesystem path. JACKPOT does not run its own object storage in this scenario; data lives on the institutional shared filesystem.
+- **systemd units, not Docker Compose.** Services run as systemd units invoking `apptainer instance` (§6.5). There is no `hpc` Compose profile — B does not deploy through Compose (ADR-0017).
+- **JupyterHub on the institutional HPC.** The researcher workspace runs beside the cluster it submits to, not on Kubernetes.
 - **LDAP/SAML auth.** Universities use single sign-on. Username/password and OAuth are not realistic for HPC operators.
 
 What `jackpot init` for Scenario B asks differs from A in:

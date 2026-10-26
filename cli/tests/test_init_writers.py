@@ -482,3 +482,80 @@ def test_every_scenario_writes_cleanly(tmp_path: Path, code: str):
         if not line.startswith("#")
     )
     yaml.safe_load(body)  # raises if malformed
+
+
+# ── Scenario B (HPC) ───────────────────────────────────────────────────
+
+
+def _write_scenario_b(tmp_path: Path) -> Path:
+    instance_dir = tmp_path / "hpc"
+    write_instance(
+        scenario=get_scenario("B"),
+        operator_overrides={
+            "host_organization_name": "Test Org B",
+            "host_organization_email": "admin-B@example.org",
+            "deployment_url": "https://api.B.example.org",
+        },
+        instance_dir=instance_dir,
+    )
+    return instance_dir
+
+
+def _read_instance(instance_dir: Path) -> str:
+    return "\n".join(
+        (instance_dir / name).read_text()
+        for name in ("jackpot.toml", ".env.local", "values.local.yaml", "seed.sql", "README.md")
+    )
+
+
+def test_init_writer_scenario_b_produces_slurm_executor(tmp_path: Path):
+    instance_dir = _write_scenario_b(tmp_path)
+
+    defaults = toml.loads((instance_dir / "jackpot.toml").read_text())["defaults"]
+    assert defaults["pipeline_executor"] == "slurm"
+    assert defaults["container_engine"] == "APPTAINER"
+    assert "\nPIPELINE_EXECUTOR=slurm\n" in (instance_dir / ".env.local").read_text()
+    assert "container runtime `APPTAINER`" in (instance_dir / "README.md").read_text()
+    helm_env = yaml.safe_load((instance_dir / "values.local.yaml").read_text())["env"]
+    assert helm_env["PIPELINE_EXECUTOR"] == "slurm"
+
+
+def test_init_writer_scenario_b_storage_root_is_the_scenarios_mount(tmp_path: Path):
+    """B's mount reaches `.env.local`, not the generic /data default that
+    A and D take — `storage/factory.py` writes operator data wherever
+    LOCAL_STORAGE_ROOT points."""
+    root = get_scenario("B").defaults.local_storage_root
+    env = (_write_scenario_b(tmp_path) / ".env.local").read_text()
+    assert f"\nLOCAL_STORAGE_ROOT={root}\n" in env
+    assert DEFAULT_LOCAL_STORAGE_ROOT not in env
+
+
+def test_init_writer_scenario_b_no_compose_profile(tmp_path: Path):
+    instance_dir = _write_scenario_b(tmp_path)
+
+    defaults = toml.loads((instance_dir / "jackpot.toml").read_text())["defaults"]
+    assert defaults.get("compose_profile") is None
+    assert "COMPOSE_PROFILES" not in (instance_dir / ".env.local").read_text()
+
+
+def test_init_writer_scenario_b_not_docker(tmp_path: Path):
+    """Failure path: B's cluster forbids Docker, so nothing the writer
+    emits — config, env, README, the scenario description folded into it —
+    may tell the operator to use it."""
+    output = _read_instance(_write_scenario_b(tmp_path))
+    assert "docker" not in output.lower()
+
+
+def test_init_writer_compose_scenarios_still_name_docker():
+    """Guards the guard above: the wording is conditional on the scenario,
+    not deleted. D is a compose install on local storage, so it keeps
+    `docker compose up` in the presign-secret note and the compose README."""
+    env_d = render_env_local(
+        scenario=get_scenario("D"),
+        operator_overrides={},
+        instance_dir=Path("instances/ci-local"),
+    )
+    assert "before `docker compose up`" in env_d
+    assert "docker-compose env vars" in render_readme_md(
+        scenario=get_scenario("D"), instance_name="d"
+    )
