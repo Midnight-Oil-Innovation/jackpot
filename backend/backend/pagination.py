@@ -44,8 +44,12 @@ def paginate(
     query must be a SELECT without ORDER BY, LIMIT, or OFFSET — this
     function adds them. A COUNT(*) subquery is run first for the total.
     sort_by is validated against ALLOWED_SORT_COLUMNS to prevent SQL injection.
+    Raises ValueError when page or per_page is below 1, before any query runs.
     """
     from backend.database import execute_query
+
+    if page < 1 or per_page < 1:
+        raise ValueError(f"page and per_page must be >= 1, got page={page}, per_page={per_page}")
 
     # Validate sort direction
     if sort_dir.lower() not in {"asc", "desc"}:

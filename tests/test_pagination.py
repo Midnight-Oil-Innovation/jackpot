@@ -76,6 +76,20 @@ def test_params_merged_not_mutated(patched):
     assert caller_params == {"org": "x"}
 
 
+@pytest.mark.parametrize(
+    ("page", "per_page"),
+    [(0, 10), (-1, 10), (1, 0), (1, -5), (0, 0)],
+)
+def test_non_positive_page_or_per_page_rejected_before_any_query(patched, page, per_page):
+    # A page of 0 would send OFFSET -per_page and Postgres would answer with a
+    # server error; files.py and samples.py take ``page: int = 1`` with no ge=1,
+    # so the value can reach paginate. It must fail before either query runs.
+    with pytest.raises(ValueError, match="page and per_page must be >= 1"):
+        paginate("SELECT * FROM t", None, page, per_page, "name", "asc")
+
+    assert patched == []
+
+
 def test_empty_count_returns_zero(monkeypatch):
     def fake(query, params=None):
         if query.startswith("SELECT COUNT(*)"):
