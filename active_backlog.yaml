@@ -4830,7 +4830,7 @@ sessions:
       ScenarioDefaults has no container_engine field at all. Retiring the
       four surplus letters does not create B - this does.
     phase: p0_series
-    status: blocked_decision
+    status: shipped
     depends_on: ["B-SCENARIO-TAXONOMY-SPLIT"]
     blocked_by_external:
     parallel_safe: false
@@ -4874,10 +4874,8 @@ sessions:
       deltas of which six only said "self-hosted, not cloud") is what
       ADR-0017 is retiring.
 
-    decision_needed: AC1's literal check `hasattr(PipelineExecutor, 'slurm')` cannot pass because PipelineExecutor is a
-      typing.Literal in this repo, not the Enum the prompt assumes; AC3-6 use a nonexistent `SCENARIOS` dict (AC2-3
-      allow equivalents), and the session-start origin check is blocked because `git fetch` is refused by the sandbox
-      proxy (authentication required) and `origin/feat/scenario-b-hpc` does not exist.
+    merged_at: '2026-10-26'
+    pr: 385
     decision_recommended: Accept the Literal-based equivalents for AC1 or reword it to `'slurm' in
       typing.get_args(PipelineExecutor)`; if a real Enum is wanted, make that a separate decision since it changes how
       the writers serialise the field. Run the origin-divergence check from an unsandboxed shell before pushing.
