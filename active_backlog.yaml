@@ -6626,7 +6626,7 @@ sessions:
       This entry is the second canary for the autonomous loop: small,
       test-only and outside every protected path on purpose.
     phase: p0_series
-    status: blocked_decision
+    status: open
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -6639,10 +6639,9 @@ sessions:
     source_of_truth_views:
       - backend/backend/pagination.py
     pr_title_template: "test: B-CANARY-LOOP-2 — pin paginate's sort whitelist and offsets"
-    branch_name_template: "test/pagination-contract-2"
+    branch_name_template: "test/pagination-contract-3"
     role_framing:
     notes: >-
       Added 2026-10-26 as the second clean-merge canary for jackpot-loop,
       after B-CANARY-LOOP-1 (#389). Expected values follow from reading
       pagination.py; the tests use literals.
-    decision_needed: '2 finding(s) at or above important on PR #396 — see ~/Projects/operation_jackpot/scripts_jackpot/reviews/jackpot/pr_396_review.md'
