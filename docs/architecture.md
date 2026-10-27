@@ -494,7 +494,7 @@ Each scenario produces a different bundle of files under `~/.jackpot/`:
 | `jackpot images export/import` | Pre-stage container images for air-gapped install |
 | `jackpot files promote` | Change storage state of a file_reference |
 | `jackpot profiles list/add/edit` | Manage execution profiles |
-| `jackpot peers list/add/remove` | Manage federation peers |
+| `jackpot peers list/add` | List and register federation peers (`remove`, `disable` and `set-transport` are planned; `B-FEDERATION-PEERS-CLI-2`) |
 | `jackpot policy enable/disable/list` | Manage runtime policies (sovereignty, residency, etc.) |
 | `jackpot backup/restore` | Database + managed-storage backups |
 
@@ -1314,7 +1314,7 @@ Federation in v1 uses bilateral mesh, not named federation groups:
 
 - A `federated_instances` table holds peer records (URL, role, API key reference, policy fields)
 - Trust is established out-of-band: operators exchange URLs and credentials by email/Signal/in-person
-- Each operator writes a peer record (the `jackpot peers add --base-url X --api-key Y` CLI for this is not built — `B-FEDERATION-PEERS-CLI`)
+- Each operator writes a peer record (`jackpot peers add --name N --base-url X --api-key-secret-name <secret-name> --role R`; peers register disabled until `--enable`)
 - Federation membership is emergent from peer relationships, not declared via a "federation" object
 - `federation_tags` (multivalued) allow soft grouping: "all peers tagged `pnw_wastewater_consortium`" can be addressed as a logical federation without requiring a `federations` table
 
@@ -1489,7 +1489,8 @@ The delay-tolerant and file-based federation transports named in §2.3 (Google D
 **Configuration mechanism.** Transport is set when a peer is registered or updated:
 
 ```bash
-# Planned CLI surface — not built; B-FEDERATION-PEERS-CLI.
+# Planned CLI surface — `peers add` exists but takes none of these flags yet, and `set-transport`
+# does not exist: both need a backend route first (B-FEDERATION-PEERS-CLI-2).
 jackpot peers add --base-url <url> --api-key <ref> --transport https
 jackpot peers add --bundle-store <path> --transport sneakernet
 jackpot peers set-transport --peer <peer_id> --transport dtn --config <json>

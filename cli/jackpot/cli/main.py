@@ -13,6 +13,7 @@ from jackpot.cli.auth import auth
 from jackpot.cli.doctor import doctor
 from jackpot.cli.files import files
 from jackpot.cli.init import init
+from jackpot.cli.peers import peers
 from jackpot.cli.pipelines import pipelines
 from jackpot.cli.samples import samples
 from jackpot.cli.submissions import submissions
@@ -100,6 +101,7 @@ cli.add_command(pipelines)
 cli.add_command(files)
 cli.add_command(submissions)
 cli.add_command(doctor)
+cli.add_command(peers)
 
 # Upload commands are top-level (not grouped) for ergonomics
 cli.add_command(upload)
