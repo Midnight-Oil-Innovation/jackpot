@@ -4892,7 +4892,7 @@ sessions:
       string only in docs. Either build the CLI or keep writing peer rows
       by hand; what is not acceptable is a doc that reads as shipped.
     phase: federation_stage_1
-    status: tracked_not_scheduled
+    status: shipped
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -4936,6 +4936,9 @@ sessions:
       is deleted by B-SCENARIO-TAXONOMY-SPLIT's second guard, not
       consumed here.
 
+    merged_at: '2026-10-27'
+    merge_sha: 73b1013
+    pr: 403
   - id: B-FEDERATION-PEERS-CLI-2
     title: Peer transport and disable need a backend route before the CLI can offer them
     short_description: |
