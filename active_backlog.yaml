@@ -6626,7 +6626,7 @@ sessions:
       This entry is the second canary for the autonomous loop: small,
       test-only and outside every protected path on purpose.
     phase: p0_series
-    status: open
+    status: blocked_decision
     depends_on: []
     blocked_by_external:
     parallel_safe: true
@@ -6645,3 +6645,4 @@ sessions:
       Added 2026-10-26 as the second clean-merge canary for jackpot-loop,
       after B-CANARY-LOOP-1 (#389). Expected values follow from reading
       pagination.py; the tests use literals.
+    decision_needed: '2 finding(s) at or above important on PR #399 — see ~/Projects/operation_jackpot/scripts_jackpot/reviews/jackpot/pr_399_review.md'
