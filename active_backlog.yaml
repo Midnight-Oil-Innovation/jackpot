@@ -4936,6 +4936,39 @@ sessions:
       is deleted by B-SCENARIO-TAXONOMY-SPLIT's second guard, not
       consumed here.
 
+  - id: B-FEDERATION-PEERS-CLI-2
+    title: Peer transport and disable need a backend route before the CLI can offer them
+    short_description: |
+      `jackpot peers list` and `jackpot peers add` shipped in
+      B-FEDERATION-PEERS-CLI over the existing GET/POST
+      /api/v1/federation/instances routes. `peers set-transport`,
+      `peers disable`, and `peers add --transport` cannot be built from the
+      CLI alone: POST /instances does not insert transport_type or
+      transport_config, and there is no update or delete route.
+    phase: federation_stage_1
+    status: tracked_not_scheduled
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: false
+    parallel_safe_reason: "Adds a capability-guarded route (federation:configure_peer); a person merges it."
+    effort_sessions: 1
+    primary_files:
+      - backend/backend/routers/federation.py
+      - cli/jackpot/cli/peers.py
+    test_files:
+      - cli/tests/test_peers_cli.py
+    source_of_truth_views:
+      - docs/architecture.md
+    pr_title_template:
+    branch_name_template:
+    role_framing:
+    notes: >
+      Add PATCH /api/v1/federation/instances/{id} (transport_type,
+      transport_config, federation_enabled) and extend POST to accept the
+      transport fields. Keep the transport values in sync with the CHECK
+      constraint from migration 2daeecbe082d. docs/architecture.md (peers
+      table row and the Planned CLI surface block) names this entry.
+
   - id: B-STORAGE-CI-LOCAL
     title: Nothing can actually produce a filesystem-backed install yet
     short_description: |
