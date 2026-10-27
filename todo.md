@@ -2998,6 +2998,7 @@ All permanent fixes for these are tracked in Phase 20 Q-9 through Q-18.
 ## Autonomous-loop canary
 
 - [x] **B-CANARY-LOOP-1** Pin epiweek's year/month precision contract and year-boundary weeks. Shipped 2026-10-26: `tests/test_epiweek.py` gains `test_precision_year_and_month_return_all_none` (precision `year` and `month` return `None` for all four fields) and `test_year_boundary_weeks` (five literal date/value cases, 2020-12-31 to 2021-01-04, where MMWR and ISO disagree on 2021-01-03). Test-only; `backend/backend/epiweek.py` is unchanged. Status of record lives in `active_backlog.yaml`.
+- [x] **B-CANARY-LOOP-2** Pin paginate's sort whitelist, direction fallback and offset arithmetic. Shipped 2026-10-26: new `tests/test_pagination.py` with five tests (nine items) that replace `backend.database.execute_query` with a recording fake, so no database is needed: exact count and page SQL with `_limit`/`_offset` for page 3 of 20, an out-of-whitelist `sort_by` falling back to `created_at`, `sort_dir` normalisation (`asc`/`ASC`/`Desc` and the `DESC` fallback for `sideways` and empty), caller params merged without mutating the input dict, and an empty count result returning total 0. Test-only; `backend/backend/pagination.py` is unchanged. Status of record lives in `active_backlog.yaml`.
 
 ## Notes for the next session
 
