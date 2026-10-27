@@ -2137,9 +2137,8 @@ The five canonical triage roles, using the default label strings
 
 ### Domain docs
 
-Single-context: `CONTEXT.md` + `docs/adr/` at the repo root, neither of
-which exists yet — `docs/domain_reference.md` and `docs/architecture.md`
-serve as the working glossary and decision record in the meantime. See
+Single-context: `CONTEXT.md` (the glossary) and `docs/adr/` (decision
+records) at the repo root. `docs/architecture.md` holds the architecture. See
 `docs/agents/domain.md`.
 
 ## Alembic single-flight (hard rule)
