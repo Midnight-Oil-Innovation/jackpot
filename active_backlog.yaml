@@ -6619,3 +6619,64 @@ sessions:
       literals.
     merged_at: '2026-10-25'
     pr: 389
+
+  - id: B-CI-STATUS-MD-1
+    title: Stop docs/STATUS.md conflicting between parallel branches
+    short_description: >-
+      The committed body of docs/STATUS.md holds test_count, alembic_head,
+      scenario_count, lint_baseline and the active queue copied from
+      active_backlog.yaml. The status-regen pre-commit hook and the CI
+      guardrails job both run `gen_status.py --check` and fail when the body
+      is stale. Any PR that adds a test or flips a backlog entry edits the
+      same lines, so the PR that merges second is stale against the merged
+      result even when git finds no textual conflict. This is why
+      jackpot-loop and jackpot-batch default to width 1.
+    phase: p0_series
+    status: blocked_decision
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: false
+    parallel_safe_reason: >-
+      Edits CI config and the docs checks that every other branch runs
+      against; run alone.
+    effort_sessions: 1
+    primary_files:
+      - scripts/gen_status.py
+      - scripts/check_docs.py
+      - .pre-commit-config.yaml
+      - .github/workflows/guardrails.yml
+      - Makefile
+      - docs/STATUS.md
+    test_files: []
+    source_of_truth_views:
+      - scripts/gen_status.py
+    pr_title_template:
+    branch_name_template:
+    role_framing:
+    notes: >-
+      Needs a person to choose the option; a CI-config change is not merged
+      by the loop. Options, read from source and not run:
+
+      1. Stop committing the body. Untrack docs/STATUS.md (or only its stable
+      section) and generate it in CI or with `make status`. Removes the
+      collision. Check first what reads the file: scripts/check_docs.py and
+      the docs that cite it.
+
+      2. A workflow on development regenerates and commits STATUS.md after
+      each merge; PRs stop running --check. Costs a bot commit per merge, a
+      file that is stale between merges, and a token that can push to
+      development.
+
+      3. A merge queue that regenerates before each merge. Needs GitHub
+      branch settings.
+
+      A .gitattributes merge driver does not work: GitHub's squash merge
+      ignores local drivers.
+
+      Recommended: option 1. If chosen, raising --max-width above 1 becomes
+      reasonable and the "default width is 1" explanation in
+      scripts_jackpot/RESUMING_JACKPOT.md Part 1 needs updating.
+    decision_needed: Which of the three options removes the STATUS.md collision (untrack the body, regenerate after
+      merge on development, or a merge queue). Options 2 and 3 change CI and branch rules; option 1 changes what
+      check_docs.py reads.
+    decision_recommended: Option 1, untrack the body and generate it in CI or with `make status`.
