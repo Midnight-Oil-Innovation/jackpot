@@ -40,7 +40,7 @@ For reference, a multi-context repo (signalled by `CONTEXT-MAP.md` at the root) 
         └── docs/adr/
 ```
 
-Neither `CONTEXT.md` nor `docs/adr/` exists yet — that's expected. Don't create them preemptively.
+This repo is single-context, so none of the multi-context files above exist (`CONTEXT-MAP.md`, per-context `CONTEXT.md` or `src/<context>/docs/adr/`). Don't create them preemptively.
 
 ## Use the glossary's vocabulary
 
