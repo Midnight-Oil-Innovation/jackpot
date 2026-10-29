@@ -30,10 +30,11 @@ dependencies = [
     "linkml-runtime==1.7.2",
     "pandas==2.2.2",
     # Neither is imported here: pillow comes from streamlit (which capped it
-    # below its patched version until the 1.54 bump), protobuf from streamlit
-    # and the google-cloud stack. Floored so a resolver that finds a new cap
-    # elsewhere fails loudly instead of silently reverting.
-    "pillow>=12.3.0",
+    # below 13, the first patched line, through 1.66.0; 1.66.1 allows <14),
+    # protobuf from streamlit and the google-cloud stack. Floored so a
+    # resolver that finds a new cap elsewhere fails loudly instead of
+    # silently reverting.
+    "pillow>=13.0.0",
     "protobuf>=5.29.6",
     "psycopg2-binary==2.9.9",
     "pydantic==2.7.1",
@@ -47,9 +48,9 @@ dependencies = [
     # Imported directly (starlette.middleware.base), so pinned here rather
     # than inherited from FastAPI's resolution.
     "starlette==1.7.0",
-    "streamlit==1.54.0",
+    "streamlit==1.66.1",
     "urllib3>=2.8.0,<3",
-    "uvicorn[standard]==0.29.0",
+    "uvicorn[standard]>=0.30,<1",
 ]
 
 [dependency-groups]
