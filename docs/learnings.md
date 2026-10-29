@@ -4169,3 +4169,24 @@ removes it.
 - `cli/jackpot/cli/init.py` needed no edit: it reads the registry generically. The Docker wording that leaked into B's output lived in `writers.py` (the presign-secret note and the README file list) and in B's own description, so those were made conditional on `compose_profile` rather than rewritten for everyone.
 
 **Watch out for:** `PIPELINE_EXECUTOR=slurm` is now emitted into B's `.env.local`, but `Settings.pipeline_executor` (`config.py`) does read it, but the only consumers are `pipeline_config/legacy.py`, which renames `gcp_batch` to `google-batch` and otherwise passes the value through as Nextflow's `executor` (and refuses to render without `gcp_project_id`), and `batch_submitter.py`, which only logs it. Real Slurm runs go through `execution_profiles` (Critical Rule 59), so the env value decides nothing for B. `container_engine` likewise reaches only `jackpot.toml`, not an env var, because no backend setting reads one.
+
+---
+
+## Clearing the Dependabot backlog: a transitive cap held back 41 alerts — 2026-10-29
+
+**What was built:** #410 (filelock, virtualenv, dnspython), #411 (`streamlit` 1.54.0 → 1.66.1, `pillow>=13.0.0`, `uvicorn[standard]>=0.30,<1`) and five GitHub Actions bumps took the open Dependabot alerts on `development` from 54 to 0.
+
+**Key decisions:**
+
+- Pillow was 41 of the 54 alerts and could not be patched by touching Pillow: `streamlit` declared `pillow<13` from 1.54.0 through 1.66.0, and 13.0.0 was the first patched line. The only fix was moving the framework, 12 minors, to the first release whose cap is `<14` (1.66.1). Reading the cap from the dependent's PyPI metadata took one `curl`; `uv lock --upgrade-package pillow` simply no-ops and says nothing about why.
+- #410 held virtualenv at 21.14.13 rather than 21.15.1, because deptrust returned `review` on the newer one for age alone and the older one already fixed both alerts. `uv lock --upgrade-package 'virtualenv==X'` is how to take a vetted version instead of the resolver's newest.
+- `uvicorn[standard]` moved from an exact pin to a range with a floor. The floor is what 1.66.1 needs; the lock, not the specifier, records that 0.54.0 was chosen.
+- #291 (a Dependabot floor bump) was closed, not merged. Dependabot had regenerated `uv.lock` with a newer `uv`: `revision` 3 → 5, dropped wheels, and stripped `python_full_version` markers from the grpcio and OpenTelemetry entries, all for a change the lock already satisfied.
+
+**Watch out for:**
+
+- **The PR title undercounts what the lockfile moves, and so does the first alert count.** #411 removed seven packages and added one; six more filelock advisories were published the same day, so the alert total rose to 60 fixed against an opening count of 54. Vet the lock diff, not the title, and recount after each merge.
+- **A merge that removes a package conflicts with an open PR that bumps it.** #411 deleted gitpython from the lock while #410 bumped it. Resolve by taking `development`'s `uv.lock` and re-running `uv lock --upgrade-package` for what the PR is actually for; do not hand-merge the lock.
+- **Green CI says nothing about a workflow that CI never runs.** `mirror-objectstore` is dispatch-only and `deploy-staging` runs only on a push to `staging` or on dispatch, so the five Actions PRs had all checks passing without a single changed line executing. `mirror-objectstore` was dispatched by hand and passed on buildx v4 and build-push v7. `deploy-staging` failed at the auth step on an empty `workload_identity_provider` because no GCP variables are set in this repo, so the Google actions at v3 are still unverified end to end.
+- **deptrust `review` on a GitHub Action means a mutable major tag.** All five bumped actions returned it for that reason only. The repo has no SHA-pinned `uses:` lines, so the signal is not new, but it is not a pass under the dependency policy either.
+- **A Streamlit render check is not an interaction check.** The app and all 16 pages render under `AppTest` on 1.66.1 with the API unreachable. That covers import and render paths only; the `st.rerun` and `use_container_width` flows were not exercised against a live backend.
