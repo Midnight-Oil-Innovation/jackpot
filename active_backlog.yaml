@@ -6657,10 +6657,33 @@ sessions:
       Needs a person to choose the option; a CI-config change is not merged
       by the loop. Options, read from source and not run:
 
-      1. Stop committing the body. Untrack docs/STATUS.md (or only its stable
-      section) and generate it in CI or with `make status`. Removes the
-      collision. Check first what reads the file: scripts/check_docs.py and
-      the docs that cite it.
+      1. Untrack the whole file. Git tracks whole files, so "the body only"
+      is not possible; all three parts (header, body, footer) are generated
+      and none is hand-written. Gitignore docs/STATUS.md and generate it with
+      `make status`. Removes the collision. Read from source, not run:
+
+      - scripts/check_docs.py tolerates a missing file (load_status returns
+      None, run prints a note) but then skips the drift checks that compare
+      the Python and schema versions docs state against STATUS.md, and still
+      passes. Make it fail on a missing file in CI, and run gen_status.py
+      before check_docs.py in guardrails.yml (the --check step already sits
+      before it).
+      - tests/test_gen_status.py:26 reads docs/STATUS.md at import and
+      tests/test_schema_version_agreement.py:23 reads it for schema_version:.
+      Both fail without the file, so generate it before tests in CI and run
+      `make status` first locally. tests/test_check_docs.py (lines 522, 708)
+      assert on covers-missing and pathref violations, not drift; expected
+      to pass without the file, not run.
+      - Remove the status-regen pre-commit hook; nothing committed is left
+      to compare against.
+      - Docs that cite the path (CLAUDE.md, spec.md, todo.md) only name it
+      in prose. check_docs path-existence checks use is_file() on the
+      filesystem, so a generated file that is present passes. Line 878
+      builds its scan list from git ls-files, so an ignored STATUS.md drops
+      out of the scan; harmless as far as read, what else that list feeds
+      was not traced.
+      - Not checked: whether check_backlog.py validates that the
+      docs/STATUS.md paths in primary_files exist.
 
       2. A workflow on development regenerates and commits STATUS.md after
       each merge; PRs stop running --check. Costs a bot commit per merge, a
@@ -6673,7 +6696,7 @@ sessions:
       A .gitattributes merge driver does not work: GitHub's squash merge
       ignores local drivers.
 
-      Recommended: option 1. If chosen, raising --max-width above 1 becomes
+      Recommended: option 1, the whole file. If chosen, raising --max-width above 1 becomes
       reasonable and the "default width is 1" explanation in
       scripts_jackpot/RESUMING_JACKPOT.md Part 1 needs updating.
     decision_needed: Which of the three options removes the STATUS.md collision (untrack the body, regenerate after
