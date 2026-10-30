@@ -6151,6 +6151,14 @@ sessions:
       It surfaced while confirming a required-status-check name on PR #273,
       not from any symptom.
 
+      Found 2026-10-29 while dry-running the deploy workflows: line 99 of
+      deploy-staging.yml runs `docker build -f backend/Dockerfile.api ...
+      backend`, and backend/Dockerfile.api is not in the tree (the only
+      Dockerfiles are the root Dockerfile.api and Dockerfile.ui). Whether it
+      was ever there was not checked. Option (a) therefore also means
+      deciding which Dockerfile the staging build uses; see
+      B-INFRA-DOCKERFILES-1 for why the root ones do not build.
+
   - id: B-DOCS-GO-PUBLIC-1
     title: Go-public tree hygiene — remove generated review artifacts before the repo is open-sourced
     short_description: >-
@@ -6711,3 +6719,61 @@ sessions:
       merge on development, or a merge queue). Options 2 and 3 change CI and branch rules; option 1 changes what
       check_docs.py reads.
     decision_recommended: Option 1, untrack the body and generate it in CI or with `make status`.
+
+  - id: B-INFRA-DOCKERFILES-1
+    title: Root Dockerfile.api and Dockerfile.ui cannot build, they use Python 3.11 and the project needs 3.12
+    short_description: >-
+      Both `Dockerfile.api` and `Dockerfile.ui` start `FROM python:3.11-slim`
+      and copy `uv:latest`, but backend, cli and schema all declare
+      `requires-python = ">=3.12"`. `uv sync --frozen` therefore finds no
+      acceptable interpreter, downloads the newest CPython (3.15.2 on
+      2026-10-29) and tries to compile psycopg2-binary, pydantic-core,
+      greenlet and watchfiles from source, which fails ("pg_config is
+      required"). It fails identically on 84a1a3a, before the Streamlit
+      bump, and on both linux/arm64 and linux/amd64, so no dependency change
+      caused it. docker-compose.yml builds both files (lines 107-109 and
+      156-158), so `docker compose build` should fail too; that was not run.
+      With the base image changed to python:3.12-slim in a scratch copy, the
+      UI image built, `streamlit run frontend/app.py` with the Dockerfile's
+      own flags answered 200 on /_stcore/health, and `import backend.main`
+      worked (uvicorn 0.54.0, streamlit 1.66.1, pillow 13.0.0).
+    phase: p0_series
+    status: open
+    depends_on: []
+    blocked_by_external:
+    parallel_safe: true
+    parallel_safe_reason: >-
+      Two Dockerfiles and one compose file; touches no authorization path
+      and adds no migration.
+    effort_sessions: 1
+    primary_files:
+      - Dockerfile.api
+      - Dockerfile.ui
+      - docker-compose.yml
+    test_files: []
+    source_of_truth_views:
+      - backend/pyproject.toml
+      - .python-version
+    pr_title_template:
+    branch_name_template:
+    role_framing:
+    notes: >-
+      Work, in order:
+
+      1. Change `FROM python:3.11-slim` to the version `.python-version`
+      names (3.12) in both files. Prefer one source for the number over a
+      third copy; if the Dockerfiles cannot read .python-version, say so in a
+      comment beside each FROM.
+
+      2. Pin the uv image (`ghcr.io/astral-sh/uv:latest` is unpinned, so the
+      build changes whenever uv does) to the version the lock was produced
+      with, or record why latest is fine.
+
+      3. Build both: `docker build -f Dockerfile.api .` and
+      `docker build -f Dockerfile.ui .`, then run the UI image and check
+      /_stcore/health. Then `docker compose build`. Use the real outputs;
+      the Dockerfile.api build also installs Seqsender, which the dry run
+      did not get past.
+
+      Not in scope: the missing backend/Dockerfile.api that deploy-staging.yml
+      builds; that belongs to B-INFRA-STAGING-1 (stand up or delete).
