@@ -1,14 +1,15 @@
 import codecs
 import contextlib
 import csv
-import hashlib
 import io
 import json
 import logging
+import shutil
 import tempfile
+import uuid
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -24,9 +25,10 @@ from backend.file_detector import (
     FileDetectorError,
     detect_files,
     get_convenience_uris,
+    is_safe_path_component,
     validate_file_type,
 )
-from backend.file_fingerprint import FINGERPRINT_CHUNK_SIZE
+from backend.file_fingerprint import cheap_fingerprint
 from backend.ingest_files import VALID_STORAGE_INTENTS, register_file
 from backend.notifications import NotificationEvents, create_notification
 from backend.rate_limit import limiter
@@ -206,37 +208,35 @@ def _coerce_types(payload: dict) -> dict:
     return out
 
 
+def _require_safe_name(value: object, label: str) -> None:
+    """422 unless ``value`` can be used as one component of a file path."""
+    if not is_safe_path_component(value):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Unsafe {label} {value!r}. Use up to 255 letters, digits, '.', '_' or '-', "
+                "starting with a letter, digit or '_'."
+            ),
+        )
+
+
 def _insert_sample(payload: dict, conn) -> dict:
     payload = _coerce_types(payload)
+    # The validator requires ``sample_type``; the column is ``sample_type_ww``.
+    if payload.get("sample_type") is not None:
+        payload.setdefault("sample_type_ww", payload["sample_type"])
     filtered = {k: v for k, v in payload.items() if v is not None and k in _SAMPLE_COLUMNS}
     cols = sorted(filtered.keys())
     if "sample_id" not in filtered:
         raise HTTPException(status_code=422, detail="sample_id is required.")
+    # Every path that creates a sample comes through here (upload, csv, register).
+    _require_safe_name(filtered["sample_id"], "sample_id")
     placeholders = [f":{c}" for c in cols]
     query = (
         f"INSERT INTO samples ({', '.join(cols)}) VALUES ({', '.join(placeholders)}) RETURNING *"
     )
     rows = execute_write(query, filtered, conn=conn)
     return rows[0]
-
-
-def _cheap_fingerprint_bytes(data: bytes) -> tuple[int, str, str]:
-    """Compute the cheap fingerprint from in-memory bytes.
-
-    Mirrors :func:`backend.file_fingerprint.cheap_fingerprint` but skips
-    the URI-resolution layer for the ``/upload`` path where the bytes
-    are already in hand. Phase P0f F-6.
-    """
-    size = len(data)
-    if size == 0:
-        empty = hashlib.sha256(b"").hexdigest()
-        return (0, empty, empty)
-    if size < 2 * FINGERPRINT_CHUNK_SIZE:
-        digest = hashlib.sha256(data).hexdigest()
-        return (size, digest, digest)
-    head = hashlib.sha256(data[:FINGERPRINT_CHUNK_SIZE]).hexdigest()
-    tail = hashlib.sha256(data[-FINGERPRINT_CHUNK_SIZE:]).hexdigest()
-    return (size, head, tail)
 
 
 def _insert_sample_files(
@@ -389,7 +389,7 @@ def _ingest_one(
     payload["surveillance_relevant"] = surveillance_relevant
     payload["quality_status"] = quality_status
     payload["scrub_status"] = scrub_status
-    payload.setdefault("pii_scan_status", "PENDING")
+    payload["pii_scan_status"] = "PENDING"  # platform-set; client value ignored
     payload["ingest_method"] = ingest_method
     payload.setdefault("sharing_level", "PRIVATE")
     payload["fastq_r1_uri"] = fastq_r1_uri
@@ -493,6 +493,31 @@ def _validate_register_uri_scheme(uri: str) -> None:
     )
 
 
+def _stage_upload(source: BinaryIO, filename: str, key: str) -> tuple[str, tuple[int, str, str]]:
+    """Check one uploaded file and stage it; returns (uri, cheap fingerprint).
+
+    ``source`` is the spooled upload, copied in chunks so the file is never
+    held in memory.
+    """
+    # Critical Rule 11: file content vs extension validation lives only in
+    # file_detector, which needs a path carrying the original name.
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_path = Path(tmpdir) / filename
+        with tmp_path.open("wb") as out:
+            shutil.copyfileobj(source, out)
+        try:
+            validate_file_type(tmp_path)
+        except FileDetectorError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        fingerprint = cheap_fingerprint(str(tmp_path))
+        try:
+            with tmp_path.open("rb") as staged:
+                uri = stage_file(staged, key)
+        except StorageError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return uri, fingerprint
+
+
 @router.post("/upload", status_code=201)
 @limiter.limit(_INGEST_LIMIT)
 async def upload(
@@ -513,6 +538,7 @@ async def upload(
     sample_id = meta.get("sample_id")
     if not sample_id:
         raise HTTPException(status_code=422, detail="metadata.sample_id is required.")
+    _require_safe_name(sample_id, "sample_id")
 
     # Before any byte is staged: an unauthorized ingest should not leave
     # files in object storage.
@@ -522,36 +548,27 @@ async def upload(
     if fastq_r2 is not None and fastq_r2.filename:
         uploads.append(fastq_r2)
 
+    # All names are checked before the first byte is written anywhere.
+    for up in uploads:
+        _require_safe_name(up.filename, "filename")
+    if len({up.filename for up in uploads}) != len(uploads):
+        raise HTTPException(status_code=422, detail="R1 and R2 must have different filenames.")
+
     uri_map: dict[str, str] = {}
     size_map: dict[str, int] = {}
     fingerprint_map: dict[str, tuple[int, str, str]] = {}
+    # Unique per request: a repeat sample_id fails only at INSERT, after staging,
+    # and must not have overwritten the existing sample's files by then.
+    staging_prefix = f"staging/{sample_id}/{uuid.uuid4().hex}"
     for up in uploads:
-        filename = up.filename
-        if not filename:
-            raise HTTPException(status_code=422, detail="Uploaded file is missing a filename.")
-        data = await up.read()
-        # Critical Rule 11: file content vs extension validation lives only
-        # in file_detector. Write the bytes to a temp file with the original
-        # name so validate_file_type() can sniff content + check extension
-        # before we stage anything to object storage.
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmp_path = Path(tmpdir) / filename
-            tmp_path.write_bytes(data)
-            try:
-                validate_file_type(tmp_path)
-            except FileDetectorError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
-        # Phase P0f F-6: compute the cheap fingerprint from the bytes in
-        # hand. cheap_fingerprint(uri) on the staged URI would round-trip
-        # through object storage; the bytes are identical so we skip it.
-        fingerprint_map[filename] = _cheap_fingerprint_bytes(data)
-        key = f"staging/{sample_id}/{filename}"
-        try:
-            uri = stage_file(io.BytesIO(data), key)
-        except StorageError as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        filename = str(up.filename)  # checked above
+        # Off the event loop: disk copies scale with the size of the upload.
+        uri, fingerprint = await run_in_threadpool(
+            _stage_upload, up.file, filename, f"{staging_prefix}/{filename}"
+        )
+        fingerprint_map[filename] = fingerprint
         uri_map[filename] = uri
-        size_map[filename] = len(data)
+        size_map[filename] = fingerprint[0]
 
     # /upload always stages bytes into JACKPOT-managed storage.
     # TODO(P0f F-9): when a fresh upload cheap-fingerprint-matches an
@@ -707,6 +724,10 @@ def run_csv_ingest(*, csv_text: str | io.TextIOBase, user: dict, db) -> dict:
             filenames = _split_files_column(metadata.pop("files", "") or "")
             if not filenames:
                 raise HTTPException(status_code=422, detail="Row missing 'files' column.")
+            # A CSV may name files by full path (the import wizard's path
+            # columns), so only traversal is refused here.
+            if any(".." in name.replace("\\", "/").split("/") for name in filenames):
+                raise HTTPException(status_code=422, detail="'files' must not contain '..'.")
             # Phase P0f F-6: per-row storage intent. Default EXTERNAL per
             # Critical Rule 57; STAGED/BROKEN are internal lifecycle
             # states and rejected here. Missing column → EXTERNAL plus
@@ -890,8 +911,9 @@ def _build_sample_record(payload: "_RegisterRequest", user: dict, db: Any) -> tu
     record["sector"] = validation.sector or record.get("sector")
     record["surveillance_relevant"] = surveillance_relevant
     record["quality_status"] = quality_status
-    record.setdefault("scrub_status", "PENDING")
-    record.setdefault("pii_scan_status", "PENDING")
+    # Platform-set only: a client cannot declare its own data clean.
+    record["scrub_status"] = "PENDING"
+    record["pii_scan_status"] = "PENDING"
     record["ingest_method"] = "register"
     record.setdefault("sharing_level", "PRIVATE")
     record["fastq_r1_uri"] = fastq_r1_uri

@@ -4190,3 +4190,13 @@ removes it.
 - **Green CI says nothing about a workflow that CI never runs.** `mirror-objectstore` is dispatch-only and `deploy-staging` runs only on a push to `staging` or on dispatch, so the five Actions PRs had all checks passing without a single changed line executing. `mirror-objectstore` was dispatched by hand and passed on buildx v4 and build-push v7. `deploy-staging` failed at the auth step on an empty `workload_identity_provider` because no GCP variables are set in this repo, so the Google actions at v3 are still unverified end to end.
 - **deptrust `review` on a GitHub Action means a mutable major tag.** All five bumped actions returned it for that reason only. The repo has no SHA-pinned `uses:` lines, so the signal is not new, but it is not a pass under the dependency policy either.
 - **A Streamlit render check is not an interaction check.** The app and all 16 pages render under `AppTest` on 1.66.1 with the API unreachable. That covers import and render paths only; the `st.rerun` and `use_container_width` flows were not exercised against a live backend.
+
+## Browser upload of a FASTQ pair (#453) — 2026-12-30
+**What was built:** the upload page sends every field the API and the `samples` table need, and `/upload` streams files from disk with names checked first.
+**Key decisions:**
+- One rule, `file_detector.is_safe_path_component`, refuses (422) rather than rewrites a filename or `sample_id`; `_insert_sample` applies it, so upload, CSV and register all get it.
+- The staging key carries a per-request segment: a repeat `sample_id` fails only at INSERT, after staging, and used to overwrite the first sample's files.
+- Page choices and required fields are repeated in `frontend/pages/upload.py` (the UI image ships without `backend`); `tests/test_upload_page.py` replays the page's payload against the API so drift fails.
+**Watch out for:**
+- The API streams, but `st.file_uploader` buffers each file in the UI process; `maxUploadSize` is in `frontend/.streamlit/config.toml`.
+- The validator's `sample_type` is the column `sample_type_ww`; ingest maps it, the samples PATCH path does not.

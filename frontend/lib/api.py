@@ -110,8 +110,13 @@ class ApiClient:
         data: dict | None = None,
     ) -> Any:
         url = self.base_url + ("/" + path.lstrip("/"))
+        # An upload takes as long as the file is large, and the server answers
+        # only after staging it, so only the connect phase is bounded.
+        timeout: float | httpx.Timeout = self._timeout
+        if files:
+            timeout = httpx.Timeout(None, connect=self._timeout)
         try:
-            with httpx.Client(timeout=self._timeout, cookies=self._cookies) as c:
+            with httpx.Client(timeout=timeout, cookies=self._cookies) as c:
                 resp = c.request(
                     method,
                     url,
