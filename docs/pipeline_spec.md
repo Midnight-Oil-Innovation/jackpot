@@ -15,8 +15,9 @@ There is no deadline and no staged demo. The audience, when it is ready, is
 two academic collaborators on the wastewater privacy work. Work is done by
 one maintainer plus coding agents.
 
-This file is the spec. Tickets are GitHub Issues, one per vertical slice,
-each citing a section here. Nothing from this spec is tracked in
+This file is the decision record. Issue #451 carries the same spec as user
+stories and testing decisions, and its sub-issues are the tickets, one per
+vertical slice. Where the two disagree, this file wins. Nothing from this spec is tracked in
 `active_backlog.yaml` or `todo.md`.
 
 ## 2. What is true today
