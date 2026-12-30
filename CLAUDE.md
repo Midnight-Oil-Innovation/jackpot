@@ -121,22 +121,31 @@ If the session crosses from conversation into action — even a single edit — 
 
 ### Merge autonomy
 
-Claude opens the PR, waits for CI, and **merges without asking** for:
+Changed 2026-12-29 by maintainer decision (`docs/pipeline_spec.md` §5): the
+stop list is now security only. Migrations, API contract changes and design
+choices inside an agreed spec no longer stop.
 
-- documentation, comments, and docstrings
-- tests, fixtures, and test tooling
-- CI workflow and lint/type configuration
+Claude opens the PR, waits for CI and review, and **merges without asking**
+for everything not on the stop list below, including:
+
+- documentation, tests, fixtures, CI and lint/type configuration
 - dependency bumps that pass `scripts/verify_licenses.py` and deptrust
-- a single-file fix accompanied by a test verified to fail without it
+- features and fixes, with their tests
+- migrations (Alembic single-flight still applies)
+- a change to an API contract or a response shape, marked breaking per the
+  Commit Convention
+- a new endpoint that reuses an existing permission check unchanged
 
 Claude **stops and asks** for:
 
 - anything under `backend/backend/authz/**`, `auth/guards.py`, or a route that
   adds, removes or moves a permission check
-- migrations
-- IAM, Terraform, or anything that changes what a deployment exposes
-- a change to an API contract or a response shape
-- any fix where the right answer is a design choice rather than a mechanical one
+- a migration that creates or populates `authz_capability_grants` or
+  `authz_policies`
+- credentials, secrets, IAM, Terraform, or anything that changes what a
+  deployment exposes
+- a review finding at or above important that Claude believes is wrong
+  (Rule 76)
 
 The dividing line is not size, it is whether being wrong is recoverable by
 reading the diff. A wrong docstring is visible; a wrong `WHERE` clause on a
