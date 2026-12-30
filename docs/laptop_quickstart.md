@@ -63,6 +63,9 @@ They live in `~/.jackpot/refdata`. To move them, set
 that runs `jackpot refdata`, or pass `jackpot refdata --dir`. A launch that
 needs a missing database is refused with the fetch command to run.
 
+An interactive `jackpot init configure` (scenarios A to C) also offers to fetch
+them. The default is no.
+
 ## Pipeline work directory
 
 The seeded `default-local` execution profile has an empty work directory,
