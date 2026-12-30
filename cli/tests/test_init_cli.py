@@ -227,6 +227,7 @@ class TestConfigureInteractivePrompts:
         # Inputs in order:
         #   org name, email, deployment URL, accept derived CORS,
         #   I-3c backend-submission: enable? NCBI? ENA?
+        #   reference databases: choose now?
         result = runner.invoke(
             init,
             [
@@ -246,6 +247,7 @@ class TestConfigureInteractivePrompts:
                 "y\n"
                 "y\n"
                 "y\n"
+                "n\n"
                 "n\n"
             ),
         )
