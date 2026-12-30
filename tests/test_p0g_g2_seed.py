@@ -66,7 +66,10 @@ def test_seed_default_local_profile_present(test_db_url):
     row = rows[0]
     assert row["executor_type"] == "LOCAL"
     assert row["container_engine"] == "DOCKER"
-    assert row["work_dir"] == "/srv/jackpot/work"
+    # Empty means "use the deployment's configured work dir": the launch
+    # path falls through to settings.work_dir. The original seed value was
+    # a server path a laptop cannot write to.
+    assert row["work_dir"] == ""
     assert row["is_default"] is True
     assert row["active"] is True
     # JSONB '{}' returns as an empty dict via SQLAlchemy.
