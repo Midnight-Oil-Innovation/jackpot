@@ -212,7 +212,9 @@ def poll_cluster_run_logs() -> dict[str, int]:
         rows = execute_query(
             "SELECT run_id, work_dir, status, poller_log_offset "
             "FROM pipeline_runs "
-            "WHERE status = ANY(:active) AND work_dir IS NOT NULL",
+            "WHERE status = ANY(:active) AND work_dir IS NOT NULL "
+            # local_runner owns those from queue to terminal state.
+            "AND launcher_type <> 'local'",
             {"active": list(_ACTIVE_STATUSES)},
             conn=db,
         )
