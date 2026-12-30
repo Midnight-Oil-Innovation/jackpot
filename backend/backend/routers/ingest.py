@@ -223,7 +223,7 @@ def _require_safe_name(value: object, label: str) -> None:
 def _insert_sample(payload: dict, conn) -> dict:
     payload = _coerce_types(payload)
     # The validator requires ``sample_type``; the column is ``sample_type_ww``.
-    if payload.get("sample_type") is not None:
+    if payload.get("source_type") == "Wastewater" and payload.get("sample_type"):
         payload.setdefault("sample_type_ww", payload["sample_type"])
     filtered = {k: v for k, v in payload.items() if v is not None and k in _SAMPLE_COLUMNS}
     cols = sorted(filtered.keys())

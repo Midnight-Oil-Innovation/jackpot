@@ -79,6 +79,12 @@ FLOAT_FIELDS = {
     "pm25_ug_m3",
     "pm10_ug_m3",
 }
+WASTEWATER_SAMPLE_TYPES = (
+    "grab",
+    "composite_24hr_flow_weighted",
+    "composite_24hr_time_weighted",
+    "other",
+)
 PLATFORMS = ("Illumina", "Oxford_Nanopore", "PacBio", "Ion_Torrent", "Other")
 EXPERIMENT_TYPES = (
     "WGS",
@@ -126,6 +132,8 @@ def _source_field(field: str):
     if field in LIST_FIELDS:
         raw = st.text_input(f"{label} (separate several with ;)", key=key)
         return [part.strip() for part in raw.split(";") if part.strip()]
+    if field == "sample_type":
+        return st.selectbox(label, ("", *WASTEWATER_SAMPLE_TYPES), key=key)
     if field == "population_served":
         return st.number_input(label, min_value=0, step=1, value=None, key=key)
     if field in FLOAT_FIELDS:

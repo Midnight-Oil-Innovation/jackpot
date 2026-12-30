@@ -2,13 +2,13 @@
 <!-- status: reference -->
 
 head_sha: 58437f0
-generated_at: 2026-12-30T21:38:17Z
+generated_at: 2026-12-30T21:43:21Z
 
 python_version: 3.12
 schema_version: v5.0.0
 scenario_count: 4
 alembic_head: a93245cde3d4
-test_count: 3574
+test_count: 3580
 lint_baseline: 65
 
 ## Active queue (`active_backlog.yaml`)

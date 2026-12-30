@@ -227,3 +227,54 @@ async def test_upload_memory_does_not_grow_with_file_size(client, local_storage,
     assert resp.json()["data"]["files"][0]["file_size_bytes"] == size
     (staged,) = _files_under(local_storage)
     assert staged.stat().st_size == size
+
+
+# sample_type_ww is outside the DLP scan's field set, so only an enum value may
+# reach it (Critical Rule 43).
+PII_TEXT = "Jane Doe, SSN 123-45-6789"
+
+
+def _wastewater(sample_id: str, **overrides) -> dict:
+    return _meta(
+        sample_id,
+        source_type="Wastewater",
+        population_served=5000,
+        sample_type="grab",
+        sample_matrix="raw_wastewater",
+        pretreatment=["none"],
+        concentration_method="PEG precipitation",
+        flow_rate_mgd=1.5,
+        **overrides,
+    )
+
+
+@pytest.mark.parametrize(
+    "meta",
+    [
+        _wastewater("HARD-WW") | {"sample_type": PII_TEXT},
+        _wastewater("HARD-WW") | {"sample_type_ww": PII_TEXT},
+        _wastewater("HARD-WW") | {"sample_type": [PII_TEXT]},
+        _meta("HARD-WW", sample_type_ww=PII_TEXT),
+    ],
+    ids=["sample_type", "column-name", "non-string", "non-wastewater-column-name"],
+)
+@pytest.mark.asyncio
+async def test_free_text_sample_type_is_refused(client, local_storage, tmp_path, meta):
+    r1 = tmp_path / "HARD-WW_R1.fastq.gz"
+    r1.write_bytes(FASTQ_GZ)
+    uploaded = await _upload(client, meta, r1.name)
+    registered = await client.post(
+        "/api/v1/ingest/register",
+        json={"sample_metadata": meta, "files": [{"role": "R1", "uri": r1.as_uri()}]},
+    )
+    for resp in (uploaded, registered):
+        assert resp.status_code == 422, resp.text
+        assert PII_TEXT not in resp.text
+    assert execute_query("SELECT 1 FROM samples WHERE sample_id = 'HARD-WW'") == []
+
+
+@pytest.mark.asyncio
+async def test_sample_type_is_not_mapped_for_other_source_types(client, local_storage):
+    resp = await _upload(client, _meta("HARD-ISO", sample_type="grab"), "HARD-ISO_R1.fastq.gz")
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["data"]["sample_type_ww"] is None

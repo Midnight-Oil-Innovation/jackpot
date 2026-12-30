@@ -20,6 +20,7 @@ from backend.validator import (
     VALID_PLATFORMS,
     VALID_SECTORS,
     VALID_SOURCE_TYPES,
+    VALID_WASTEWATER_SAMPLE_TYPES,
 )
 from frontend.lib import api as api_mod
 
@@ -46,7 +47,7 @@ FILLED = {
     "livestock_products": "milk; meat",
     "vector_species": "Aedes aegypti",
     "population_served": 5000,
-    "sample_type": "24h composite",
+    "sample_type": "grab",
     "sample_matrix": "raw wastewater",
     "pretreatment": "none",
     "concentration_method": "PEG precipitation",
@@ -152,6 +153,8 @@ def test_page_offers_exactly_what_the_validator_accepts(submit):
     assert sorted(st.offered["upload.sequencing_platform"]) == sorted(VALID_PLATFORMS)
     assert sorted(st.offered["upload.type_of_experiment"]) == sorted(VALID_EXPERIMENT_TYPES)
     assert sorted(st.offered["upload.sector"]) == sorted(["", *VALID_SECTORS])
+    st, _ = submit(source_type="Wastewater")
+    assert sorted(st.offered["upload.sample_type"]) == sorted(["", *VALID_WASTEWATER_SAMPLE_TYPES])
 
 
 @pytest.mark.parametrize("source_type", sorted(VALID_SOURCE_TYPES))
@@ -169,7 +172,7 @@ async def test_page_payload_is_accepted_by_the_api(client, submit, source_type):
     assert saved["source_type"] == source_type
     assert [f["read_direction"] for f in resp.json()["data"]["files"]] == ["R1", "R2"]
     if source_type == "Wastewater":
-        assert saved["sample_type_ww"] == "24h composite"
+        assert saved["sample_type_ww"] == "grab"
 
 
 def test_page_names_the_missing_fields_and_sends_nothing(submit):
