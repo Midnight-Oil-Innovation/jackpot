@@ -24,6 +24,7 @@ from backend.file_detector import (
     FileDetectorError,
     detect_files,
     get_convenience_uris,
+    is_safe_path_component,
     validate_file_type,
 )
 from backend.file_fingerprint import FINGERPRINT_CHUNK_SIZE
@@ -204,6 +205,18 @@ def _coerce_types(payload: dict) -> dict:
             with contextlib.suppress(ValueError):
                 out[col] = int(out[col])
     return out
+
+
+def _require_safe_name(value: object, label: str) -> None:
+    """422 unless ``value`` can be used as one component of a file path."""
+    if not is_safe_path_component(value):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Unsafe {label} {value!r}. Use up to 255 letters, digits, '.', '_' or '-', "
+                "starting with a letter, digit or '_'."
+            ),
+        )
 
 
 def _insert_sample(payload: dict, conn) -> dict:
@@ -513,6 +526,7 @@ async def upload(
     sample_id = meta.get("sample_id")
     if not sample_id:
         raise HTTPException(status_code=422, detail="metadata.sample_id is required.")
+    _require_safe_name(sample_id, "sample_id")
 
     # Before any byte is staged: an unauthorized ingest should not leave
     # files in object storage.
@@ -522,13 +536,15 @@ async def upload(
     if fastq_r2 is not None and fastq_r2.filename:
         uploads.append(fastq_r2)
 
+    # All names are checked before the first byte is written anywhere.
+    for up in uploads:
+        _require_safe_name(up.filename, "filename")
+
     uri_map: dict[str, str] = {}
     size_map: dict[str, int] = {}
     fingerprint_map: dict[str, tuple[int, str, str]] = {}
     for up in uploads:
-        filename = up.filename
-        if not filename:
-            raise HTTPException(status_code=422, detail="Uploaded file is missing a filename.")
+        filename = str(up.filename)  # checked above
         data = await up.read()
         # Critical Rule 11: file content vs extension validation lives only
         # in file_detector. Write the bytes to a temp file with the original
