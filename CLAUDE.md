@@ -57,11 +57,17 @@ the Current Baseline section documents for the test count.
 
 ### Before Starting Any Work
 
-1. Read `active_backlog.yaml` — the canonical list of currently-actionable work.
-   For architecture read `docs/architecture.md`; for why a decision was made read
-   `docs/adr/`; for what a term means read `CONTEXT.md`. (`spec.md` was demoted to a
-   redirect stub on 2026-08-28 — it is no longer the specification.)
-2. Read `todo.md` — find the next unchecked task
+1. Read `docs/pipeline_spec.md` — the working spec. It defines what is being
+   built, in what order, and what is frozen. For architecture read
+   `docs/architecture.md`; for why a decision was made read `docs/adr/`; for
+   what a term means read `CONTEXT.md`. (`spec.md` was demoted to a redirect
+   stub on 2026-08-28 — it is no longer the specification.)
+2. Find the next task in GitHub Issues: `gh issue list --state open`. The
+   issues titled `M<milestone>.<n>` are the spec's slices; take the lowest
+   open one whose predecessors are closed. Since 2026-12-29 `todo.md` and
+   `active_backlog.yaml` are not the work source: do not take tasks from them
+   and do not add entries to them. Their content will be reviewed and turned
+   into specs in a later step; until then they are reference only.
 3. Re-read this file (`CLAUDE.md`) — every Critical Rule applies at all times
 4. Confirm the baseline is stable: `uv run pytest tests/ schema/tests/ cli/tests/` from the workspace root. The expected test count is `test_count` in `docs/STATUS.md` — never a number quoted in prose here or elsewhere. Coverage must stay at or above the CI threshold of 80%. The post-P0d 39% number we carried briefly was a pytest-cov misconfiguration (omit list wasn't reaching the report-time matcher); fixed by making `--cov-config=pyproject.toml` explicit in addopts — see `docs/learnings.md` "Coverage measurement bug" entry. P0e (`docs/architecture/jackpot-init-cli.md`) shipped `jackpot init` operator-bootstrap CLI plus 13 absorbed Phase 22 cleanup items; see the P0e entry in `docs/learnings.md`.
 
@@ -110,11 +116,11 @@ If the session crosses from conversation into action — even a single edit — 
 
 ### Work Loop
 
-- Take the **next unchecked item** from `todo.md`
+- Take the **next open issue** per step 2 of Before Starting Any Work
 - Cross-check it against `docs/architecture.md` and the relevant `docs/adr/` entry before writing code
 - Write the code — no placeholders, no `# TODO`, no `# ... rest of code here`
 - Run the relevant tests: `uv run pytest tests/test_{module}.py -v`
-- If tests pass: check the item off in `todo.md`, commit with `git commit -a -m`, move to the next item
+- If tests pass: commit with `git commit -a -m`, open the PR with `Closes #<issue>` in its body, move to the next issue once it merges
 - If tests fail: fix and rerun — **never mark a task complete without passing tests**
 - Every ~20 tasks: pause, review `docs/architecture.md` vs the current implementation for gaps,
   log findings to `docs/learnings.md`, and resolve all gaps before continuing
