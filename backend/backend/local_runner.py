@@ -22,23 +22,35 @@ with this process's permissions.
 Launch parameters, sample ids and file paths reach Nextflow through
 ``-params-file`` and the samplesheet, never through config or shell text.
 
-ponytail: the child is tracked in module state, so this assumes one API
-process. A database-backed claim with a heartbeat would be the upgrade.
+One run at a time is enforced in the database, so it holds across processes.
+
+A run's process is identified by an ``flock`` on ``<run_dir>/child.lock``, not
+by a PID, which the kernel can hand to a stranger. The API takes the lock
+before the run is marked RUNNING, passes the open file to the Nextflow child,
+and closes its own copy only once the outcome is recorded. The kernel drops it
+when the last holder dies, so a RUNNING run whose lock can be taken has nobody
+left to finish it, and is failed.
+
+ponytail: the lock is per host, so every API process running local runs must
+share one machine. A heartbeat column is the upgrade for more than one.
 """
 
 from __future__ import annotations
 
 import csv
+import fcntl
 import json
 import logging
 import os
 import re
+import signal
 import subprocess  # nosec B404 — fixed-argv nextflow invocation, no shell
+import threading
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 from backend.config import get_settings
-from backend.database import execute_query, execute_write
+from backend.database import execute_query, execute_write, get_db
 from backend.services.launchers import LaunchSpec
 from backend.services.launchers.nextflow_launcher import launcher
 
@@ -48,6 +60,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 PIPELINES_DIR = REPO_ROOT / "pipelines"
 
 LOG_TAIL_BYTES = 4096
+SHUTDOWN_GRACE_SECONDS = 10
 
 _ENGINE_CONFIG = {
     "DOCKER": "docker.enabled = true\n",
@@ -60,6 +73,9 @@ _SAFE_SAMPLE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 # (run_id, child process, run directory) of the run in progress.
 _child: tuple[str, subprocess.Popen, Path] | None = None
+_child_lock: IO[bytes] | None = None
+# The tick runs in a worker thread and shutdown on the event loop.
+_mutex = threading.Lock()
 
 
 def _resolve_pipeline(pipeline_uri: str | None) -> Path | None:
@@ -96,7 +112,41 @@ def prepare_run(run_id: str, profile: Any) -> tuple[str, str, str]:
 
 def run_local_queue() -> None:
     """Scheduler job: finish the run in progress, then start the next one."""
-    global _child
+    with _mutex:
+        _tick()
+
+
+def shutdown() -> None:
+    """The API is stopping: stop the run in progress and record it as failed.
+
+    Left running it could never complete, because only the process that started
+    it sees its exit status, and it would hold up the queue until it ended.
+    """
+    with _mutex:
+        if _child is None:
+            return
+        run_id, process, run_dir = _child
+        if process.poll() is None:
+            _stop(process)
+            _finish(
+                run_id,
+                "FAILED",
+                f"The API shut down while this run was in progress.\n{_log_tail(run_dir)}",
+            )
+        _tick(claim=False)  # records an exit that beat us, and releases the lock
+
+
+def _stop(process: subprocess.Popen) -> None:
+    process.terminate()  # Nextflow stops its own tasks on SIGTERM
+    try:
+        process.wait(SHUTDOWN_GRACE_SECONDS)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)  # the tasks too
+        process.wait()
+
+
+def _tick(claim: bool = True) -> None:
+    global _child, _child_lock
     if _child is not None:
         run_id, process, run_dir = _child
         code = process.poll()
@@ -107,39 +157,99 @@ def run_local_queue() -> None:
         else:
             _finish(run_id, "FAILED", f"nextflow exited with code {code}\n{_log_tail(run_dir)}")
         _child = None
+        if _child_lock is not None:
+            _child_lock.close()  # only now: the outcome is recorded
 
-    run = _claim_next()
-    if run is None:
+    _fail_abandoned()
+    claimed = _claim_next() if claim else None
+    if claimed is None:
         return
+    run, lock = claimed
     try:
-        _child = (run["run_id"], _start(run), Path(run["work_dir"]).parent)
+        process = _start(run, lock.fileno())
+        _child = (run["run_id"], process, Path(run["work_dir"]).parent)
+        _child_lock = lock
     except Exception as exc:  # noqa: BLE001 — a claimed run must not stay RUNNING
         logger.exception("local_runner: could not start run %s", run["run_id"])
         _finish(run["run_id"], "FAILED", f"Could not start the run: {exc}")
+        lock.close()
 
 
-def _claim_next() -> dict | None:
-    rows = execute_write(
-        """
-        UPDATE pipeline_runs SET status = 'RUNNING'
-        WHERE id = (
-            SELECT id FROM pipeline_runs
-            WHERE launcher_type = 'local' AND status = 'QUEUED'
-              AND NOT EXISTS (
-                  SELECT 1 FROM pipeline_runs
-                  WHERE launcher_type = 'local' AND status = 'RUNNING'
-              )
-            ORDER BY launched_at, id
-            LIMIT 1
-            FOR UPDATE SKIP LOCKED
-        )
-        RETURNING *
-        """
+def _lock(run_dir: Path) -> IO[bytes]:
+    """Lock the run's lock file; BlockingIOError if a live process holds it."""
+    handle = (run_dir / "child.lock").open("ab")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        raise
+    return handle
+
+
+def _fail_abandoned() -> None:
+    """Fail RUNNING runs whose process is gone. Running it twice changes nothing."""
+    running = execute_query(
+        "SELECT run_id, work_dir FROM pipeline_runs "
+        "WHERE launcher_type = 'local' AND status = 'RUNNING'"
     )
-    return rows[0] if rows else None
+    for run in running:
+        run_dir = Path(run["work_dir"]).parent
+        try:
+            lock = _lock(run_dir)
+        except BlockingIOError:
+            continue  # alive
+        except FileNotFoundError:
+            lock = None  # no run directory, so no process either
+        message = (
+            "The run's process is gone and left no result: the API stopped "
+            "while it was in progress."
+        )
+        if (run_dir / "console.log").exists():
+            message += "\n" + _log_tail(run_dir)
+        _finish(run["run_id"], "FAILED", message)
+        if lock is not None:
+            lock.close()
 
 
-def _start(run: dict) -> subprocess.Popen:
+def _claim_next() -> tuple[dict, IO[bytes]] | None:
+    """Mark the oldest queued run RUNNING and return it with its lock held.
+
+    ``NOT EXISTS`` alone does not serialise two claimers, since neither sees the
+    other's uncommitted row. The advisory lock makes the second wait for the
+    first to commit, and its UPDATE then sees the RUNNING row (READ COMMITTED).
+    """
+    with get_db() as db:
+        execute_query("SELECT pg_advisory_xact_lock(hashtext('jackpot.local_runner'))", conn=db)
+        rows = execute_write(
+            """
+            UPDATE pipeline_runs SET status = 'RUNNING'
+            WHERE id = (
+                SELECT id FROM pipeline_runs
+                WHERE launcher_type = 'local' AND status = 'QUEUED'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM pipeline_runs
+                      WHERE launcher_type = 'local' AND status = 'RUNNING'
+                  )
+                ORDER BY launched_at, id
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED
+            )
+            RETURNING *
+            """,
+            conn=db,
+        )
+        if not rows:
+            return None
+        run = rows[0]
+        try:
+            # Before the commit, so RUNNING is never visible without the lock held.
+            return run, _lock(Path(run["work_dir"]).parent)
+        except OSError as exc:
+            _finish(run["run_id"], "FAILED", f"Could not start the run: {exc}", conn=db)
+            return None
+
+
+def _start(run: dict, lock_fd: int) -> subprocess.Popen:
     work_dir = Path(run["work_dir"])
     run_dir = work_dir.parent
     catalog = execute_query(
@@ -184,6 +294,8 @@ def _start(run: dict) -> subprocess.Popen:
             stdin=subprocess.DEVNULL,
             stdout=console,
             stderr=subprocess.STDOUT,
+            pass_fds=(lock_fd,),
+            start_new_session=True,  # so shutdown, not the terminal, stops it
         )
 
 
@@ -243,7 +355,7 @@ def _log_tail(run_dir: Path) -> str:
         return handle.read().decode("utf-8", errors="replace").replace("\x00", "")
 
 
-def _finish(run_id: str, status: str, log_tail: str | None = None) -> None:
+def _finish(run_id: str, status: str, log_tail: str | None = None, conn=None) -> None:
     execute_write(
         """
         UPDATE pipeline_runs
@@ -251,4 +363,5 @@ def _finish(run_id: str, status: str, log_tail: str | None = None) -> None:
         WHERE run_id = :run_id AND status = 'RUNNING'
         """,
         {"run_id": run_id, "status": status, "log_tail": log_tail},
+        conn=conn,
     )

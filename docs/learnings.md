@@ -4227,3 +4227,28 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 **Watch out for:**
 - The API streams, but `st.file_uploader` buffers each file in the UI process; `maxUploadSize` is in `frontend/.streamlit/config.toml`.
 - The validator's `sample_type` is the column `sample_type_ww`; ingest maps it, the samples PATCH path does not.
+
+## Strict FASTQ validation (#458) — 2026-12-30
+**What was built:** `/upload` reads every file to the end before staging any of them: four-line FASTQ records, equal R1/R2 read counts, and size and decompression limits.
+**Key decisions:**
+- Content checks are in `backend/sequence_content.py` and take no filename decisions; "does this name claim gzip" is `file_detector.is_gzip_name`.
+- A byte cap does not bound a per-record Python loop, so there are also a read-count cap and a per-request deadline, checked once per chunk.
+- The decompression limit is one number, the smaller of the absolute cap and the ratio times the file size, so a bomb is abandoned early.
+- The body cap is a route class on the ingest router, not an endpoint check: FastAPI spools the whole multipart body to disk before the endpoint runs.
+**Watch out for:**
+- `/register` and `/csv` reference files without reading them whole, so nothing here applies to them.
+- Validation is pure Python inside the request, at about 450,000 reads a second on a laptop; `upload_check_timeout_seconds` sits under the CLI's 300 s upload timeout.
+
+---
+
+## Queue and restart safety for local runs (#457) — 2026-12-30
+**What was built:** a local run whose process is gone is failed rather than left RUNNING, the queue claim holds across processes, and API shutdown stops the child.
+**Key decisions:**
+- Liveness is an `flock` on `<run_dir>/child.lock` inherited by the Nextflow JVM, not a PID: nothing to recycle and no column to add.
+- The lock is taken before RUNNING commits and released after the outcome is recorded, so a free lock means abandoned.
+- `NOT EXISTS` with `SKIP LOCKED` admitted two concurrent claimers; a transaction advisory lock serialises them.
+- Shutdown kills the child: only its parent sees the exit status, so an orphan could never complete.
+**Watch out for:**
+- Record a run's outcome (and commit it) before closing the lock.
+- A SIGKILLed Nextflow leaves its task processes running without the lock; the run is failed while they finish.
+- The lock is per host, and `uvicorn --reload` stops the run in progress.

@@ -7,13 +7,15 @@ import logging
 import shutil
 import tempfile
 import uuid
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Any, BinaryIO
 
 from botocore.exceptions import BotoCoreError, ClientError
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
 from backend.audit import AuditActions, log_audit
@@ -25,6 +27,7 @@ from backend.file_detector import (
     FileDetectorError,
     detect_files,
     get_convenience_uris,
+    is_gzip_name,
     is_safe_path_component,
     validate_file_type,
 )
@@ -33,6 +36,7 @@ from backend.ingest_files import VALID_STORAGE_INTENTS, register_file, rows_nami
 from backend.notifications import NotificationEvents, create_notification
 from backend.rate_limit import limiter
 from backend.responses import success
+from backend.sequence_content import SequenceContentError, check_sequence_file, deadline_in
 from backend.storage import StorageError, stage_file
 from backend.validator import (
     compute_quality_status,
@@ -41,7 +45,42 @@ from backend.validator import (
     validate_sample,
 )
 
-router = APIRouter(prefix="/api/v1/ingest", tags=["ingest"])
+# Room in a request body for the metadata field and the multipart framing.
+_FORM_OVERHEAD_BYTES = 1 << 20
+
+
+class _CappedBodyRoute(APIRoute):
+    """413 an oversize request before the multipart parser spools it all to disk."""
+
+    def get_route_handler(self) -> Callable:
+        handler = super().get_route_handler()
+
+        async def capped(request: Request) -> Response:
+            limit = 2 * get_settings().max_upload_file_bytes + _FORM_OVERHEAD_BYTES
+            too_large = HTTPException(
+                status_code=413,
+                detail=f"Request body is larger than the upload limit of {limit} bytes.",
+            )
+            declared = request.headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > limit:
+                raise too_large
+            received = 0
+
+            async def receive():
+                # Content-Length can be absent (chunked), so count as well.
+                nonlocal received
+                message = await request.receive()
+                received += len(message.get("body", b""))
+                if received > limit:
+                    raise too_large
+                return message
+
+            return await handler(Request(request.scope, receive))
+
+        return capped
+
+
+router = APIRouter(prefix="/api/v1/ingest", tags=["ingest"], route_class=_CappedBodyRoute)
 logger = logging.getLogger(__name__)
 _INGEST_LIMIT = get_settings().rate_limit_ingest
 
@@ -503,29 +542,71 @@ def _validate_register_uri_scheme(uri: str) -> None:
     )
 
 
-def _stage_upload(source: BinaryIO, filename: str, key: str) -> tuple[str, tuple[int, str, str]]:
-    """Check one uploaded file and stage it; returns (uri, cheap fingerprint).
+def _check_upload(path: Path, deadline: float) -> int | None:
+    """400 unless ``path`` is usable sequence data; returns a FASTQ's read count."""
+    settings = get_settings()
+    try:
+        # Critical Rule 11: file content vs extension validation lives only in
+        # file_detector, which needs a path carrying the original name.
+        file_type = validate_file_type(path)
+        if file_type not in ("FASTQ", "FASTA"):
+            raise HTTPException(
+                status_code=400, detail=f"{path.name} is not a FASTQ or FASTA file."
+            )
+        return check_sequence_file(
+            path,
+            file_type,
+            compressed=is_gzip_name(path.name),
+            max_decompressed_bytes=settings.max_upload_decompressed_bytes,
+            max_compression_ratio=settings.max_upload_compression_ratio,
+            max_reads=settings.max_upload_reads,
+            deadline=deadline,
+        )
+    except FileDetectorError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except SequenceContentError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
-    ``source`` is the spooled upload, copied in chunks so the file is never
-    held in memory.
+
+def _stage_uploads(
+    uploads: list[tuple[BinaryIO, str]], prefix: str
+) -> list[tuple[str, tuple[int, str, str]]]:
+    """Check the uploaded files, then stage them; returns (uri, cheap fingerprint) each.
+
+    Nothing is staged unless every file passes, so a refused upload leaves no
+    bytes behind. Files are copied in chunks, never held in memory.
     """
-    # Critical Rule 11: file content vs extension validation lives only in
-    # file_detector, which needs a path carrying the original name.
     with tempfile.TemporaryDirectory() as tmpdir:
-        tmp_path = Path(tmpdir) / filename
-        with tmp_path.open("wb") as out:
-            shutil.copyfileobj(source, out)
-        try:
-            validate_file_type(tmp_path)
-        except FileDetectorError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        fingerprint = cheap_fingerprint(str(tmp_path))
-        try:
-            with tmp_path.open("rb") as staged:
-                uri = stage_file(staged, key)
-        except StorageError as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
-    return uri, fingerprint
+        paths: list[Path] = []
+        read_counts: list[int | None] = []
+        deadline = deadline_in(get_settings().upload_check_timeout_seconds)
+        for source, filename in uploads:
+            path = Path(tmpdir) / filename
+            with path.open("wb") as out:
+                shutil.copyfileobj(source, out)
+            read_counts.append(_check_upload(path, deadline))
+            paths.append(path)
+
+        if len(set(read_counts)) > 1:  # only a pair can differ
+            found = ", ".join(
+                f"{path.name} has {count or 0}"  # None: FASTA, so no reads
+                for path, count in zip(paths, read_counts, strict=True)
+            )
+            raise HTTPException(
+                status_code=400,
+                detail=f"R1 and R2 must have the same number of reads: {found}.",
+            )
+
+        staged: list[tuple[str, tuple[int, str, str]]] = []
+        for path in paths:
+            fingerprint = cheap_fingerprint(str(path))
+            try:
+                with path.open("rb") as body:
+                    uri = stage_file(body, f"{prefix}/{path.name}")
+            except StorageError as exc:
+                raise HTTPException(status_code=500, detail=str(exc)) from exc
+            staged.append((uri, fingerprint))
+    return staged
 
 
 @router.post("/upload", status_code=201)
@@ -558,9 +639,15 @@ async def upload(
     if fastq_r2 is not None and fastq_r2.filename:
         uploads.append(fastq_r2)
 
-    # All names are checked before the first byte is written anywhere.
+    # All names and sizes are checked before the first byte is copied anywhere.
+    max_bytes = get_settings().max_upload_file_bytes
     for up in uploads:
         _require_safe_name(up.filename, "filename")
+        if (up.size or 0) > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"{up.filename} is {up.size} bytes; the upload limit is {max_bytes}.",
+            )
     if len({up.filename for up in uploads}) != len(uploads):
         raise HTTPException(status_code=422, detail="R1 and R2 must have different filenames.")
 
@@ -570,12 +657,10 @@ async def upload(
     # Unique per request: a repeat sample_id fails only at INSERT, after staging,
     # and must not have overwritten the existing sample's files by then.
     staging_prefix = f"staging/{sample_id}/{uuid.uuid4().hex}"
-    for up in uploads:
-        filename = str(up.filename)  # checked above
-        # Off the event loop: disk copies scale with the size of the upload.
-        uri, fingerprint = await run_in_threadpool(
-            _stage_upload, up.file, filename, f"{staging_prefix}/{filename}"
-        )
+    named = [(up.file, str(up.filename)) for up in uploads]  # names checked above
+    # Off the event loop: checking and copying scale with the size of the upload.
+    staged = await run_in_threadpool(_stage_uploads, named, staging_prefix)
+    for (_, filename), (uri, fingerprint) in zip(named, staged, strict=True):
         fingerprint_map[filename] = fingerprint
         uri_map[filename] = uri
         size_map[filename] = fingerprint[0]
