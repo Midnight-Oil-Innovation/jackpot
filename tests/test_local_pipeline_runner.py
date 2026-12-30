@@ -1,0 +1,352 @@
+"""Ticket #454 — launching an in-repo pipeline runs Nextflow on this machine.
+
+Seam: the HTTP API plus the scheduler job that the lifespan registers
+(``run_local_queue``; ASGITransport runs no lifespan, so the tests call it).
+The ``nextflow`` executable is a stub on PATH that writes a canned output
+directory. The last test is opt-in and runs the real one:
+
+    uv run pytest -m real_nextflow tests/test_local_pipeline_runner.py --no-cov
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+import pytest
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+
+import backend.main
+from backend import local_runner
+from backend.config import get_settings
+from backend.database import execute_query, execute_write
+from backend.log_poller import poll_cluster_run_logs
+from backend.storage.factory import clear_cache
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = REPO_ROOT / "pipelines" / "nextflow" / "plumbing" / "fixture"
+R1 = "SRR2584863_R1.fastq.gz"
+R2 = "SRR2584863_R2.fastq.gz"
+
+# Writes what it was handed into the output directory, so a test can read it
+# back through the run's result_uri.
+STUB_NEXTFLOW = f"""#!{sys.executable}
+import csv, json, sys, time
+from pathlib import Path
+
+args = sys.argv[1:]
+value = lambda flag: args[args.index(flag) + 1]
+params = json.loads(Path(value("-params-file")).read_text())
+print("N E X T F L O W (stub)", flush=True)
+while params.get("stub_wait_for") and not Path(params["stub_wait_for"]).exists():
+    Path(".nextflow.log").write_text(
+        "INFO nextflow.Session - Workflow completed\\n"
+    )
+    time.sleep(0.05)
+if params.get("stub_fail"):
+    print("ERROR ~ stub process blew up", file=sys.stderr)
+    sys.exit(3)
+outdir = Path(params["outdir"])
+(outdir / "multiqc").mkdir(parents=True)
+(outdir / "multiqc" / "multiqc_report.html").write_text("<html>stub</html>")
+with open(params["input"], newline="") as handle:
+    rows = list(csv.DictReader(handle))
+(outdir / "received.json").write_text(json.dumps(
+    {{"argv": args, "params": params, "samples": rows,
+      "config": Path(value("-c")).read_text()}}
+))
+"""
+
+
+@pytest.fixture(autouse=True)
+def _clean_local_runs():
+    def reset():
+        if local_runner._child is not None:
+            local_runner._child[1].kill()
+            local_runner._child[1].wait()
+            local_runner._child = None
+        execute_write("DELETE FROM pipeline_runs WHERE launcher_type = 'local'")
+
+    reset()
+    yield
+    reset()
+
+
+def _use_local_dirs(monkeypatch, root: Path) -> None:
+    monkeypatch.setenv("STORAGE_BACKEND", "local")
+    monkeypatch.setenv("LOCAL_STORAGE_ROOT", str(root / "storage"))
+    monkeypatch.setenv("JACKPOT_CRED_LOCAL_STORAGE_PRESIGN_SECRET", "p" * 32)
+    monkeypatch.setenv("JACKPOT_WORK_DIR", str(root / "work"))
+    get_settings.cache_clear()
+    clear_cache()
+
+
+@pytest.fixture
+def local_dirs(monkeypatch, tmp_path):
+    _use_local_dirs(monkeypatch, tmp_path)
+    yield tmp_path
+    clear_cache()
+
+
+@pytest.fixture
+def stub_nextflow(local_dirs, monkeypatch):
+    bin_dir = local_dirs / "bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "nextflow"
+    stub.write_text(STUB_NEXTFLOW)
+    stub.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir), prepend=":")
+
+
+async def _upload(client, metadata: dict, sample_id: str | None = None) -> str:
+    sample_id = sample_id or f"PLUMB-{uuid.uuid4().hex[:8]}"
+    metadata = {k: v for k, v in metadata.items() if k != "fastq_r1_uri"}
+    response = await client.post(
+        "/api/v1/ingest/upload",
+        data={"metadata": json.dumps(metadata | {"sample_id": sample_id})},
+        files={
+            "fastq_r1": (R1, (FIXTURE / R1).read_bytes()),
+            "fastq_r2": (R2, (FIXTURE / R2).read_bytes()),
+        },
+    )
+    assert response.status_code == 201, response.text
+    return sample_id
+
+
+async def _launch(client, sample_id: str, pipeline_id: int | None = None, **parameters) -> str:
+    if pipeline_id is None:
+        pipeline_id = execute_query(
+            "SELECT id FROM pipeline_catalog WHERE pipeline_name = 'jackpot-plumbing'"
+        )[0]["id"]
+    response = await client.post(
+        "/api/v1/pipelines/launch",
+        json={
+            "pipeline_id": pipeline_id,
+            "sample_ids": [sample_id],
+            "project_id": 1,
+            "parameters": parameters,
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["data"]["run_id"]
+
+
+async def _run(client, run_id: str) -> dict:
+    response = await client.get(f"/api/v1/pipelines/{run_id}")
+    assert response.status_code == 200, response.text
+    return response.json()["data"]
+
+
+async def _drive(client, run_id: str, timeout: float = 30) -> dict:
+    """Tick the scheduler job until the run is terminal."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        local_runner.run_local_queue()
+        run = await _run(client, run_id)
+        if run["status"] in ("COMPLETED", "FAILED"):
+            return run
+        time.sleep(0.1)
+    raise AssertionError(f"run {run_id} never finished")
+
+
+def _received(run: dict) -> dict:
+    return json.loads((Path(run["result_uri"]) / "received.json").read_text())
+
+
+async def test_launch_runs_nextflow_on_the_uploaded_reads(
+    client, valid_human_sample, stub_nextflow
+):
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample_id, min_length=40)
+    assert (await _run(client, run_id))["status"] == "QUEUED"
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "COMPLETED", run["log_tail"]
+    assert run["completed_at"]
+    received = _received(run)
+    assert received["params"]["min_length"] == 40
+    [row] = received["samples"]
+    assert row["sample"] == sample_id
+    assert Path(row["fastq_1"]).read_bytes() == (FIXTURE / R1).read_bytes()
+    assert Path(row["fastq_2"]).read_bytes() == (FIXTURE / R2).read_bytes()
+
+
+async def test_nonzero_exit_fails_the_run_and_keeps_the_log_tail(
+    client, valid_human_sample, stub_nextflow
+):
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample_id, stub_fail=True)
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "FAILED"
+    assert "exited with code 3" in run["log_tail"]
+    assert "ERROR ~ stub process blew up" in run["log_tail"]
+
+
+async def test_one_run_at_a_time_and_the_job_does_not_block(
+    client, valid_human_sample, stub_nextflow, local_dirs
+):
+    release = local_dirs / "release"
+    sample_id = await _upload(client, valid_human_sample)
+    first = await _launch(client, sample_id, stub_wait_for=str(release))
+    second = await _launch(client, sample_id)
+
+    local_runner.run_local_queue()  # returns while the child is still running
+    local_runner.run_local_queue()
+
+    assert (await _run(client, first))["status"] == "RUNNING"
+    assert (await _run(client, second))["status"] == "QUEUED"
+    release.touch()
+    assert (await _drive(client, first))["status"] == "COMPLETED"
+    assert (await _drive(client, second))["status"] == "COMPLETED"
+
+
+async def test_log_poller_leaves_local_runs_to_the_runner(
+    client, valid_human_sample, stub_nextflow, local_dirs
+):
+    """The stub leaves a .nextflow.log saying the workflow completed."""
+    release = local_dirs / "release"
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample_id, stub_wait_for=str(release))
+    local_runner.run_local_queue()
+    run_dir = Path((await _run(client, run_id))["work_dir"]).parent
+    deadline = time.monotonic() + 10
+    while not (run_dir / ".nextflow.log").exists():
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+
+    poll_cluster_run_logs()
+
+    assert (await _run(client, run_id))["status"] == "RUNNING"
+    release.touch()
+    await _drive(client, run_id)
+
+
+async def test_parameters_are_data_and_cannot_redirect_input_or_output(
+    client, valid_human_sample, stub_nextflow, local_dirs
+):
+    hostile = "'; touch pwned #\n}\nprocess.beforeScript = 'x'"
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(
+        client, sample_id, title=hostile, outdir="/tmp/elsewhere", input="/etc/passwd"
+    )
+
+    run = await _drive(client, run_id)
+
+    received = _received(run)  # found under the run's own result_uri
+    assert received["params"]["title"] == hostile
+    assert received["params"]["outdir"] == run["result_uri"]
+    assert received["params"]["input"].endswith("samplesheet.csv")
+    assert not any("pwned" in arg for arg in received["argv"])
+    assert "pwned" not in received["config"]
+
+
+async def test_unsafe_sample_id_fails_the_run(client, valid_human_sample, stub_nextflow):
+    """Upload refuses such an id; a row written any other way still might carry one."""
+    uploaded = await _upload(client, valid_human_sample)
+    sample_id = f"x;$(id) {uploaded}"
+    execute_write(
+        "UPDATE samples SET sample_id = :new WHERE sample_id = :old",
+        {"new": sample_id, "old": uploaded},
+    )
+    run_id = await _launch(client, sample_id)
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "FAILED"
+    assert "may only contain" in run["log_tail"]
+
+
+async def test_missing_nextflow_fails_the_run(client, valid_human_sample, local_dirs, monkeypatch):
+    monkeypatch.setenv("PATH", str(local_dirs))
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample_id)
+
+    local_runner.run_local_queue()
+
+    run = await _run(client, run_id)
+    assert run["status"] == "FAILED"
+    assert "nextflow" in run["log_tail"]
+
+
+async def test_a_pipeline_outside_the_repo_is_never_executed(
+    client, valid_human_sample, stub_nextflow, local_dirs
+):
+    """A catalog row can be registered through the API with any URI."""
+    (local_dirs / "main.nf").write_text("workflow {}")
+    name = f"outside-{uuid.uuid4().hex[:8]}"
+    pipeline_id = execute_write(
+        "INSERT INTO pipeline_catalog (pipeline_name, pipeline_version, parser_version, "
+        "pipeline_uri) VALUES (:n, '1', '1', :u) RETURNING id",
+        {"n": name, "u": str(local_dirs)},
+    )[0]["id"]
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample_id, pipeline_id=pipeline_id)
+
+    local_runner.run_local_queue()
+
+    assert (await _run(client, run_id))["status"] == "QUEUED"
+    assert local_runner._child is None
+    execute_write("DELETE FROM pipeline_runs WHERE run_id = :r", {"r": run_id})
+    execute_write("DELETE FROM pipeline_catalog WHERE id = :id", {"id": pipeline_id})
+
+
+async def test_a_local_run_cannot_be_resumed(client, valid_human_sample, stub_nextflow):
+    """Resume goes to the batch submitter, which would leave it queued forever."""
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample_id, stub_fail=True)
+    await _drive(client, run_id)
+
+    response = await client.post(f"/api/v1/pipelines/{run_id}/resume", json={})
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "RESUME_NOT_SUPPORTED"
+
+
+async def test_the_api_schedules_the_runner(monkeypatch):
+    """Canary: every other test calls the job itself, so unregistered it would
+    leave real runs QUEUED with this file still green."""
+    monkeypatch.setenv("SCHEDULER_ENABLED", "true")
+    get_settings.cache_clear()
+    monkeypatch.setattr(backend.main, "scheduler", AsyncIOScheduler())
+
+    async with backend.main.lifespan(backend.main.app):
+        job = backend.main.scheduler.get_job("local_pipeline_runner")
+
+    assert job.func is local_runner.run_local_queue
+
+
+@pytest.mark.real_nextflow
+async def test_real_nextflow_runs_the_plumbing_pipeline(client, valid_human_sample, monkeypatch):
+    """Upload to terminal state with real Nextflow and containers."""
+    # Colima shares only $HOME with its containers, so tmp_path will not do.
+    root = Path(tempfile.mkdtemp(prefix=".e2e-", dir=REPO_ROOT))
+    try:
+        _use_local_dirs(monkeypatch, root)
+        sample_id = await _upload(client, valid_human_sample)
+        started = time.monotonic()
+        run_id = await _launch(client, sample_id, min_length=40)
+
+        run = await _drive(client, run_id, timeout=600)
+
+        elapsed = time.monotonic() - started
+        assert run["status"] == "COMPLETED", run["log_tail"]
+        results = Path(run["result_uri"])
+        report = json.loads((results / "fastp" / f"{sample_id}.fastp.json").read_text())
+        assert report["summary"]["before_filtering"]["total_reads"] == 2000
+        assert "--length_required 40" in report["command"]
+        stats = (results / "multiqc" / "multiqc_data" / "multiqc_general_stats.txt").read_text()
+        assert sample_id in stats
+        assert (results / "multiqc" / "multiqc_report.html").is_file()
+        print(f"plumbing run took {elapsed:.0f}s")
+        assert elapsed < 120
+    finally:
+        clear_cache()
+        shutil.rmtree(root, ignore_errors=True)
