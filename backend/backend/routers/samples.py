@@ -459,6 +459,16 @@ async def update_sample(
 
     _require_sample_writable(user, sample)
     updates = await _parse_sample_update_body(request)
+    # A run's output files, result rows and their erasure are found by this name.
+    if updates.get("sample_id", sample["sample_id"]) != sample["sample_id"] and execute_query(
+        "SELECT 1 FROM pipeline_runs WHERE :id = ANY(sample_ids) LIMIT 1",
+        {"id": sample_id},
+        conn=db,
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="This sample is in a pipeline run, so its sample_id can no longer change.",
+        )
 
     # Critical Rule 43's other way off PII_DETECTED: "the submitter fixes the
     # flagged fields". Editing any DLP-scanned field returns the sample to

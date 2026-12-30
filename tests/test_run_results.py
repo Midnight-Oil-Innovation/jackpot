@@ -24,10 +24,10 @@ from test_local_pipeline_runner import (  # noqa: F401
 )
 from test_pipelines_router_api import _make_user
 
-from backend import local_runner, pipeline_results_loader
+from backend import deletion, local_runner, pipeline_results_loader, result_loading
 from backend.authz.principal import project_resource_scope, sample_resource
 from backend.config import get_settings
-from backend.database import execute_query, execute_write
+from backend.database import execute_query, execute_write, get_db
 from backend.deletion import CONTENT_URI_COLUMNS
 from backend.pipeline_results_loader import SCHEMA_COLUMN_MAP
 
@@ -393,6 +393,7 @@ async def test_outputs_of_an_unreadable_sample_are_refused(
     run = execute_query("SELECT result_uri FROM pipeline_runs WHERE run_id = :r", {"r": run_id})
     outdir = Path(run[0]["result_uri"])
     # A name that reads as the caller's own file and resolves to someone else's.
+    (outdir / "fastp" / f"{mine}_R2.trimmed.fastq.gz").unlink()
     (outdir / "fastp" / f"{mine}_R2.trimmed.fastq.gz").symlink_to(
         outdir / "fastp" / f"{theirs}.fastp.json"
     )
@@ -556,6 +557,8 @@ async def test_a_deleted_sample_leaves_the_results_the_report_and_the_disk(
     )
     assert response.status_code == 200, response.text
 
+    report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
+    assert (report["content_erased"], report["run_outputs_not_found"]) == (True, [])
     assert not list((outdir / "fastp").glob(f"{gone}*"))
     assert (outdir / "fastp" / f"{kept}.fastp.json").is_file()
     assert not (outdir / "multiqc").exists()  # it aggregated the erased sample
@@ -582,3 +585,164 @@ async def test_a_reload_does_not_write_results_for_a_deleted_sample(
         "SELECT sample_id FROM pipeline_results WHERE run_id = :r", {"r": run_id}
     )
     assert [r["sample_id"] for r in written] == [kept]
+
+
+async def _tombstone(client, pk: int) -> None:
+    response = await client.post(f"/api/v1/samples/{pk}/request-deletion", json={"reason": "r"})
+    assert response.status_code == 200, response.text
+    response = await client.post(
+        f"/api/v1/samples/{pk}/approve-deletion", json={"platform_admin_self_approve": True}
+    )
+    assert response.status_code == 200, response.text
+
+
+async def _vacuum(client, pk: int):
+    return await client.post(f"/api/v1/samples/{pk}/vacuum-now", json={"justification": "erasure"})
+
+
+async def _deletion_report(client, pk: int) -> dict:
+    return (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
+
+
+async def test_a_sample_in_a_run_cannot_be_renamed(client, valid_human_sample, stub_nextflow):
+    """Output files, result rows and erasure are all found by the sample's name."""
+    used = await _upload(client, valid_human_sample)
+    unused = await _upload(client, valid_human_sample)
+    await _launch(client, used)
+    pk = _pk(used)
+
+    response = await client.patch(f"/api/v1/samples/{pk}", json={"sample_id": f"{used}-b"})
+
+    assert response.status_code == 409, response.text
+    assert _pk(used) == pk
+    assert (await client.patch(f"/api/v1/samples/{pk}", json={"comments": "c"})).status_code == 200
+    response = await client.patch(
+        f"/api/v1/samples/{_pk(unused)}", json={"sample_id": f"{unused}-b"}
+    )
+    assert response.status_code == 200, response.text
+
+
+async def test_vacuum_does_not_claim_outputs_it_could_not_find(
+    client, valid_human_sample, stub_nextflow
+):
+    sample = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample)
+    run = await _drive(client, run_id)
+    pk = _pk(sample)
+    outdir = Path(run["result_uri"])
+    outdir.rename(outdir.with_name("moved-away"))  # as an unmounted or moved disk would
+
+    await _tombstone(client, pk)
+    assert (await _vacuum(client, pk)).status_code == 200
+
+    report = await _deletion_report(client, pk)
+    assert report["content_erased"] is False
+    assert report["run_outputs_not_found"] == [run_id]
+
+
+async def test_vacuum_waits_while_a_process_still_writes_the_run(
+    client, valid_human_sample, stub_nextflow
+):
+    sample = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample)
+    run = await _drive(client, run_id)
+    pk = _pk(sample)
+    reads = Path(run["result_uri"]) / "fastp" / f"{sample}_R1.trimmed.fastq.gz"
+    await _tombstone(client, pk)
+    held = local_runner._lock(Path(run["work_dir"]).parent)  # as a live child holds it
+
+    try:
+        response = await _vacuum(client, pk)
+    finally:
+        held.close()
+
+    assert response.status_code == 409, response.text
+    assert reads.is_file()
+    assert (await _deletion_report(client, pk))["deletion_status"] == "TOMBSTONED"
+    assert (await _vacuum(client, pk)).status_code == 200
+    assert not reads.exists()
+
+
+async def _run_awaiting_load(client, metadata) -> tuple[str, str, dict]:
+    """A RUNNING run of two samples whose outputs are ready to load."""
+    kept = await _upload(client, metadata)
+    gone = await _upload(client, metadata)
+    run_id = await _launch(client, kept, gone, stub_drop_last=True)
+    run = await _drive(client, run_id)
+    _write_multiqc_data(run, kept, gone)
+    execute_write("UPDATE pipeline_runs SET status = 'RUNNING' WHERE run_id = :r", {"r": run_id})
+    response = await client.post(
+        f"/api/v1/samples/{_pk(gone)}/request-deletion", json={"reason": "r"}
+    )
+    assert response.status_code == 200, response.text
+    return run_id, gone, execute_query("SELECT * FROM samples WHERE sample_id = :s", {"s": gone})[0]
+
+
+def _in_thread(target) -> tuple[threading.Thread, list]:
+    errors: list = []
+
+    def run():
+        try:
+            target()
+        except Exception as exc:  # noqa: BLE001 — reported by the test
+            errors.append(exc)
+
+    return threading.Thread(target=run), errors
+
+
+async def test_a_deletion_during_a_load_seals_what_the_load_wrote(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    run_id, gone, sample = await _run_awaiting_load(client, valid_human_sample)
+    admin = execute_query("SELECT * FROM users WHERE email = 'admin@example.org'")[0]
+
+    def approve():
+        with get_db() as db:
+            deletion.approve_deletion(sample, admin, db, self_approve=True)
+
+    deleting, errors = _in_thread(approve)
+    parse = result_loading.parse_multiqc
+
+    def parse_while_deleting(path):
+        deleting.start()
+        deleting.join(1.0)  # still waiting for the load if the sample is locked
+        return parse(path)
+
+    monkeypatch.setattr(result_loading, "parse_multiqc", parse_while_deleting)
+
+    assert result_loading.load_run(run_id) is None
+    deleting.join(10)
+
+    assert not errors
+    rows = execute_query(
+        "SELECT sample_id, tombstoned FROM pipeline_results WHERE run_id = :r", {"r": run_id}
+    )
+    assert {r["sample_id"]: r["tombstoned"] for r in rows}[gone] is True
+
+
+async def test_a_load_and_a_deletion_take_their_locks_in_the_same_order(
+    client, valid_human_sample, stub_nextflow
+):
+    run_id, _, sample = await _run_awaiting_load(client, valid_human_sample)
+    loading, errors = _in_thread(lambda: errors.append(result_loading.load_run(run_id)))
+
+    with get_db() as db:  # a tombstone: the sample first, then its runs
+        execute_write(
+            "UPDATE samples SET deletion_status = 'TOMBSTONED', tombstoned_at = NOW() "
+            "WHERE id = :id RETURNING id",
+            {"id": sample["id"]},
+            conn=db,
+        )
+        loading.start()
+        loading.join(1.0)
+        execute_write(
+            "UPDATE pipeline_runs SET status = 'CANCELLED' WHERE run_id = :r RETURNING id",
+            {"r": run_id},
+            conn=db,
+        )
+    loading.join(10)
+
+    assert errors == [None]
+    status = execute_query("SELECT status FROM pipeline_runs WHERE run_id = :r", {"r": run_id})
+    assert status[0]["status"] == "CANCELLED"
+    assert not execute_query("SELECT 1 FROM pipeline_results WHERE run_id = :r", {"r": run_id})

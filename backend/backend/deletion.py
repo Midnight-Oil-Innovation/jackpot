@@ -420,44 +420,86 @@ def _named_elsewhere(uris: set[str], sample_id: int, conn) -> set[str]:
     return {u for u, target in targets.items() if target in others}
 
 
-def get_live_sample(sample_id: int, conn) -> dict | None:
-    """The sample, unless it is archived, tombstoned or vacuumed.
+# What the sample routes treat as existing; anything serving or writing data
+# derived from a sample asks with the same words.
+_LIVE = "is_archived = FALSE AND deletion_status NOT IN ('TOMBSTONED', 'VACUUMED')"
 
-    What the sample routes treat as existing; anything serving data derived from
-    a sample asks here too.
-    """
+
+def get_live_sample(sample_id: int, conn) -> dict | None:
+    """The sample, unless it is archived, tombstoned or vacuumed."""
     rows = execute_query(
-        "SELECT * FROM samples WHERE id = :id AND is_archived = FALSE "
-        "AND deletion_status NOT IN ('TOMBSTONED', 'VACUUMED') LIMIT 1",
+        f"SELECT * FROM samples WHERE id = :id AND {_LIVE} LIMIT 1",
         {"id": sample_id},
         conn=conn,
     )
     return rows[0] if rows else None
 
 
-def _remove_run_outputs(sample: dict, conn) -> list[str]:
+def lock_live_samples(sample_ids: list[int], conn) -> list[dict]:
+    """The live ones among ``sample_ids``, held until ``conn``'s transaction ends.
+
+    A deletion waits for the holder to commit, so its sealing sees what was
+    written. Ordered, so two holders cannot deadlock.
+    """
+    return execute_query(
+        f"SELECT id, sample_id FROM samples WHERE id = ANY(:ids) AND {_LIVE} ORDER BY id FOR SHARE",
+        {"ids": sample_ids},
+        conn=conn,
+    )
+
+
+def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str]]:
     """Erase what local runs over this sample left on this machine (§5).
 
     Removes the sample's own files, the MultiQC report (it aggregates the
-    sample) and the work directory (it holds copies of the reads). Missing files
-    are fine, so a retried vacuum repeats this safely; any other failure leaves
-    the sample TOMBSTONED for the next attempt.
+    sample) and the work directory (it holds copies of the reads). Nothing is
+    removed while any of those runs still has a live process; the sample stays
+    TOMBSTONED for the next attempt, as it does if a removal fails.
+
+    Returns ``(run ids cleared, completed run ids whose files were not there)``.
+    A completed run published this sample's files, so their absence means they
+    may still exist elsewhere and must not be reported as erased.
     """
+    # The runner imports the loader, which imports this module.
+    from backend import local_runner
+
     runs = execute_query(
         "SELECT * FROM pipeline_runs WHERE launcher_type = 'local' AND :id = ANY(sample_ids)",
         {"id": sample["id"]},
         conn=conn,
     )
-    for run in runs:
-        root = output_dir(run)
-        if root is None:
-            continue
-        for relative in output_owners([sample["sample_id"]]):
-            (root / relative).unlink(missing_ok=True)
-        for directory in (root / "multiqc", Path(run["work_dir"])):
-            if directory.exists():
-                shutil.rmtree(directory)
-    return [run["run_id"] for run in runs]
+    locks = []
+    try:
+        for run in runs:
+            try:
+                locks.append(local_runner._lock(Path(run["work_dir"]).parent))
+            except BlockingIOError:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"Run {run['run_id']} still has a process writing its files; "
+                        "vacuum again once it has stopped."
+                    ),
+                ) from None
+            except FileNotFoundError:
+                pass  # no run directory, so no process either
+        cleared, not_found = [], []
+        for run in runs:
+            root = output_dir(run)
+            files = [root / name for name in output_owners([sample["sample_id"]])] if root else []
+            missing = not files or not all(file.is_file() for file in files)
+            (not_found if run["status"] == "COMPLETED" and missing else cleared).append(
+                run["run_id"]
+            )
+            for file in files:
+                file.unlink(missing_ok=True)
+            for directory in ([root / "multiqc"] if root else []) + [Path(run["work_dir"])]:
+                if directory.exists():
+                    shutil.rmtree(directory)
+        return cleared, not_found
+    finally:
+        for lock in locks:
+            lock.close()
 
 
 def vacuum_sample(
@@ -482,7 +524,7 @@ def vacuum_sample(
                 f"(deletion_status={sample['deletion_status']})."
             ),
         )
-    outputs_removed = _remove_run_outputs(sample, conn)
+    outputs_removed, outputs_not_found = _remove_run_outputs(sample, conn)
     uris = {sample[c] for c in CONTENT_URI_COLUMNS if sample.get(c)}
     file_rows = execute_query(
         "SELECT uri, raw_uri FROM sample_files WHERE sample_id_fk = :id",
@@ -551,6 +593,7 @@ def vacuum_sample(
             "storage_deleted": deleted,
             "storage_failed": failed,
             "run_outputs_removed": outputs_removed,
+            "run_outputs_not_found": outputs_not_found,
         },
         conn,
     )
@@ -625,6 +668,16 @@ def deletion_report(sample: dict, conn) -> dict:
         {"id": sample["id"]},
         conn=conn,
     )
+    not_found = [
+        run_id
+        for row in execute_query(
+            "SELECT metadata FROM audit_log WHERE action = :a AND resource_type = 'sample' "
+            "AND resource_id = :rid ORDER BY id",
+            {"a": AuditActions.HARD_DELETE_SAMPLE, "rid": str(sample["id"])},
+            conn=conn,
+        )
+        for run_id in (row["metadata"] or {}).get("run_outputs_not_found", [])
+    ]
     previously_published = bool(
         sample.get("biosample_accession")
         or sample.get("sra_accession")
@@ -641,7 +694,9 @@ def deletion_report(sample: dict, conn) -> dict:
             sample["deletion_status"] == "VACUUMED"
             and all(not sample.get(c) for c in CONTENT_URI_COLUMNS)
             and file_count == 0
+            and not not_found
         ),
+        "run_outputs_not_found": not_found,
         "registered_file_count": file_count,
         "storage_delete_retry_pending": sample.get("vacuum_retry_at") is not None,
         "previously_published": previously_published,

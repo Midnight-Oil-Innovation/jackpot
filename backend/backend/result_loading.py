@@ -19,7 +19,7 @@ import logging
 from pathlib import Path
 
 from backend.database import execute_query, execute_write, get_db
-from backend.deletion import get_live_sample
+from backend.deletion import lock_live_samples
 from backend.pipeline_results_loader import _infer_file_type
 from backend.result_reads import (
     MULTIQC_REPORT,
@@ -74,6 +74,16 @@ def load_run(run_id: str, status: str = "RUNNING") -> str | None:
 
 
 def _load(run_id: str, status: str, db) -> None:
+    found = execute_query(
+        "SELECT sample_ids FROM pipeline_runs WHERE run_id = :run_id",
+        {"run_id": run_id},
+        conn=db,
+    )
+    if not found:
+        return
+    # Samples before the run, the order a tombstone takes them, so the two cannot
+    # deadlock. A deleted sample is not in the list: nothing is written for it.
+    samples = sorted(row["sample_id"] for row in lock_live_samples(found[0]["sample_ids"], db))
     # Locked until commit, so the status cannot change under the load.
     locked = execute_query(
         "SELECT * FROM pipeline_runs WHERE run_id = :run_id AND status = :status FOR UPDATE",
@@ -88,10 +98,6 @@ def _load(run_id: str, status: str, db) -> None:
         raise ValueError("this run has no output directory on this machine")
     if not output_file(run, MULTIQC_REPORT):
         raise FileNotFoundError(f"{MULTIQC_REPORT} is missing from the output directory")
-    # A reload must not write results back for a deleted sample.
-    samples = sorted(
-        row["sample_id"] for pk in set(run["sample_ids"]) if (row := get_live_sample(pk, db))
-    )
 
     owners = output_owners(samples)
     for relative in output_files(run):

@@ -68,7 +68,9 @@ with open(params["input"], newline="") as handle:
 (outdir / "fastp").mkdir()
 for row in rows:
     (outdir / "fastp" / (row["sample"] + ".fastp.json")).write_text("{{}}")
-    (outdir / "fastp" / (row["sample"] + "_R1.trimmed.fastq.gz")).write_bytes(b"")
+    for direction in ("R1", "R2"):
+        name = row["sample"] + "_" + direction + ".trimmed.fastq.gz"
+        (outdir / "fastp" / name).write_bytes(b"")
 # The last sample is left out of the report when the test asks for it.
 reported = rows[:-1] if params.get("stub_drop_last") else rows
 (outdir / "multiqc" / "multiqc_data" / "multiqc_data.json").write_text(json.dumps(
