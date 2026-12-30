@@ -1,8 +1,11 @@
+import gzip
 import json
 
 import pytest
 
 from backend.database import execute_query, execute_write
+
+FASTQ_GZ = gzip.compress(b"@SEQ\nACGT\n+\n!!!!\n")
 
 
 def _fake_stage_file(fileobj, destination_key):
@@ -81,7 +84,7 @@ async def test_upload_valid_human_sample_returns_201(client, mock_storage):
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -108,12 +111,12 @@ async def test_upload_paired_files_detected(client, mock_storage):
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
             "fastq_r2": (
                 f"{sid}_R2.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -145,7 +148,7 @@ async def test_upload_submittable_tier(client, mock_storage):
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -188,7 +191,7 @@ async def test_upload_unknown_sequencing_lab_returns_422(client, mock_storage):
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -210,7 +213,7 @@ async def test_upload_missing_external_case_id_returns_422(client, mock_storage)
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -232,7 +235,7 @@ async def test_upload_invalid_metadata_json_returns_422(client, mock_storage):
         files={
             "fastq_r1": (
                 "bad_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -251,7 +254,7 @@ async def test_upload_epiweek_populated_for_day_precision(client, mock_storage):
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -276,7 +279,7 @@ async def test_upload_epiweek_null_for_year_precision(client, mock_storage):
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -299,7 +302,7 @@ async def test_upload_writes_audit_log(client, mock_storage):
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -326,7 +329,7 @@ async def test_upload_sample_files_row_created(client, mock_storage):
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -355,7 +358,7 @@ async def test_upload_rejects_future_date(client, mock_storage):
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -571,7 +574,7 @@ async def test_validation_error_uses_jackpot_envelope(client, mock_storage):
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -598,7 +601,7 @@ async def test_string_detail_http_exception_uses_envelope(client, mock_storage):
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },

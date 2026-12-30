@@ -216,6 +216,12 @@ VALID_EXPERIMENT_TYPES = {
     "targeted_sequencing",
 }
 VALID_VADR_STATUSES = {"PASS", "FAIL", "SKIP", "PENDING"}
+VALID_WASTEWATER_SAMPLE_TYPES = {
+    "grab",
+    "composite_24hr_flow_weighted",
+    "composite_24hr_time_weighted",
+    "other",
+}
 
 # Mirrors SectorEnum in jackpot_schema.yaml
 VALID_SECTORS = {
@@ -340,6 +346,20 @@ def _check_enums(
         error_issues.append(
             ProcessingIssue(unprocessed_fields=_metadata_refs("type_of_experiment"), message=_msg)
         )
+
+    # Checked under both names, on every source type: ``sample_type_ww`` is the
+    # column, and it is outside the DLP scan's fields (Critical Rule 43), so free
+    # text must never reach it. The message does not echo the refused value.
+    for name in ("sample_type", "sample_type_ww"):
+        value = data.get(name)
+        if not _is_absent(value) and (
+            not isinstance(value, str) or value not in VALID_WASTEWATER_SAMPLE_TYPES
+        ):
+            _msg = f"Invalid {name}. Must be one of: {sorted(VALID_WASTEWATER_SAMPLE_TYPES)}"
+            errors.append(_msg)
+            error_issues.append(
+                ProcessingIssue(unprocessed_fields=_metadata_refs(name), message=_msg)
+            )
 
     sharing = data.get("sharing_level")
     if sharing is not None and sharing not in VALID_SHARING_LEVELS:
