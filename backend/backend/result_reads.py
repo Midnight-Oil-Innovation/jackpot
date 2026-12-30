@@ -1,12 +1,13 @@
 """Every read of a run's results goes through this module (spec #451, story 54).
 
 A future policy gateway wraps these functions; routes and pages do not query
-the result tables or open output files themselves. Access to the run is the
-caller's check.
+the result tables or open output files themselves. The route decides who the
+caller is allowed to see and passes that in as a ``SampleAccess``.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi.encoders import jsonable_encoder
@@ -15,6 +16,41 @@ from backend.database import execute_query
 from backend.pipeline_schemas import RESULT_SCHEMAS
 
 MULTIQC_REPORT = "multiqc/multiqc_report.html"
+
+
+def output_owners(samples) -> dict[str, str]:
+    """``{relative path: sample}`` for the files that belong to one sample.
+
+    Exact names from the pipeline's publish rules: a prefix match would give
+    sample "A"'s ``A_R1.trimmed.fastq.gz`` to a sample named "A_R1".
+    """
+    return {
+        f"fastp/{sample}{suffix}": sample
+        for sample in samples
+        for suffix in (".fastp.json", "_R1.trimmed.fastq.gz", "_R2.trimmed.fastq.gz")
+    }
+
+
+@dataclass(frozen=True)
+class SampleAccess:
+    """Which of a run's samples the caller may see. The route fills it in.
+
+    A file owned by no listed sample, a sample the caller cannot read included,
+    counts as covering the whole run. Anything not known to be statistics is
+    taken to hold reads.
+    """
+
+    readable: frozenset[str]  # sample ids the caller may read
+    reads: frozenset[str]  # of those, the ones whose sequence files they may have
+    every_sample: bool  # all of the run's samples are readable
+
+    def allows(self, relative: str) -> bool:
+        """May the caller have the output file at ``relative``?"""
+        owner = output_owners(self.readable).get(relative)
+        statistics = relative.startswith("multiqc/") or relative == f"fastp/{owner}.fastp.json"
+        if owner:
+            return statistics or owner in self.reads
+        return self.every_sample and (statistics or self.reads == self.readable)
 
 
 def output_dir(run: dict) -> Path | None:
@@ -47,6 +83,11 @@ def output_file(run: dict, relative: str) -> Path | None:
     return None
 
 
+def relative_output(run: dict, file: Path) -> str:
+    """The name, within the output directory, of a file ``output_file`` returned."""
+    return file.relative_to(Path(run["result_uri"]).resolve()).as_posix()
+
+
 def output_files(run: dict) -> list[str]:
     """Relative paths of the files in the run's output directory."""
     root = output_dir(run)
@@ -73,15 +114,18 @@ def inline_report(report: Path) -> str:
     return html.replace("<head>", "<head>" + _STAND_IN_STORAGE, 1)
 
 
-def run_results(run: dict, db) -> dict:
-    """What was loaded for this run."""
+def run_results(run: dict, access: SampleAccess, db) -> dict:
+    """What was loaded for this run, as far as the caller may see it."""
     params = {"run_id": run["run_id"]}
 
     def rows(sql: str) -> list[dict]:
         return jsonable_encoder(execute_query(sql, params, conn=db))
 
+    def sample_rows(sql: str) -> list[dict]:
+        return [row for row in rows(sql) if row["sample_id"] in access.readable]
+
     typed = {
-        table: rows(f"SELECT * FROM {table} WHERE run_id = :run_id ORDER BY id")  # noqa: S608
+        table: sample_rows(f"SELECT * FROM {table} WHERE run_id = :run_id ORDER BY id")  # noqa: S608
         for table in RESULT_SCHEMAS
     }
     prefix = f"{run.get('result_uri')}/"
@@ -92,18 +136,15 @@ def run_results(run: dict, db) -> dict:
     return {
         "run_id": run["run_id"],
         "status": run["status"],
-        "samples": rows(
+        "samples": sample_rows(
             "SELECT sample_id, metrics, results_json FROM pipeline_results "
             "WHERE run_id = :run_id ORDER BY sample_id"
         ),
         "typed": {table: found for table, found in typed.items() if found},
         "files": [
-            {
-                "path": f["file_uri"].removeprefix(prefix),
-                "file_type": f["file_type"],
-                "sample_id": f["sample_id"],
-            }
+            {"path": path, "file_type": f["file_type"], "sample_id": f["sample_id"]}
             for f in files
+            if access.allows(path := f["file_uri"].removeprefix(prefix))
         ],
-        "has_multiqc": output_file(run, MULTIQC_REPORT) is not None,
+        "has_multiqc": access.every_sample and output_file(run, MULTIQC_REPORT) is not None,
     }

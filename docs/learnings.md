@@ -4262,4 +4262,5 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - MultiQC's default name cleaning cuts sample ids (`A.sorted` became `A`); the pipeline removes only `.fastp.json`. File ownership uses exact publish names, not prefixes.
 - Metrics come from `multiqc_data.json`; `multiqc_general_stats.txt` holds display-scaled values (reads in millions).
 - Result reads go through `backend/result_reads.py`.
+- Run results are sample data: `pipeline:read` is not enough. Each sample needs `sample:read_detail`, its sequence files also `sample:read_unscrubbed` until scrubbed, and run-wide files (the report) need every sample. Statistics files do not need the unscrubbed verb, and scrub status is read at request time, not at run time.
 **Watch out for:** outputs are not registered in `sample_files`; the cluster weblog path still marks COMPLETED before it loads.

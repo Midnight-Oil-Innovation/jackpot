@@ -65,7 +65,14 @@ from backend.pipeline_results_loader import load_pipeline_results
 from backend.pipeline_schemas import RESULT_SCHEMAS
 from backend.responses import error, success, success_list
 from backend.result_loading import LOAD_FAILED, load_run
-from backend.result_reads import MULTIQC_REPORT, inline_report, output_file, run_results
+from backend.result_reads import (
+    MULTIQC_REPORT,
+    SampleAccess,
+    inline_report,
+    output_file,
+    relative_output,
+    run_results,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1119,23 +1126,57 @@ def get_pipeline_run(
 # ── Results, report and outputs ───────────────────────────────────────────────
 
 
-def _readable_run(run_id: str, request: Request, db) -> dict | JSONResponse:
-    """The run, if the caller may read it, else the refusal to return."""
+# A sample that is scrubbed, or excused from scrubbing, has no pre-scrub reads.
+_SCRUB_CLEARED = ("COMPLETE", "SKIPPED")
+
+
+def _result_access(run_id: str, request: Request, db) -> tuple[dict, SampleAccess] | JSONResponse:
+    """The run and what the caller may see of it, else the refusal to return.
+
+    Results derive from the run's samples, so reading the run is not enough:
+    each sample is checked with ``sample:read_detail``, and its sequence files
+    also need ``sample:read_unscrubbed`` until it is scrubbed.
+    """
     user = get_current_user(request)
     run = _fetch_run(run_id, db)
     if not run:
         return error("NOT_FOUND", f"Run {run_id} not found.", status_code=404)
+    refusal = error("ACCESS_DENIED", "You do not have access to this run.", status_code=403)
     if not _may_read_run(user, run):
-        return error("ACCESS_DENIED", "You do not have access to this run.", status_code=403)
-    return run
+        return refusal
+
+    pks = set(run.get("sample_ids") or [])
+    readable = [
+        row
+        for row in execute_query(
+            "SELECT id, sample_id, scrub_status FROM samples WHERE id = ANY(:ids)",
+            {"ids": list(pks)},
+            conn=db,
+        )
+        if permits(user, "sample:read_detail", sample_id=row["id"])
+    ]
+    if not readable:
+        return refusal
+    reads = [
+        row
+        for row in readable
+        if row["scrub_status"] in _SCRUB_CLEARED
+        or permits(user, "sample:read_unscrubbed", sample_id=row["id"])
+    ]
+    return run, SampleAccess(
+        readable=frozenset(row["sample_id"] for row in readable),
+        reads=frozenset(row["sample_id"] for row in reads),
+        every_sample=len(readable) == len(pks),
+    )
 
 
 @router.get("/{run_id}/results")
 def get_run_results(run_id: str, request: Request, db=Depends(get_db_dep)):  # noqa: B008
-    run = _readable_run(run_id, request, db)
-    if isinstance(run, JSONResponse):
-        return run
-    return success(data=run_results(run, db))
+    found = _result_access(run_id, request, db)
+    if isinstance(found, JSONResponse):
+        return found
+    run, access = found
+    return success(data=run_results(run, access, db))
 
 
 @router.get("/{run_id}/multiqc")
@@ -1145,9 +1186,12 @@ def get_multiqc_report(
     download: bool = False,
     db=Depends(get_db_dep),  # noqa: B008
 ):
-    run = _readable_run(run_id, request, db)
-    if isinstance(run, JSONResponse):
-        return run
+    found = _result_access(run_id, request, db)
+    if isinstance(found, JSONResponse):
+        return found
+    run, access = found
+    if not access.every_sample:  # the report aggregates every sample in the run
+        return error("ACCESS_DENIED", "You do not have access to this run.", status_code=403)
     report = output_file(run, MULTIQC_REPORT)
     if report is None:
         return error("NOT_FOUND", f"Run {run_id} has no MultiQC report.", status_code=404)
@@ -1163,12 +1207,16 @@ def get_multiqc_report(
 
 @router.get("/{run_id}/outputs/{path:path}")
 def get_run_output(run_id: str, path: str, request: Request, db=Depends(get_db_dep)):  # noqa: B008
-    run = _readable_run(run_id, request, db)
-    if isinstance(run, JSONResponse):
-        return run
+    found = _result_access(run_id, request, db)
+    if isinstance(found, JSONResponse):
+        return found
+    run, access = found
     file = output_file(run, path)
     if file is None:
         return error("NOT_FOUND", f"Run {run_id} has no output {path!r}.", status_code=404)
+    # Ownership comes from the resolved file, not from what was asked for.
+    if not access.allows(relative_output(run, file)):
+        return error("ACCESS_DENIED", "You do not have access to this file.", status_code=403)
     return FileResponse(
         file,
         filename=file.name,

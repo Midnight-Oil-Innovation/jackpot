@@ -20,7 +20,13 @@ from pathlib import Path
 
 from backend.database import execute_query, execute_write, get_db
 from backend.pipeline_results_loader import _infer_file_type
-from backend.result_reads import MULTIQC_REPORT, output_dir, output_file, output_files
+from backend.result_reads import (
+    MULTIQC_REPORT,
+    output_dir,
+    output_file,
+    output_files,
+    output_owners,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -90,13 +96,7 @@ def _load(run_id: str, status: str, db) -> None:
         )
     ]
 
-    # Exact names from the pipeline's publish rules: a prefix match would give
-    # sample "A"'s ``A_R1.trimmed.fastq.gz`` to a sample named "A_R1".
-    owners = {
-        f"fastp/{sample}{suffix}": sample
-        for sample in samples
-        for suffix in (".fastp.json", "_R1.trimmed.fastq.gz", "_R2.trimmed.fastq.gz")
-    }
+    owners = output_owners(samples)
     for relative in output_files(run):
         owner = owners.get(relative)
         execute_write(

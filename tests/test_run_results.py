@@ -23,8 +23,9 @@ from test_local_pipeline_runner import (  # noqa: F401
 from test_pipelines_router_api import _make_user
 
 from backend import local_runner, pipeline_results_loader
+from backend.authz.principal import project_resource_scope, sample_resource
 from backend.config import get_settings
-from backend.database import execute_query
+from backend.database import execute_query, execute_write
 from backend.pipeline_results_loader import SCHEMA_COLUMN_MAP
 
 
@@ -304,3 +305,119 @@ async def test_a_run_failed_by_shutdown_is_not_completed_by_a_late_exit(
     assert run["status"] == "FAILED"
     assert "shut down" in run["log_tail"]
     assert (await _results(client, run_id))["samples"] == []
+
+
+# ── Run results are sample data ──────────────────────────────────────────────
+
+
+def _grant(user_id: int, capability: str, scope: str) -> None:
+    execute_write(
+        "INSERT INTO authz_capability_grants (principal_id, capability, scope_ref, source) "
+        "VALUES (:p, :c, :s, 'direct')",
+        {"p": str(user_id), "c": capability, "s": scope},
+    )
+
+
+async def _two_sample_run_seen_partially(client, metadata, monkeypatch, *, reads=()):
+    """A completed run over two samples, then a caller who may read the run and
+    the first sample only. ``reads`` adds capabilities held on that sample."""
+    mine = await _upload(client, metadata)
+    theirs = await _upload(client, metadata)
+    run_id = await _launch(client, mine, theirs)
+    await _drive(client, run_id)
+
+    email = f"partial-{uuid.uuid4().hex[:8]}@example.org"
+    user_id = _make_user(email)
+    _grant(user_id, "pipeline:read", project_resource_scope(1))
+    pk = execute_query("SELECT id FROM samples WHERE sample_id = :s", {"s": mine})[0]["id"]
+    for capability in ("sample:read_detail", *reads):
+        _grant(user_id, capability, sample_resource(pk).scope)
+    monkeypatch.setenv("MOCK_USER_EMAIL", email)
+    get_settings.cache_clear()
+    return run_id, mine, theirs
+
+
+async def test_results_leave_out_a_sample_the_caller_cannot_read(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    run_id, mine, theirs = await _two_sample_run_seen_partially(
+        client, valid_human_sample, monkeypatch
+    )
+    # A typed row for each, as a parser would have posted them.
+    for sample_id in (mine, theirs):
+        execute_write(
+            "INSERT INTO assembly_qc (run_id, sample_id, n50, tool_name) "
+            "VALUES (:r, :s, 100, 'quast')",
+            {"r": run_id, "s": sample_id},
+        )
+
+    results = await _results(client, run_id)
+
+    assert [s["sample_id"] for s in results["samples"]] == [mine]
+    assert [r["sample_id"] for r in results["typed"]["assembly_qc"]] == [mine]
+    assert results["files"]
+    assert {f["sample_id"] for f in results["files"]} == {mine}
+    assert results["has_multiqc"] is False
+    assert theirs not in json.dumps(results)
+
+
+async def test_the_report_covering_an_unreadable_sample_is_refused(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    run_id, _, _ = await _two_sample_run_seen_partially(client, valid_human_sample, monkeypatch)
+
+    report = f"/api/v1/pipelines/{run_id}/multiqc"
+    for url in (report, f"{report}?download=true"):
+        response = await client.get(url)
+
+        assert response.status_code == 403, url
+        assert response.json()["error"]["code"] == "ACCESS_DENIED", url
+
+
+async def test_outputs_of_an_unreadable_sample_are_refused(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    run_id, mine, theirs = await _two_sample_run_seen_partially(
+        client, valid_human_sample, monkeypatch, reads=("sample:read_unscrubbed",)
+    )
+    base = f"/api/v1/pipelines/{run_id}/outputs"
+    run = execute_query("SELECT result_uri FROM pipeline_runs WHERE run_id = :r", {"r": run_id})
+    outdir = Path(run[0]["result_uri"])
+    # A name that reads as the caller's own file and resolves to someone else's.
+    (outdir / "fastp" / f"{mine}_R2.trimmed.fastq.gz").symlink_to(
+        outdir / "fastp" / f"{theirs}.fastp.json"
+    )
+
+    for path in (f"fastp/{mine}.fastp.json", f"fastp/{mine}_R1.trimmed.fastq.gz"):
+        assert (await client.get(f"{base}/{path}")).status_code == 200, path
+
+    for path in (
+        f"fastp/{theirs}.fastp.json",
+        f"fastp/{theirs}_R1.trimmed.fastq.gz",
+        f"fastp/{mine}_R2.trimmed.fastq.gz",
+        f"fastp/{mine}.fastp.json%2F..%2F{theirs}.fastp.json",
+        f"multiqc/..%2Ffastp%2F{theirs}.fastp.json",
+        # aggregates, or belongs to no one sample
+        "multiqc/multiqc_report.html",
+        "multiqc/multiqc_data/multiqc_data.json",
+        "received.json",
+    ):
+        response = await client.get(f"{base}/{path}")
+
+        assert response.status_code == 403, path
+
+
+async def test_unscrubbed_reads_need_their_own_capability(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    run_id, mine, _ = await _two_sample_run_seen_partially(client, valid_human_sample, monkeypatch)
+    base = f"/api/v1/pipelines/{run_id}/outputs/fastp/{mine}"
+
+    assert (await client.get(f"{base}.fastp.json")).status_code == 200
+    assert (await client.get(f"{base}_R1.trimmed.fastq.gz")).status_code == 403
+    paths = [f["path"] for f in (await _results(client, run_id))["files"]]
+    assert paths == [f"fastp/{mine}.fastp.json"]
+
+    execute_write("UPDATE samples SET scrub_status = 'COMPLETE' WHERE sample_id = :s", {"s": mine})
+
+    assert (await client.get(f"{base}_R1.trimmed.fastq.gz")).status_code == 200
