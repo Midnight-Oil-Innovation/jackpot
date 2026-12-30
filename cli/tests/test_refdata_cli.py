@@ -126,7 +126,7 @@ def test_fetch_refuses_a_redirect_that_leaves_https(catalog, refdata, root, http
     assert list(root.iterdir()) == []
 
 
-def tar_gz(*members: tuple[str, bytes | None], link: tuple[str, str, bytes] | None = None) -> bytes:
+def tar_gz(*members: tuple[str, bytes], link: tuple[str, str, bytes] | None = None) -> bytes:
     """A .tar.gz of ``(name, data)`` files, plus an optional ``(name, target, type)`` link."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
@@ -302,3 +302,68 @@ def test_verify_with_nothing_installed_says_so(catalog, refdata):
 
     assert result.exit_code == 0
     assert "No databases are installed" in result.output
+
+
+# ── choosing databases during `jackpot init configure` ─────────────────────
+
+
+@pytest.fixture
+def configure(runner, root, tmp_path, monkeypatch):
+    """Interactive scenario A configure; ``answers`` follow the identity prompts."""
+    monkeypatch.setenv(jackpot_refdata.DIR_ENV_VAR, str(root))
+
+    def run(answers: str, *args: str):
+        command = ["init", "configure", "--scenario", "A", "--no-gh"]
+        command += ["--instances-dir", str(tmp_path / "instances"), *args]
+        # Three blank identity prompts (name, email, deployment URL) and "no"
+        # to backend submission come first.
+        return runner.invoke(cli, command, input="\n\n\nn\n" + answers)
+
+    return run
+
+
+def test_init_shows_sizes_and_fetches_only_the_chosen_databases(
+    catalog, configure, root, httpx_mock
+):
+    catalog["other"] = Database("Other", "v1", 9, (Download(ARCHIVE_URL, sha(b"other")),))
+    httpx_mock.add_response(url=PLAIN_URL, content=PLAIN)
+
+    result = configure("y\ny\nn\n")
+
+    assert result.exit_code == 0, result.output
+    assert "1.5 MB" in result.output
+    assert (root / "human" / "genome.fna.gz").read_bytes() == PLAIN
+    assert not (root / "other").exists()
+
+
+@pytest.mark.parametrize("args", [(), ("--non-interactive",)], ids=["declined", "non-interactive"])
+def test_init_downloads_nothing_unless_asked(catalog, configure, root, httpx_mock, args):
+    result = configure("n\n", *args)
+
+    assert result.exit_code == 0, result.output
+    assert not root.exists()
+    assert httpx_mock.get_requests() == []
+
+
+def test_init_refuses_a_download_that_fails_its_checksum(
+    catalog, configure, root, tmp_path, httpx_mock
+):
+    httpx_mock.add_response(url=PLAIN_URL, content=b"tampered")
+
+    result = configure("y\ny\n")
+
+    assert result.exit_code != 0
+    assert "checksum mismatch" in result.output.lower()
+    assert list(root.iterdir()) == []
+    assert (tmp_path / "instances" / "local" / "jackpot.toml").exists()
+
+
+def test_init_refuses_the_committed_ci_instance_before_offering_downloads(
+    catalog, configure, root, tmp_path
+):
+    result = configure("y\ny\n", "--instance-name", "ci")
+
+    assert result.exit_code != 0
+    assert "Critical Rule 56" in result.output
+    assert not (tmp_path / "instances" / "ci").exists()
+    assert not root.exists()
