@@ -26,6 +26,7 @@ from backend.jobs import (
     verify_file_references,
 )
 from backend.local_runner import run_local_queue
+from backend.local_runner import shutdown as stop_local_run
 from backend.log_poller import poll_cluster_run_logs
 from backend.logging_config import configure_logging
 from backend.middleware import RequestIDMiddleware
@@ -214,6 +215,7 @@ async def lifespan(app: FastAPI):
         # with its jobs still firing against a half-torn-down process.
         if scheduler.running:
             scheduler.shutdown()
+        stop_local_run()
 
 
 app = FastAPI(
