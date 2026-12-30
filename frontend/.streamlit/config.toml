@@ -2,4 +2,5 @@
 [server]
 # MB per file; Streamlit's default of 200 is smaller than real FASTQ files.
 # The browser upload is buffered in the UI process, so keep it below free RAM.
+# The API has its own limit, MAX_UPLOAD_FILE_BYTES; raise both together.
 maxUploadSize = 10240
