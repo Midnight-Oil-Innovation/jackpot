@@ -1174,41 +1174,65 @@ pipeline against an `EXTERNAL` input leaves the input's
 
 ---
 
-**58. file_references is the dedup primitive. content_hash, not URI, is the logical key.**
+**58. `sample_files` is the dedup primitive. content_hash, not URI, is the logical key.**
 
-A `file_reference` row is uniquely identified by `content_hash`
-(SHA-256 hex). Multiple URIs may point to the same `file_reference`
-via the `alternate_uris` array. Multiple samples may reference the
-same `file_reference` via the `sample_files` association table. The
-common cases:
+**There is no `file_references` table.** This rule described one until
+2026-12-30, along with a "two labs, one `file_reference`, two `sample_files`
+rows" case that the schema cannot represent. Migration `34382b7b82c6` — named
+`add_file_references`, which is where the name came from — added
+`content_hash`, `alternate_uris`, `storage_state` and the verification columns
+**to `sample_files` itself**. `backend/db/SCHEMA.sql` is a stale snapshot that
+omits them; per Critical Rule 2 it is reference only, so trust the Alembic
+chain. The rule is kept at this number because it is cited elsewhere.
 
-- Two labs both register data from `SRR12345` — one `file_reference`,
-  two `sample_files` rows linking it to two different samples.
-- A control sample is reused across runs — one `file_reference`,
-  N `sample_files` rows.
-- The same FASTQ exists at `/srv/seq/runs/...` and at
-  `gs://lab-archive/...` — one `file_reference`, two URIs.
+A `sample_files` row is uniquely identified by `content_hash` (SHA-256 hex),
+enforced by `sample_files_content_hash_uniq`. `sample_id_fk` is NOT NULL, so
+**one distinct content means one row owned by one sample.** Multiple URIs may
+name that row via the `alternate_uris` array. Multiple samples sharing one
+content is **not representable** — see the consequence below, and issue #478 for the
+join table that would make it so.
 
-When registering a new file, always check for an existing
-`file_reference` with matching cheap fingerprint
-(`size_bytes` + `head64k_hash` + `tail64k_hash`) before INSERTing a
-new row. The cheap fingerprint is computed in
-`backend/file_fingerprint.py` from the first 64 KB and last 64 KB of
-the file — no full read at ingest time. If the fingerprint matches,
-link to the existing row and append the new URI to `alternate_uris`
-if different. The full SHA-256 is computed lazily by the
-`compute_full_content_hash` APScheduler job and used to reconcile
-fingerprint collisions (vanishingly rare for distinct content).
+- The same FASTQ at `/srv/seq/runs/...` and at `gs://lab-archive/...` — one
+  row, two URIs. This case works.
+- A control sample reused across runs, or two labs both registering `SRR12345`
+  — **does not work.** The second registration is refused (422), or, if it was
+  registered before the hash was known, the reconciling job merges the rows and
+  **the second sample is left with no file row at all** and cannot launch a
+  pipeline, because the local runner needs exactly one R1 and one R2. Pinned by
+  `test_merged_duplicate_leaves_its_sample_without_a_file_row`.
+  `sra://` accessions are the one exception: being immutable, they still link
+  across samples.
 
-The deprecated `samples.fastq_r1_uri` / `fastq_r2_uri` /
-`long_read_uri` / `assembly_uri` columns are **not** the source of
-truth — they exist for one release for backward compatibility and
-will be removed. New code reads files via `sample_files` joined to
-`file_references`.
+**Linking happens in the job, never in the request** (changed by #459, spec
+#451). Registration computes the cheap fingerprint only — `size_bytes` +
+`head64k_hash` + `tail64k_hash`, from the first and last 64 KB, in
+`backend/file_fingerprint.py` — and inserts a row. It does **not** hash the
+file and does **not** link: hashing candidates inline was unbounded I/O on
+attacker-influenced input, and linking on a stored hash trusted an integrity
+claim about a file that, at `storage_state='EXTERNAL'` (Critical Rule 57), the
+operator can rewrite underneath us. `compute_full_content_hash` is the only
+place two URIs are linked; before merging it re-reads the older file, re-selects
+both rows `FOR UPDATE`, and skips if either moved or the survivor's hash
+changed.
 
-**Related schema:** `file_references` table, indexes
-`file_references_content_hash_uniq` and
-`file_references_fingerprint_idx`.
+**A URI is canonicalized before every lookup and every write**, by
+`canonical_uri` in `file_fingerprint.py`: scheme and bucket lower-cased, extra
+slashes stripped, `file://` paths resolved, query, fragment and control
+characters refused. Two spellings of one object are one object — without this,
+`gs://B/k` and `GS://b//k` were two rows, and an alias could walk past the
+already-registered and ownership checks. Any new lookup matches `uri` **or**
+`alternate_uris`, canonically. `tests/test_file_uri_aliases.py` is the
+differential test; per Critical Rule 73 it asserts direction — an alias must
+never resolve to a different sample's row.
+
+The deprecated `samples.fastq_r1_uri` / `fastq_r2_uri` / `long_read_uri` /
+`assembly_uri` columns are **not** the source of truth. New code reads files
+via `sample_files`. Note they are client-supplied and unvalidated, which is its
+own open problem: a caller naming another sample's object can block that
+object's deletion.
+
+**Related schema:** `sample_files`, indexes `sample_files_content_hash_uniq`,
+`sample_files_fingerprint_idx` and `sample_files_verification_idx`.
 
 ---
 
