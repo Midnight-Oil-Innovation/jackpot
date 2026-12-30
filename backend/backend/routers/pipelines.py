@@ -58,6 +58,7 @@ from backend.pipeline_config import (
     write_run_config,
 )
 from backend.pipeline_config.groovy_safe import validate_groovy_safe
+from backend.pipeline_config.reference_data import refuse_missing_reference_data
 from backend.pipeline_results_loader import load_pipeline_results
 from backend.pipeline_schemas import RESULT_SCHEMAS
 from backend.responses import error, success, success_list
@@ -792,6 +793,8 @@ def launch_pipeline(
     # stay None on the legacy (no-profile) launch path — only report is
     # guaranteed non-None here.
     assert report is not None
+    if refusal := refuse_missing_reference_data(catalog):
+        return refusal
 
     lab_slug = _resolve_lab_slug(lab_id, db)
 
