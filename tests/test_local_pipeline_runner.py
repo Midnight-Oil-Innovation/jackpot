@@ -59,10 +59,26 @@ if params.get("stub_fail"):
     print("ERROR ~ stub process blew up", file=sys.stderr)
     sys.exit(3)
 outdir = Path(params["outdir"])
-(outdir / "multiqc").mkdir(parents=True)
-(outdir / "multiqc" / "multiqc_report.html").write_text("<html>stub</html>")
 with open(params["input"], newline="") as handle:
     rows = list(csv.DictReader(handle))
+(outdir / "multiqc" / "multiqc_data").mkdir(parents=True)
+(outdir / "multiqc" / "multiqc_report.html").write_text(
+    "<!doctype html><html><head></head><body>stub report</body></html>"
+)
+(outdir / "fastp").mkdir()
+for row in rows:
+    (outdir / "fastp" / (row["sample"] + ".fastp.json")).write_text("{{}}")
+    for direction in ("R1", "R2"):
+        name = row["sample"] + "_" + direction + ".trimmed.fastq.gz"
+        (outdir / "fastp" / name).write_bytes(b"")
+# The last sample is left out of the report when the test asks for it.
+reported = rows[:-1] if params.get("stub_drop_last") else rows
+(outdir / "multiqc" / "multiqc_data" / "multiqc_data.json").write_text(json.dumps(
+    {{"report_general_stats_data": {{"fastp": {{
+        row["sample"]: {{"before_filtering_total_reads": 2000.0, "pct_surviving": 83.1}}
+        for row in reported
+    }}}}}}
+))
 (outdir / "received.json").write_text(json.dumps(
     {{"argv": args, "params": params, "samples": rows,
       "config": Path(value("-c")).read_text()}}
@@ -125,7 +141,7 @@ async def _upload(client, metadata: dict, sample_id: str | None = None) -> str:
     return sample_id
 
 
-async def _launch(client, sample_id: str, pipeline_id: int | None = None, **parameters) -> str:
+async def _launch(client, *sample_ids: str, pipeline_id: int | None = None, **parameters) -> str:
     if pipeline_id is None:
         pipeline_id = execute_query(
             "SELECT id FROM pipeline_catalog WHERE pipeline_name = 'jackpot-plumbing'"
@@ -134,7 +150,7 @@ async def _launch(client, sample_id: str, pipeline_id: int | None = None, **para
         "/api/v1/pipelines/launch",
         json={
             "pipeline_id": pipeline_id,
-            "sample_ids": [sample_id],
+            "sample_ids": list(sample_ids),
             "project_id": 1,
             "parameters": parameters,
         },
@@ -480,7 +496,10 @@ async def test_real_nextflow_runs_the_plumbing_pipeline(client, valid_human_samp
     root = Path(tempfile.mkdtemp(prefix=".e2e-", dir=REPO_ROOT))
     try:
         _use_local_dirs(monkeypatch, root)
-        sample_id = await _upload(client, valid_human_sample)
+        # MultiQC's default name cleaning would cut this at ".sorted".
+        sample_id = await _upload(
+            client, valid_human_sample, f"PLUMB-{uuid.uuid4().hex[:8]}.sorted"
+        )
         started = time.monotonic()
         run_id = await _launch(client, sample_id, min_length=40)
 
@@ -495,6 +514,10 @@ async def test_real_nextflow_runs_the_plumbing_pipeline(client, valid_human_samp
         stats = (results / "multiqc" / "multiqc_data" / "multiqc_general_stats.txt").read_text()
         assert sample_id in stats
         assert (results / "multiqc" / "multiqc_report.html").is_file()
+        loaded = (await client.get(f"/api/v1/pipelines/{run_id}/results")).json()["data"]
+        [sample] = loaded["samples"]
+        assert sample["sample_id"] == sample_id
+        assert sample["metrics"]["multiqc"]["before_filtering_total_reads"] == 2000
         print(f"plumbing run took {elapsed:.0f}s")
         assert elapsed < 120
     finally:

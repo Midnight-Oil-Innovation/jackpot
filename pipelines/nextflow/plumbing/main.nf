@@ -55,8 +55,10 @@ process MULTIQC {
     script:
     // Sample names come from the report file names: every sample's reads are
     // staged under the same two names, so the names inside the reports collide.
+    // Only our suffix is removed; the default cleaning also cuts sample ids at
+    // strings such as ".sorted", and results are matched to samples by id.
     """
-    multiqc --cl-config 'use_filename_as_sample_name: true' .
+    multiqc --cl-config '{use_filename_as_sample_name: true, fn_clean_exts: [".fastp.json"], fn_clean_trim: []}' .
     """
 }
 

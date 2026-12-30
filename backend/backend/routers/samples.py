@@ -181,13 +181,7 @@ def _serialise(row: dict) -> dict:
 
 
 def _get_sample(sample_id: int, conn) -> dict | None:
-    rows = execute_query(
-        "SELECT * FROM samples WHERE id = :id AND is_archived = FALSE "
-        "AND deletion_status NOT IN ('TOMBSTONED', 'VACUUMED') LIMIT 1",
-        {"id": sample_id},
-        conn=conn,
-    )
-    return rows[0] if rows else None
+    return deletion.get_live_sample(sample_id, conn)
 
 
 def _get_sample_files(sample_id: int, conn) -> list[dict]:
@@ -465,6 +459,16 @@ async def update_sample(
 
     _require_sample_writable(user, sample)
     updates = await _parse_sample_update_body(request)
+    # A run's output files, result rows and their erasure are found by this name.
+    if updates.get("sample_id", sample["sample_id"]) != sample["sample_id"] and execute_query(
+        "SELECT 1 FROM pipeline_runs WHERE :id = ANY(sample_ids) LIMIT 1",
+        {"id": sample_id},
+        conn=db,
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="This sample is in a pipeline run, so its sample_id can no longer change.",
+        )
 
     # Critical Rule 43's other way off PII_DETECTED: "the submitter fixes the
     # flagged fields". Editing any DLP-scanned field returns the sample to

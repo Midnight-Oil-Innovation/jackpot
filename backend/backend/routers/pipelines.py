@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 
@@ -44,6 +45,7 @@ from backend.authz.principal import (
 from backend.authz.visibility import project_list_clause
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db_dep
+from backend.deletion import get_live_sample
 from backend.pagination import paginate
 from backend.pipeline_config import (
     NoProfileAvailableError,
@@ -64,6 +66,15 @@ from backend.pipeline_config.reference_data import refuse_missing_reference_data
 from backend.pipeline_results_loader import load_pipeline_results, sample_pk_in_run
 from backend.pipeline_schemas import RESULT_SCHEMAS
 from backend.responses import error, success, success_list
+from backend.result_loading import LOAD_FAILED, load_run
+from backend.result_reads import (
+    MULTIQC_REPORT,
+    SampleAccess,
+    inline_report,
+    output_file,
+    relative_output,
+    run_results,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +105,8 @@ def _serialise(row: dict | None) -> dict:
             out[key] = value.isoformat()
         else:
             out[key] = value
+    # Per-sample data behind the output access check; not part of a run's view.
+    out.pop("input_scrub_status", None)
     return out
 
 
@@ -1193,6 +1206,144 @@ def get_pipeline_run(
     run_dict["recent_events"] = [_serialise(e) for e in recent_events]
     run_dict["task_summary"] = task_summary
     return success(data=run_dict)
+
+
+# ── Results, report and outputs ───────────────────────────────────────────────
+
+
+# Reads that were scrubbed, or excused from scrubbing, are not pre-scrub reads.
+_SCRUB_CLEARED = ("COMPLETE", "SKIPPED")
+
+
+def _result_access(run_id: str, request: Request, db) -> tuple[dict, SampleAccess] | JSONResponse:
+    """The run and what the caller may see of it, else the refusal to return.
+
+    Results derive from the run's samples, so reading the run is not enough.
+    Each sample must still exist and be readable (``sample:read_detail``). Its
+    sequence files also need ``sample:read_unscrubbed`` unless the reads this
+    run took in were already scrubbed.
+    """
+    user = get_current_user(request)
+    run = _fetch_run(run_id, db)
+    if not run:
+        return error("NOT_FOUND", f"Run {run_id} not found.", status_code=404)
+    refusal = error("ACCESS_DENIED", "You do not have access to this run.", status_code=403)
+    if not _may_read_run(user, run):
+        return refusal
+
+    pks = set(run.get("sample_ids") or [])
+    readable = [
+        row
+        for pk in pks
+        if (row := get_live_sample(pk, db)) and permits(user, "sample:read_detail", sample_id=pk)
+    ]
+    if not readable:
+        return refusal
+    # What the run read, recorded at launch; nothing recorded is not cleared.
+    at_run = run.get("input_scrub_status") or {}
+    reads = [
+        row
+        for row in readable
+        if at_run.get(str(row["id"])) in _SCRUB_CLEARED
+        or permits(user, "sample:read_unscrubbed", sample_id=row["id"])
+    ]
+    return run, SampleAccess(
+        readable=frozenset(row["sample_id"] for row in readable),
+        reads=frozenset(row["sample_id"] for row in reads),
+        every_sample=len(readable) == len(pks),
+    )
+
+
+@router.get("/{run_id}/results")
+def get_run_results(run_id: str, request: Request, db=Depends(get_db_dep)):  # noqa: B008
+    found = _result_access(run_id, request, db)
+    if isinstance(found, JSONResponse):
+        return found
+    run, access = found
+    return success(data=run_results(run, access, db))
+
+
+@router.get("/{run_id}/multiqc")
+def get_multiqc_report(
+    run_id: str,
+    request: Request,
+    download: bool = False,
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    found = _result_access(run_id, request, db)
+    if isinstance(found, JSONResponse):
+        return found
+    run, access = found
+    if not access.every_sample:  # the report aggregates every sample in the run
+        return error("ACCESS_DENIED", "You do not have access to this run.", status_code=403)
+    report = output_file(run, MULTIQC_REPORT)
+    if report is None:
+        return error("NOT_FOUND", f"Run {run_id} has no MultiQC report.", status_code=404)
+    if download:
+        return FileResponse(report, filename=report.name)
+    # The report carries scripts and names taken from uploaded data. The
+    # sandbox denies them the API's cookies and origin.
+    return HTMLResponse(
+        inline_report(report),
+        headers={"Content-Security-Policy": "sandbox allow-scripts allow-downloads"},
+    )
+
+
+@router.get("/{run_id}/outputs/{path:path}")
+def get_run_output(run_id: str, path: str, request: Request, db=Depends(get_db_dep)):  # noqa: B008
+    found = _result_access(run_id, request, db)
+    if isinstance(found, JSONResponse):
+        return found
+    run, access = found
+    file = output_file(run, path)
+    if file is None:
+        return error("NOT_FOUND", f"Run {run_id} has no output {path!r}.", status_code=404)
+    # Ownership comes from the resolved file, not from what was asked for.
+    if not access.allows(relative_output(run, file)):
+        return error("ACCESS_DENIED", "You do not have access to this file.", status_code=403)
+    return FileResponse(
+        file,
+        filename=file.name,
+        media_type="application/octet-stream",
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.post("/{run_id}/load")
+def load_run_results(run_id: str, request: Request, db=Depends(get_db_dep)):  # noqa: B008
+    """Load a local run's kept outputs again. The pipeline does not run."""
+    user = get_current_user(request)
+    run = _fetch_run(run_id, db)
+    if not run:
+        return error("NOT_FOUND", f"Run {run_id} not found.", status_code=404)
+    # The same check as resume: it moves a run forward, so it takes pipeline:run.
+    if not permits(user, "pipeline:run", project_id=run.get("project_id")):
+        return error("ACCESS_DENIED", "You do not have access to this run.", status_code=403)
+    load_failed = run["status"] == "FAILED" and (run.get("log_tail") or "").startswith(LOAD_FAILED)
+    if run.get("launcher_type") != "local" or not (run["status"] == "COMPLETED" or load_failed):
+        return error(
+            "INVALID_STATE",
+            "Only a local run that completed, or failed while loading results, can be loaded.",
+            status_code=400,
+        )
+
+    log_audit(
+        action=AuditActions.LOAD_PIPELINE_RESULTS,
+        actor_id=user["id"],
+        resource_type="pipeline_run",
+        resource_id=run_id,
+        before={"status": run["status"]},
+        after=None,
+        metadata={"lab_id": run.get("lab_id")},
+        db_conn=db,
+    )
+    reason = load_run(run_id, status=run["status"])
+    if reason:
+        return error("LOAD_FAILED", reason, status_code=422)
+    db.commit()  # end this transaction so the loader's writes are visible to it
+    loaded = _serialise(_fetch_run(run_id, db))
+    loaded.pop("pipeline_token", None)
+    return success(data=loaded)
 
 
 # ── GET /{run_id}/tasks ───────────────────────────────────────────────────────

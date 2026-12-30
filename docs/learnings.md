@@ -4253,6 +4253,21 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - A SIGKILLed Nextflow leaves its task processes running without the lock; the run is failed while they finish.
 - The lock is per host, and `uvicorn --reload` stops the run in progress.
 
+## Results loading and the report viewer (#456) — 2026-12-30
+**What was built:** a local run is COMPLETED only after its outputs load in one transaction; the API serves its results, MultiQC report and raw outputs.
+**Key decisions:**
+- A load failure is told from a pipeline failure by the `log_tail` prefix (`result_loading.LOAD_FAILED`); `POST /{run_id}/load` retries it with resume's `pipeline:run` check.
+- The inline report is served with `Content-Security-Policy: sandbox` (no `allow-same-origin`). MultiQC reads `localStorage` at load and draws no plots when that throws, so an in-memory stand-in is injected. Checked in headless Chrome against a real MultiQC 1.33 report.
+- Streamlit's `components.html` frame has the app's origin, so the page puts the report in a second iframe without `allow-same-origin`.
+- MultiQC's default name cleaning cuts sample ids (`A.sorted` became `A`); the pipeline removes only `.fastp.json`. File ownership uses exact publish names, not prefixes.
+- Metrics come from `multiqc_data.json`; `multiqc_general_stats.txt` holds display-scaled values (reads in millions).
+- Result reads go through `backend/result_reads.py`.
+- Run results are sample data: `pipeline:read` is not enough. Each sample needs `sample:read_detail`, its sequence files also `sample:read_unscrubbed` until scrubbed, and run-wide files (the report) need every sample. Statistics files do not need the unscrubbed verb, and scrub status is the value recorded in `pipeline_runs.input_scrub_status` when the samplesheet was written, never the sample's current one.
+- "Does this sample exist" is `deletion.get_live_sample`, the one predicate behind both the sample routes and result serving. Vacuum removes a local run's files for the sample, its MultiQC report and its work directory; it refuses while a run's `child.lock` is held, it does not stop a cancelled run's process, and it does not clear the typed result tables. A completed run whose files are not where expected makes the deletion report say `content_erased: false`.
+- A sample in a run cannot have its `sample_id` changed: files, result rows and erasure are all found by that name.
+- The loader locks sample rows (`FOR SHARE`, by id) before the run row, the order a tombstone takes them.
+**Watch out for:** outputs are not registered in `sample_files`; the cluster weblog path still marks COMPLETED before it loads.
+
 ---
 
 ## Launch and watch in the browser (#455) — 2026-12-30
