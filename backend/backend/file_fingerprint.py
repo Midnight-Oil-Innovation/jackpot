@@ -8,17 +8,16 @@ subsection) and Critical Rules 57 (no copy on ingest) and 58
 
 The cheap fingerprint reads only the first 64 KB and last 64 KB of a
 file, producing (size_bytes, head_sha256_hex, tail_sha256_hex). This
-indexes ``sample_files`` for dedup-during-ingest before the full
-``content_hash`` is populated. The ``compute_full_content_hash``
-background job (F-4) computes proper SHA-256 lazily and reconciles any
-fingerprint collisions cheap fingerprinting missed.
+indexes ``sample_files`` to nominate dedup candidates. It never proves
+two files identical (the middle is unread), so ``register_file`` links
+only on a full SHA-256 match. The ``compute_full_content_hash``
+background job (F-4) hashes the rows that had no candidate.
 
 Per Critical Rule 20, this module does not duplicate file-type or
 naming logic — it fingerprints raw bytes regardless of file type.
 gzip and BGZF content is fingerprinted as compressed bytes (not
 decompressed), which is correct: two files identical at the byte level
-dedup; two files identical only after decompression do not (until F-4
-reconciles them).
+dedup; two files identical only after decompression do not.
 """
 
 from __future__ import annotations

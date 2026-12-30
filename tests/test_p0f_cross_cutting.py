@@ -356,12 +356,12 @@ async def test_external_broken_relocate_launch_succeeds(client, as_platform_admi
 
 
 def test_cross_scheme_dedup_links_alternate_uris(tmp_path):
-    """F-3 + F-6: Same content registered via file:// then gs:// should
-    dedupe to a single sample_files row, with the second URI appended to
-    ``alternate_uris``.
+    """F-3 + F-6: Same content registered via file:// then a bare path
+    should dedupe to a single sample_files row, with the second URI
+    appended to ``alternate_uris``.
 
-    The cheap fingerprint is what enables this — content_hash isn't
-    required, just (size, head64k, tail64k). Critical Rule 58.
+    The cheap fingerprint nominates the row and the full hash confirms it
+    (Critical Rule 58).
     """
     from backend.ingest_files import register_file
 
@@ -385,21 +385,18 @@ def test_cross_scheme_dedup_links_alternate_uris(tmp_path):
         )
         assert dedup_1 is False  # no prior content match
 
-        # Second registration: same content, different scheme. Pre-compute
-        # the fingerprint from bytes in hand to avoid mocking GCS.
-        from backend.file_fingerprint import cheap_fingerprint
-
-        size_bytes, head_hash, tail_hash = cheap_fingerprint(f"file://{local}")
+        # Second registration: same content, different scheme and path.
+        copy = tmp_path / f"{prefix}-copy.fastq.gz"
+        copy.write_bytes(payload)
         sf_id_2, dedup_2 = register_file(
-            "gs://lab-archive/2024/06/sample.fastq.gz",
+            str(copy),
             "EXTERNAL",
             sample["id"],
             "R2",
             conn=None,
             ingest_method="register",
-            precomputed_fingerprint=(size_bytes, head_hash, tail_hash),
         )
-        # Same fingerprint → same row reused
+        # Same content → same row reused
         assert dedup_2 is True
         assert sf_id_2 == sf_id_1
 
@@ -411,7 +408,7 @@ def test_cross_scheme_dedup_links_alternate_uris(tmp_path):
         primary = rows[0]["uri"]
         alts = rows[0]["alternate_uris"] or []
         assert primary == f"file://{local}"
-        assert "gs://lab-archive/2024/06/sample.fastq.gz" in alts
+        assert str(copy) in alts
     finally:
         _cleanup_samples(prefix)
 
@@ -568,6 +565,8 @@ def test_dedup_preserves_external_state_against_managed_intent(tmp_path):
     _cleanup_samples(prefix)
 
     payload = b"shared-content-bytes" * 5000
+    output = tmp_path / f"{prefix}-output.fastq.gz"
+    output.write_bytes(payload)
     src = tmp_path / f"{prefix}.fastq.gz"
     src.write_bytes(payload)
     sample = _insert_sample(f"{prefix}-A")
@@ -585,19 +584,15 @@ def test_dedup_preserves_external_state_against_managed_intent(tmp_path):
         assert dedup_user is False
 
         # Step 2: pipeline output dedups against it. F-7 calls register_file
-        # with intent='MANAGED'. The same fingerprint → row reused, state
+        # with intent='MANAGED'. The same content → row reused, state
         # preserved.
-        from backend.file_fingerprint import cheap_fingerprint
-
-        fp = cheap_fingerprint(f"file://{src}")
         sf_id_pipe, dedup_pipe = register_file(
-            "gs://jackpot-results/run-xyz/output.fastq.gz",
+            f"file://{output}",
             "MANAGED",  # F-7's pipeline-output intent
             sample["id"],
             "OTHER",
             conn=None,
             ingest_method="pipeline_output",
-            precomputed_fingerprint=fp,
         )
         assert dedup_pipe is True
         assert sf_id_pipe == sf_id_user

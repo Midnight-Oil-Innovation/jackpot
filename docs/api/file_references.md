@@ -144,8 +144,8 @@ contract below is what the implementation will satisfy.
 Register a sample plus one or more files at known URIs. No file bytes
 are uploaded — JACKPOT records the URI, computes a cheap fingerprint
 (size + first 64 KB SHA-256 + last 64 KB SHA-256), and either creates
-a fresh `sample_files` row or links to an existing row whose
-fingerprint matches.
+a fresh `sample_files` row or links to an existing row whose full
+SHA-256 matches. The fingerprint only nominates candidates.
 
 This is the canonical endpoint for "register a file that lives at a
 path I already know." Use `/api/v1/ingest/upload` instead when you
@@ -216,7 +216,7 @@ want JACKPOT to take ownership of bytes you are uploading directly.
 
 HTTP status: `201 Created`.
 
-`deduplicated` is `true` when the cheap fingerprint matched an existing
+`deduplicated` is `true` when the full content hash matched an existing
 row; in that case the URI is appended to that row's `alternate_uris`
 and no new `sample_files` row was created. `storage_state` reflects the
 state actually applied to the row — for a dedup hit, the existing row's
@@ -230,7 +230,7 @@ see [Dedup and storage intent](#dedup-and-storage-intent) below).
 | 422 | `VALIDATION_ERROR` | Sample metadata fails LinkML or business-rule validation. `detail` carries `errors`, `warnings`, `tier2_missing`, `tier3_missing`. |
 | 422 | `INVALID_STORAGE_INTENT` | A `storage_intent` is not in `EXTERNAL` / `MANAGED` / `MIRRORED`. |
 | 400 | `FILE_UNREACHABLE` | A URI cannot be read. Whole request rolls back — no sample row is created. |
-| 422 | (generic) | `files` is empty, `role` is invalid, etc. |
+| 422 | (generic) | `files` is empty, `role` is invalid, or a `uri` is already registered with different content. |
 
 ### Side effects
 
@@ -239,13 +239,16 @@ see [Dedup and storage intent](#dedup-and-storage-intent) below).
   appended on an existing row.
 - `audit_log` entries: one `CREATE_SAMPLE`, plus one of
   `REGISTER_FILE` / `DEDUP_FILE` per file.
-- The full SHA-256 hash is **not** computed inline. The
-  `compute_full_content_hash` background job (~5 min cadence) picks
-  up rows with `content_hash IS NULL`.
+- The full SHA-256 hash is computed inline only when an existing row
+  shares the file's fingerprint: the incoming file is read in full,
+  and so is each candidate that has no `content_hash` yet. A candidate
+  that cannot be read is not linked. `sra://` URIs link on the
+  accession. Otherwise the `compute_full_content_hash` background job
+  (~5 min cadence) picks up rows with `content_hash IS NULL`.
 
 ### Dedup and storage intent
 
-When the cheap fingerprint of a registered URI matches an existing
+When the content of a registered URI matches an existing
 `sample_files` row, the existing row is reused — its `storage_state`
 is **not** transitioned to honour the new request. Concretely:
 
