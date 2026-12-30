@@ -456,12 +456,16 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str]]:
     removed while any of those runs still has a live process; the sample stays
     TOMBSTONED for the next attempt, as it does if a removal fails.
 
-    Returns ``(run ids cleared, completed run ids whose files were not there)``.
-    A completed run published this sample's files, so their absence means they
-    may still exist elsewhere and must not be reported as erased.
+    Returns ``(run ids cleared, run ids whose files are unaccounted for)``. The
+    second must not be reported as erased: a run that started, whatever became
+    of it, may have written files that now live elsewhere when its directories
+    are missing. A run whose nextflow finished cleanly (completed, or failed
+    only at loading) also published every file of this sample, so each one is
+    expected.
     """
     # The runner imports the loader, which imports this module.
     from backend import local_runner
+    from backend.result_loading import LOAD_FAILED
 
     runs = execute_query(
         "SELECT * FROM pipeline_runs WHERE launcher_type = 'local' AND :id = ANY(sample_ids)",
@@ -483,20 +487,24 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str]]:
                 ) from None
             except FileNotFoundError:
                 pass  # no run directory, so no process either
-        cleared, not_found = [], []
+        cleared, unaccounted = [], []
         for run in runs:
             root = output_dir(run)
             files = [root / name for name in output_owners([sample["sample_id"]])] if root else []
-            missing = not files or not all(file.is_file() for file in files)
-            (not_found if run["status"] == "COMPLETED" and missing else cleared).append(
-                run["run_id"]
+            published = run["status"] == "COMPLETED" or (run["log_tail"] or "").startswith(
+                LOAD_FAILED
             )
+            # The runner records input_scrub_status just before it starts nextflow.
+            started = published or run["input_scrub_status"] is not None
+            gone = not (root and root.is_dir() and Path(run["work_dir"]).parent.is_dir())
+            missing = started and (gone or published and not all(f.is_file() for f in files))
+            (unaccounted if missing else cleared).append(run["run_id"])
             for file in files:
                 file.unlink(missing_ok=True)
             for directory in ([root / "multiqc"] if root else []) + [Path(run["work_dir"])]:
                 if directory.exists():
                     shutil.rmtree(directory)
-        return cleared, not_found
+        return cleared, unaccounted
     finally:
         for lock in locks:
             lock.close()
