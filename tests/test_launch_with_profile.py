@@ -27,6 +27,7 @@ from test_pipelines_router_api import (
     _unique,
 )
 
+from backend.config import get_settings
 from backend.database import execute_query, execute_write
 
 
@@ -207,10 +208,13 @@ async def test_launch_with_profile_id_returns_201(
 
 @pytest.mark.asyncio
 async def test_launch_falls_back_to_deployment_default(
-    client, as_platform_admin, stub_submit_to_batch
+    client, as_platform_admin, stub_submit_to_batch, tmp_path, monkeypatch
 ):
     # No profile_name in request → resolver finds the seeded
-    # ``default-local`` deployment-default profile and renders.
+    # ``default-local`` deployment-default profile and renders, into the
+    # work dir the deployment configured rather than a path baked into
+    # the seed.
+    monkeypatch.setattr(get_settings(), "work_dir", str(tmp_path))
     prefix = _unique("LWDD")
     _cleanup_samples(prefix)
     sample = _insert_sample(f"{prefix}-A")
@@ -230,6 +234,7 @@ async def test_launch_falls_back_to_deployment_default(
         # default was used (vs. the legacy hardcoded GCP-Batch path).
         assert body["data"]["profile"]["name"] == "default-local"
         run_id = body["data"]["run_id"]
+        assert (tmp_path / "runs" / str(run_id) / "jackpot_run.config").is_file()
         _cleanup_run(run_id)
     finally:
         _cleanup_samples(prefix)
