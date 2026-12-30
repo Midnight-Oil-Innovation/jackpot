@@ -31,6 +31,7 @@ from backend.audit import AuditActions, log_audit
 from backend.authz.reseed import sync_sample_access_grants
 from backend.database import execute_query, execute_write
 from backend.federation.deletion_propagation import enqueue_deletion_events
+from backend.file_fingerprint import object_of
 from backend.notifications import create_notification
 from backend.storage import StorageError, delete_file
 
@@ -390,6 +391,32 @@ def _delete_storage_uri(uri: str) -> bool:
         return False
 
 
+def _named_elsewhere(uris: set[str], sample_id: int, conn) -> set[str]:
+    """The ``uris`` whose object another sample still names, in any spelling."""
+    targets = {u: object_of(u) for u in uris}
+    if not targets:
+        return set()
+    # strpos narrows the rows; object_of decides.
+    needles = [t[1] if isinstance(t, tuple) else t for t in targets.values()]
+    rows = execute_query(
+        f"""
+        SELECT r.u FROM (
+            SELECT sample_id_fk AS sid,
+                   unnest(ARRAY[uri, raw_uri] || COALESCE(alternate_uris, ARRAY[]::TEXT[])) AS u
+              FROM sample_files
+            UNION ALL
+            SELECT id, unnest(ARRAY[{", ".join(CONTENT_URI_COLUMNS)}]) FROM samples
+        ) r
+        WHERE r.sid <> :id
+          AND EXISTS (SELECT 1 FROM unnest(CAST(:needles AS TEXT[])) n WHERE strpos(r.u, n) > 0)
+        """,
+        {"id": sample_id, "needles": needles},
+        conn=conn,
+    )
+    others = {object_of(r["u"]) for r in rows}
+    return {u for u, target in targets.items() if target in others}
+
+
 def vacuum_sample(
     sample: dict,
     actor_id: int | None,
@@ -420,15 +447,8 @@ def vacuum_sample(
     )
     for fr in file_rows:
         uris.update(u for u in (fr["uri"], fr.get("raw_uri")) if u)
-    # Dedup guard (Critical Rule 58 analogue): an object still registered
-    # to another sample must survive this sample's vacuum.
-    if uris:
-        shared = execute_query(
-            "SELECT DISTINCT uri FROM sample_files WHERE uri = ANY(:uris) AND sample_id_fk <> :id",
-            {"uris": list(uris), "id": sample["id"]},
-            conn=conn,
-        )
-        uris -= {s["uri"] for s in shared}
+    # An object another sample still names must survive this sample's vacuum.
+    uris -= _named_elsewhere(uris, sample["id"], conn)
 
     sentinel_ts = datetime.now(UTC).isoformat()
     execute_write(
@@ -507,6 +527,9 @@ def retry_failed_storage_deletes(conn) -> int:
             conn=conn,
         )
         pending = (audit[0].get("metadata") or {}).get("storage_failed", []) if audit else []
+        # Another sample may have registered the object since the failure.
+        kept = _named_elsewhere(set(pending), r["id"], conn)
+        pending = [u for u in pending if u not in kept]
         still_failed = [u for u in pending if not _delete_storage_uri(u)]
         if not still_failed:
             execute_write(

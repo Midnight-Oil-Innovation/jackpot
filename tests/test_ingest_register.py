@@ -1,9 +1,10 @@
 """Tests for POST /api/v1/ingest/register (Phase P0f F-6).
 
-Covers happy path, dedup, behavior under MANAGED/MIRRORED intent (the
+Covers happy path, behavior under MANAGED/MIRRORED intent (the
 copy itself is F-9 — F-6 only sets the storage_state flag), file-
 unreachable handling, transactional rollback on partial failure, audit
-log writes, and request-shape validation.
+log writes, and request-shape validation. Dedup is in
+test_ingest_dedup_hash.py.
 """
 
 import pytest
@@ -144,74 +145,6 @@ async def test_register_with_managed_intent(client, fastq_files):
 
 
 @pytest.mark.asyncio
-async def test_register_dedup_on_second_call(client, fastq_files):
-    r1, _r2 = fastq_files
-    sid_a = "REG-DEDUP-A"
-    sid_b = "REG-DEDUP-B"
-    _cleanup_sample(sid_a)
-    _cleanup_sample(sid_b)
-    first = await client.post(
-        "/api/v1/ingest/register",
-        json={
-            "sample_metadata": _base_metadata(sid_a),
-            "files": [{"role": "R1", "uri": f"file://{r1}"}],
-        },
-    )
-    assert first.status_code == 201, first.text
-    first_id = first.json()["data"]["files"][0]["sample_files_id"]
-    second = await client.post(
-        "/api/v1/ingest/register",
-        json={
-            "sample_metadata": _base_metadata(sid_b),
-            "files": [{"role": "R1", "uri": f"file://{r1}"}],
-        },
-    )
-    assert second.status_code == 201, second.text
-    sf = second.json()["data"]["files"][0]
-    assert sf["sample_files_id"] == first_id
-    assert sf["deduplicated"] is True
-    _cleanup_sample(sid_a)
-    _cleanup_sample(sid_b)
-
-
-@pytest.mark.asyncio
-async def test_register_dedup_appends_alternate_uri(client, fastq_files, tmp_path):
-    r1, _r2 = fastq_files
-    # Same content at a second path so the cheap fingerprint matches.
-    r1_alt = tmp_path / "REG-R1-alt.fastq"
-    r1_alt.write_bytes(r1.read_bytes())
-
-    sid_a = "REG-ALT-A"
-    sid_b = "REG-ALT-B"
-    _cleanup_sample(sid_a)
-    _cleanup_sample(sid_b)
-    await client.post(
-        "/api/v1/ingest/register",
-        json={
-            "sample_metadata": _base_metadata(sid_a),
-            "files": [{"role": "R1", "uri": f"file://{r1}"}],
-        },
-    )
-    second = await client.post(
-        "/api/v1/ingest/register",
-        json={
-            "sample_metadata": _base_metadata(sid_b),
-            "files": [{"role": "R1", "uri": f"file://{r1_alt}"}],
-        },
-    )
-    assert second.status_code == 201, second.text
-    sf_id = second.json()["data"]["files"][0]["sample_files_id"]
-    rows = execute_query(
-        "SELECT alternate_uris FROM sample_files WHERE id = :id",
-        {"id": sf_id},
-    )
-    alts = rows[0]["alternate_uris"] or []
-    assert any(str(r1_alt) in alt for alt in alts)
-    _cleanup_sample(sid_a)
-    _cleanup_sample(sid_b)
-
-
-@pytest.mark.asyncio
 async def test_register_unreachable_file_returns_400(client):
     sid = "REG-MISSING-001"
     _cleanup_sample(sid)
@@ -292,38 +225,6 @@ async def test_register_creates_audit_log(client, fastq_files):
     actions = [r["action"] for r in rows]
     assert "REGISTER_FILE" in actions
     _cleanup_sample(sid)
-
-
-@pytest.mark.asyncio
-async def test_register_creates_dedup_audit_when_deduped(client, fastq_files):
-    r1, _r2 = fastq_files
-    sid_a = "REG-AUD-DEDUP-A"
-    sid_b = "REG-AUD-DEDUP-B"
-    _cleanup_sample(sid_a)
-    _cleanup_sample(sid_b)
-    await client.post(
-        "/api/v1/ingest/register",
-        json={
-            "sample_metadata": _base_metadata(sid_a),
-            "files": [{"role": "R1", "uri": f"file://{r1}"}],
-        },
-    )
-    second = await client.post(
-        "/api/v1/ingest/register",
-        json={
-            "sample_metadata": _base_metadata(sid_b),
-            "files": [{"role": "R1", "uri": f"file://{r1}"}],
-        },
-    )
-    sf_id = second.json()["data"]["files"][0]["sample_files_id"]
-    rows = execute_query(
-        "SELECT action FROM audit_log WHERE resource_type = 'sample_files' AND resource_id = :rid",
-        {"rid": str(sf_id)},
-    )
-    actions = [r["action"] for r in rows]
-    assert "DEDUP_FILE" in actions
-    _cleanup_sample(sid_a)
-    _cleanup_sample(sid_b)
 
 
 @pytest.mark.asyncio
