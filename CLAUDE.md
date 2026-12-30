@@ -65,7 +65,7 @@ the Current Baseline section documents for the test count.
 2. Find the next task in GitHub Issues. The spec is issue #451 and its
    sub-issues are the tickets, labelled `ready-for-agent` and numbered `01`
    to `20` in their titles. Take the lowest-numbered open one with no open
-   blocker (`docs/agents/issue-tracker.md`, frontier query) and read its
+   blocker and no assignee, and assign it to yourself as your first write (`docs/agents/issue-tracker.md`, frontier query) and read its
    **Merge** section first: it says whether you merge it or it is a security
    stop the maintainer approves. Since 2026-12-29 `todo.md` and
    `active_backlog.yaml` are not the work source: do not take tasks from them
