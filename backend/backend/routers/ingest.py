@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import tempfile
+import uuid
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -543,6 +544,9 @@ async def upload(
     uri_map: dict[str, str] = {}
     size_map: dict[str, int] = {}
     fingerprint_map: dict[str, tuple[int, str, str]] = {}
+    # Unique per request: a repeat sample_id fails only at INSERT, after staging,
+    # and must not have overwritten the existing sample's files by then.
+    staging_prefix = f"staging/{sample_id}/{uuid.uuid4().hex}"
     for up in uploads:
         filename = str(up.filename)  # checked above
         data = await up.read()
@@ -561,7 +565,7 @@ async def upload(
         # hand. cheap_fingerprint(uri) on the staged URI would round-trip
         # through object storage; the bytes are identical so we skip it.
         fingerprint_map[filename] = _cheap_fingerprint_bytes(data)
-        key = f"staging/{sample_id}/{filename}"
+        key = f"{staging_prefix}/{filename}"
         try:
             uri = stage_file(io.BytesIO(data), key)
         except StorageError as exc:
