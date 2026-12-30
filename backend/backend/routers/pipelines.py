@@ -3,6 +3,7 @@ Pipelines router — launch, monitor, resume, BYOP skeleton, promotion.
 
 Implements:
   GET    /api/v1/pipelines/                                 — paginated runs list
+  GET    /api/v1/pipelines/catalog                          — launchable pipelines
   POST   /api/v1/pipelines/launch                           — GCP Batch launch
   POST   /api/v1/pipelines/events                           — Nextflow weblog receiver
   GET    /api/v1/pipelines/{run_id}                         — run detail
@@ -226,6 +227,48 @@ def list_pipeline_runs(
         d.pop("pipeline_token", None)
         out.append(d)
     return success_list(data=out, page=page, per_page=per_page, total=total)
+
+
+# ── GET /catalog ──────────────────────────────────────────────────────────────
+
+
+# Registered before /{run_id}, which would otherwise swallow "catalog".
+@router.get("/catalog")
+def list_pipeline_catalog(
+    request: Request,
+    project_id: int,
+    page: int = Query(1, ge=1),
+    per_page: int = Query(50, ge=1, le=200),
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    """Active pipelines a project can pick from: shared ones and its own.
+
+    ``pipeline:read`` at the project, the check the run status routes make.
+    """
+    user = get_current_user(request)
+    # Before the lookup, so a caller without access cannot probe for project ids.
+    if not permits(user, "pipeline:read", project_id=project_id):
+        return error("ACCESS_DENIED", "You do not have access to this project.", status_code=403)
+    project = execute_query(
+        "SELECT lab_id FROM projects WHERE id = :id", {"id": project_id}, conn=db
+    )
+    if not project:
+        return error("NOT_FOUND", f"Project {project_id} not found.", status_code=404)
+
+    rows, total = paginate(
+        query=(
+            "SELECT id, pipeline_name, pipeline_version, tier FROM pipeline_catalog "
+            "WHERE is_active "
+            "AND (scope_lab_id IS NULL OR scope_lab_id = :lab_id) "
+            "AND (scope_project_id IS NULL OR scope_project_id = :project_id)"
+        ),
+        params={"lab_id": project[0]["lab_id"], "project_id": project_id},
+        page=page,
+        per_page=per_page,
+        sort_by="pipeline_name",
+        sort_dir="asc",
+    )
+    return success_list(data=rows, page=page, per_page=per_page, total=total)
 
 
 # ── POST /launch ──────────────────────────────────────────────────────────────

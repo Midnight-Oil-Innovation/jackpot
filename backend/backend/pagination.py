@@ -28,6 +28,7 @@ ALLOWED_SORT_COLUMNS = {
     # Phase P0f file_references sort columns (F-9, F-10)
     "file_size_bytes",
     "id",
+    "pipeline_name",
 }
 
 
