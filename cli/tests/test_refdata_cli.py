@@ -1,0 +1,304 @@
+"""``jackpot refdata`` through the CLI runner.
+
+The catalog is swapped for tiny entries and pytest-httpx serves local bytes at
+their URLs, so checksums, extraction and the HTTPS check all run for real.
+"""
+
+import hashlib
+import io
+import tarfile
+
+import jackpot_refdata
+import pytest
+from jackpot_refdata import Database, Download
+
+from jackpot.cli.main import cli
+
+PLAIN = b">chr1\nACGT\n"
+PLAIN_URL = "https://refs.example.org/human/genome.fna.gz"
+ARCHIVE_URL = "https://refs.example.org/index.tar.gz"
+
+
+def sha(data: bytes) -> str:
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+@pytest.fixture
+def catalog(monkeypatch):
+    entries = {
+        "human": Database("Human reference", "v1", 1_500_000, (Download(PLAIN_URL, sha(PLAIN)),)),
+    }
+    monkeypatch.setattr(jackpot_refdata, "CATALOG", entries)
+    return entries
+
+
+@pytest.fixture
+def root(tmp_path):
+    return tmp_path / "refdata"
+
+
+@pytest.fixture
+def refdata(runner, root):
+    return lambda *args: runner.invoke(cli, ["refdata", "--dir", str(root), *args])
+
+
+def test_list_shows_each_database_with_size_and_installed_state(catalog, refdata, root):
+    before = refdata("list")
+    (root / "human").mkdir(parents=True)
+    (root / "human" / "genome.fna.gz").write_bytes(PLAIN)
+    after = refdata("list")
+
+    assert before.exit_code == 0, before.output
+    assert "human" in before.output
+    assert "1.5 MB" in before.output
+    assert "not installed" in before.output
+    assert "installed" in after.output and "not installed" not in after.output
+
+
+def test_list_of_the_shipped_catalog_names_the_first_entries(refdata):
+    out = refdata("list").output
+
+    for name in ("kraken2-standard-8gb", "mlst", "amrfinderplus", "human-chm13v2"):
+        assert name in out
+
+
+def test_fetch_downloads_verifies_and_installs(catalog, refdata, root, httpx_mock):
+    httpx_mock.add_response(url=PLAIN_URL, content=PLAIN)
+
+    result = refdata("fetch", "human")
+
+    assert result.exit_code == 0, result.output
+    assert (root / "human" / "genome.fna.gz").read_bytes() == PLAIN
+    assert "not installed" not in refdata("list").output
+
+
+def test_fetch_refuses_a_checksum_mismatch_and_leaves_nothing(catalog, refdata, root, httpx_mock):
+    httpx_mock.add_response(url=PLAIN_URL, content=b"tampered")
+
+    result = refdata("fetch", "human")
+
+    assert result.exit_code != 0
+    assert "checksum mismatch" in result.output.lower()
+    assert list(root.iterdir()) == []
+
+
+def test_fetch_of_an_unknown_name_lists_the_catalog(catalog, refdata):
+    result = refdata("fetch", "nope")
+
+    assert result.exit_code != 0
+    assert "human" in result.output
+
+
+def test_fetch_of_an_installed_database_downloads_nothing_unless_forced(
+    catalog, refdata, httpx_mock
+):
+    httpx_mock.add_response(url=PLAIN_URL, content=PLAIN, is_reusable=True)
+    refdata("fetch", "human")
+
+    again = refdata("fetch", "human")
+    assert again.exit_code == 0 and "already installed" in again.output
+    assert len(httpx_mock.get_requests()) == 1
+
+    assert refdata("fetch", "--force", "human").exit_code == 0
+    assert len(httpx_mock.get_requests()) == 2
+
+
+@pytest.mark.parametrize("start", ["http://refs.example.org/genome.fna.gz", "file:///etc/hosts"])
+def test_fetch_refuses_a_source_that_is_not_https(catalog, refdata, root, start):
+    catalog["human"] = Database("Human", "v1", 1, (Download(start, sha(PLAIN)),))
+
+    result = refdata("fetch", "human")
+
+    assert result.exit_code != 0
+    assert "https" in result.output.lower()
+
+
+def test_fetch_refuses_a_redirect_that_leaves_https(catalog, refdata, root, httpx_mock):
+    httpx_mock.add_response(
+        url=PLAIN_URL, status_code=302, headers={"Location": "http://evil.example.org/genome"}
+    )
+
+    result = refdata("fetch", "human")
+
+    assert result.exit_code != 0
+    assert "https" in result.output.lower()
+    assert [str(r.url) for r in httpx_mock.get_requests()] == [PLAIN_URL]
+    assert list(root.iterdir()) == []
+
+
+def tar_gz(*members: tuple[str, bytes | None], link: tuple[str, str, bytes] | None = None) -> bytes:
+    """A .tar.gz of ``(name, data)`` files, plus an optional ``(name, target, type)`` link."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        if link:
+            info = tarfile.TarInfo(link[0])
+            info.linkname, info.type = link[1], link[2]
+            tar.addfile(info)
+        for name, data in members:
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    return buffer.getvalue()
+
+
+def archive_entry(catalog, blob: bytes, files: dict[str, str], strip: int = 0) -> None:
+    download = Download(ARCHIVE_URL, sha(blob), archive=True, strip=strip)
+    catalog["idx"] = Database("Index", "v1", len(blob), (download,), archive_files=files)
+
+
+def tree_digest(files: dict[str, bytes]) -> str:
+    listing = "".join(
+        sorted(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in files.items())
+    )
+    return sha(listing.encode())
+
+
+def test_fetch_extracts_an_archive_into_the_database_directory(catalog, refdata, root, httpx_mock):
+    blob = tar_gz(("tool-1.0/db/hash.k2d", b"index"))
+    archive_entry(catalog, blob, {"db/hash.k2d": sha(b"index")}, strip=1)
+    httpx_mock.add_response(url=ARCHIVE_URL, content=blob)
+
+    result = refdata("fetch", "idx")
+
+    assert result.exit_code == 0, result.output
+    assert sorted(p.relative_to(root).as_posix() for p in root.rglob("*")) == [
+        "idx",
+        "idx/db",
+        "idx/db/hash.k2d",
+    ]
+
+
+@pytest.mark.parametrize(
+    "crafted",
+    [
+        {"members": [("../../escaped", b"x")]},
+        {"members": [("sub/../../../escaped", b"x")]},
+        {"members": [("ABSOLUTE", b"x")]},
+        {"members": [("out/escaped", b"x")], "link": ("out", "../../..", tarfile.SYMTYPE)},
+        {"members": [], "link": ("escaped", "/etc/hosts", tarfile.SYMTYPE)},
+        {"members": [], "link": ("escaped", "../../../outside", tarfile.LNKTYPE)},
+    ],
+    ids=["dotdot", "nested-dotdot", "absolute", "through-symlink", "symlink", "hardlink"],
+)
+def test_fetch_refuses_an_archive_member_that_could_leave_the_directory(
+    catalog, refdata, root, tmp_path, httpx_mock, crafted
+):
+    members = [
+        (str(tmp_path / "escaped") if name == "ABSOLUTE" else name, data)
+        for name, data in crafted["members"]
+    ]
+    blob = tar_gz(*members, link=crafted.get("link"))
+    archive_entry(catalog, blob, {"hash.k2d": sha(b"index")})
+    httpx_mock.add_response(url=ARCHIVE_URL, content=blob)
+
+    result = refdata("fetch", "idx")
+
+    assert result.exit_code != 0
+    assert "unsafe archive" in result.output.lower()
+    assert list(root.iterdir()) == []
+    assert not list(tmp_path.rglob("escaped"))
+
+
+def test_fetch_refuses_an_archive_without_the_expected_files(catalog, refdata, root, httpx_mock):
+    blob = tar_gz(("readme", b"x"))
+    archive_entry(catalog, blob, {"hash.k2d": sha(b"index")})
+    httpx_mock.add_response(url=ARCHIVE_URL, content=blob)
+
+    result = refdata("fetch", "idx")
+
+    assert result.exit_code != 0
+    assert "hash.k2d" in result.output
+    assert list(root.iterdir()) == []
+
+
+@pytest.fixture
+def staged(tmp_path):
+    """A directory an operator copied in by hand."""
+    path = tmp_path / "staged"
+    path.mkdir()
+    (path / "genome.fna.gz").write_bytes(PLAIN)
+    return path
+
+
+def test_register_installs_a_staged_directory_without_downloading(
+    catalog, refdata, root, staged, httpx_mock
+):
+    result = refdata("register", "human", str(staged))
+
+    assert result.exit_code == 0, result.output
+    assert (root / "human").resolve() == staged.resolve()
+    assert "not installed" not in refdata("list").output
+    assert httpx_mock.get_requests() == []
+
+
+def test_register_accepts_a_directory_staged_in_place(catalog, refdata, root):
+    (root / "human").mkdir(parents=True)
+    (root / "human" / "genome.fna.gz").write_bytes(PLAIN)
+
+    result = refdata("register", "human", str(root / "human"))
+
+    assert result.exit_code == 0, result.output
+    assert (root / "human" / "genome.fna.gz").read_bytes() == PLAIN
+
+
+@pytest.mark.parametrize(
+    "content, problem", [(b"tampered", "checksum mismatch"), (None, "missing")]
+)
+def test_register_refuses_a_directory_that_does_not_match_the_catalog(
+    catalog, refdata, root, staged, content, problem
+):
+    if content is None:
+        (staged / "genome.fna.gz").unlink()
+    else:
+        (staged / "genome.fna.gz").write_bytes(content)
+
+    result = refdata("register", "human", str(staged))
+
+    assert result.exit_code != 0
+    assert problem in result.output
+    assert not (root / "human").exists()
+
+
+def test_fetch_and_register_never_delete_the_operators_directory(
+    catalog, refdata, root, staged, httpx_mock
+):
+    httpx_mock.add_response(url=PLAIN_URL, content=PLAIN)
+    refdata("register", "human", str(staged))
+
+    assert refdata("fetch", "--force", "human").exit_code == 0
+    assert (staged / "genome.fna.gz").read_bytes() == PLAIN
+    assert not (root / "human").is_symlink()
+
+    result = refdata("register", "human", str(staged))
+    assert result.exit_code != 0 and "already" in result.output
+    assert (root / "human" / "genome.fna.gz").exists()
+
+
+def test_verify_catches_a_file_changed_after_install(catalog, refdata, staged):
+    refdata("register", "human", str(staged))
+    good = refdata("verify")
+    (staged / "genome.fna.gz").write_bytes(b"bit rot")
+    bad = refdata("verify", "human")
+
+    assert good.exit_code == 0 and "human: OK" in good.output
+    assert bad.exit_code != 0 and "checksum mismatch" in bad.output
+
+
+def test_verify_digests_a_whole_directory(catalog, refdata, tmp_path):
+    files = {"schemes/a.txt": b"1\n", "alleles.fa": b">a\nAC\n"}
+    archive_entry(catalog, b"unused", {"db/": tree_digest(files)})
+    for name, data in files.items():
+        (tmp_path / "mine" / "db" / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "mine" / "db" / name).write_bytes(data)
+
+    assert refdata("register", "idx", str(tmp_path / "mine")).exit_code == 0
+
+    (tmp_path / "mine" / "db" / "schemes" / "a.txt").write_bytes(b"2\n")
+    assert refdata("verify", "idx").exit_code != 0
+
+
+def test_verify_with_nothing_installed_says_so(catalog, refdata):
+    result = refdata("verify")
+
+    assert result.exit_code == 0
+    assert "No databases are installed" in result.output

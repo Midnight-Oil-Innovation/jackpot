@@ -15,6 +15,7 @@ from jackpot.cli.files import files
 from jackpot.cli.init import init
 from jackpot.cli.peers import peers
 from jackpot.cli.pipelines import pipelines
+from jackpot.cli.refdata import refdata
 from jackpot.cli.samples import samples
 from jackpot.cli.submissions import submissions
 from jackpot.cli.upload import upload, upload_dir, upload_globus
@@ -102,6 +103,7 @@ cli.add_command(files)
 cli.add_command(submissions)
 cli.add_command(doctor)
 cli.add_command(peers)
+cli.add_command(refdata)
 
 # Upload commands are top-level (not grouped) for ergonomics
 cli.add_command(upload)
