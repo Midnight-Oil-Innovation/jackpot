@@ -187,6 +187,13 @@ want JACKPOT to take ownership of bytes you are uploading directly.
 | `files[].uri` | string | yes | A URI the JACKPOT service user can read. Schemes accepted: `file://`, `gs://`, `s3://`, `sra://`, `https://`. |
 | `files[].storage_intent` | string | no | One of `EXTERNAL`, `MANAGED`, `MIRRORED`. Defaults to `EXTERNAL` when omitted or empty. |
 
+URIs are stored, returned and compared in one canonical form: scheme and
+bucket lower-cased, no extra slash before the key, `file://` paths with
+symlinks and `..` resolved. A query string, fragment or control character
+is refused (422). `gs://` and `s3://` with the same bucket and key are one
+object. A URI that another sample's row holds, as `uri` or in
+`alternate_uris`, is refused.
+
 ### Response (success)
 
 ```json

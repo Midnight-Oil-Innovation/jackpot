@@ -24,7 +24,7 @@ from backend.authz.reseed import sync_sample_access_grants
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db
 from backend.dlp_scanner import scan_sample_metadata
-from backend.file_fingerprint import cheap_fingerprint
+from backend.file_fingerprint import canonical_uri, cheap_fingerprint
 from backend.notifications import NotificationEvents, create_notification
 from backend.submission_executors.redaction import redact_credential_values_bytes
 from backend.submission_executors.seqsender import (
@@ -450,22 +450,50 @@ async def compute_full_content_hash() -> dict[str, int]:
                 continue
 
         with get_db() as db:
-            if collision and current != digest:
+            # Everything above was read without a lock: confirm it under one.
+            locked = {
+                r["id"]: r
+                for r in execute_query(
+                    """
+                    SELECT id, uri, alternate_uris, content_hash
+                      FROM sample_files
+                     WHERE id = ANY(:ids)
+                     ORDER BY id
+                       FOR UPDATE
+                    """,
+                    {"ids": [row["id"], *(c["id"] for c in collision)]},
+                    conn=db,
+                )
+            }
+            mine = locked.get(row["id"])
+            survivor = locked.get(collision[0]["id"]) if collision else None
+            if (mine is None or mine["uri"] != row["uri"]) or (
+                collision
+                and (
+                    survivor is None
+                    or survivor["uri"] != collision[0]["uri"]
+                    or survivor["content_hash"] != digest
+                )
+            ):
+                counters["skipped"] += 1  # changed under us; retried next tick
+                continue
+
+            if survivor and current != digest:
                 # Changed since it was hashed: queue it for re-hashing and
                 # let this row take the digest below.
                 execute_write(
                     "UPDATE sample_files SET content_hash = NULL WHERE id = :id",
-                    {"id": collision[0]["id"]},
+                    {"id": survivor["id"]},
                     conn=db,
                 )
-                collision = []
-            if collision:
-                _reconcile_collision(row, digest, collision[0], db)
-                counters["reconciled"] += 1
+                survivor = None
+            if survivor:
+                merged = _reconcile_collision(mine, digest, survivor, db)
+                counters["reconciled" if merged else "skipped"] += 1
             else:
                 execute_write(
                     "UPDATE sample_files SET content_hash = :h WHERE id = :id",
-                    {"h": digest, "id": row["id"]},
+                    {"h": digest, "id": mine["id"]},
                     conn=db,
                 )
                 counters["hashed"] += 1
@@ -570,26 +598,28 @@ def _reconcile_collision(
     digest: str,
     survivor: dict,
     db,
-) -> None:
+) -> bool:
     """Merge ``row`` into ``survivor`` when both share the same content.
 
-    Appends ``row.uri`` to the survivor's ``alternate_uris`` (deduped),
-    redirects any inbound ``paired_file_id`` references to the survivor,
-    deletes ``row``, and emits a ``RECONCILE_SAMPLE_FILES_HASH_COLLISION``
-    audit entry. Same-transaction so a partial failure leaves either
-    state fully reconciled or fully untouched.
+    Moves ``row``'s ``uri`` and aliases into the survivor's
+    ``alternate_uris``, redirects any inbound ``paired_file_id`` references
+    to the survivor, deletes ``row``, and emits a
+    ``RECONCILE_SAMPLE_FILES_HASH_COLLISION`` audit entry. Same-transaction
+    so a partial failure leaves either state fully reconciled or fully
+    untouched. Returns False, having changed nothing, if the survivor is gone.
     """
-    existing = list(survivor.get("alternate_uris") or [])
-    if row["uri"] not in existing:
-        execute_write(
-            """
-            UPDATE sample_files
-            SET alternate_uris = array_append(alternate_uris, :u)
-            WHERE id = :id
-            """,
-            {"u": row["uri"], "id": survivor["id"]},
-            conn=db,
-        )
+    names = [
+        *(survivor.get("alternate_uris") or []),
+        row["uri"],
+        *(row.get("alternate_uris") or []),
+    ]
+    updated = execute_write(
+        "UPDATE sample_files SET alternate_uris = :alts WHERE id = :id RETURNING id",
+        {"alts": list(dict.fromkeys(names)), "id": survivor["id"]},
+        conn=db,
+    )
+    if not updated:
+        return False
     execute_write(
         "UPDATE sample_files SET paired_file_id = :sid WHERE paired_file_id = :rid",
         {"sid": survivor["id"], "rid": row["id"]},
@@ -615,6 +645,7 @@ def _reconcile_collision(
         },
         db_conn=db,
     )
+    return True
 
 
 # ── Phase P0f F-5: verify_file_references background job ───────────────────
@@ -1200,7 +1231,9 @@ def _promote_destination_uri(file_row: dict, sample_id_int: int, settings) -> st
             "managed-storage URI prefix before promoting files."
         )
     filename = _filename_from_uri(file_row["uri"])
-    return _join_uri(settings.managed_storage_root, f"sample_{sample_id_int}", filename)
+    return canonical_uri(
+        _join_uri(settings.managed_storage_root, f"sample_{sample_id_int}", filename)
+    )
 
 
 def _promote_finalize(

@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 from backend.database import execute_query, execute_write
 from backend.file_detector import get_file_type
-from backend.file_fingerprint import cheap_fingerprint
+from backend.file_fingerprint import canonical_uri, cheap_fingerprint, uri_names
 
 # User-facing storage intents accepted at registration time.
 # ``STAGED`` and ``BROKEN`` are internal lifecycle states managed by
@@ -36,6 +36,24 @@ def _filename_from_uri(uri: str) -> str:
     path = parsed.path if parsed.scheme else uri
     name = os.path.basename(path) or uri
     return name
+
+
+def rows_naming(uri: str, conn) -> list[dict]:
+    """``sample_files`` rows holding canonical ``uri``, as ``uri`` or an alias.
+
+    Rows whose primary ``uri`` it is come first.
+    """
+    return execute_query(
+        """
+        SELECT id, sample_id_fk, file_size_bytes, head64k_hash, tail64k_hash
+          FROM sample_files
+         WHERE uri = ANY(:names)
+            OR COALESCE(alternate_uris, ARRAY[]::TEXT[]) && CAST(:names AS TEXT[])
+         ORDER BY uri = ANY(:names) DESC, id
+        """,
+        {"names": uri_names(uri)},
+        conn=conn,
+    )
 
 
 def register_file(
@@ -62,19 +80,21 @@ def register_file(
     it. ``compute_full_content_hash`` merges rows whose full SHA-256 is
     equal (Critical Rule 58).
 
-    A ``uri`` that already has a row (the column is UNIQUE) returns that
-    row with ``was_dedup=True`` when the fingerprint is unchanged and
-    either the row belongs to this sample or the URI is an ``sra://``
-    accession, which names immutable content. Otherwise it is refused: a
-    path can be rewritten in the middle without the fingerprint moving.
+    ``uri`` is stored in :func:`~backend.file_fingerprint.canonical_uri`
+    form. One that a row already holds, as its ``uri`` or in
+    ``alternate_uris``, returns that row with ``was_dedup=True`` when the
+    fingerprint is unchanged and either the row belongs to this sample or
+    the URI is an ``sra://`` accession, which names immutable content.
+    Otherwise it is refused: a path can be rewritten in the middle without
+    the fingerprint moving.
 
     Per Critical Rule 57 the caller is responsible for choosing
     ``storage_intent`` — ``EXTERNAL`` is the system-wide default.
 
     Raises:
         ValueError: ``storage_intent`` not in :data:`VALID_STORAGE_INTENTS`,
-            ``role`` not in :data:`VALID_ROLES`, or ``uri`` already
-            registered.
+            ``role`` not in :data:`VALID_ROLES`, or ``uri`` malformed or
+            already registered.
         FileNotFoundError, PermissionError, OSError: URI unreachable
             (caller surfaces ``FILE_UNREACHABLE``).
     """
@@ -86,29 +106,22 @@ def register_file(
     if role not in VALID_ROLES:
         raise ValueError(f"Invalid role {role!r}; must be one of {sorted(VALID_ROLES)}.")
 
+    uri = canonical_uri(uri)
     if precomputed_fingerprint is not None:
         size_bytes, head_hash, tail_hash = precomputed_fingerprint
     else:
         size_bytes, head_hash, tail_hash = cheap_fingerprint(uri)
 
-    existing = execute_query(
-        """
-        SELECT id, sample_id_fk, file_size_bytes, head64k_hash, tail64k_hash
-          FROM sample_files
-         WHERE uri = :u
-        """,
-        {"u": uri},
-        conn=conn,
-    )
+    existing = rows_naming(uri, conn)
     if existing:
-        row = existing[0]
-        unchanged = (row["file_size_bytes"], row["head64k_hash"], row["tail64k_hash"]) == (
-            size_bytes,
-            head_hash,
-            tail_hash,
-        )
-        if unchanged and (row["sample_id_fk"] == sample_id_fk or urlparse(uri).scheme == "sra"):
-            return (row["id"], True)
+        fingerprint = (size_bytes, head_hash, tail_hash)
+        sra = uri.startswith("sra://")
+        if all(
+            (row["file_size_bytes"], row["head64k_hash"], row["tail64k_hash"]) == fingerprint
+            and (row["sample_id_fk"] == sample_id_fk or sra)
+            for row in existing
+        ):
+            return (existing[0]["id"], True)
         raise ValueError(f"{uri} is already registered.")
 
     # New file: insert. file-type detection delegated to file_detector

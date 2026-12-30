@@ -12,8 +12,9 @@ import uuid
 import pytest
 from test_ingest_register import _base_metadata, _cleanup_sample
 
+from backend import jobs
 from backend.config import get_settings
-from backend.database import execute_query
+from backend.database import execute_query, execute_write, get_db
 from backend.file_fingerprint import cheap_fingerprint
 from backend.jobs import compute_full_content_hash
 
@@ -60,6 +61,14 @@ async def _register(client, sample_id, path, intent="EXTERNAL") -> dict:
     )
     assert resp.status_code == 201, resp.text
     return resp.json()["data"]["files"][0]
+
+
+def _file_count(sample_id) -> int:
+    return execute_query(
+        "SELECT COUNT(*) AS n FROM sample_files f JOIN samples s ON s.id = f.sample_id_fk "
+        "WHERE s.sample_id = :s",
+        {"s": sample_id},
+    )[0]["n"]
 
 
 async def _get_file(client, file_id) -> dict:
@@ -141,6 +150,65 @@ async def test_true_duplicate_links_once_full_hash_is_known(
     merged = await client.get(f"/api/v1/files/{duplicate['sample_files_id']}")
     assert merged.status_code == 404
     await _assert_own_reference(client, forged, colliding["forged"])
+
+
+@pytest.mark.asyncio
+async def test_merged_duplicate_leaves_its_sample_without_a_file_row(
+    client, colliding, sample_ids, monkeypatch
+):
+    """Known limit, pinned: sample_files has one sample_id_fk, so the merge
+    takes the second sample's only row. Needs a sample-to-file link table."""
+    await _register(client, sample_ids[0], colliding["original"])
+    await _register(client, sample_ids[1], colliding["copy"])
+    assert _file_count(sample_ids[1]) == 1
+
+    await _hash_pending_files(monkeypatch)
+
+    assert _file_count(sample_ids[0]) == 1
+    assert _file_count(sample_ids[1]) == 0
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "DELETE FROM sample_files WHERE id = :survivor",
+        "UPDATE sample_files SET uri = uri || '.moved' WHERE id = :survivor",
+        "UPDATE sample_files SET content_hash = NULL WHERE id = :survivor",
+        "UPDATE sample_files SET uri = uri || '.moved' WHERE id = :newcomer",
+    ],
+    ids=["survivor-deleted", "survivor-moved", "survivor-unhashed", "row-moved"],
+)
+@pytest.mark.asyncio
+async def test_change_during_reconciliation_keeps_the_newer_row(
+    client, colliding, sample_ids, monkeypatch, change
+):
+    old = await _register(client, sample_ids[0], colliding["original"])
+    await _hash_pending_files(monkeypatch)
+    new = await _register(client, sample_ids[1], colliding["copy"])
+    real = jobs._stream_full_sha256
+    interfered = []
+
+    def hash_then_interfere(uri):
+        digest = real(uri)
+        if uri == f"file://{colliding['original']}":  # the survivor's re-read
+            ids = {"survivor": old["sample_files_id"], "newcomer": new["sample_files_id"]}
+            assert execute_write(f"{change} RETURNING id", ids)
+            interfered.append(uri)
+        return digest
+
+    monkeypatch.setattr("backend.jobs._stream_full_sha256", hash_then_interfere)
+
+    await _hash_pending_files(monkeypatch)
+
+    assert interfered, "the race was not injected"
+    assert _file_count(sample_ids[1]) == 1
+
+
+def test_reconcile_aborts_when_the_survivor_is_gone(sample_ids):
+    row = {"id": 2_000_000_000, "uri": "file:///gone", "alternate_uris": []}
+    survivor = {"id": 2_000_000_001, "alternate_uris": []}
+    with get_db() as db:
+        assert jobs._reconcile_collision(row, "0" * 64, survivor, db) is False
 
 
 @pytest.mark.asyncio
