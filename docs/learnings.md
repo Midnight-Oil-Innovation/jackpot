@@ -4227,3 +4227,13 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 **Watch out for:**
 - The API streams, but `st.file_uploader` buffers each file in the UI process; `maxUploadSize` is in `frontend/.streamlit/config.toml`.
 - The validator's `sample_type` is the column `sample_type_ww`; ingest maps it, the samples PATCH path does not.
+
+---
+
+## Ownership checks at launch and result post (#460) — 2026-12-30
+**What was built:** launch and resume refuse samples from another project, and results are accepted only for samples in the run.
+**Key decisions:**
+- Neither check is a permission: a caller may read a sample through a per-sample grant and still not run it under another project, and a pipeline token may write results for its run but not name any sample it likes.
+- `sample_pk_in_run` is the one predicate for the result-post route and the manifest loader, which the weblog and log poller reach without that route.
+**Watch out for:**
+- Any new writer of per-sample results must call `sample_pk_in_run` first; the typed tables take `sample_id` as a string with no tie to the run.

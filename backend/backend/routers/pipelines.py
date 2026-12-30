@@ -60,7 +60,7 @@ from backend.pipeline_config import (
 )
 from backend.pipeline_config.groovy_safe import validate_groovy_safe
 from backend.pipeline_config.reference_data import refuse_missing_reference_data
-from backend.pipeline_results_loader import load_pipeline_results
+from backend.pipeline_results_loader import load_pipeline_results, sample_pk_in_run
 from backend.pipeline_schemas import RESULT_SCHEMAS
 from backend.responses import error, success, success_list
 
@@ -258,6 +258,29 @@ class LaunchRequest(BaseModel):
     launch_account: str | None = None
 
 
+def _refuse_outside_project(sample_pks: list[int], project_id: int, db: Any) -> Any:
+    """422 if any sample belongs to a different project than the run, else None.
+
+    Not a permission check: a caller who may read a sample through a per-sample
+    grant still may not run it under another project. Call it after the access
+    checks, so a caller without them learns nothing about where a sample lives.
+    """
+    rows = execute_query(
+        "SELECT sample_id FROM samples WHERE id = ANY(:ids) AND project_id <> :pid "
+        "ORDER BY sample_id",
+        {"ids": sample_pks, "pid": project_id},
+        conn=db,
+    )
+    if not rows:
+        return None
+    return error(
+        "SAMPLES_NOT_IN_PROJECT",
+        f"Samples do not belong to project {project_id}.",
+        detail={"sample_ids": [r["sample_id"] for r in rows]},
+        status_code=422,
+    )
+
+
 def _authorize_and_resolve_launch_inputs(
     payload: LaunchRequest, user: dict, db: Any
 ) -> tuple[int | None, dict | None, list[dict] | None, list[int] | None, Any]:
@@ -361,11 +384,14 @@ def _authorize_and_resolve_launch_inputs(
                 ),
             )
 
+    sample_pks = [s["id"] for s in sample_rows]
+    if err := _refuse_outside_project(sample_pks, payload.project_id, db):
+        return (None, None, None, None, err)
+
     # Phase P0f F-8: refuse the launch if any input sample_files row is
     # already known-BROKEN. The verification job (F-5) is the source of
     # truth for storage_state; this is a fast read of that state, not a
     # re-stat. See spec.md Phase P0f "Pre-launch verification" rule.
-    sample_pks = [s["id"] for s in sample_rows]
     broken_files = execute_query(
         "SELECT sf.id AS sample_files_id, s.sample_id AS sample_id, "
         "       sf.uri, sf.last_verification_status "
@@ -1222,6 +1248,10 @@ def resume_pipeline(
             status_code=400,
         )
 
+    # A resume is a second launch of the stored samples.
+    if err := _refuse_outside_project(previous.get("sample_ids") or [], previous["project_id"], db):
+        return err
+
     new_id = new_run_id()
     pipeline_token = new_pipeline_token()
     # Reuse the original work_dir for Nextflow -resume (cache hit)
@@ -1639,6 +1669,14 @@ def register_pipeline_result(
 
     record = validated.model_dump(exclude_unset=True)
     record["run_id"] = run_id  # URL is authoritative
+
+    # The token speaks for the run, not for whichever sample the body names.
+    if sample_pk_in_run(run_id, validated.sample_id, db) is None:
+        return error(
+            "SAMPLE_NOT_IN_RUN",
+            f"Sample {validated.sample_id} is not in run {run_id}.",
+            status_code=422,
+        )
 
     cols, placeholders, params = _split_jsonb_fields(record)
     insert_sql = (
