@@ -3,6 +3,7 @@ import os
 from functools import lru_cache
 from typing import Annotated, Literal
 
+import jackpot_refdata
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode
 
@@ -79,6 +80,12 @@ class Settings(BaseSettings):
     work_dir: str = Field(
         default="~/.jackpot/work/",
         validation_alias="JACKPOT_WORK_DIR",
+    )
+    # Where `jackpot refdata` installs reference databases and the launch check
+    # looks for them. Outside the repo; the CLI reads the same env var.
+    reference_data_dir: str = Field(
+        default=jackpot_refdata.DEFAULT_DIR,
+        validation_alias=jackpot_refdata.DIR_ENV_VAR,
     )
     gcp_region: str = "us-central1"
     rate_limit_enabled: bool = True

@@ -1,0 +1,119 @@
+"""Reference databases: the fixed catalog and whether each one is installed.
+
+Shared by ``jackpot refdata``, which fetches, and the launch check, which only
+looks. Nothing in this package touches the network.
+
+A database lives in ``<reference data dir>/<name>/``. Changing a version means
+changing its URL and checksums together.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from jackpot_refdata.amrfinderplus import CHECKSUMS as _AMRFINDERPLUS
+
+DIR_ENV_VAR = "JACKPOT_REFERENCE_DATA_DIR"
+DEFAULT_DIR = "~/.jackpot/refdata"
+
+
+@dataclass(frozen=True)
+class Download:
+    url: str
+    checksum: str  # "<hashlib algorithm>:<hex>" of the downloaded bytes
+    archive: bool = False  # a .tar.gz to extract
+    strip: int = 0  # leading path components dropped on extraction
+
+    @property
+    def filename(self) -> str:
+        return self.url.rsplit("/", 1)[-1]
+
+
+@dataclass(frozen=True)
+class Database:
+    title: str
+    version: str
+    size_bytes: int  # download size
+    downloads: tuple[Download, ...]
+    # Checksums of files that come out of an archive. A key ending in "/" is a
+    # directory, digested as a whole.
+    archive_files: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def files(self) -> dict[str, str]:
+        """Every path an installed copy must hold, with its checksum."""
+        plain = {d.filename: d.checksum for d in self.downloads if not d.archive}
+        return plain | self.archive_files
+
+
+_KRAKEN_URL = "https://genome-idx.s3.amazonaws.com/kraken/k2_standard_08_GB_20261022.tar.gz"
+_MLST_URL = "https://github.com/tseemann/mlst/archive/refs/tags/v2.35.0.tar.gz"
+_AMR_URL = (
+    "https://ftp.ncbi.nlm.nih.gov/pathogen/Antimicrobial_resistance/AMRFinderPlus/"
+    "database/4.2/2026-10-29.1/"
+)
+_HUMAN_URL = (
+    "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/009/914/755/GCA_009914755.4_T2T-CHM13v2.0/"
+    "GCA_009914755.4_T2T-CHM13v2.0_genomic.fna.gz"
+)
+
+CATALOG: dict[str, Database] = {
+    # One archive carries both the Kraken2 index and the Bracken distributions.
+    # Checksums are the publisher's (standard_08_GB.md5).
+    "kraken2-standard-8gb": Database(
+        title="Kraken2 + Bracken standard database, 8 GB class",
+        version="2026-10-22",
+        size_bytes=5_936_595_768,
+        downloads=(Download(_KRAKEN_URL, "md5:7447d230ea402d0b523c14d217b5c20b", archive=True),),
+        archive_files={
+            "hash.k2d": "md5:68e052782ee8f31df0699747402e5c82",
+            "opts.k2d": "md5:dbbad39c0458f3aa5c0a34c29c950a5a",
+            "taxo.k2d": "md5:a46680f2072607ecfd7d1211eca633a4",
+            "seqid2taxid.map": "md5:740d78906c5818b0304f64b19cf8645e",
+            "database50mers.kmer_distrib": "md5:c5e4e9762e84f832b895d0ea4611922f",
+            "database75mers.kmer_distrib": "md5:bce3493ef04b6a4e94829f2ff2c67e52",
+            "database100mers.kmer_distrib": "md5:c5ea7c7a1191981ac8081d4257fb1957",
+            "database150mers.kmer_distrib": "md5:8bfe2678cfd13e870e8f7b5eb03ecbd9",
+            "database200mers.kmer_distrib": "md5:5e7befce3523116d73d6b631a82ae0a3",
+            "database250mers.kmer_distrib": "md5:66557c39bbfbb6c833530137ccd2a212",
+            "database300mers.kmer_distrib": "md5:215c906525f754b8112cfb3f9a1443a9",
+        },
+    ),
+    # The mlst release tag bundles the PubMLST schemes and their BLAST index.
+    "mlst": Database(
+        title="MLST schemes (PubMLST, bundled with mlst)",
+        version="2.35.0",
+        size_bytes=26_663_033,
+        downloads=(
+            Download(
+                _MLST_URL,
+                "sha256:9f1291ed02494b7a862e0d56d8f501f500d7a4a207fe4244962b743df1c3dcc4",
+                archive=True,
+                strip=1,
+            ),
+        ),
+        archive_files={
+            "db/": "sha256:f07f916f5c6d8805ce7622962eb62849b73dc382329d7a4962ca62af3c72d896",
+        },
+    ),
+    "amrfinderplus": Database(
+        title="AMRFinderPlus database, including the plus genes",
+        version="4.2/2026-10-29.1",
+        size_bytes=131_944_511,
+        downloads=tuple(Download(_AMR_URL + name, c) for name, c in _AMRFINDERPLUS.items()),
+    ),
+    # Checksum is NCBI's (md5checksums.txt).
+    "human-chm13v2": Database(
+        title="Human reference genome T2T-CHM13v2.0",
+        version="GCA_009914755.4",
+        size_bytes=932_696_125,
+        downloads=(Download(_HUMAN_URL, "md5:9280657210e4161147cbe13b022225b9"),),
+    ),
+}
+
+
+def is_installed(name: str, root: str | Path) -> bool:
+    """Presence only: checksums are ``jackpot refdata verify``'s job."""
+    entry = CATALOG.get(name)
+    return entry is not None and all((Path(root) / name / f).exists() for f in entry.files)

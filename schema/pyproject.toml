@@ -31,5 +31,5 @@ build-backend = "hatchling.build"
 # `jackpot_scenarios` exposes the install-scenario defaults registry +
 # detector (P0e Decision 8 — co-located rather than a separate workspace
 # member to keep the workspace at 3 members).
-packages       = ["jackpot_schema", "jackpot_scenarios"]
+packages       = ["jackpot_schema", "jackpot_scenarios", "jackpot_refdata"]
 include        = ["schema/**/*.yaml", "schema/**/*.json"]
