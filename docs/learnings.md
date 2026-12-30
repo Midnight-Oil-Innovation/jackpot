@@ -4200,3 +4200,13 @@ removes it.
 **Watch out for:**
 - The API streams, but `st.file_uploader` buffers each file in the UI process; `maxUploadSize` is in `frontend/.streamlit/config.toml`.
 - The validator's `sample_type` is the column `sample_type_ww`; ingest maps it, the samples PATCH path does not.
+
+## Strict FASTQ validation (#458) — 2026-12-30
+**What was built:** `/upload` reads every file to the end before staging any of them: four-line FASTQ records, equal R1/R2 read counts, and size and decompression limits.
+**Key decisions:**
+- Content checks are in `backend/sequence_content.py` and take no filename decisions; "does this name claim gzip" is `file_detector.is_gzip_name`.
+- The decompression limit is one number, the smaller of the absolute cap and the ratio times the file size, so a bomb is abandoned early.
+- The body cap is a route class on the ingest router, not an endpoint check: FastAPI spools the whole multipart body to disk before the endpoint runs.
+**Watch out for:**
+- `/register` and `/csv` reference files without reading them whole, so nothing here applies to them.
+- Validation is pure Python at about 40 MB/s of gzip input, so a large pair takes minutes; upload clients must not set a read timeout.

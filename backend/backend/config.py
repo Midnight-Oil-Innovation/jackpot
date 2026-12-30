@@ -92,6 +92,14 @@ class Settings(BaseSettings):
     rate_limit_auth: str = "5/minute"
     rate_limit_ingest: str = "60/minute"
 
+    # Upload limits, per file. The request body cap is twice the file limit
+    # (an R1/R2 pair). Raising max_upload_file_bytes also needs
+    # maxUploadSize in frontend/.streamlit/config.toml raised.
+    max_upload_file_bytes: int = 10 * 1024**3
+    max_upload_decompressed_bytes: int = 100 * 1024**3
+    # Past the first 16 MiB of output; real FASTQ compresses 3x to 20x.
+    max_upload_compression_ratio: int = 100
+
     # Phase P0f F-4: full-content-hash background job
     full_hash_interval_seconds: int = 300
     full_hash_max_seconds_per_tick: int = 1800

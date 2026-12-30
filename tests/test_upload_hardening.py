@@ -1,4 +1,4 @@
-"""HTTP-seam tests for hostile and oversized input to /upload and /register (#453).
+"""HTTP-seam tests for hostile, malformed and oversized ingest input (#453, #458).
 
 These run against the real local-filesystem storage backend, so "nothing was
 written" is an observation about disk rather than about a stubbed call.
@@ -208,7 +208,7 @@ async def test_upload_memory_does_not_grow_with_file_size(client, local_storage,
     record = b"@r\n" + b"A" * 1000 + b"\n+\n" + b"I" * 1000 + b"\n"
     big = tmp_path / "HARD-BIG_R1.fastq.gz"
     # compresslevel=0 keeps the file on the wire as large as its content.
-    with gzip.open(big, "wb", compresslevel=0) as out:
+    with gzip.GzipFile(big, "wb", compresslevel=0) as out:
         for _ in range(20_000):
             out.write(record)
     size = big.stat().st_size
@@ -278,3 +278,245 @@ async def test_sample_type_is_not_mapped_for_other_source_types(client, local_st
     resp = await _upload(client, _meta("HARD-ISO", sample_type="grab"), "HARD-ISO_R1.fastq.gz")
     assert resp.status_code == 201, resp.text
     assert resp.json()["data"]["sample_type_ww"] is None
+
+
+# ── Content of the file itself (#458) ────────────────────────────────────────
+
+
+def _reads(n: int, start: int = 0) -> bytes:
+    """``n`` well-formed records of varying length."""
+    return b"".join(
+        b"@r%d\n%s\n+\n%s\n" % (i, b"ACGTN" * (i % 40 + 1), b"I#5?F" * (i % 40 + 1))
+        for i in range(start, start + n)
+    )
+
+
+async def _assert_refused(resp, local_storage, *expected: str, status: int = 400) -> None:
+    assert resp.status_code == status, resp.text
+    message = resp.json()["error"]["message"]
+    for text in expected:
+        assert text in message
+    assert _files_under(local_storage) == []
+    assert execute_query("SELECT 1 FROM samples WHERE sample_id LIKE 'HARD-%'") == []
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        (_reads(2) + b"@cut\nACGT\n", "ends partway through record 3"),
+        (_reads(2) + b"@cut\nACGT\n+\nII", "record 3: quality has 2 characters"),
+        (_reads(2) + b"@cut\nACGT\n+\n", "record 3: quality has 0 characters"),
+        (_reads(20_000) + b"r\nACGT\n+\nIIII\n" + _reads(5), "record 20001: header"),
+        (_reads(20_000) + b"@r\nAC-T\n+\nIIII\n" + _reads(5), "record 20001: sequence"),
+        (_reads(1) + b"@r\nACGT\n-\nIIII\n", "record 2: third line"),
+        (_reads(1) + b"@r\nACGT\n+\nII I\n", "record 2: quality has a character"),
+        (_reads(1) + b"\x00" * 64, "ends partway through record 2"),
+    ],
+    ids=[
+        "cut-after-sequence",
+        "cut-inside-quality",
+        "cut-before-quality",
+        "bad-header-mid-file",
+        "bad-base-mid-file",
+        "no-plus",
+        "bad-quality-char",
+        "trailing-junk",
+    ],
+)
+@pytest.mark.asyncio
+async def test_upload_refuses_malformed_record(client, local_storage, content, expected):
+    resp = await _upload(
+        client, _meta("HARD-BAD"), "HARD-BAD_R1.fastq.gz", body=gzip.compress(content)
+    )
+    await _assert_refused(resp, local_storage, "HARD-BAD_R1.fastq.gz", expected)
+
+
+@pytest.mark.asyncio
+async def test_upload_refuses_malformed_record_in_an_uncompressed_file(client, local_storage):
+    resp = await _upload(
+        client, _meta("HARD-TXT"), "HARD-TXT_R1.fastq", body=_reads(3) + b"@cut\nACGT\n"
+    )
+    await _assert_refused(resp, local_storage, "record 4")
+
+
+@pytest.mark.parametrize(
+    ("name", "content", "expected"),
+    [
+        ("HARD_R1.fastq.gz", gzip.compress(_reads(5_000))[:-200], "truncated or corrupt gzip"),
+        ("HARD_R1.fastq.gz", gzip.compress(_reads(5))[:5], "corrupted or truncated"),
+        ("HARD_R1.fastq.gz", gzip.compress(_reads(5)) + b"junk", "truncated or corrupt gzip"),
+        ("HARD_R1.fastq.gz", _reads(5), "not gzip-compressed"),
+        ("HARD_R1.fastq", gzip.compress(_reads(5)), "is gzip-compressed"),
+        ("HARD_R1.csv", b"a,b\n1,2\n", "not a FASTQ or FASTA file"),
+    ],
+    ids=["cut-stream", "cut-header", "trailing-bytes", "plain-named-gz", "gz-named-plain", "csv"],
+)
+@pytest.mark.asyncio
+async def test_upload_refuses_broken_container(client, local_storage, name, content, expected):
+    resp = await _upload(client, _meta("HARD-GZ"), name, body=content)
+    await _assert_refused(resp, local_storage, expected)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        gzip.compress(_reads(30_000)),  # several read chunks long
+        gzip.compress(_reads(10)) + gzip.compress(_reads(10, start=10)),
+        gzip.compress(_reads(3).replace(b"\n", b"\r\n")),
+        gzip.compress(_reads(3).rstrip(b"\n")),
+        gzip.compress(_reads(3) + b"\n\n"),
+        gzip.compress(b"@trimmed\n\n+\n"),
+        gzip.compress(b"@r desc 1:N:0\nacgtRYKM\n+r desc 1:N:0\n!~!~!~!~\n"),
+    ],
+    ids=["large", "two-members", "crlf", "no-final-newline", "blank-tail", "empty-read", "iupac"],
+)
+@pytest.mark.asyncio
+async def test_upload_accepts_well_formed_fastq(client, local_storage, content):
+    resp = await _upload(client, _meta("HARD-OK"), "HARD-OK_R1.fastq.gz", body=content)
+    assert resp.status_code == 201, resp.text
+
+
+async def _upload_pair(client, sample_id: str, r1: bytes, r2: bytes, r2_name: str | None = None):
+    r2_name = r2_name or f"{sample_id}_R2.fastq.gz"
+    return await client.post(
+        "/api/v1/ingest/upload",
+        data={"metadata": json.dumps(_meta(sample_id))},
+        files={
+            "fastq_r1": (f"{sample_id}_R1.fastq.gz", r1, "application/gzip"),
+            "fastq_r2": (r2_name, r2, "application/gzip"),
+        },
+    )
+
+
+@pytest.mark.parametrize(("r1_reads", "r2_reads"), [(3, 2), (2, 3), (30_000, 29_999)])
+@pytest.mark.asyncio
+async def test_upload_refuses_mismatched_read_counts(client, local_storage, r1_reads, r2_reads):
+    resp = await _upload_pair(
+        client, "HARD-CNT", gzip.compress(_reads(r1_reads)), gzip.compress(_reads(r2_reads))
+    )
+    await _assert_refused(
+        resp,
+        local_storage,
+        f"HARD-CNT_R1.fastq.gz has {r1_reads}",
+        f"HARD-CNT_R2.fastq.gz has {r2_reads}",
+    )
+
+
+@pytest.mark.asyncio
+async def test_upload_refuses_a_bad_second_file_before_staging_the_first(client, local_storage):
+    resp = await _upload_pair(client, "HARD-R2BAD", FASTQ_GZ, gzip.compress(_reads(1) + b"@cut\n"))
+    await _assert_refused(resp, local_storage, "HARD-R2BAD_R2.fastq.gz", "record 2")
+
+
+@pytest.mark.asyncio
+async def test_upload_refuses_fasta_paired_with_fastq(client, local_storage):
+    resp = await _upload_pair(
+        client, "HARD-MIX", FASTQ_GZ, gzip.compress(b">s\nACGT\n"), "HARD-MIX_R2.fasta.gz"
+    )
+    await _assert_refused(resp, local_storage, "HARD-MIX_R2.fasta.gz has 0")
+
+
+@pytest.fixture
+def limits(monkeypatch):
+    def _set(**values: int):
+        for name, value in values.items():
+            monkeypatch.setenv(name.upper(), str(value))
+        get_settings.cache_clear()
+
+    yield _set
+    get_settings.cache_clear()
+
+
+# 24 MB of well-formed reads that gzip to about 100 KB: a bomb that record
+# checks alone would accept.
+_BOMB = gzip.compress((b"@b\n" + b"A" * 1000 + b"\n+\n" + b"I" * 1000 + b"\n") * 12_000)
+
+
+@pytest.mark.asyncio
+async def test_upload_refuses_decompression_bomb(client, local_storage):
+    assert len(_BOMB) * 100 < 16 << 20
+    resp = await _upload(client, _meta("HARD-BOMB"), "HARD-BOMB_R1.fastq.gz", body=_BOMB)
+    await _assert_refused(resp, local_storage, "expands more than 100 times", status=413)
+
+
+@pytest.mark.asyncio
+async def test_upload_refuses_fasta_decompression_bomb(client, local_storage):
+    bomb = gzip.compress(b">s\n" + b"A" * 24_000_000)
+    resp = await _upload(client, _meta("HARD-FAB"), "HARD-FAB.fasta.gz", body=bomb)
+    await _assert_refused(resp, local_storage, "expands more than 100 times", status=413)
+
+
+@pytest.mark.asyncio
+async def test_upload_refuses_a_file_that_decompresses_past_the_limit(
+    client, local_storage, limits
+):
+    limits(max_upload_decompressed_bytes=1000)
+    resp = await _upload(
+        client, _meta("HARD-DEC"), "HARD-DEC_R1.fastq.gz", body=gzip.compress(_reads(100))
+    )
+    await _assert_refused(resp, local_storage, "more than 1000 bytes", status=413)
+
+
+@pytest.mark.asyncio
+async def test_upload_ratio_limit_is_configurable(client, local_storage, limits):
+    limits(max_upload_compression_ratio=10_000)
+    resp = await _upload(client, _meta("HARD-RAT"), "HARD-RAT_R1.fastq.gz", body=_BOMB)
+    assert resp.status_code == 201, resp.text
+
+
+@pytest.mark.parametrize("oversize", ["r1", "r2"])
+@pytest.mark.asyncio
+async def test_upload_refuses_oversize_file(client, local_storage, limits, oversize):
+    big = gzip.compress(_reads(200), compresslevel=0)
+    limits(max_upload_file_bytes=len(big) - 1)
+    pair = (big, FASTQ_GZ) if oversize == "r1" else (FASTQ_GZ, big)
+    resp = await _upload_pair(client, "HARD-SIZE", *pair)
+    await _assert_refused(
+        resp,
+        local_storage,
+        f"HARD-SIZE_{oversize.upper()}.fastq.gz is {len(big)} bytes",
+        f"limit is {len(big) - 1}",
+        status=413,
+    )
+
+
+@pytest.mark.asyncio
+async def test_upload_refuses_oversize_body_from_its_declared_length(client, local_storage, limits):
+    limits(max_upload_file_bytes=1000)
+    body = gzip.compress(_reads(20_000), compresslevel=0)
+    resp = await _upload(client, _meta("HARD-BODY"), "HARD-BODY_R1.fastq.gz", body=body)
+    await _assert_refused(resp, local_storage, "Request body is larger", status=413)
+
+
+@pytest.mark.asyncio
+async def test_upload_stops_reading_an_oversize_body_with_no_declared_length(
+    client, local_storage, limits
+):
+    limits(max_upload_file_bytes=1000)
+    sent = 0
+
+    async def body():
+        nonlocal sent
+        yield (
+            b'--x\r\nContent-Disposition: form-data; name="fastq_r1"; '
+            b'filename="HARD_R1.fastq.gz"\r\n\r\n'
+        )
+        for _ in range(200):
+            sent += 1
+            yield b"A" * 65536
+
+    resp = await client.post(
+        "/api/v1/ingest/upload",
+        content=body(),
+        headers={"content-type": "multipart/form-data; boundary=x"},
+    )
+    await _assert_refused(resp, local_storage, "Request body is larger", status=413)
+    assert sent < 40  # about 1 MiB of allowance, not all 200 chunks
+
+
+@pytest.mark.asyncio
+async def test_upload_refuses_a_line_too_long_to_hold(client, local_storage):
+    resp = await _upload(
+        client, _meta("HARD-LONG"), "HARD-LONG_R1.fastq", body=b"@" + b"A" * (34 << 20)
+    )
+    await _assert_refused(resp, local_storage, "record 1 is longer than")
