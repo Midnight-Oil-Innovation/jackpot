@@ -47,6 +47,8 @@ def _patches(
     select_calls = {"n": 0}
 
     def execute_query_side_effect(sql, params=None, conn=None):
+        if params and "FOR UPDATE" in sql:  # the locked re-read finds rows unchanged
+            return [r for r in rows if r["id"] in params["ids"]]
         select_calls["n"] += 1
         # First call is always the row-selection query; subsequent calls
         # are collision lookups inside the per-row loop.
@@ -60,7 +62,7 @@ def _patches(
         "backend.jobs",
         get_settings=MagicMock(return_value=settings),
         execute_query=MagicMock(side_effect=execute_query_side_effect),
-        execute_write=MagicMock(return_value=[]),
+        execute_write=MagicMock(return_value=[{"id": 1}]),
         get_db=MagicMock(side_effect=_fake_db),
         log_audit=audit if audit is not None else MagicMock(),
     )
@@ -77,7 +79,7 @@ def test_full_hash_local_file_populates_content_hash(tmp_path):
 
     rows = [{"id": 1, "uri": str(f), "alternate_uris": []}]
     settings = _settings()
-    write_mock = MagicMock(return_value=[])
+    write_mock = MagicMock(return_value=[{"id": 1}])
 
     with (
         _patches(rows=rows, settings=settings),
@@ -99,7 +101,7 @@ def test_full_hash_streams_in_chunks_for_large_file(tmp_path):
     expected = hashlib.sha256(block).hexdigest()
 
     rows = [{"id": 7, "uri": str(f), "alternate_uris": []}]
-    write_mock = MagicMock(return_value=[])
+    write_mock = MagicMock(return_value=[{"id": 1}])
 
     with (
         _patches(rows=rows, settings=_settings()),
@@ -133,7 +135,7 @@ def test_full_hash_skips_already_hashed_rows():
     job is a no-op (hashed=0).
     """
     rows: list[dict] = []
-    write_mock = MagicMock(return_value=[])
+    write_mock = MagicMock(return_value=[{"id": 1}])
 
     with (
         _patches(rows=rows, settings=_settings()),
@@ -164,7 +166,7 @@ def test_full_hash_skips_sra_rows_when_setting_disabled(tmp_path):
         "backend.jobs",
         get_settings=MagicMock(return_value=_settings(compute_sra_full_hash=False)),
         execute_query=MagicMock(side_effect=execute_query_capture),
-        execute_write=MagicMock(return_value=[]),
+        execute_write=MagicMock(return_value=[{"id": 1}]),
         get_db=MagicMock(side_effect=_fake_db),
     ):
         asyncio.run(compute_full_content_hash())
@@ -185,7 +187,7 @@ def test_full_hash_includes_sra_rows_when_setting_enabled():
         "backend.jobs",
         get_settings=MagicMock(return_value=_settings(compute_sra_full_hash=True)),
         execute_query=MagicMock(side_effect=execute_query_capture),
-        execute_write=MagicMock(return_value=[]),
+        execute_write=MagicMock(return_value=[{"id": 1}]),
         get_db=MagicMock(side_effect=_fake_db),
     ):
         asyncio.run(compute_full_content_hash())
@@ -208,7 +210,7 @@ def test_full_hash_skips_remote_when_setting_enabled():
         "backend.jobs",
         get_settings=MagicMock(return_value=_settings(skip_remote_full_hash=True)),
         execute_query=MagicMock(side_effect=execute_query_capture),
-        execute_write=MagicMock(return_value=[]),
+        execute_write=MagicMock(return_value=[{"id": 1}]),
         get_db=MagicMock(side_effect=_fake_db),
     ):
         asyncio.run(compute_full_content_hash())
@@ -235,9 +237,10 @@ def test_full_hash_reconciles_collision(tmp_path):
     expected_hash = hashlib.sha256(payload).hexdigest()
 
     rows = [{"id": 42, "uri": str(f), "alternate_uris": []}]
-    survivor = {"id": 17, "alternate_uris": ["gs://other/loc"]}
+    survivor = {"id": 17, "uri": str(f), "alternate_uris": ["gs://other/loc"]}
+    survivor["content_hash"] = expected_hash
     audit_mock = MagicMock()
-    write_mock = MagicMock(return_value=[])
+    write_mock = MagicMock(return_value=[{"id": 1}])
 
     def collision_after_first(_call_idx):
         return [survivor]
@@ -246,7 +249,8 @@ def test_full_hash_reconciles_collision(tmp_path):
         "backend.jobs",
         get_settings=MagicMock(return_value=_settings()),
         execute_query=MagicMock(
-            side_effect=[rows, [survivor]],  # 1st: row selection, 2nd: collision lookup
+            # row selection, collision lookup, locked re-read
+            side_effect=[rows, [survivor], [*rows, survivor]],
         ),
         execute_write=write_mock,
         get_db=MagicMock(side_effect=_fake_db),
@@ -257,7 +261,7 @@ def test_full_hash_reconciles_collision(tmp_path):
     assert counters == {"hashed": 0, "reconciled": 1, "skipped": 0, "errors": 0}
 
     issued_sql = [c.args[0] for c in write_mock.call_args_list]
-    assert any("array_append(alternate_uris" in s for s in issued_sql)
+    assert write_mock.call_args_list[0].args[1] == {"alts": ["gs://other/loc", str(f)], "id": 17}
     assert any("paired_file_id = :sid" in s for s in issued_sql)
     assert any("DELETE FROM sample_files" in s for s in issued_sql)
 
@@ -269,23 +273,24 @@ def test_full_hash_reconciles_collision(tmp_path):
     assert audit_kwargs["metadata"]["content_hash"] == expected_hash
 
 
-def test_full_hash_reconciliation_skips_alternate_uri_append_when_already_present(
+def test_full_hash_reconciliation_does_not_repeat_an_alternate_uri(
     tmp_path,
 ):
-    """If the surviving row already lists our URI in alternate_uris, the
-    append step is skipped (the redirect + delete + audit still run)."""
+    """If the surviving row already lists our URI in alternate_uris, it is
+    not listed twice (the redirect + delete + audit still run)."""
     payload = b"same"
     f = tmp_path / "x.fastq"
     f.write_bytes(payload)
 
     rows = [{"id": 5, "uri": str(f), "alternate_uris": []}]
-    survivor = {"id": 9, "alternate_uris": [str(f)]}
-    write_mock = MagicMock(return_value=[])
+    survivor = {"id": 9, "uri": str(f), "alternate_uris": [str(f)]}
+    survivor["content_hash"] = hashlib.sha256(payload).hexdigest()
+    write_mock = MagicMock(return_value=[{"id": 1}])
 
     with patch.multiple(
         "backend.jobs",
         get_settings=MagicMock(return_value=_settings()),
-        execute_query=MagicMock(side_effect=[rows, [survivor]]),
+        execute_query=MagicMock(side_effect=[rows, [survivor], [*rows, survivor]]),
         execute_write=write_mock,
         get_db=MagicMock(side_effect=_fake_db),
         log_audit=MagicMock(),
@@ -293,8 +298,7 @@ def test_full_hash_reconciliation_skips_alternate_uri_append_when_already_presen
         asyncio.run(compute_full_content_hash())
 
     issued_sql = [c.args[0] for c in write_mock.call_args_list]
-    # No array_append issued — URI was already in alternate_uris.
-    assert not any("array_append" in s for s in issued_sql)
+    assert write_mock.call_args_list[0].args[1]["alts"] == [str(f)]
     # Still does the redirect + delete.
     assert any("paired_file_id = :sid" in s for s in issued_sql)
     assert any("DELETE FROM sample_files" in s for s in issued_sql)
@@ -307,7 +311,7 @@ def test_full_hash_handles_missing_file(tmp_path):
     rows = [
         {"id": 1, "uri": str(tmp_path / "nope.fastq"), "alternate_uris": []},
     ]
-    write_mock = MagicMock(return_value=[])
+    write_mock = MagicMock(return_value=[{"id": 1}])
 
     with (
         _patches(rows=rows, settings=_settings()),
@@ -324,7 +328,7 @@ def test_full_hash_handles_permission_denied(tmp_path):
     f.write_bytes(b"secret")
     f.chmod(0o000)
     rows = [{"id": 3, "uri": str(f), "alternate_uris": []}]
-    write_mock = MagicMock(return_value=[])
+    write_mock = MagicMock(return_value=[{"id": 1}])
 
     try:
         with (
@@ -349,7 +353,7 @@ def test_full_hash_respects_wall_clock_budget(tmp_path):
     f = tmp_path / "tiny.fastq"
     f.write_bytes(payload)
     rows = [{"id": i, "uri": str(f), "alternate_uris": []} for i in (1, 2, 3)]
-    write_mock = MagicMock(return_value=[])
+    write_mock = MagicMock(return_value=[{"id": 1}])
 
     # Call 1: deadline = 0 + 10 = 10. Call 2: under budget, row 1 hashes.
     # Call 3 onwards: past deadline → row 2 + row 3 skipped.
@@ -381,7 +385,7 @@ def test_full_hash_streams_gs_via_storage_client():
     mock_client.get_object.return_value = {"Body": body}
 
     rows = [{"id": 1, "uri": "gs://bkt/key.fq", "alternate_uris": []}]
-    write_mock = MagicMock(return_value=[])
+    write_mock = MagicMock(return_value=[{"id": 1}])
 
     with (
         _patches(rows=rows, settings=_settings()),
@@ -424,7 +428,7 @@ def test_full_hash_streams_http_via_httpx():
             return _StreamCtx()
 
     rows = [{"id": 1, "uri": "https://example.com/a.fastq", "alternate_uris": []}]
-    write_mock = MagicMock(return_value=[])
+    write_mock = MagicMock(return_value=[{"id": 1}])
 
     with (
         _patches(rows=rows, settings=_settings()),
@@ -442,7 +446,7 @@ def test_full_hash_unsupported_scheme_counts_as_error():
     filter (row-selector would normally exclude it). The exception is
     caught and counted as an error."""
     rows = [{"id": 99, "uri": "ftp://nope/foo.fastq", "alternate_uris": []}]
-    write_mock = MagicMock(return_value=[])
+    write_mock = MagicMock(return_value=[{"id": 1}])
 
     with (
         _patches(rows=rows, settings=_settings()),
@@ -463,7 +467,7 @@ def test_full_hash_sra_direct_call_raises_caught_as_error():
     # Force compute_sra_full_hash=True so the selector doesn't exclude it,
     # then verify it still errors at the streaming layer.
     settings = _settings(compute_sra_full_hash=True)
-    write_mock = MagicMock(return_value=[])
+    write_mock = MagicMock(return_value=[{"id": 1}])
 
     with (
         _patches(rows=rows, settings=settings),

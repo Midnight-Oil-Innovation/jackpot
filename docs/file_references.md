@@ -69,16 +69,15 @@ Here is what happens at registration:
    first 64 KB, and a hash of the last 64 KB. This is fast — about a
    second for a typical FASTQ — because JACKPOT only reads the first
    and last chunk, never the whole file.
-3. JACKPOT checks for an existing file row with the same fingerprint.
-4. **If a match exists**, JACKPOT links your sample to the existing
-   file row. No duplicate row is created. If your URI is different from
-   the one already on record, it is added as an alternate URI on the
-   existing row.
-5. **If no match exists**, JACKPOT creates a new file row with
-   `storage_state = EXTERNAL` and a `last_verified_at` timestamp.
-6. In the background, a job picks up the new row and computes the full
+3. JACKPOT creates a new file row with `storage_state = EXTERNAL` and a
+   `last_verified_at` timestamp. (Registering a path that already has a
+   row is refused unless it is the same sample repeating itself.)
+4. In the background, a job picks up the new row and computes the full
    SHA-256 hash. This is lazy: it runs every five minutes or so and
    does not block your ingest.
+5. **If another row has the same hash**, the job reads that older file
+   again, and if it still matches, merges the new row into it and adds
+   your URI as an alternate URI.
 
 ```
 You: "register this FASTQ"
@@ -90,18 +89,13 @@ You: "register this FASTQ"
 [ cheap fingerprint ]  <-- size + first 64 KB hash + last 64 KB hash
         |
         v
-[ does a row already match? ]
-   |                    |
-   yes                  no
-   |                    |
-   v                    v
-link to             new row,
-existing row        storage_state = EXTERNAL
-        |                    |
-        +----------+---------+
-                   |
-                   v
-         [ background: compute full SHA-256 ]
+new row, storage_state = EXTERNAL
+        |
+        v
+[ background: full SHA-256 ]
+        |
+        v
+merge into an older row only if both files still have that hash
 ```
 
 The original file does not move. Your project directory, your NAS, your
@@ -159,13 +153,12 @@ The story usually goes like this. Lab member A registers a FASTQ from
 `/srv/seq/runs/240501/sample01_R1.fastq.gz`. Six months later, lab
 member B re-registers what turns out to be the same file from the
 lab's archive at
-`gs://lab-archive/2024/240501/sample01_R1.fastq.gz`. JACKPOT computes
-the cheap fingerprint of B's URI, sees that a file row with the same
-fingerprint already exists, and links B's sample to the existing row
-rather than creating a duplicate. The new URI is added to the row's
-list of alternate URIs. Both samples now point to one canonical file
-with two known locations, and either URI can be used to read the
-content.
+`gs://lab-archive/2024/240501/sample01_R1.fastq.gz`. B's registration
+creates its own row. The hash job then finds the two SHA-256 values
+equal, reads A's file again to confirm it, and merges B's row into
+A's. The new URI is added to the row's list of alternate URIs. A
+matching fingerprint alone never does this, because it says nothing
+about the middle of the file.
 
 This is also why the older `samples.fastq_r1_uri` style fields — one
 URI per sample, attached directly to the sample row — are being phased
@@ -192,9 +185,8 @@ to. From there you have three options:
   through the file's UI page or the API. JACKPOT re-verifies, confirms
   the fingerprint matches, and clears the BROKEN state.
 - **Re-upload.** The original is gone but you still have a copy
-  somewhere. Re-register the file from its new location. If the
-  fingerprint matches the one on record, JACKPOT links the existing
-  row to the new URI and clears BROKEN.
+  somewhere. Register the file from its new location; it gets its own
+  row. A row whose file cannot be read is never merged into.
 - **Mark the sample inactive.** The file is genuinely lost and you
   cannot recover it. Mark the sample inactive so it is excluded from
   reports and pipeline launches.
@@ -284,10 +276,9 @@ goes wrong, the audit log and the UI surface the problem.
   per file. If this fails, the registration fails up front and you
   see the error immediately.
 - **Full SHA-256 computation.** Asynchronous, every five minutes by
-  default. Picks up newly-registered rows and computes a full content
-  hash. Failures here surface as a status on the file row but do not
-  block ingest or pipeline launches — the cheap fingerprint is enough
-  to keep the dedup logic working in the meantime.
+  default. Picks up newly-registered rows, computes a full content
+  hash and merges true duplicates. Failures are logged and retried;
+  they do not block ingest or pipeline launches.
 - **Periodic verification of EXTERNAL files.** Asynchronous, every
   24 hours by default. Re-stats every EXTERNAL and MIRRORED file and
   transitions the row to BROKEN if the URI is no longer reachable or
@@ -325,24 +316,22 @@ lifecycles are intentionally different.
 
 **Can two of my samples share the same file?**
 
-Yes, and they often do. When two samples reference content with the
-same hash, JACKPOT keeps one file row and links both samples to it.
-This is the right thing to happen when you re-process the same FASTQ,
-share a control sample across runs, or independently register a
-public dataset that another lab has already registered.
+Not fully yet. When two files have the same SHA-256, JACKPOT keeps one
+file row, and that row belongs to the sample registered first; the
+later sample has no file row of its own.
 
 **Can a file have more than one URI?**
 
 Yes. A file row tracks a list of alternate URIs alongside its primary
-URI. Whenever JACKPOT recognizes that a newly-registered URI points
-to content already on record, the new URI is appended to the list
-rather than creating a duplicate row. Pipelines can read from any of
-the known URIs.
+URI. When the hash job finds that a newly-registered file has the same
+content as one already on record, the new URI is appended to the list
+and the duplicate row is removed.
 
 **What if my filesystem is fast but my object store is slow?**
 
 Verification and full-hash jobs respect a `skip_remote_full_hash`
 setting that lets operators turn off full-hash computation for
 remote-only files when bandwidth or latency makes it impractical.
-The cheap fingerprint still runs and dedup continues to work. Talk
-to your operator if you suspect this applies to your deployment.
+With it on, remote-only files are never merged, because only a full
+hash links two URIs. Talk to your operator if you suspect this
+applies to your deployment.
