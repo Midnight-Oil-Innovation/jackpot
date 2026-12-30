@@ -49,6 +49,20 @@ other than `~/.jackpot`.
 Both servers bind to `127.0.0.1` only. The mock user has no password, so do
 not expose these ports to a network.
 
+## Reference databases
+
+```bash
+uv run jackpot refdata list                 # what exists, size, installed or not
+uv run jackpot refdata fetch mlst           # download, checksum, install
+uv run jackpot refdata register mlst /path  # use a directory you staged yourself
+uv run jackpot refdata verify               # recheck installed checksums
+```
+
+They live in `~/.jackpot/refdata`. To move them, set
+`JACKPOT_REFERENCE_DATA_DIR` for both the API (in the env file) and the shell
+that runs `jackpot refdata`, or pass `jackpot refdata --dir`. A launch that
+needs a missing database is refused with the fetch command to run.
+
 ## Pipeline work directory
 
 The seeded `default-local` execution profile has an empty work directory,
