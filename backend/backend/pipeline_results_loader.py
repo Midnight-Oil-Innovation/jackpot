@@ -299,6 +299,22 @@ def load_pipeline_results(
     return result
 
 
+def sample_pk_in_run(run_id: str, sample_id: str, conn: Any) -> int | None:
+    """``samples.id`` for ``sample_id`` if that sample is in the run, else None.
+
+    Results name their sample themselves, so every write of them asks this.
+    """
+    from backend.database import execute_query
+
+    rows = execute_query(
+        "SELECT s.id FROM samples s JOIN pipeline_runs r ON s.id = ANY(r.sample_ids) "
+        "WHERE r.run_id = :rid AND s.sample_id = :sid",
+        {"rid": run_id, "sid": sample_id},
+        conn=conn,
+    )
+    return rows[0]["id"] if rows else None
+
+
 def _register_sample_output_files(
     sample_id: str,
     sample_id_fk: int,
@@ -451,19 +467,13 @@ def _process_sample(
     result: LoaderResult,
 ) -> None:
     """Process one sample from the manifest — files, results row, sample update."""
-    from backend.database import execute_query, execute_write
+    from backend.database import execute_write
 
-    # Verify the sample exists in JACKPOT
-    rows = execute_query(
-        "SELECT id FROM samples WHERE sample_id = :sid",
-        {"sid": sample_id},
-        conn=conn,
-    )
-    if not rows:
-        logger.warning("Sample %s not found in JACKPOT — skipping", sample_id)
-        result.errors.append(f"Sample {sample_id} not found in database")
+    sample_id_fk = sample_pk_in_run(run_id, sample_id, conn)
+    if sample_id_fk is None:
+        logger.warning("Sample %s is not in run %s — skipping", sample_id, run_id)
+        result.errors.append(f"Sample {sample_id} not found in run {run_id}")
         return
-    sample_id_fk = rows[0]["id"]
 
     _register_sample_output_files(
         sample_id,

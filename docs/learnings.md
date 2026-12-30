@@ -4265,3 +4265,13 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - `/catalog` must stay registered before `/{run_id}`.
 - Launch does not check a catalog row's scope; only the list filters by it.
 - Anything a pipeline reports (task id and name, event type, status) is rendered with `st.text` or escaped by `_pill`, never as markdown.
+
+---
+
+## Ownership checks at launch and result post (#460) — 2026-12-30
+**What was built:** launch and resume refuse samples from another project, and results are accepted only for samples in the run.
+**Key decisions:**
+- Neither check is a permission: a caller may read a sample through a per-sample grant and still not run it under another project, and a pipeline token may write results for its run but not name any sample it likes.
+- `sample_pk_in_run` is the one predicate for the result-post route and the manifest loader, which the weblog and log poller reach without that route.
+**Watch out for:**
+- Any new writer of per-sample results must call `sample_pk_in_run` first; the typed tables take `sample_id` as a string with no tie to the run.
