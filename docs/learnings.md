@@ -4227,3 +4227,17 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 **Watch out for:**
 - The API streams, but `st.file_uploader` buffers each file in the UI process; `maxUploadSize` is in `frontend/.streamlit/config.toml`.
 - The validator's `sample_type` is the column `sample_type_ww`; ingest maps it, the samples PATCH path does not.
+
+---
+
+## Queue and restart safety for local runs (#457) — 2026-12-30
+**What was built:** a local run whose process is gone is failed rather than left RUNNING, the queue claim holds across processes, and API shutdown stops the child.
+**Key decisions:**
+- Liveness is an `flock` on `<run_dir>/child.lock` inherited by the Nextflow JVM, not a PID: nothing to recycle and no column to add.
+- The lock is taken before RUNNING commits and released after the outcome is recorded, so a free lock means abandoned.
+- `NOT EXISTS` with `SKIP LOCKED` admitted two concurrent claimers; a transaction advisory lock serialises them.
+- Shutdown kills the child: only its parent sees the exit status, so an orphan could never complete.
+**Watch out for:**
+- Record a run's outcome (and commit it) before closing the lock.
+- A SIGKILLed Nextflow leaves its task processes running without the lock; the run is failed while they finish.
+- The lock is per host, and `uvicorn --reload` stops the run in progress.
