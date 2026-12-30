@@ -249,7 +249,13 @@ async def test_parameters_are_data_and_cannot_redirect_input_or_output(
 
 
 async def test_unsafe_sample_id_fails_the_run(client, valid_human_sample, stub_nextflow):
-    sample_id = await _upload(client, valid_human_sample, f"x;$(id) {uuid.uuid4().hex[:6]}")
+    """Upload refuses such an id; a row written any other way still might carry one."""
+    uploaded = await _upload(client, valid_human_sample)
+    sample_id = f"x;$(id) {uploaded}"
+    execute_write(
+        "UPDATE samples SET sample_id = :new WHERE sample_id = :old",
+        {"new": sample_id, "old": uploaded},
+    )
     run_id = await _launch(client, sample_id)
 
     run = await _drive(client, run_id)

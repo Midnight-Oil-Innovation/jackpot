@@ -53,6 +53,23 @@ def is_sequence_file(filename: str) -> bool:
     return get_file_type(filename) in ("FASTQ", "FASTA")
 
 
+# ── Path safety ──────────────────────────────────────────────────────────────
+
+# One path component: no separators, so no traversal; no leading "." (hidden,
+# "..") or "-" (read as a flag by the tools a pipeline runs).
+_SAFE_PATH_COMPONENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]*")
+_MAX_PATH_COMPONENT = 255
+
+
+def is_safe_path_component(name: object) -> bool:
+    """True when a client-supplied filename or sample_id may be put in a path."""
+    return (
+        isinstance(name, str)
+        and len(name) <= _MAX_PATH_COMPONENT
+        and _SAFE_PATH_COMPONENT.fullmatch(name) is not None
+    )
+
+
 # ── File type validation (content sniffing) ──────────────────────────────────
 #
 # validate_file_type() reads the first 1–16 bytes of a file to confirm its

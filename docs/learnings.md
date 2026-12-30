@@ -4215,3 +4215,15 @@ POST /launch -> QUEUED (launcher_type local)
 run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
                                                   -> else   -> FAILED + log_tail
 ```
+
+---
+
+## Browser upload of a FASTQ pair (#453) — 2026-12-30
+**What was built:** the upload page sends every field the API and the `samples` table need, and `/upload` streams files from disk with names checked first.
+**Key decisions:**
+- One rule, `file_detector.is_safe_path_component`, refuses (422) rather than rewrites a filename or `sample_id`; `_insert_sample` applies it, so upload, CSV and register all get it.
+- The staging key carries a per-request segment: a repeat `sample_id` fails only at INSERT, after staging, and used to overwrite the first sample's files.
+- Page choices and required fields are repeated in `frontend/pages/upload.py` (the UI image ships without `backend`); `tests/test_upload_page.py` replays the page's payload against the API so drift fails.
+**Watch out for:**
+- The API streams, but `st.file_uploader` buffers each file in the UI process; `maxUploadSize` is in `frontend/.streamlit/config.toml`.
+- The validator's `sample_type` is the column `sample_type_ww`; ingest maps it, the samples PATCH path does not.
