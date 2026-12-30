@@ -9,6 +9,8 @@ import gzip
 import json
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from backend.pipeline_results_loader import (
     SCHEMA_COLUMN_MAP,
     LoaderResult,
@@ -567,9 +569,12 @@ class TestPipelineOutputsAreManaged:
         assert call.kwargs["metadata"]["ingest_method"] == "pipeline_output"
         assert call.kwargs["metadata"]["run_id"] == "run-001"
 
-    def test_register_file_unreachable_does_not_break_sample(self):
-        """If a fingerprint read fails, log error and continue."""
-        mock_register = MagicMock(side_effect=FileNotFoundError("not there"))
+    @pytest.mark.parametrize(
+        "failure", [FileNotFoundError("not there"), ValueError("already registered")]
+    )
+    def test_register_file_failure_does_not_break_sample(self, failure):
+        """If the file cannot be registered, log error and continue."""
+        mock_register = MagicMock(side_effect=failure)
         with (
             patch(
                 "backend.storage._get_client",

@@ -747,7 +747,7 @@ metadata             role (R1/R2/etc)
 - **Ingest defaults to `EXTERNAL`.** Pointing JACKPOT at a file path or URI registers it; no copy occurs.
 - **Pipeline outputs default to `MANAGED`.** When a pipeline produces results, JACKPOT owns those.
 - **Pipeline inputs stay in their existing state.** Running a pipeline doesn't take ownership of input data.
-- **Cheap fingerprint at ingest, full SHA-256 lazily.** Size + first-64KB hash + last-64KB hash for dedup-during-ingest. Full hash queued as a background job.
+- **Cheap fingerprint nominates, full SHA-256 decides.** Size + first-64KB hash + last-64KB hash picks dedup candidates; a file joins an existing reference only when the full SHA-256 matches. The hash is computed at registration when there is a candidate, otherwise by a background job.
 - **Periodic verification of EXTERNAL files.** A background job re-stats them and updates `last_verified_at`, marking `BROKEN` if missing.
 - **Pre-pipeline-launch verification.** Before any pipeline run, verify all input files are accessible. Fail fast, not mid-run.
 - **Explicit promotion.** `jackpot files promote --to managed` for users who want JACKPOT to take ownership of a file.

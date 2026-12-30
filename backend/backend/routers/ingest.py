@@ -31,8 +31,8 @@ from backend.file_detector import (
     is_safe_path_component,
     validate_file_type,
 )
-from backend.file_fingerprint import cheap_fingerprint
-from backend.ingest_files import VALID_STORAGE_INTENTS, register_file
+from backend.file_fingerprint import canonical_uri, cheap_fingerprint
+from backend.ingest_files import VALID_STORAGE_INTENTS, register_file, rows_naming
 from backend.notifications import NotificationEvents, create_notification
 from backend.rate_limit import limiter
 from backend.responses import success
@@ -278,6 +278,13 @@ def _insert_sample(payload: dict, conn) -> dict:
     return rows[0]
 
 
+def _canonical_or_422(uri: str) -> str:
+    try:
+        return canonical_uri(uri)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 def _insert_sample_files(
     sample_id_fk: int,
     detected,
@@ -301,6 +308,9 @@ def _insert_sample_files(
     inserted: list[dict] = []
     fingerprint_map = fingerprint_map or {}
     for f in detected.files:
+        uri = _canonical_or_422(uri_map[f.filename])
+        if rows_naming(uri, conn):
+            raise HTTPException(status_code=422, detail=f"{uri} is already registered.")
         fp = fingerprint_map.get(f.filename)
         size = fp[0] if fp else size_map.get(f.filename)
         head_hash = fp[1] if fp else None
@@ -321,7 +331,7 @@ def _insert_sample_files(
             """,
             {
                 "sid": sample_id_fk,
-                "uri": uri_map[f.filename],
+                "uri": uri,
                 "fn": f.filename,
                 "sz": size,
                 "hh": head_hash,
@@ -927,6 +937,8 @@ def _validate_register_payload(payload: "_RegisterRequest") -> list[str]:
     # registrations would leave the sample row half-created.
     for spec in payload.files:
         _validate_register_uri_scheme(spec.uri)
+        # Canonical from here on, so samples.* and sample_files agree.
+        spec.uri = _canonical_or_422(spec.uri)
 
     # Up-front validation of every file's storage_intent so we don't
     # half-create a sample before discovering an invalid value mid-loop.

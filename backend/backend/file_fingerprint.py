@@ -7,18 +7,16 @@ subsection) and Critical Rules 57 (no copy on ingest) and 58
 (content_hash is the dedup primitive).
 
 The cheap fingerprint reads only the first 64 KB and last 64 KB of a
-file, producing (size_bytes, head_sha256_hex, tail_sha256_hex). This
-indexes ``sample_files`` for dedup-during-ingest before the full
-``content_hash`` is populated. The ``compute_full_content_hash``
-background job (F-4) computes proper SHA-256 lazily and reconciles any
-fingerprint collisions cheap fingerprinting missed.
+file, producing (size_bytes, head_sha256_hex, tail_sha256_hex). It
+detects a changed file cheaply but never proves two files identical (the
+middle is unread), so it links nothing: the ``compute_full_content_hash``
+background job (F-4) links rows whose full SHA-256 is equal.
 
 Per Critical Rule 20, this module does not duplicate file-type or
 naming logic — it fingerprints raw bytes regardless of file type.
 gzip and BGZF content is fingerprinted as compressed bytes (not
 decompressed), which is correct: two files identical at the byte level
-dedup; two files identical only after decompression do not (until F-4
-reconciles them).
+dedup; two files identical only after decompression do not.
 """
 
 from __future__ import annotations
@@ -26,9 +24,65 @@ from __future__ import annotations
 import hashlib
 import os
 from typing import Final
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 FINGERPRINT_CHUNK_SIZE: Final[int] = 64 * 1024
+
+# One client and one delete call serve all three, whatever the scheme says.
+_OBJECT_STORE_SCHEMES: Final = ("gs", "s3", "minio")
+
+
+def canonical_uri(uri: str) -> str:
+    """The one spelling of ``uri`` that is stored and looked up.
+
+    ``sample_files.uri`` is compared as a string, so every spelling of an
+    object has to arrive here as the same string (see :func:`uri_names`
+    for gs/s3). Anything that cannot be normalised is refused.
+
+    Raises:
+        ValueError: unsupported scheme or a spelling with no canonical form.
+    """
+    bad = ValueError(f"Unsupported file URI: {uri!r}")
+    if uri != uri.strip() or not uri.isprintable() or "?" in uri or "#" in uri:
+        raise bad
+    parts = urlsplit(uri)
+    scheme = parts.scheme
+    if scheme in ("", "file"):
+        path = parts.path if scheme else uri
+        if (scheme and parts.netloc.lower() not in ("", "localhost")) or not path.startswith("/"):
+            raise bad
+        return f"file://{os.path.realpath(path)}"
+    if scheme in _OBJECT_STORE_SCHEMES:
+        bucket, key = parts.netloc.lower(), parts.path.lstrip("/")
+        if not bucket or not key:
+            raise bad
+        return f"{'s3' if scheme == 'minio' else scheme}://{bucket}/{key}"
+    if scheme == "sra":
+        accession = parts.netloc or parts.path.lstrip("/")
+        if not accession.isalnum() or (parts.netloc and parts.path not in ("", "/")):
+            raise bad
+        return f"sra://{accession.upper()}"
+    if scheme in ("http", "https") and parts.netloc:
+        return f"{scheme}://{parts.netloc.lower()}{parts.path}"
+    raise bad
+
+
+def uri_names(canonical: str) -> list[str]:
+    """Every stored string that addresses the same object as ``canonical``."""
+    scheme, _, rest = canonical.partition("://")
+    return [f"gs://{rest}", f"s3://{rest}"] if scheme in ("gs", "s3") else [canonical]
+
+
+def object_of(uri: str) -> tuple[str, str] | str:
+    """What a storage delete of ``uri`` would remove.
+
+    Tolerates any stored spelling, unlike :func:`canonical_uri`, because
+    the vacuum guard reads columns that are written as the client sent them.
+    """
+    parsed = urlparse(uri)
+    if parsed.scheme in _OBJECT_STORE_SCHEMES:
+        return (parsed.netloc.lower(), parsed.path.lstrip("/"))
+    return uri
 
 
 def cheap_fingerprint(uri: str) -> tuple[int, str, str]:
@@ -191,5 +245,8 @@ def _fingerprint_http(uri: str) -> tuple[int, str, str]:
 
 __all__ = [
     "FINGERPRINT_CHUNK_SIZE",
+    "canonical_uri",
     "cheap_fingerprint",
+    "object_of",
+    "uri_names",
 ]
