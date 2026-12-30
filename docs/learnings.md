@@ -4264,3 +4264,4 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 **Watch out for:**
 - `/catalog` must stay registered before `/{run_id}`.
 - Launch does not check a catalog row's scope; only the list filters by it.
+- Anything a pipeline reports (task id and name, event type, status) is rendered with `st.text` or escaped by `_pill`, never as markdown.

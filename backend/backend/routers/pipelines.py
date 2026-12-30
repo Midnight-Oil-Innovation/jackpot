@@ -69,6 +69,17 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/pipelines", tags=["pipelines"])
 
+_NEXTFLOW_TASK_STATUSES = frozenset(
+    {"NEW", "SUBMITTED", "RUNNING", "COMPLETED", "FAILED", "ABORTED", "CACHED"}
+)
+
+# The pipeline_catalog rows a project may use: shared ones, its lab's and its
+# own. Bind :lab_id (the project's lab) and :project_id.
+_CATALOG_IN_PROJECT_SCOPE = (
+    "(scope_lab_id IS NULL OR scope_lab_id = :lab_id) "
+    "AND (scope_project_id IS NULL OR scope_project_id = :project_id)"
+)
+
 
 # ── Serialisation helpers ─────────────────────────────────────────────────────
 
@@ -258,9 +269,7 @@ def list_pipeline_catalog(
     rows, total = paginate(
         query=(
             "SELECT id, pipeline_name, pipeline_version, tier FROM pipeline_catalog "
-            "WHERE is_active "
-            "AND (scope_lab_id IS NULL OR scope_lab_id = :lab_id) "
-            "AND (scope_project_id IS NULL OR scope_project_id = :project_id)"
+            f"WHERE is_active AND {_CATALOG_IN_PROJECT_SCOPE}"
         ),
         params={"lab_id": project[0]["lab_id"], "project_id": project_id},
         page=page,
@@ -1077,6 +1086,10 @@ def receive_pipeline_event(
         if trace:
             mem_bytes = trace.get("memory") or 0
             memory_mb = mem_bytes // (1024 * 1024) if mem_bytes else None
+            # Stored for the UI to show; the raw event keeps whatever was sent.
+            status = str(trace.get("status", ""))
+            if status not in _NEXTFLOW_TASK_STATUSES:
+                status = "UNKNOWN"
             execute_write(
                 """
                 INSERT INTO pipeline_tasks
@@ -1097,7 +1110,7 @@ def receive_pipeline_event(
                     "run_id": run_id,
                     "task_id": str(trace.get("taskId", "")),
                     "task_name": trace.get("name", ""),
-                    "status": trace.get("status", ""),
+                    "status": status,
                     "container": trace.get("container", ""),
                     "cpus": trace.get("cpus"),
                     "memory_mb": memory_mb,

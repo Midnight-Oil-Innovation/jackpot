@@ -978,6 +978,28 @@ async def test_events_process_trace_creates_task(client):
         _cleanup_run(run_id)
 
 
+@pytest.mark.asyncio
+async def test_events_unknown_task_status_is_stored_as_unknown(client):
+    run_id, token = _seed_run(status="RUNNING")
+    try:
+        resp = await client.post(
+            "/api/v1/pipelines/events",
+            headers={"X-Pipeline-Token": token},
+            json={
+                "event": "process.completed",
+                "runId": run_id,
+                "trace": {"taskId": "1", "status": "<img src=x>"},
+            },
+        )
+        assert resp.status_code == 200
+        (task,) = execute_query(
+            "SELECT status FROM pipeline_tasks WHERE run_id = :r", {"r": run_id}
+        )
+        assert task["status"] == "UNKNOWN"
+    finally:
+        _cleanup_run(run_id)
+
+
 # ───────────────────────── GET /{run_id} ─────────────────────────
 
 

@@ -86,7 +86,8 @@ def _add_run(inputs, status: str, log_tail: str | None = None) -> str:
 
 
 def _text(at: AppTest) -> str:
-    return "\n".join(str(e.value) for kind in (at.markdown, at.caption, at.code) for e in kind)
+    kinds = (at.markdown, at.caption, at.code, at.text)
+    return "\n".join(str(e.value) for kind in kinds for e in kind)
 
 
 def test_launch_by_pipeline_name_and_picked_samples(page, inputs):
@@ -171,3 +172,32 @@ def test_tasks_and_events_tabs_list_what_the_run_reported(page, inputs):
     assert "FASTP (sample A)" in _text(at)
     assert "cpus=2 mem=4096 MB" in _text(at)
     assert "process_completed" in _text(at)
+
+
+def test_what_a_pipeline_reports_is_never_rendered_as_markup(page, inputs):
+    run_id = _add_run(inputs, "RUNNING")
+    name = "![a](http://attacker.test/n)"
+    status = "<img src=x>[s](http://attacker.test/s)"
+    execute_write(
+        "INSERT INTO pipeline_tasks (run_id, task_id, task_name, status) "
+        "VALUES (:r, '`[t](http://attacker.test/t)', :n, :s)",
+        {"r": run_id, "n": name, "s": status},
+    )
+    execute_write(
+        "INSERT INTO pipeline_events (run_id, event_type, event_json) VALUES (:r, :e, '{}')",
+        {"r": run_id, "e": "[e](http://attacker.test/e)"},
+    )
+
+    at = page()
+    at.selectbox(key="pl.monitor_rid").select(run_id).run()
+
+    assert not at.exception
+    rendered = "\n".join(e.value for kind in (at.markdown, at.caption) for e in kind)
+    assert "<img" not in rendered
+    assert "[s](" not in rendered
+    assert "[t](" not in rendered
+    assert "[e](" not in rendered
+    assert "![a](" not in rendered
+    plain = "\n".join(e.value for e in at.text)
+    for url in ("attacker.test/n", "attacker.test/t", "attacker.test/e"):
+        assert url in plain  # shown, as text

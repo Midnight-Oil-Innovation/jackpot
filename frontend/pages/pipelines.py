@@ -153,10 +153,11 @@ def _render_tasks(rows: list[dict]) -> None:
         return
     for t in rows:
         cols = st.columns([3, 1, 2, 2])
-        cols[0].markdown(f"`{t.get('task_id') or t.get('native_id') or t.get('id')}`")
+        # Reported by the pipeline: plain text, never markdown.
+        cols[0].text(str(t.get("task_id") or t.get("native_id") or t.get("id")))
         with cols[1]:
             render_badge(run_status_badge(t.get("status")))
-        cols[2].caption(t.get("task_name") or "")
+        cols[2].text(t.get("task_name") or "")
         cols[3].caption(f"cpus={t.get('cpus')} mem={t.get('memory_mb')} MB")
 
 
@@ -165,9 +166,8 @@ def _render_events(rows: list[dict]) -> None:
         st.caption("No events yet.")
         return
     for e in rows:
-        st.caption(
-            f"{e.get('received_at') or ''} · **{e.get('event_type') or ''}** · "
-            f"run={e.get('run_id')}"
+        st.text(
+            f"{e.get('received_at') or ''} · {e.get('event_type') or ''} · run={e.get('run_id')}"
         )
 
 
