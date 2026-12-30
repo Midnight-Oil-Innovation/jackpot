@@ -4227,3 +4227,14 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 **Watch out for:**
 - The API streams, but `st.file_uploader` buffers each file in the UI process; `maxUploadSize` is in `frontend/.streamlit/config.toml`.
 - The validator's `sample_type` is the column `sample_type_ww`; ingest maps it, the samples PATCH path does not.
+
+## Results loading and the report viewer (#456) — 2026-12-30
+**What was built:** a local run is COMPLETED only after its outputs load in one transaction; the API serves its results, MultiQC report and raw outputs.
+**Key decisions:**
+- A load failure is told from a pipeline failure by the `log_tail` prefix (`result_loading.LOAD_FAILED`); `POST /{run_id}/load` retries it with resume's `pipeline:run` check.
+- The inline report is served with `Content-Security-Policy: sandbox` (no `allow-same-origin`). MultiQC reads `localStorage` at load and draws no plots when that throws, so an in-memory stand-in is injected. Checked in headless Chrome against a real MultiQC 1.33 report.
+- Streamlit's `components.html` frame has the app's origin, so the page puts the report in a second iframe without `allow-same-origin`.
+- MultiQC's default name cleaning cuts sample ids (`A.sorted` became `A`); the pipeline removes only `.fastp.json`. File ownership uses exact publish names, not prefixes.
+- Metrics come from `multiqc_data.json`; `multiqc_general_stats.txt` holds display-scaled values (reads in millions).
+- Result reads go through `backend/result_reads.py`.
+**Watch out for:** outputs are not registered in `sample_files`; the cluster weblog path still marks COMPLETED before it loads.

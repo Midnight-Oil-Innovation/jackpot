@@ -454,3 +454,29 @@ def test_pipeline_manage_controls_follow_can_manage_not_admin(stubbed_streamlit,
     assert not {"byop.deact.2", "byop.arch.2"} & keys, (
         "unmanageable row offered controls the server would refuse"
     )
+
+
+def test_run_results_show_the_report_fetched_through_the_api(stubbed_streamlit, fake_client):
+    """The API serves the report; the page embeds those bytes, not a file URI."""
+    page = _reload_page("frontend.pages.pipelines")
+    base = "/api/v1/pipelines/jp-1"
+    fake_client.canned = {
+        ("GET", f"{base}/results"): {
+            "samples": [{"sample_id": "S1", "metrics": {"multiqc": {"pct_surviving": 83.1}}}],
+            "has_multiqc": True,
+            "files": [{"path": "fastp/S1.fastp.json"}],
+        },
+        ("GET", f"{base}/multiqc"): b"<html>report</html>",
+    }
+
+    page._render_results(fake_client, {"run_id": "jp-1", "status": "COMPLETED"})
+
+    calls = {name: args for name, args, _ in stubbed_streamlit.calls}
+    # The report's scripts must not reach the page around them, so it sits in a
+    # frame of its own without allow-same-origin.
+    [frame] = calls["html"]
+    assert frame.startswith('<iframe sandbox="allow-scripts allow-downloads" srcdoc="')
+    assert "&lt;html&gt;report&lt;/html&gt;" in frame
+    assert "allow-same-origin" not in frame
+    assert calls["download_button"][1] == b"<html>report</html>"
+    assert "error" not in calls

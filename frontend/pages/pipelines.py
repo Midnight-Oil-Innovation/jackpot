@@ -15,7 +15,7 @@ Monitor view
 
 One run is loaded at a time, addressed by ``run_id``. Four tabs:
 
-- Overview — status, compatibility report, MultiQC embed
+- Overview — status, loaded results, MultiQC report, output downloads
 - Tasks — paginated pipeline_tasks list
 - Events — paginated pipeline_events list
 - Files — raw list of result URIs (stored on the run row)
@@ -25,6 +25,9 @@ Resume button is shown only for ``status == 'FAILED'`` and posts to
 """
 
 from __future__ import annotations
+
+from html import escape
+from urllib.parse import quote
 
 import streamlit as st
 
@@ -143,9 +146,60 @@ def _render_overview(run: dict) -> None:
     )
     if run.get("status") == "FAILED":
         st.warning("Run failed — use the **Resume** button to retry from last checkpoint.")
-    if run.get("multiqc_report_uri"):
-        st.subheader("MultiQC report")
-        st.components.v1.iframe(run["multiqc_report_uri"], height=720, scrolling=True)
+
+
+def _render_results(client, run: dict) -> None:
+    """Loaded results, MultiQC report and output downloads, all via the API."""
+    base = f"/api/v1/pipelines/{run.get('run_id')}"
+    reason = run.get("log_tail") or ""
+    if run.get("status") == "FAILED" and reason.startswith("Loading results failed"):
+        st.error(reason)
+        if st.button("Retry loading results", key="pl.reload"):
+            try:
+                client.post(f"{base}/load")
+                st.rerun()  # the status shown above is from before the retry
+            except ApiError as exc:
+                st.error(f"Retry failed: {exc.message}")
+
+    try:
+        results = client.get(f"{base}/results") or {}
+        if results.get("samples"):
+            st.dataframe(
+                [
+                    {"sample_id": s["sample_id"], **(s["metrics"].get("multiqc") or {})}
+                    for s in results["samples"]
+                ],
+                hide_index=True,
+            )
+        if results.get("has_multiqc"):
+            st.subheader("MultiQC report")
+            report = client.get(f"{base}/multiqc").decode(errors="replace")
+            # Streamlit's own frame shares the app's origin, so the report goes in
+            # a second one that does not.
+            frame = (
+                '<iframe sandbox="allow-scripts allow-downloads" '
+                f'srcdoc="{escape(report)}" style="width:100%;height:700px;border:0"></iframe>'
+            )
+            # Streamlit's import exposes components.v1; its stubs do not say so.
+            st.components.v1.html(frame, height=720)  # pyright: ignore[reportAttributeAccessIssue]
+            st.download_button(
+                "Download MultiQC report",
+                client.get(f"{base}/multiqc", params={"download": True}),
+                file_name="multiqc_report.html",
+            )
+        if results.get("files"):
+            path = st.selectbox(
+                "Output file", [f["path"] for f in results["files"]], key="pl.output"
+            )
+            # Outputs can be large, so one is fetched only when asked for.
+            if st.button("Prepare download", key="pl.fetch") and path:
+                st.download_button(
+                    f"Download {path}",
+                    client.get(f"{base}/outputs/{quote(path)}"),
+                    file_name=path.rsplit("/", 1)[-1],
+                )
+    except ApiError as exc:
+        st.error(f"Results: {exc.message}")
 
 
 def _render_tasks(tasks_data: dict) -> None:
@@ -213,6 +267,7 @@ def _render_monitor(client) -> None:
     tabs = st.tabs(["Overview", "Tasks", "Events", "Files"])
     with tabs[0]:
         _render_overview(run)
+        _render_results(client, run)
         _render_resume(client, run)
     with tabs[1]:
         _render_tasks(_fetch_tasks(client, run_id, 1))

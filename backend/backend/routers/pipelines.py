@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 
@@ -63,6 +64,8 @@ from backend.pipeline_config.reference_data import refuse_missing_reference_data
 from backend.pipeline_results_loader import load_pipeline_results
 from backend.pipeline_schemas import RESULT_SCHEMAS
 from backend.responses import error, success, success_list
+from backend.result_loading import LOAD_FAILED, load_run
+from backend.result_reads import MULTIQC_REPORT, inline_report, output_file, run_results
 
 logger = logging.getLogger(__name__)
 
@@ -1111,6 +1114,104 @@ def get_pipeline_run(
     run_dict["recent_events"] = [_serialise(e) for e in recent_events]
     run_dict["task_summary"] = task_summary
     return success(data=run_dict)
+
+
+# ── Results, report and outputs ───────────────────────────────────────────────
+
+
+def _readable_run(run_id: str, request: Request, db) -> dict | JSONResponse:
+    """The run, if the caller may read it, else the refusal to return."""
+    user = get_current_user(request)
+    run = _fetch_run(run_id, db)
+    if not run:
+        return error("NOT_FOUND", f"Run {run_id} not found.", status_code=404)
+    if not _may_read_run(user, run):
+        return error("ACCESS_DENIED", "You do not have access to this run.", status_code=403)
+    return run
+
+
+@router.get("/{run_id}/results")
+def get_run_results(run_id: str, request: Request, db=Depends(get_db_dep)):  # noqa: B008
+    run = _readable_run(run_id, request, db)
+    if isinstance(run, JSONResponse):
+        return run
+    return success(data=run_results(run, db))
+
+
+@router.get("/{run_id}/multiqc")
+def get_multiqc_report(
+    run_id: str,
+    request: Request,
+    download: bool = False,
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    run = _readable_run(run_id, request, db)
+    if isinstance(run, JSONResponse):
+        return run
+    report = output_file(run, MULTIQC_REPORT)
+    if report is None:
+        return error("NOT_FOUND", f"Run {run_id} has no MultiQC report.", status_code=404)
+    if download:
+        return FileResponse(report, filename=report.name)
+    # The report carries scripts and names taken from uploaded data. The
+    # sandbox denies them the API's cookies and origin.
+    return HTMLResponse(
+        inline_report(report),
+        headers={"Content-Security-Policy": "sandbox allow-scripts allow-downloads"},
+    )
+
+
+@router.get("/{run_id}/outputs/{path:path}")
+def get_run_output(run_id: str, path: str, request: Request, db=Depends(get_db_dep)):  # noqa: B008
+    run = _readable_run(run_id, request, db)
+    if isinstance(run, JSONResponse):
+        return run
+    file = output_file(run, path)
+    if file is None:
+        return error("NOT_FOUND", f"Run {run_id} has no output {path!r}.", status_code=404)
+    return FileResponse(
+        file,
+        filename=file.name,
+        media_type="application/octet-stream",
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.post("/{run_id}/load")
+def load_run_results(run_id: str, request: Request, db=Depends(get_db_dep)):  # noqa: B008
+    """Load a local run's kept outputs again. The pipeline does not run."""
+    user = get_current_user(request)
+    run = _fetch_run(run_id, db)
+    if not run:
+        return error("NOT_FOUND", f"Run {run_id} not found.", status_code=404)
+    # The same check as resume: it moves a run forward, so it takes pipeline:run.
+    if not permits(user, "pipeline:run", project_id=run.get("project_id")):
+        return error("ACCESS_DENIED", "You do not have access to this run.", status_code=403)
+    load_failed = run["status"] == "FAILED" and (run.get("log_tail") or "").startswith(LOAD_FAILED)
+    if run.get("launcher_type") != "local" or not (run["status"] == "COMPLETED" or load_failed):
+        return error(
+            "INVALID_STATE",
+            "Only a local run that completed, or failed while loading results, can be loaded.",
+            status_code=400,
+        )
+
+    log_audit(
+        action=AuditActions.LOAD_PIPELINE_RESULTS,
+        actor_id=user["id"],
+        resource_type="pipeline_run",
+        resource_id=run_id,
+        before={"status": run["status"]},
+        after=None,
+        metadata={"lab_id": run.get("lab_id")},
+        db_conn=db,
+    )
+    reason = load_run(run_id)
+    if reason:
+        return error("LOAD_FAILED", reason, status_code=422)
+    db.commit()  # end this transaction so the loader's writes are visible to it
+    loaded = _serialise(_fetch_run(run_id, db))
+    loaded.pop("pipeline_token", None)
+    return success(data=loaded)
 
 
 # ── GET /{run_id}/tasks ───────────────────────────────────────────────────────

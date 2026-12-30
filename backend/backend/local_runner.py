@@ -13,7 +13,7 @@ log poller and the batch submitter are not involved.
                          |
     run_local_queue -----+-> RUNNING: samplesheet.csv, params.json, nextflow
                                  | exit 0              | anything else
-                              COMPLETED           FAILED + log_tail
+                    load results -> COMPLETED     FAILED + log_tail
 
 Only pipelines shipped in the repo are run. A catalog row can also be
 registered through the API, and Nextflow executes whatever it is pointed at
@@ -39,6 +39,7 @@ from typing import Any
 
 from backend.config import get_settings
 from backend.database import execute_query, execute_write
+from backend.result_loading import load_run
 from backend.services.launchers import LaunchSpec
 from backend.services.launchers.nextflow_launcher import launcher
 
@@ -103,7 +104,7 @@ def run_local_queue() -> None:
         if code is None:
             return
         if code == 0:
-            _finish(run_id, "COMPLETED")
+            load_run(run_id)  # completes the run only if its results load
         else:
             _finish(run_id, "FAILED", f"nextflow exited with code {code}\n{_log_tail(run_dir)}")
         _child = None
