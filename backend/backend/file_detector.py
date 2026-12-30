@@ -10,6 +10,7 @@ get_convenience_uris() — extracts R1/R2 URIs for the samples table.
 
 import gzip
 import re
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -37,6 +38,11 @@ _EXT_TO_FILE_TYPE: dict[str, str] = {
     "fa": "FASTA",
     "fna": "FASTA",
 }
+
+
+def is_gzip_name(filename: str) -> bool:
+    """Whether ``filename`` claims to be gzip-compressed."""
+    return filename.lower().endswith(".gz")
 
 
 def get_file_type(filename: str) -> str:
@@ -173,7 +179,7 @@ def _read_first_bytes(path: Path, n: int) -> bytes:
             return fh.read(n)
     except gzip.BadGzipFile:
         pass
-    except OSError as exc:
+    except (EOFError, OSError, zlib.error) as exc:  # cut or corrupt gzip
         raise FileDetectorError(f"Could not read {path.name}: {exc}") from exc
 
     try:
