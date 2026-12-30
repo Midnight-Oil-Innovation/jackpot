@@ -24,23 +24,31 @@ env)
     [ -e "$ENV_FILE" ] && { echo "$ENV_FILE exists; leaving it alone." >&2; exit 0; }
     mkdir -p "$(dirname "$ENV_FILE")" "$DATA/storage" "$DATA/work"
     umask 077
-    # Secrets are generated here, per install, and the file is gitignored.
-    # DATABASE_URL is written only when the caller sets one; otherwise the
-    # application's own local default applies.
-    cat >"$ENV_FILE" <<ENVEOF
-ENV=local
-${DATABASE_URL:+DATABASE_URL=$DATABASE_URL}
-JACKPOT_API_URL=http://localhost:8000
-API_BASE_URL=http://localhost:8000
-MOCK_USER_EMAIL=admin@example.org
-CORS_ORIGINS=http://localhost:8501
-STORAGE_BACKEND=local
-LOCAL_STORAGE_ROOT=$DATA/storage
-JACKPOT_WORK_DIR=$DATA/work
-DLP_ENABLED=false
-JACKPOT_CRED_JWT_SIGNING_KEY=$(openssl rand -hex 32)
-JACKPOT_CRED_LOCAL_STORAGE_PRESIGN_SECRET=$(openssl rand -hex 32)
-ENVEOF
+    # Generated first, as plain assignments, so a missing openssl stops the
+    # script here instead of writing an env file with empty secrets.
+    jwt_key="$(openssl rand -hex 32)"
+    presign_secret="$(openssl rand -hex 32)"
+    # The file is sourced by bash (load_env), so every value is shell-quoted:
+    # a path with a space or a URL with & or $ survives intact. DATABASE_URL
+    # is written only when the caller sets one; otherwise the application's
+    # own local default applies.
+    {
+        printf '%s=%q\n' \
+            ENV local \
+            JACKPOT_API_URL http://localhost:8000 \
+            API_BASE_URL http://localhost:8000 \
+            MOCK_USER_EMAIL admin@example.org \
+            CORS_ORIGINS http://localhost:8501 \
+            STORAGE_BACKEND local \
+            LOCAL_STORAGE_ROOT "$DATA/storage" \
+            JACKPOT_WORK_DIR "$DATA/work" \
+            DLP_ENABLED false \
+            JACKPOT_CRED_JWT_SIGNING_KEY "$jwt_key" \
+            JACKPOT_CRED_LOCAL_STORAGE_PRESIGN_SECRET "$presign_secret"
+        if [ -n "${DATABASE_URL:-}" ]; then
+            printf '%s=%q\n' DATABASE_URL "$DATABASE_URL"
+        fi
+    } >"$ENV_FILE"
     echo "Wrote $ENV_FILE"
     ;;
 api)
@@ -56,7 +64,7 @@ ui)
         --server.port=8501 --server.address=127.0.0.1
     ;;
 *)
-    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

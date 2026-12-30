@@ -32,7 +32,8 @@ curl http://localhost:8000/health
 
 `instances/host/.env.local`, mode 0600, gitignored. It holds the settings
 below plus two secrets generated on this machine: the JWT signing key and
-the key that signs local-storage download links. Neither is ever committed.
+the key the local storage backend requires for signing download links
+(no route serves those links yet, so downloads are not available here). Neither is ever committed.
 The step never overwrites an existing file; delete the file to start over.
 
 | Setting | Value | Meaning |
