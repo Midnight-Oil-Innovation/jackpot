@@ -4191,6 +4191,33 @@ removes it.
 - **deptrust `review` on a GitHub Action means a mutable major tag.** All five bumped actions returned it for that reason only. The repo has no SHA-pinned `uses:` lines, so the signal is not new, but it is not a pass under the dependency policy either.
 - **A Streamlit render check is not an interaction check.** The app and all 16 pages render under `AppTest` on 1.66.1 with the API unreachable. That covers import and render paths only; the `st.rerun` and `use_container_width` flows were not exercised against a live backend.
 
+---
+
+## Local Nextflow runner and plumbing pipeline (#454) — 2026-12-30
+
+**What was built:** `backend/local_runner.py` claims queued local runs and drives `nextflow run` on this machine; `pipelines/nextflow/plumbing` (fastp, MultiQC) is seeded in the catalog.
+
+**Key decisions:**
+
+- A run is local only if the profile executor is LOCAL and the catalog `pipeline_uri` resolves inside `pipelines/`. The API lets a user register any URI, and Nextflow executes it with the API's permissions.
+- `launcher_type = 'local'` marks ownership; the log poller and resume skip or refuse those rows.
+- The run's Nextflow config holds no interpolated value. Paths and parameters go through `-w`, `-params-file` and the samplesheet.
+
+**Watch out for:**
+
+- Colima shares only `$HOME` with containers, so the work dir and the storage root must both be under it.
+- fastp 1.4.0 is OOM-killed (exit 137) with a 1 GB limit, on 1,000 read pairs. It needs 2 GB.
+- The bioconda fastp images are amd64 only; the arm64 one is from `community.wave.seqera.io`.
+- A pipeline must coerce every launch parameter before it reaches a `script:` block.
+
+```
+POST /launch -> QUEUED (launcher_type local)
+run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
+                                                  -> else   -> FAILED + log_tail
+```
+
+---
+
 ## Browser upload of a FASTQ pair (#453) — 2026-12-30
 **What was built:** the upload page sends every field the API and the `samples` table need, and `/upload` streams files from disk with names checked first.
 **Key decisions:**

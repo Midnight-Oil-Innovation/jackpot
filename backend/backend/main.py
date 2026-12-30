@@ -25,6 +25,7 @@ from backend.jobs import (
     vacuum_tombstoned_samples_job,
     verify_file_references,
 )
+from backend.local_runner import run_local_queue
 from backend.log_poller import poll_cluster_run_logs
 from backend.logging_config import configure_logging
 from backend.middleware import RequestIDMiddleware
@@ -156,6 +157,16 @@ async def lifespan(app: FastAPI):
             "interval",
             seconds=get_settings().refresh_token_cleanup_interval_seconds,
             id="cleanup_old_refresh_tokens",
+            replace_existing=True,
+            max_instances=1,
+        )
+        # Runs in-repo pipelines on this machine, one at a time. A sync
+        # function, so APScheduler runs it off the event loop.
+        scheduler.add_job(
+            run_local_queue,
+            "interval",
+            seconds=5,
+            id="local_pipeline_runner",
             replace_existing=True,
             max_instances=1,
         )

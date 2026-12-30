@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 
+from backend import local_runner
 from backend.audit import AuditActions, log_audit
 from backend.auth.guards import (
     get_current_user,
@@ -563,6 +564,15 @@ def _resolve_lab_slug(lab_id: int, db: Any) -> str:
     return lab_rows[0].get("project_prefix") or lab_rows[0].get("display_name") or f"lab-{lab_id}"
 
 
+def _profile_metadata(profile: Any) -> dict[str, Any]:
+    return {
+        "profile_id": str(profile.profile_id),
+        "profile_name": profile.name,
+        "executor_type": profile.executor_type,
+        "container_engine": profile.container_engine,
+    }
+
+
 def _render_launch_config(
     profile: Any,
     effective_profile: Any,
@@ -576,6 +586,10 @@ def _render_launch_config(
 ) -> tuple[str, str, str, dict[str, Any]]:
     """Legacy-vs-profile-driven Nextflow config generation. Returns
     (work_dir, result_uri, config_path, launch_metadata_extra)."""
+    if local_runner.launcher_type(catalog, effective_profile) == "local":
+        paths = local_runner.prepare_run(run_id, effective_profile)
+        return (*paths, {} if profile is None else _profile_metadata(profile))
+
     if profile is None:
         # Legacy path — single hardcoded GCP-Batch generator.
         work_dir = work_dir_for(run_id)
@@ -623,12 +637,7 @@ def _render_launch_config(
         except (OSError, ValueError) as exc:
             logger.warning("Could not write profile run config: %s", exc)
             config_path = f"/tmp/jackpot_{run_id}.config"  # noqa: S108
-        launch_metadata_extra = {
-            "profile_id": str(profile.profile_id),
-            "profile_name": profile.name,
-            "executor_type": profile.executor_type,
-            "container_engine": profile.container_engine,
-        }
+        launch_metadata_extra = _profile_metadata(profile)
 
     return work_dir, result_uri, config_path, launch_metadata_extra
 
@@ -644,6 +653,7 @@ def _persist_run_row(
     work_dir: str,
     result_uri: str,
     report: Any,
+    launcher_type: str,
     db: Any,
 ) -> dict:
     insert_rows = execute_write(
@@ -658,7 +668,7 @@ def _persist_run_row(
         VALUES
             (:lab_id, :project_id, :launched_by_id,
              :pipeline_name, :pipeline_version,
-             :sample_ids, 'QUEUED', 'native',
+             :sample_ids, 'QUEUED', :launcher_type,
              :result_uri, :work_dir, :run_id, :pipeline_token,
              CAST(:parameters AS JSONB), CAST(:soft_warnings AS JSONB),
              :catalog_id, :parser_version)
@@ -671,6 +681,7 @@ def _persist_run_row(
             "pipeline_name": catalog["pipeline_name"],
             "pipeline_version": catalog.get("pipeline_version"),
             "sample_ids": sample_pks,
+            "launcher_type": launcher_type,
             "result_uri": result_uri,
             "work_dir": work_dir,
             "run_id": run_id,
@@ -817,6 +828,7 @@ def launch_pipeline(
         settings,
     )
 
+    launcher_type = local_runner.launcher_type(catalog, effective_profile)
     run = _persist_run_row(
         payload,
         lab_id,
@@ -828,18 +840,21 @@ def launch_pipeline(
         work_dir,
         result_uri,
         report,
+        launcher_type,
         db,
     )
 
-    submit_to_batch(
-        run_id=run_id,
-        pipeline_uri=catalog.get("pipeline_uri") or catalog["pipeline_name"],
-        pipeline_version=catalog.get("pipeline_version"),
-        pipeline_profile=(profile.name if profile else catalog.get("default_profile")),
-        config_path=config_path,
-        work_dir=work_dir,
-        result_uri=result_uri,
-    )
+    # A local run is picked up from the queue by local_runner.run_local_queue.
+    if launcher_type != "local":
+        submit_to_batch(
+            run_id=run_id,
+            pipeline_uri=catalog.get("pipeline_uri") or catalog["pipeline_name"],
+            pipeline_version=catalog.get("pipeline_version"),
+            pipeline_profile=(profile.name if profile else catalog.get("default_profile")),
+            config_path=config_path,
+            work_dir=work_dir,
+            result_uri=result_uri,
+        )
 
     _log_launch_audit(
         user,
@@ -1198,6 +1213,12 @@ def resume_pipeline(
         return error(
             "INVALID_STATE",
             f"Only FAILED runs can be resumed — this run is {previous.get('status')!r}.",
+            status_code=400,
+        )
+    if previous.get("launcher_type") == "local":
+        return error(
+            "RESUME_NOT_SUPPORTED",
+            "Local runs cannot be resumed. Launch the pipeline again.",
             status_code=400,
         )
 
