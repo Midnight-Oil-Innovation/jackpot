@@ -140,6 +140,8 @@ Claude **stops and asks** for:
 
 - anything under `backend/backend/authz/**`, `auth/guards.py`, or a route that
   adds, removes or moves a permission check
+- a migration that creates or populates `authz_capability_grants` or
+  `authz_policies`
 - credentials, secrets, IAM, Terraform, or anything that changes what a
   deployment exposes
 - a review finding at or above important that Claude believes is wrong

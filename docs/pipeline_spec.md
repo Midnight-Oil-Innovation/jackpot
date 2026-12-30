@@ -72,11 +72,15 @@ A simple in-process runner, not the weblog and poller path.
    a samplesheet from `sample_files`, renders the per-run config, and starts
    `nextflow run` as a non-blocking child process with its own working
    directory and log file.
-3. The job watches the process. Exit 0 means `COMPLETED`, anything else
-   `FAILED` with the log tail kept. A run whose process is gone after an API
-   restart is marked `FAILED`, never left `RUNNING`.
-4. On completion the output directory is parsed with the existing parsers and
-   written to the typed result tables. Loading is idempotent.
+3. The job watches the process. A nonzero exit is `FAILED` with the log tail
+   kept. A run whose process is gone after an API restart is marked `FAILED`,
+   never left `RUNNING`.
+4. On exit 0 the output directory is parsed with the existing parsers and
+   written to the typed result tables in one transaction. Only then is the
+   run `COMPLETED`. If loading fails or is interrupted the run is `FAILED`
+   with a reason that says loading, not Nextflow, failed. Loading is
+   idempotent, so it can be retried on the kept output directory without
+   re-running the pipeline.
 
 The weblog receiver and log poller stay in the tree for cluster executors and
 are not on this path.
@@ -164,6 +168,12 @@ unclassified fraction, contig N50 and fraction of reads assembled, platform,
 batch and index metadata, tool and database versions, and host-depleted read
 counts.
 
+The k-mer outlier score needs a k-mer representation, so the metagenomics
+pipeline also writes one fixed-length k-mer frequency vector per sample,
+computed from the host-depleted reads, stored as a feature alongside the
+fields above. A site baseline is the set of those vectors for its approved
+samples.
+
 ## 4. Milestones
 
 1. **Plumbing.** Upload, launch, watch, MultiQC, for the plumbing pipeline.
@@ -185,7 +195,9 @@ permission check unchanged.
 Agents stop and bring the change to the maintainer when it:
 
 - changes who can see or do what: `backend/backend/authz/**`,
-  `auth/guards.py`, or a route that adds, removes or moves a permission check
+  `auth/guards.py`, a route that adds, removes or moves a permission check,
+  or a migration that creates or populates `authz_capability_grants` or
+  `authz_policies`
 - touches credentials, secrets, IAM, or what a deployment exposes
 - carries a review finding rated important or higher that the agent believes
   is wrong (Critical Rule 76)
