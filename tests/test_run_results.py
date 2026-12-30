@@ -6,11 +6,13 @@ Seam: the HTTP API, with the stub ``nextflow`` of ``test_local_pipeline_runner``
 # ruff: noqa: F811 — the fixtures imported below are used as arguments
 from __future__ import annotations
 
+import itertools
 import json
 import threading
 import uuid
 from pathlib import Path
 
+import pytest
 from test_local_pipeline_runner import (  # noqa: F401
     _clean_local_runs,
     _drive,
@@ -26,6 +28,7 @@ from backend import local_runner, pipeline_results_loader
 from backend.authz.principal import project_resource_scope, sample_resource
 from backend.config import get_settings
 from backend.database import execute_query, execute_write
+from backend.deletion import CONTENT_URI_COLUMNS
 from backend.pipeline_results_loader import SCHEMA_COLUMN_MAP
 
 
@@ -318,6 +321,19 @@ def _grant(user_id: int, capability: str, scope: str) -> None:
     )
 
 
+def _as_reader_of(client, monkeypatch, sample_id: str, *, reads=()) -> str:
+    """Switch to a new caller who may read project 1's runs and this one sample."""
+    email = f"partial-{uuid.uuid4().hex[:8]}@example.org"
+    user_id = _make_user(email)
+    _grant(user_id, "pipeline:read", project_resource_scope(1))
+    pk = execute_query("SELECT id FROM samples WHERE sample_id = :s", {"s": sample_id})[0]["id"]
+    for capability in ("sample:read_detail", *reads):
+        _grant(user_id, capability, sample_resource(pk).scope)
+    monkeypatch.setenv("MOCK_USER_EMAIL", email)
+    get_settings.cache_clear()
+    return email
+
+
 async def _two_sample_run_seen_partially(client, metadata, monkeypatch, *, reads=()):
     """A completed run over two samples, then a caller who may read the run and
     the first sample only. ``reads`` adds capabilities held on that sample."""
@@ -326,14 +342,7 @@ async def _two_sample_run_seen_partially(client, metadata, monkeypatch, *, reads
     run_id = await _launch(client, mine, theirs)
     await _drive(client, run_id)
 
-    email = f"partial-{uuid.uuid4().hex[:8]}@example.org"
-    user_id = _make_user(email)
-    _grant(user_id, "pipeline:read", project_resource_scope(1))
-    pk = execute_query("SELECT id FROM samples WHERE sample_id = :s", {"s": mine})[0]["id"]
-    for capability in ("sample:read_detail", *reads):
-        _grant(user_id, capability, sample_resource(pk).scope)
-    monkeypatch.setenv("MOCK_USER_EMAIL", email)
-    get_settings.cache_clear()
+    _as_reader_of(client, monkeypatch, mine, reads=reads)
     return run_id, mine, theirs
 
 
@@ -418,6 +427,158 @@ async def test_unscrubbed_reads_need_their_own_capability(
     paths = [f["path"] for f in (await _results(client, run_id))["files"]]
     assert paths == [f"fastp/{mine}.fastp.json"]
 
+    # The run read un-scrubbed input. Scrubbing the sample afterwards changes
+    # nothing about what is in its outputs.
     execute_write("UPDATE samples SET scrub_status = 'COMPLETE' WHERE sample_id = :s", {"s": mine})
 
-    assert (await client.get(f"{base}_R1.trimmed.fastq.gz")).status_code == 200
+    assert (await client.get(f"{base}_R1.trimmed.fastq.gz")).status_code == 403
+
+
+@pytest.mark.parametrize("status", ["COMPLETE", "SKIPPED"])
+async def test_outputs_of_a_run_over_cleared_input_need_no_extra_capability(
+    client, valid_human_sample, stub_nextflow, monkeypatch, status
+):
+    mine = await _upload(client, valid_human_sample)
+    execute_write(
+        "UPDATE samples SET scrub_status = :st WHERE sample_id = :s", {"st": status, "s": mine}
+    )
+    run_id = await _launch(client, mine)
+    await _drive(client, run_id)
+    _as_reader_of(client, monkeypatch, mine)
+    reads = f"/api/v1/pipelines/{run_id}/outputs/fastp/{mine}_R1.trimmed.fastq.gz"
+
+    assert (await client.get(reads)).status_code == 200
+    assert "input_scrub_status" not in (await client.get(f"/api/v1/pipelines/{run_id}")).text
+
+    # A run with nothing recorded is unscrubbed, not cleared.
+    execute_write(
+        "UPDATE pipeline_runs SET input_scrub_status = NULL WHERE run_id = :r", {"r": run_id}
+    )
+
+    assert (await client.get(reads)).status_code == 403
+
+
+# ── Deleted samples ──────────────────────────────────────────────────────────
+
+
+def _pk(sample_id: str) -> int:
+    return execute_query("SELECT id FROM samples WHERE sample_id = :s", {"s": sample_id})[0]["id"]
+
+
+def _set_lifecycle(pk: int, deletion_status: str, is_archived: bool) -> None:
+    # A CHECK constraint keeps a VACUUMED row free of content.
+    nulled = (
+        "".join(f", {c} = NULL" for c in CONTENT_URI_COLUMNS)
+        if deletion_status == "VACUUMED"
+        else ""
+    )
+    execute_write(
+        "UPDATE samples SET deletion_status = :d, is_archived = :a, deletion_requested_at = "
+        f"CASE WHEN :d = 'ACTIVE' THEN NULL ELSE NOW() END{nulled} WHERE id = :id",
+        {"d": deletion_status, "a": is_archived, "id": pk},
+    )
+
+
+async def test_no_route_admits_a_sample_the_sample_routes_hide(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    """Differential: ``GET /samples/{id}`` is the oracle for who sees a sample.
+
+    Every lifecycle state, for a caller who may read the sample and one who may
+    not. The run routes may refuse more than the oracle, never less.
+    """
+    kept = await _upload(client, valid_human_sample)
+    varied = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, kept, varied)
+    await _drive(client, run_id)
+    pk = _pk(varied)
+    outsider = _as_reader_of(client, monkeypatch, kept)
+    base = f"/api/v1/pipelines/{run_id}"
+    outcomes = set()
+
+    for caller, archived, state in itertools.product(
+        ("admin@example.org", outsider),
+        (False, True),
+        ("ACTIVE", "DELETION_REQUESTED", "TOMBSTONED", "VACUUMED"),
+    ):
+        monkeypatch.setenv("MOCK_USER_EMAIL", caller)
+        get_settings.cache_clear()
+        _set_lifecycle(pk, state, archived)
+        case = (caller, archived, state)
+
+        oracle = (await client.get(f"/api/v1/samples/{pk}")).status_code == 200
+        results = await _results(client, run_id)
+        admitted = {
+            "results": varied in json.dumps(results),
+            "report": (await client.get(f"{base}/multiqc")).status_code == 200,
+            "has_multiqc": results["has_multiqc"],
+            "output": (await client.get(f"{base}/outputs/fastp/{varied}.fastp.json")).status_code
+            == 200,
+            "reads": (
+                await client.get(f"{base}/outputs/fastp/{varied}_R1.trimmed.fastq.gz")
+            ).status_code
+            == 200,
+        }
+
+        assert oracle or not any(admitted.values()), (case, admitted)
+        outcomes.add((oracle, admitted["output"]))
+
+    # Canary: the comparison saw both an admitted sample and a hidden one.
+    assert {(True, True), (False, False)} <= outcomes
+
+
+async def test_a_deleted_sample_leaves_the_results_the_report_and_the_disk(
+    client, valid_human_sample, stub_nextflow
+):
+    kept = await _upload(client, valid_human_sample)
+    gone = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, kept, gone)
+    run = await _drive(client, run_id)
+    outdir, pk = Path(run["result_uri"]), _pk(gone)
+    base = f"/api/v1/pipelines/{run_id}"
+
+    response = await client.post(f"/api/v1/samples/{pk}/request-deletion", json={"reason": "r"})
+    assert response.status_code == 200, response.text
+    response = await client.post(
+        f"/api/v1/samples/{pk}/approve-deletion", json={"platform_admin_self_approve": True}
+    )
+    assert response.status_code == 200, response.text
+
+    results = await _results(client, run_id)
+    assert gone not in json.dumps(results)
+    assert [s["sample_id"] for s in results["samples"]] == [kept]
+    assert (await client.get(f"{base}/multiqc")).status_code == 403
+    for name in (f"{gone}.fastp.json", f"{gone}_R1.trimmed.fastq.gz"):
+        assert (await client.get(f"{base}/outputs/fastp/{name}")).status_code == 403
+
+    response = await client.post(
+        f"/api/v1/samples/{pk}/vacuum-now", json={"justification": "erasure"}
+    )
+    assert response.status_code == 200, response.text
+
+    assert not list((outdir / "fastp").glob(f"{gone}*"))
+    assert (outdir / "fastp" / f"{kept}.fastp.json").is_file()
+    assert not (outdir / "multiqc").exists()  # it aggregated the erased sample
+    assert not Path(run["work_dir"]).exists()  # copies of every sample's reads
+    # Loading again must not write the erased sample back.
+    assert (await _retry(client, run_id)).status_code == 422
+    assert gone not in json.dumps(await _results(client, run_id))
+
+
+async def test_a_reload_does_not_write_results_for_a_deleted_sample(
+    client, valid_human_sample, stub_nextflow
+):
+    kept = await _upload(client, valid_human_sample)
+    gone = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, kept, gone, stub_drop_last=True)
+    run = await _drive(client, run_id)
+    assert run["status"] == "FAILED"
+    _set_lifecycle(_pk(gone), "TOMBSTONED", False)
+    _write_multiqc_data(run, kept, gone)
+
+    assert (await _retry(client, run_id)).status_code == 200
+
+    written = execute_query(
+        "SELECT sample_id FROM pipeline_results WHERE run_id = :r", {"r": run_id}
+    )
+    assert [r["sample_id"] for r in written] == [kept]

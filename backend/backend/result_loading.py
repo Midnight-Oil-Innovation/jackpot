@@ -19,6 +19,7 @@ import logging
 from pathlib import Path
 
 from backend.database import execute_query, execute_write, get_db
+from backend.deletion import get_live_sample
 from backend.pipeline_results_loader import _infer_file_type
 from backend.result_reads import (
     MULTIQC_REPORT,
@@ -87,14 +88,10 @@ def _load(run_id: str, status: str, db) -> None:
         raise ValueError("this run has no output directory on this machine")
     if not output_file(run, MULTIQC_REPORT):
         raise FileNotFoundError(f"{MULTIQC_REPORT} is missing from the output directory")
-    samples = [
-        row["sample_id"]
-        for row in execute_query(
-            "SELECT sample_id FROM samples WHERE id = ANY(:ids) ORDER BY sample_id",
-            {"ids": run["sample_ids"]},
-            conn=db,
-        )
-    ]
+    # A reload must not write results back for a deleted sample.
+    samples = sorted(
+        row["sample_id"] for pk in set(run["sample_ids"]) if (row := get_live_sample(pk, db))
+    )
 
     owners = output_owners(samples)
     for relative in output_files(run):

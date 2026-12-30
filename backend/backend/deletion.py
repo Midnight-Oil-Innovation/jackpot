@@ -22,7 +22,9 @@ the ``HARD_DELETE_SAMPLE`` audit row so the scheduled job can retry.
 from __future__ import annotations
 
 import logging
+import shutil
 from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import HTTPException
@@ -33,6 +35,7 @@ from backend.database import execute_query, execute_write
 from backend.federation.deletion_propagation import enqueue_deletion_events
 from backend.file_fingerprint import object_of
 from backend.notifications import create_notification
+from backend.result_reads import output_dir, output_owners
 from backend.storage import StorageError, delete_file
 
 logger = logging.getLogger(__name__)
@@ -417,6 +420,46 @@ def _named_elsewhere(uris: set[str], sample_id: int, conn) -> set[str]:
     return {u for u, target in targets.items() if target in others}
 
 
+def get_live_sample(sample_id: int, conn) -> dict | None:
+    """The sample, unless it is archived, tombstoned or vacuumed.
+
+    What the sample routes treat as existing; anything serving data derived from
+    a sample asks here too.
+    """
+    rows = execute_query(
+        "SELECT * FROM samples WHERE id = :id AND is_archived = FALSE "
+        "AND deletion_status NOT IN ('TOMBSTONED', 'VACUUMED') LIMIT 1",
+        {"id": sample_id},
+        conn=conn,
+    )
+    return rows[0] if rows else None
+
+
+def _remove_run_outputs(sample: dict, conn) -> list[str]:
+    """Erase what local runs over this sample left on this machine (§5).
+
+    Removes the sample's own files, the MultiQC report (it aggregates the
+    sample) and the work directory (it holds copies of the reads). Missing files
+    are fine, so a retried vacuum repeats this safely; any other failure leaves
+    the sample TOMBSTONED for the next attempt.
+    """
+    runs = execute_query(
+        "SELECT * FROM pipeline_runs WHERE launcher_type = 'local' AND :id = ANY(sample_ids)",
+        {"id": sample["id"]},
+        conn=conn,
+    )
+    for run in runs:
+        root = output_dir(run)
+        if root is None:
+            continue
+        for relative in output_owners([sample["sample_id"]]):
+            (root / relative).unlink(missing_ok=True)
+        for directory in (root / "multiqc", Path(run["work_dir"])):
+            if directory.exists():
+                shutil.rmtree(directory)
+    return [run["run_id"] for run in runs]
+
+
 def vacuum_sample(
     sample: dict,
     actor_id: int | None,
@@ -439,6 +482,7 @@ def vacuum_sample(
                 f"(deletion_status={sample['deletion_status']})."
             ),
         )
+    outputs_removed = _remove_run_outputs(sample, conn)
     uris = {sample[c] for c in CONTENT_URI_COLUMNS if sample.get(c)}
     file_rows = execute_query(
         "SELECT uri, raw_uri FROM sample_files WHERE sample_id_fk = :id",
@@ -502,7 +546,12 @@ def vacuum_sample(
         sample["id"],
         None,
         None,
-        {"trigger": trigger, "storage_deleted": deleted, "storage_failed": failed},
+        {
+            "trigger": trigger,
+            "storage_deleted": deleted,
+            "storage_failed": failed,
+            "run_outputs_removed": outputs_removed,
+        },
         conn,
     )
     # B-CARE-4 (§9): vacuum events follow the same propagation pattern as

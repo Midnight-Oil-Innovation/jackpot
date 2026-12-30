@@ -1,8 +1,11 @@
-"""sample result columns the loader maps
+"""result columns for samples and runs
 
 ``pipeline_results_loader.SCHEMA_COLUMN_MAP`` writes these ``samples`` columns,
 but no migration defined them, so loading a manifest that carried any of them
 failed for that sample.
+
+``pipeline_runs.input_scrub_status`` records each sample's ``scrub_status`` when
+the samplesheet is written; access to sequence outputs is decided on it.
 
 Revision ID: 6c5cbb679363
 Revises: 3107acdcdb73
@@ -36,8 +39,10 @@ _COLUMNS = {
 def upgrade() -> None:
     for name, kind in _COLUMNS.items():
         op.execute(f"ALTER TABLE samples ADD COLUMN {name} {kind}")
+    op.execute("ALTER TABLE pipeline_runs ADD COLUMN input_scrub_status JSONB")
 
 
 def downgrade() -> None:
     for name in _COLUMNS:
         op.execute(f"ALTER TABLE samples DROP COLUMN {name}")
+    op.execute("ALTER TABLE pipeline_runs DROP COLUMN input_scrub_status")

@@ -181,13 +181,7 @@ def _serialise(row: dict) -> dict:
 
 
 def _get_sample(sample_id: int, conn) -> dict | None:
-    rows = execute_query(
-        "SELECT * FROM samples WHERE id = :id AND is_archived = FALSE "
-        "AND deletion_status NOT IN ('TOMBSTONED', 'VACUUMED') LIMIT 1",
-        {"id": sample_id},
-        conn=conn,
-    )
-    return rows[0] if rows else None
+    return deletion.get_live_sample(sample_id, conn)
 
 
 def _get_sample_files(sample_id: int, conn) -> list[dict]:

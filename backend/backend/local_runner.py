@@ -262,7 +262,13 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         raise ValueError("the catalog entry no longer names a pipeline in this repo")
 
     samplesheet = run_dir / "samplesheet.csv"
-    _write_samplesheet(samplesheet, run["sample_ids"])
+    scrubbed = _write_samplesheet(samplesheet, run["sample_ids"])
+    # Access to the outputs is decided on what the pipeline read, not on what the
+    # sample says later.
+    execute_write(
+        "UPDATE pipeline_runs SET input_scrub_status = CAST(:s AS JSONB) WHERE id = :id",
+        {"s": json.dumps(scrubbed), "id": run["id"]},
+    )
     params = run_dir / "params.json"
     # input and outdir go last: a launch parameter must not redirect either.
     params.write_text(
@@ -300,11 +306,14 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         )
 
 
-def _write_samplesheet(path: Path, sample_pks: list[int]) -> None:
-    """One ``sample,fastq_1,fastq_2`` row per sample, from its file references."""
+def _write_samplesheet(path: Path, sample_pks: list[int]) -> dict[str, str]:
+    """One ``sample,fastq_1,fastq_2`` row per sample, from its file references.
+
+    Returns ``{sample pk: scrub_status}`` as the reads were taken.
+    """
     rows = execute_query(
         """
-        SELECT s.sample_id, f.uri, f.read_direction
+        SELECT s.id, s.sample_id, s.scrub_status, f.uri, f.read_direction
         FROM samples s
         LEFT JOIN sample_files f
           ON f.sample_id_fk = s.id
@@ -339,6 +348,7 @@ def _write_samplesheet(path: Path, sample_pks: list[int]) -> None:
                     )
                 reads.append(_local_path(uris[0]))
             writer.writerow([sample_id, *reads])
+    return {str(row["id"]): row["scrub_status"] for row in rows}
 
 
 def _local_path(uri: str) -> str:

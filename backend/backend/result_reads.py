@@ -138,7 +138,7 @@ def run_results(run: dict, access: SampleAccess, db) -> dict:
         "status": run["status"],
         "samples": sample_rows(
             "SELECT sample_id, metrics, results_json FROM pipeline_results "
-            "WHERE run_id = :run_id ORDER BY sample_id"
+            "WHERE run_id = :run_id AND NOT tombstoned ORDER BY sample_id"
         ),
         "typed": {table: found for table, found in typed.items() if found},
         "files": [

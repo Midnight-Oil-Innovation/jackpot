@@ -44,6 +44,7 @@ from backend.authz.principal import (
 from backend.authz.visibility import project_list_clause
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db_dep
+from backend.deletion import get_live_sample
 from backend.pagination import paginate
 from backend.pipeline_config import (
     NoProfileAvailableError,
@@ -92,6 +93,8 @@ def _serialise(row: dict | None) -> dict:
             out[key] = value.isoformat()
         else:
             out[key] = value
+    # Per-sample data behind the output access check; not part of a run's view.
+    out.pop("input_scrub_status", None)
     return out
 
 
@@ -1126,16 +1129,17 @@ def get_pipeline_run(
 # ── Results, report and outputs ───────────────────────────────────────────────
 
 
-# A sample that is scrubbed, or excused from scrubbing, has no pre-scrub reads.
+# Reads that were scrubbed, or excused from scrubbing, are not pre-scrub reads.
 _SCRUB_CLEARED = ("COMPLETE", "SKIPPED")
 
 
 def _result_access(run_id: str, request: Request, db) -> tuple[dict, SampleAccess] | JSONResponse:
     """The run and what the caller may see of it, else the refusal to return.
 
-    Results derive from the run's samples, so reading the run is not enough:
-    each sample is checked with ``sample:read_detail``, and its sequence files
-    also need ``sample:read_unscrubbed`` until it is scrubbed.
+    Results derive from the run's samples, so reading the run is not enough.
+    Each sample must still exist and be readable (``sample:read_detail``). Its
+    sequence files also need ``sample:read_unscrubbed`` unless the reads this
+    run took in were already scrubbed.
     """
     user = get_current_user(request)
     run = _fetch_run(run_id, db)
@@ -1148,19 +1152,17 @@ def _result_access(run_id: str, request: Request, db) -> tuple[dict, SampleAcces
     pks = set(run.get("sample_ids") or [])
     readable = [
         row
-        for row in execute_query(
-            "SELECT id, sample_id, scrub_status FROM samples WHERE id = ANY(:ids)",
-            {"ids": list(pks)},
-            conn=db,
-        )
-        if permits(user, "sample:read_detail", sample_id=row["id"])
+        for pk in pks
+        if (row := get_live_sample(pk, db)) and permits(user, "sample:read_detail", sample_id=pk)
     ]
     if not readable:
         return refusal
+    # What the run read, recorded at launch; nothing recorded is not cleared.
+    at_run = run.get("input_scrub_status") or {}
     reads = [
         row
         for row in readable
-        if row["scrub_status"] in _SCRUB_CLEARED
+        if at_run.get(str(row["id"])) in _SCRUB_CLEARED
         or permits(user, "sample:read_unscrubbed", sample_id=row["id"])
     ]
     return run, SampleAccess(
