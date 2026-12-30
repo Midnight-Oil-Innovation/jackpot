@@ -235,7 +235,7 @@ def test_full_hash_reconciles_collision(tmp_path):
     expected_hash = hashlib.sha256(payload).hexdigest()
 
     rows = [{"id": 42, "uri": str(f), "alternate_uris": []}]
-    survivor = {"id": 17, "alternate_uris": ["gs://other/loc"]}
+    survivor = {"id": 17, "uri": str(f), "alternate_uris": ["gs://other/loc"]}
     audit_mock = MagicMock()
     write_mock = MagicMock(return_value=[])
 
@@ -279,7 +279,7 @@ def test_full_hash_reconciliation_skips_alternate_uri_append_when_already_presen
     f.write_bytes(payload)
 
     rows = [{"id": 5, "uri": str(f), "alternate_uris": []}]
-    survivor = {"id": 9, "alternate_uris": [str(f)]}
+    survivor = {"id": 9, "uri": str(f), "alternate_uris": [str(f)]}
     write_mock = MagicMock(return_value=[])
 
     with patch.multiple(

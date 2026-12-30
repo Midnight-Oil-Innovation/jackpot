@@ -1,7 +1,8 @@
 """A file joins an existing file reference only on a full-content-hash match (#459).
 
-The cheap fingerprint (size, first 64 KiB, last 64 KiB) only nominates
-candidates, so every case here is built from files that share it.
+Registration never links two different URIs: the hash job does, after
+reading both files. The cheap fingerprint (size, first 64 KiB, last
+64 KiB) proves nothing, so the cases here are built from files that share it.
 """
 
 import asyncio
@@ -12,6 +13,7 @@ import pytest
 from test_ingest_register import _base_metadata, _cleanup_sample
 
 from backend.config import get_settings
+from backend.database import execute_query
 from backend.file_fingerprint import cheap_fingerprint
 from backend.jobs import compute_full_content_hash
 
@@ -48,12 +50,12 @@ def sample_ids():
         _cleanup_sample(sid)
 
 
-async def _register(client, sample_id, path) -> dict:
+async def _register(client, sample_id, path, intent="EXTERNAL") -> dict:
     resp = await client.post(
         "/api/v1/ingest/register",
         json={
             "sample_metadata": _base_metadata(sample_id),
-            "files": [{"role": "R1", "uri": f"file://{path}"}],
+            "files": [{"role": "R1", "uri": f"file://{path}", "storage_intent": intent}],
         },
     )
     assert resp.status_code == 201, resp.text
@@ -73,6 +75,27 @@ async def _hash_pending_files(monkeypatch) -> None:
     await asyncio.wait_for(compute_full_content_hash(), timeout=60)
 
 
+async def _refused(client, sample_id, uri) -> None:
+    resp = await client.post(
+        "/api/v1/ingest/register",
+        json={"sample_metadata": _base_metadata(sample_id), "files": [{"role": "R1", "uri": uri}]},
+    )
+    assert resp.status_code == 422, resp.text
+    assert "already registered" in resp.text
+    assert execute_query("SELECT 1 FROM samples WHERE sample_id = :s", {"s": sample_id}) == []
+
+
+def _sha(path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+async def _assert_own_reference(client, registered, path) -> dict:
+    row = await _get_file(client, registered["sample_files_id"])
+    assert row["uri"] == f"file://{path}"
+    assert row["alternate_uris"] in (None, [])
+    return row
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("hashed_first", [False, True], ids=["lazy", "hashed"])
 async def test_fingerprint_collision_gets_own_reference(
@@ -86,72 +109,105 @@ async def test_fingerprint_collision_gets_own_reference(
 
     assert other["deduplicated"] is False
     assert other["sample_files_id"] != victim["sample_files_id"]
-    victim_row = await _get_file(client, victim["sample_files_id"])
-    other_row = await _get_file(client, other["sample_files_id"])
-    assert victim_row["alternate_uris"] in (None, [])
-    assert other_row["uri"] == f"file://{colliding['forged']}"
-    assert other_row["sample_id_fk"] != victim_row["sample_id_fk"]
-
-    # The background reconciliation keeps them apart too.
     await _hash_pending_files(monkeypatch)
-    for row_id, name in (
-        (victim["sample_files_id"], "original"),
-        (other["sample_files_id"], "forged"),
-    ):
-        row = await _get_file(client, row_id)
-        assert row["content_hash"] == hashlib.sha256(colliding[name].read_bytes()).hexdigest()
+    victim_row = await _assert_own_reference(client, victim, colliding["original"])
+    other_row = await _assert_own_reference(client, other, colliding["forged"])
+    assert victim_row["content_hash"] == _sha(colliding["original"])
+    assert other_row["content_hash"] == _sha(colliding["forged"])
+    assert other_row["sample_id_fk"] != victim_row["sample_id_fk"]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("hashed_first", [False, True], ids=["lazy", "hashed"])
-async def test_true_duplicate_links_among_colliding_candidates(
+async def test_true_duplicate_links_once_full_hash_is_known(
     client, colliding, sample_ids, monkeypatch, hashed_first
 ):
-    # The oldest candidate is the wrong one: every candidate has to be checked.
-    await _register(client, sample_ids[0], colliding["forged"])
+    forged = await _register(client, sample_ids[0], colliding["forged"])
     original = await _register(client, sample_ids[1], colliding["original"])
     if hashed_first:
         await _hash_pending_files(monkeypatch)
 
-    duplicate = await _register(client, sample_ids[2], colliding["copy"])
+    duplicate = await _register(client, sample_ids[2], colliding["copy"], intent="MANAGED")
 
-    assert duplicate["deduplicated"] is True
-    assert duplicate["sample_files_id"] == original["sample_files_id"]
+    # Nothing is linked on the fingerprint's word.
+    assert duplicate["deduplicated"] is False
+    assert duplicate["sample_files_id"] != original["sample_files_id"]
+
+    await _hash_pending_files(monkeypatch)
+
     row = await _get_file(client, original["sample_files_id"])
     assert row["alternate_uris"] == [f"file://{colliding['copy']}"]
+    assert row["storage_state"] == "EXTERNAL"  # the newcomer's intent is not applied
+    merged = await client.get(f"/api/v1/files/{duplicate['sample_files_id']}")
+    assert merged.status_code == 404
+    await _assert_own_reference(client, forged, colliding["forged"])
 
 
 @pytest.mark.asyncio
-async def test_unreadable_candidate_is_not_linked(client, colliding, sample_ids):
-    """Identity that cannot be verified is not assumed."""
-    first = await _register(client, sample_ids[0], colliding["original"])
-    colliding["original"].unlink()
-
-    second = await _register(client, sample_ids[1], colliding["copy"])
-
-    assert second["deduplicated"] is False
-    assert second["sample_files_id"] != first["sample_files_id"]
-
-
-@pytest.mark.asyncio
-async def test_registered_path_overwritten_with_colliding_content_is_refused(
+async def test_rewritten_file_does_not_attract_its_old_content(
     client, colliding, sample_ids, monkeypatch
 ):
-    """One URI holds one reference, so changed bytes at it are a 422."""
-    await _register(client, sample_ids[0], colliding["original"])
+    """An EXTERNAL file can change under its stored hash, so the hash is
+    re-read before anything is merged into that row."""
+    stale = await _register(client, sample_ids[0], colliding["original"])
     await _hash_pending_files(monkeypatch)
     colliding["original"].write_bytes(colliding["forged"].read_bytes())
+    newcomer = await _register(client, sample_ids[1], colliding["copy"])
 
+    await _hash_pending_files(monkeypatch)
+
+    row = await _assert_own_reference(client, newcomer, colliding["copy"])
+    assert row["content_hash"] == _sha(colliding["copy"])
+    stale_row = await _assert_own_reference(client, stale, colliding["original"])
+    assert stale_row["content_hash"] is None  # marked for re-hashing
+
+    await _hash_pending_files(monkeypatch)
+
+    stale_row = await _assert_own_reference(client, stale, colliding["original"])
+    assert stale_row["content_hash"] == _sha(colliding["forged"])
+    await _assert_own_reference(client, newcomer, colliding["copy"])
+
+
+@pytest.mark.asyncio
+async def test_unreadable_reference_is_not_merged_into(client, colliding, sample_ids, monkeypatch):
+    gone = await _register(client, sample_ids[0], colliding["original"])
+    await _hash_pending_files(monkeypatch)
+    colliding["original"].unlink()
+    newcomer = await _register(client, sample_ids[1], colliding["copy"])
+
+    await _hash_pending_files(monkeypatch)
+
+    row = await _assert_own_reference(client, newcomer, colliding["copy"])
+    assert row["content_hash"] is None
+    await _assert_own_reference(client, gone, colliding["original"])
+
+
+@pytest.mark.asyncio
+async def test_another_samples_path_is_refused(client, colliding, sample_ids, monkeypatch):
+    """The stored hash of a path says nothing about what is there now."""
+    uri = f"file://{colliding['original']}"
+    await _register(client, sample_ids[0], colliding["original"])
+    await _hash_pending_files(monkeypatch)
+
+    await _refused(client, sample_ids[1], uri)
+    colliding["original"].write_bytes(colliding["forged"].read_bytes())
+    await _refused(client, sample_ids[2], uri)
+
+
+@pytest.mark.asyncio
+async def test_same_path_twice_for_one_sample_links(client, colliding, sample_ids):
+    uri = f"file://{colliding['original']}"
     resp = await client.post(
         "/api/v1/ingest/register",
         json={
-            "sample_metadata": _base_metadata(sample_ids[1]),
-            "files": [{"role": "R1", "uri": f"file://{colliding['original']}"}],
+            "sample_metadata": _base_metadata(sample_ids[0]),
+            "files": [{"role": "R1", "uri": uri}, {"role": "R2", "uri": uri}],
         },
     )
-
-    assert resp.status_code == 422, resp.text
-    assert "different content" in resp.text
+    assert resp.status_code == 201, resp.text
+    first, second = resp.json()["data"]["files"]
+    assert second["deduplicated"] is True
+    assert second["sample_files_id"] == first["sample_files_id"]
 
 
 @pytest.mark.asyncio

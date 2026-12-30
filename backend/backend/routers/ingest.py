@@ -1034,10 +1034,7 @@ async def register_paths(
         db_conn=db,
     )
 
-    # Off the event loop: a fingerprint candidate means reading whole files.
-    registered_files = await run_in_threadpool(
-        _register_files_for_sample, payload, resolved_intents, sample, user, db
-    )
+    registered_files = _register_files_for_sample(payload, resolved_intents, sample, user, db)
 
     return success(
         data={

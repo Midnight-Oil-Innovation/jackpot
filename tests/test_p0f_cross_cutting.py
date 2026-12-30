@@ -352,67 +352,6 @@ async def test_external_broken_relocate_launch_succeeds(client, as_platform_admi
         execute_write("DELETE FROM samples WHERE id = :s", {"s": sample_a_id})
 
 
-# ── Scenario 2: cross-scheme dedup at ingest ─────────────────────────────
-
-
-def test_cross_scheme_dedup_links_alternate_uris(tmp_path):
-    """F-3 + F-6: Same content registered via file:// then a bare path
-    should dedupe to a single sample_files row, with the second URI
-    appended to ``alternate_uris``.
-
-    The cheap fingerprint nominates the row and the full hash confirms it
-    (Critical Rule 58).
-    """
-    from backend.ingest_files import register_file
-
-    prefix = _unique("XSCH")
-    _cleanup_samples(prefix)
-
-    payload = b"X" * 200_000
-    local = tmp_path / f"{prefix}.fastq.gz"
-    local.write_bytes(payload)
-
-    sample = _insert_sample(f"{prefix}-A")
-    try:
-        # First registration: real local file → cheap fingerprint runs
-        sf_id_1, dedup_1 = register_file(
-            f"file://{local}",
-            "EXTERNAL",
-            sample["id"],
-            "R1",
-            conn=None,
-            ingest_method="register",
-        )
-        assert dedup_1 is False  # no prior content match
-
-        # Second registration: same content, different scheme and path.
-        copy = tmp_path / f"{prefix}-copy.fastq.gz"
-        copy.write_bytes(payload)
-        sf_id_2, dedup_2 = register_file(
-            str(copy),
-            "EXTERNAL",
-            sample["id"],
-            "R2",
-            conn=None,
-            ingest_method="register",
-        )
-        # Same content → same row reused
-        assert dedup_2 is True
-        assert sf_id_2 == sf_id_1
-
-        # alternate_uris should now contain the second URI
-        rows = execute_query(
-            "SELECT uri, alternate_uris FROM sample_files WHERE id = :id",
-            {"id": sf_id_1},
-        )
-        primary = rows[0]["uri"]
-        alts = rows[0]["alternate_uris"] or []
-        assert primary == f"file://{local}"
-        assert str(copy) in alts
-    finally:
-        _cleanup_samples(prefix)
-
-
 # ── Scenario 6: permission boundaries on /promote, /verify, /broken ──────
 
 
@@ -543,68 +482,6 @@ async def test_csv_without_storage_intent_column_warns(client, as_platform_admin
         body2 = resp2.json()
         # Either no warnings field at all, or empty
         assert not body2.get("warnings")
-    finally:
-        _cleanup_samples(prefix)
-
-
-# ── Scenario 8: F-6 + F-7 dedup-doesn't-transition (already covered
-#    end-to-end in tests/test_pipeline_results_loader.py via mocks).
-#    Adding a real-DB check that EXTERNAL stays EXTERNAL after a
-#    pipeline_results loader call dedup-hits the existing row. ──
-
-
-def test_dedup_preserves_external_state_against_managed_intent(tmp_path):
-    """F-6 + F-7 + F-3: A user pre-registers a file as EXTERNAL.
-    Later a pipeline output with the same content is registered with
-    storage_intent='MANAGED'. The existing row stays EXTERNAL — the
-    helper does not transition state on dedup.
-    """
-    from backend.ingest_files import register_file
-
-    prefix = _unique("DDUPST")
-    _cleanup_samples(prefix)
-
-    payload = b"shared-content-bytes" * 5000
-    output = tmp_path / f"{prefix}-output.fastq.gz"
-    output.write_bytes(payload)
-    src = tmp_path / f"{prefix}.fastq.gz"
-    src.write_bytes(payload)
-    sample = _insert_sample(f"{prefix}-A")
-
-    try:
-        # Step 1: user pre-registers as EXTERNAL.
-        sf_id_user, dedup_user = register_file(
-            f"file://{src}",
-            "EXTERNAL",
-            sample["id"],
-            "R1",
-            conn=None,
-            ingest_method="register",
-        )
-        assert dedup_user is False
-
-        # Step 2: pipeline output dedups against it. F-7 calls register_file
-        # with intent='MANAGED'. The same content → row reused, state
-        # preserved.
-        sf_id_pipe, dedup_pipe = register_file(
-            f"file://{output}",
-            "MANAGED",  # F-7's pipeline-output intent
-            sample["id"],
-            "OTHER",
-            conn=None,
-            ingest_method="pipeline_output",
-        )
-        assert dedup_pipe is True
-        assert sf_id_pipe == sf_id_user
-
-        # CRITICAL ASSERTION: the row's state is still EXTERNAL — the user's
-        # explicit intent was not overwritten by the pipeline's MANAGED
-        # intent. This is Critical Rule 57's "dedup-doesn't-transition".
-        rows = execute_query(
-            "SELECT storage_state FROM sample_files WHERE id = :id",
-            {"id": sf_id_user},
-        )
-        assert rows[0]["storage_state"] == "EXTERNAL"
     finally:
         _cleanup_samples(prefix)
 

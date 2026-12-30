@@ -143,9 +143,10 @@ contract below is what the implementation will satisfy.
 
 Register a sample plus one or more files at known URIs. No file bytes
 are uploaded — JACKPOT records the URI, computes a cheap fingerprint
-(size + first 64 KB SHA-256 + last 64 KB SHA-256), and either creates
-a fresh `sample_files` row or links to an existing row whose full
-SHA-256 matches. The fingerprint only nominates candidates.
+(size + first 64 KB SHA-256 + last 64 KB SHA-256), and creates a
+`sample_files` row. Registration never links one URI to another: the
+`compute_full_content_hash` job does that later, when the full SHA-256
+of two files is equal.
 
 This is the canonical endpoint for "register a file that lives at a
 path I already know." Use `/api/v1/ingest/upload` instead when you
@@ -216,12 +217,16 @@ want JACKPOT to take ownership of bytes you are uploading directly.
 
 HTTP status: `201 Created`.
 
-`deduplicated` is `true` when the full content hash matched an existing
-row; in that case the URI is appended to that row's `alternate_uris`
-and no new `sample_files` row was created. `storage_state` reflects the
-state actually applied to the row — for a dedup hit, the existing row's
-state is preserved (it is **not** transitioned to the requested intent;
-see [Dedup and storage intent](#dedup-and-storage-intent) below).
+`deduplicated` is `true` only when the URI already has a row and the
+fingerprint is unchanged: the same sample naming it twice, or an
+`sra://` accession registered before. No new row is created and the
+existing row is not modified.
+
+A file whose content matches a row under another URI is reported
+`false` and gets its own row. The next run of the hash job merges it
+into the older row: the URI is appended to that row's `alternate_uris`,
+the newer row is deleted (its `sample_files_id` then returns 404), and
+the older row keeps its `storage_state`.
 
 ### Response (errors)
 
@@ -230,39 +235,29 @@ see [Dedup and storage intent](#dedup-and-storage-intent) below).
 | 422 | `VALIDATION_ERROR` | Sample metadata fails LinkML or business-rule validation. `detail` carries `errors`, `warnings`, `tier2_missing`, `tier3_missing`. |
 | 422 | `INVALID_STORAGE_INTENT` | A `storage_intent` is not in `EXTERNAL` / `MANAGED` / `MIRRORED`. |
 | 400 | `FILE_UNREACHABLE` | A URI cannot be read. Whole request rolls back — no sample row is created. |
-| 422 | (generic) | `files` is empty, `role` is invalid, or a `uri` is already registered with different content. |
+| 422 | (generic) | `files` is empty, `role` is invalid, or a `uri` is already registered (to another sample, or with a changed fingerprint). |
 
 ### Side effects
 
 - One new `samples` row.
-- Per file: either one new `sample_files` row, or `alternate_uris`
-  appended on an existing row.
+- Per file: one new `sample_files` row, or none on a repeated URI.
 - `audit_log` entries: one `CREATE_SAMPLE`, plus one of
-  `REGISTER_FILE` / `DEDUP_FILE` per file.
-- The full SHA-256 hash is computed inline only when an existing row
-  shares the file's fingerprint: the incoming file is read in full,
-  and so is each candidate that has no `content_hash` yet. A candidate
-  that cannot be read is not linked. `sra://` URIs link on the
-  accession. Otherwise the `compute_full_content_hash` background job
-  (~5 min cadence) picks up rows with `content_hash IS NULL`.
+  `REGISTER_FILE` / `DEDUP_FILE` per file. A later merge writes
+  `RECONCILE_SAMPLE_FILES_HASH_COLLISION`.
+- The full SHA-256 hash is **not** computed inline. The
+  `compute_full_content_hash` background job (~5 min cadence) picks
+  up rows with `content_hash IS NULL`.
 
 ### Dedup and storage intent
 
-When the content of a registered URI matches an existing
-`sample_files` row, the existing row is reused — its `storage_state`
-is **not** transitioned to honour the new request. Concretely:
+A merge keeps the older row's `storage_state`; the newer request's
+intent is dropped. Before merging, the job reads the older row's file
+again. If it no longer matches its stored `content_hash`, nothing is
+merged and the row is queued for re-hashing; if it cannot be read,
+nothing is merged.
 
-- A request with `storage_intent=MANAGED` against content that already
-  exists as an `EXTERNAL` row results in the existing `EXTERNAL` row
-  being linked to the new sample. The row stays `EXTERNAL`.
-- The new URI is appended to `alternate_uris` if it differs from the
-  row's primary `uri`.
-- If you want JACKPOT to take ownership of an already-registered file,
-  use [`POST /api/v1/files/{file_id}/promote`](#post-apiv1filesfile_idpromote)
-  after registration.
-
-This protects callers' explicit storage-state choices from being
-overwritten by a later registration that happened to match.
+To have JACKPOT take ownership of an already-registered file, use
+[`POST /api/v1/files/{file_id}/promote`](#post-apiv1filesfile_idpromote).
 
 ### Examples
 

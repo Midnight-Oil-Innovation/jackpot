@@ -378,8 +378,9 @@ def _moot_public_sample_requests(db) -> int:
 async def compute_full_content_hash() -> dict[str, int]:
     """Compute SHA-256 for sample_files rows where content_hash IS NULL.
 
-    Reconciles fingerprint-collision dedup that the cheap fingerprint
-    missed (vanishingly rare for distinct content). See
+    This is the only place two URIs are linked: a row is merged into the
+    one already holding its digest, after that row's file is read again
+    (an EXTERNAL file can change under its stored hash). See
     ``spec.md`` Phase P0f Specification (the "New modules" subsection)
     and Critical Rule 58 (sample_files is the dedup primitive,
     content_hash is the logical key). Per Critical Rule 22, this job
@@ -424,7 +425,7 @@ async def compute_full_content_hash() -> dict[str, int]:
         with get_db() as db:
             collision = execute_query(
                 """
-                SELECT id, alternate_uris
+                SELECT id, uri, alternate_uris
                 FROM sample_files
                 WHERE content_hash = :h
                   AND id != :self_id
@@ -432,6 +433,32 @@ async def compute_full_content_hash() -> dict[str, int]:
                 {"h": digest, "self_id": row["id"]},
                 conn=db,
             )
+
+        # Read the survivor again, outside any transaction: its stored hash
+        # describes the file as it was.
+        current = None
+        if collision:
+            try:
+                current = await asyncio.to_thread(_stream_full_sha256, collision[0]["uri"])
+            except Exception as exc:  # noqa: BLE001 — unverifiable means unmerged
+                logger.warning(
+                    "compute_full_content_hash: cannot re-verify %s: %s",
+                    collision[0]["uri"],
+                    exc,
+                )
+                counters["errors"] += 1
+                continue
+
+        with get_db() as db:
+            if collision and current != digest:
+                # Changed since it was hashed: queue it for re-hashing and
+                # let this row take the digest below.
+                execute_write(
+                    "UPDATE sample_files SET content_hash = NULL WHERE id = :id",
+                    {"id": collision[0]["id"]},
+                    conn=db,
+                )
+                collision = []
             if collision:
                 _reconcile_collision(row, digest, collision[0], db)
                 counters["reconciled"] += 1

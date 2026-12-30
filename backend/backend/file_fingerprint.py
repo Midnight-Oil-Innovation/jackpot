@@ -7,11 +7,10 @@ subsection) and Critical Rules 57 (no copy on ingest) and 58
 (content_hash is the dedup primitive).
 
 The cheap fingerprint reads only the first 64 KB and last 64 KB of a
-file, producing (size_bytes, head_sha256_hex, tail_sha256_hex). This
-indexes ``sample_files`` to nominate dedup candidates. It never proves
-two files identical (the middle is unread), so ``register_file`` links
-only on a full SHA-256 match. The ``compute_full_content_hash``
-background job (F-4) hashes the rows that had no candidate.
+file, producing (size_bytes, head_sha256_hex, tail_sha256_hex). It
+detects a changed file cheaply but never proves two files identical (the
+middle is unread), so it links nothing: the ``compute_full_content_hash``
+background job (F-4) links rows whose full SHA-256 is equal.
 
 Per Critical Rule 20, this module does not duplicate file-type or
 naming logic — it fingerprints raw bytes regardless of file type.

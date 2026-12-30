@@ -312,11 +312,9 @@ def _register_sample_output_files(
     """Register per-sample pipeline output files and audit each.
 
     Outputs default to MANAGED (Critical Rule 57: JACKPOT owns derived
-    data). If register_file dedups against an existing row (e.g., a user
-    pre-registered this file as EXTERNAL before running it through a
-    pipeline), keep the existing storage_state — register_file does not
-    transition state on dedup. The MANAGED intent only takes effect when
-    register_file inserts a fresh row.
+    data). If this sample already holds the URI, register_file returns
+    that row and keeps its storage_state. Identical content at another
+    URI is merged later by compute_full_content_hash.
     """
     from backend.audit import AuditActions, log_audit
     from backend.database import execute_write
@@ -356,9 +354,9 @@ def _register_sample_output_files(
                 conn=conn,
                 ingest_method="pipeline_output",
             )
-        except (FileNotFoundError, PermissionError, OSError) as exc:
-            # Output URI unreachable from the API — log and continue. The
-            # pipeline_files row above still records the URI; a later
+        except (FileNotFoundError, PermissionError, OSError, ValueError) as exc:
+            # Output URI already registered, or unreachable from the API: log
+            # and continue. The pipeline_files row above records the URI; a later
             # verification pass can retry the sample_files registration.
             msg = f"sample_files registration failed for {full_uri}: {exc}"
             logger.warning(msg)
