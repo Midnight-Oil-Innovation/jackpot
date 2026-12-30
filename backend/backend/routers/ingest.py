@@ -36,7 +36,7 @@ from backend.ingest_files import VALID_STORAGE_INTENTS, register_file
 from backend.notifications import NotificationEvents, create_notification
 from backend.rate_limit import limiter
 from backend.responses import success
-from backend.sequence_content import SequenceContentError, check_sequence_file
+from backend.sequence_content import SequenceContentError, check_sequence_file, deadline_in
 from backend.storage import StorageError, stage_file
 from backend.validator import (
     compute_quality_status,
@@ -532,7 +532,7 @@ def _validate_register_uri_scheme(uri: str) -> None:
     )
 
 
-def _check_upload(path: Path) -> int | None:
+def _check_upload(path: Path, deadline: float) -> int | None:
     """400 unless ``path`` is usable sequence data; returns a FASTQ's read count."""
     settings = get_settings()
     try:
@@ -549,6 +549,8 @@ def _check_upload(path: Path) -> int | None:
             compressed=is_gzip_name(path.name),
             max_decompressed_bytes=settings.max_upload_decompressed_bytes,
             max_compression_ratio=settings.max_upload_compression_ratio,
+            max_reads=settings.max_upload_reads,
+            deadline=deadline,
         )
     except FileDetectorError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -567,11 +569,12 @@ def _stage_uploads(
     with tempfile.TemporaryDirectory() as tmpdir:
         paths: list[Path] = []
         read_counts: list[int | None] = []
+        deadline = deadline_in(get_settings().upload_check_timeout_seconds)
         for source, filename in uploads:
             path = Path(tmpdir) / filename
             with path.open("wb") as out:
                 shutil.copyfileobj(source, out)
-            read_counts.append(_check_upload(path))
+            read_counts.append(_check_upload(path, deadline))
             paths.append(path)
 
         if len(set(read_counts)) > 1:  # only a pair can differ

@@ -10,6 +10,7 @@ import zlib
 from collections import deque
 from collections.abc import Iterable, Iterator
 from pathlib import Path
+from time import monotonic
 from typing import IO
 
 _CHUNK_BYTES = 1 << 20
@@ -34,6 +35,11 @@ class SequenceTooLargeError(SequenceContentError):
     status_code = 413
 
 
+def deadline_in(seconds: int) -> float:
+    """The ``deadline`` to give ``check_sequence_file`` for every file of one request."""
+    return monotonic() + seconds
+
+
 def check_sequence_file(
     path: Path,
     file_type: str,
@@ -41,11 +47,13 @@ def check_sequence_file(
     compressed: bool,
     max_decompressed_bytes: int,
     max_compression_ratio: int,
+    max_reads: int,
+    deadline: float,
 ) -> int | None:
     """Read the whole file; return its read count if ``file_type`` is FASTQ.
 
     Every FASTQ record must be four lines. Other types are only decompressed,
-    so the size limits still hold for them.
+    so the size and time limits still hold for them.
     """
     with path.open("rb") as raw:
         is_gzip = raw.read(2) == _GZIP_MAGIC
@@ -65,43 +73,62 @@ def check_sequence_file(
 
     try:
         with gzip.open(path, "rb") if compressed else path.open("rb") as stream:
-            chunks = _chunks(stream, limit, too_large)
+            out_of_time = f"{path.name} could not be checked within the time limit for an upload."
+            chunks = _chunks(stream, limit, too_large, deadline, out_of_time)
             if file_type == "FASTQ":
-                return _count_fastq_reads(path.name, chunks)
+                return _count_fastq_reads(path.name, chunks, max_reads)
             deque(chunks, maxlen=0)
             return None
     except (EOFError, gzip.BadGzipFile, zlib.error) as exc:
         raise SequenceContentError(f"{path.name} is a truncated or corrupt gzip file.") from exc
 
 
-def _chunks(stream: gzip.GzipFile | IO[bytes], limit: int, too_large: str) -> Iterator[bytes]:
+def _chunks(
+    stream: gzip.GzipFile | IO[bytes], limit: int, too_large: str, deadline: float, late: str
+) -> Iterator[bytes]:
     total = 0
     while chunk := stream.read(_CHUNK_BYTES):
         total += len(chunk)
         if total > limit:
             raise SequenceTooLargeError(too_large)
+        if monotonic() > deadline:
+            raise SequenceTooLargeError(late)
         yield chunk
 
 
-def _count_fastq_reads(name: str, chunks: Iterable[bytes]) -> int:
+def _count_fastq_reads(name: str, chunks: Iterable[bytes], max_reads: int) -> int:
+    too_many = f"{name} has more than {max_reads} reads, the upload limit."
     count = 0
-    pending = b""  # the start of a record split across chunks
+    # Chunks not yet checked, joined only once they can hold a whole record, so
+    # a record spread over many chunks is not rescanned for each one.
+    parts: list[bytes] = []
+    newlines = size = 0
     for chunk in chunks:
-        lines = (pending + chunk).replace(b"\r\n", b"\n").split(b"\n")
-        end = (len(lines) - 1) // 4 * 4  # the last element is not a whole line yet
-        count += _check_records(name, lines[:end], count)
-        pending = b"\n".join(lines[end:])
-        if len(pending) > _MAX_RECORD_BYTES:
+        parts.append(chunk)
+        newlines += chunk.count(b"\n")
+        size += len(chunk)
+        if newlines >= 4:
+            lines = b"".join(parts).replace(b"\r\n", b"\n").split(b"\n")
+            end = (len(lines) - 1) // 4 * 4  # the last element is not a whole line yet
+            count += _check_records(name, lines[:end], count)
+            if count > max_reads:
+                raise SequenceTooLargeError(too_many)
+            rest = b"\n".join(lines[end:])
+            parts, newlines, size = [rest], len(lines) - 1 - end, len(rest)
+        if size > _MAX_RECORD_BYTES:
             raise SequenceContentError(
                 f"{name} record {count + 1} is longer than {_MAX_RECORD_BYTES} bytes."
             )
 
-    lines = pending.split(b"\n")
+    lines = b"".join(parts).replace(b"\r\n", b"\n").split(b"\n")
     while len(lines) % 4 and not lines[-1]:  # final newline and trailing blank lines
         lines.pop()
     if len(lines) % 4:
         raise SequenceContentError(f"{name} ends partway through record {count + 1}.")
-    return count + _check_records(name, lines, count)
+    count += _check_records(name, lines, count)
+    if count > max_reads:
+        raise SequenceTooLargeError(too_many)
+    return count
 
 
 def _check_records(name: str, lines: list[bytes], seen: int) -> int:

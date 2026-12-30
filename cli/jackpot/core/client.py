@@ -27,8 +27,7 @@ from jackpot.core.exceptions import (
 
 # Default timeout for all requests. Upload calls use a separate longer timeout.
 DEFAULT_TIMEOUT = httpx.Timeout(30.0)
-# The server reads the whole file before answering, so only connect is bounded.
-UPLOAD_TIMEOUT = httpx.Timeout(None, connect=30.0)
+UPLOAD_TIMEOUT = httpx.Timeout(300.0)  # 5 minutes for large file uploads
 
 
 class JACKPOTClient:

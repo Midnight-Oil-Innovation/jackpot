@@ -5,6 +5,7 @@ written" is an observation about disk rather than about a stubbed call.
 """
 
 import gzip
+import itertools
 import json
 import tracemalloc
 
@@ -434,16 +435,16 @@ _BOMB = gzip.compress((b"@b\n" + b"A" * 1000 + b"\n+\n" + b"I" * 1000 + b"\n") *
 
 @pytest.mark.asyncio
 async def test_upload_refuses_decompression_bomb(client, local_storage):
-    assert len(_BOMB) * 100 < 16 << 20
+    assert len(_BOMB) * 30 < 16 << 20
     resp = await _upload(client, _meta("HARD-BOMB"), "HARD-BOMB_R1.fastq.gz", body=_BOMB)
-    await _assert_refused(resp, local_storage, "expands more than 100 times", status=413)
+    await _assert_refused(resp, local_storage, "expands more than 30 times", status=413)
 
 
 @pytest.mark.asyncio
 async def test_upload_refuses_fasta_decompression_bomb(client, local_storage):
     bomb = gzip.compress(b">s\n" + b"A" * 24_000_000)
     resp = await _upload(client, _meta("HARD-FAB"), "HARD-FAB.fasta.gz", body=bomb)
-    await _assert_refused(resp, local_storage, "expands more than 100 times", status=413)
+    await _assert_refused(resp, local_storage, "expands more than 30 times", status=413)
 
 
 @pytest.mark.asyncio
@@ -520,3 +521,86 @@ async def test_upload_refuses_a_line_too_long_to_hold(client, local_storage):
         client, _meta("HARD-LONG"), "HARD-LONG_R1.fastq", body=b"@" + b"A" * (34 << 20)
     )
     await _assert_refused(resp, local_storage, "record 1 is longer than")
+
+
+@pytest.mark.parametrize(
+    "content",
+    [_reads(6), _reads(6).rstrip(b"\n"), _reads(30_000)],
+    ids=["one-chunk", "no-final-newline", "many-chunks"],
+)
+@pytest.mark.asyncio
+async def test_upload_refuses_more_reads_than_the_limit(client, local_storage, limits, content):
+    limits(max_upload_reads=5)
+    resp = await _upload(
+        client, _meta("HARD-MANY"), "HARD-MANY_R1.fastq.gz", body=gzip.compress(content)
+    )
+    await _assert_refused(resp, local_storage, "more than 5 reads", status=413)
+
+
+@pytest.mark.asyncio
+async def test_upload_accepts_exactly_the_read_limit(client, local_storage, limits):
+    limits(max_upload_reads=5)
+    resp = await _upload(
+        client, _meta("HARD-FIVE"), "HARD-FIVE_R1.fastq.gz", body=gzip.compress(_reads(5))
+    )
+    assert resp.status_code == 201, resp.text
+
+
+@pytest.fixture
+def ticking_clock(monkeypatch, limits):
+    """Each look at the clock costs one second; the check is allowed three."""
+    limits(upload_check_timeout_seconds=3)
+    ticks = itertools.count()
+    monkeypatch.setattr("backend.sequence_content.monotonic", lambda: next(ticks))
+
+
+# About 215 bytes a read, and the file is checked in 1 MiB chunks.
+TWO_CHUNKS = gzip.compress(_reads(7_000))
+FIVE_CHUNKS = gzip.compress(_reads(20_000))
+
+
+@pytest.mark.parametrize("name", ["HARD-SLOW_R1.fastq.gz", "HARD-SLOW.fasta.gz"])
+@pytest.mark.asyncio
+async def test_upload_gives_up_partway_when_the_check_takes_too_long(
+    client, local_storage, ticking_clock, name
+):
+    fasta = gzip.compress(b">s\n" + _reads(20_000).replace(b"@", b"A"), compresslevel=1)
+    body = FIVE_CHUNKS if "fastq" in name else fasta
+    resp = await _upload(client, _meta("HARD-SLOW"), name, body=body)
+    await _assert_refused(resp, local_storage, name, "time limit", status=413)
+
+
+@pytest.mark.asyncio
+async def test_upload_accepts_a_file_checked_within_the_time_limit(
+    client, local_storage, ticking_clock
+):
+    resp = await _upload(client, _meta("HARD-FAST"), "HARD-FAST_R1.fastq.gz", body=TWO_CHUNKS)
+    assert resp.status_code == 201, resp.text
+
+
+@pytest.mark.asyncio
+async def test_upload_time_limit_covers_both_files_together(client, local_storage, ticking_clock):
+    resp = await _upload_pair(client, "HARD-BOTH", TWO_CHUNKS, TWO_CHUNKS)
+    await _assert_refused(resp, local_storage, "HARD-BOTH_R2.fastq.gz", "time limit", status=413)
+
+
+_LONG_READ = b"@long\n" + b"A" * (5 << 20) + b"\n+\n" + b"I" * (5 << 20) + b"\n"
+# The first CRLF straddles the 1 MiB chunk boundary.
+_SPLIT_CRLF = b"@" + b"h" * ((1 << 20) - 2) + b"\r\nACGT\r\n+\r\nIIII\r\n"
+
+
+@pytest.mark.parametrize(
+    "content", [_reads(3) + _LONG_READ + _reads(3), _SPLIT_CRLF], ids=["long-read", "split-crlf"]
+)
+@pytest.mark.asyncio
+async def test_upload_accepts_a_record_spread_over_chunks(client, local_storage, content):
+    resp = await _upload(client, _meta("HARD-SPAN"), "HARD-SPAN_R1.fastq", body=content)
+    assert resp.status_code == 201, resp.text
+
+
+@pytest.mark.asyncio
+async def test_upload_numbers_records_after_one_spread_over_chunks(client, local_storage):
+    resp = await _upload(
+        client, _meta("HARD-NUM"), "HARD-NUM_R1.fastq", body=_LONG_READ + _reads(2) + b"@cut\n"
+    )
+    await _assert_refused(resp, local_storage, "record 4")
