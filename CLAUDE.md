@@ -62,9 +62,12 @@ the Current Baseline section documents for the test count.
    `docs/architecture.md`; for why a decision was made read `docs/adr/`; for
    what a term means read `CONTEXT.md`. (`spec.md` was demoted to a redirect
    stub on 2026-08-28 — it is no longer the specification.)
-2. Find the next task in GitHub Issues: `gh issue list --state open`. The
-   issues titled `M<milestone>.<n>` are the spec's slices; take the lowest
-   open one whose predecessors are closed. Since 2026-12-29 `todo.md` and
+2. Find the next task in GitHub Issues. The spec is issue #451 and its
+   sub-issues are the tickets, labelled `ready-for-agent` and numbered `01`
+   to `20` in their titles. Take the lowest-numbered open one with no open
+   blocker (`docs/agents/issue-tracker.md`, frontier query) and read its
+   **Merge** section first: it says whether you merge it or it is a security
+   stop the maintainer approves. Since 2026-12-29 `todo.md` and
    `active_backlog.yaml` are not the work source: do not take tasks from them
    and do not add entries to them. Their content will be reviewed and turned
    into specs in a later step; until then they are reference only.
