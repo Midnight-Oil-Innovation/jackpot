@@ -746,3 +746,64 @@ async def test_a_load_and_a_deletion_take_their_locks_in_the_same_order(
     status = execute_query("SELECT status FROM pipeline_runs WHERE run_id = :r", {"r": run_id})
     assert status[0]["status"] == "CANCELLED"
     assert not execute_query("SELECT 1 FROM pipeline_results WHERE run_id = :r", {"r": run_id})
+
+
+def _move_outputs_away(run: dict) -> None:
+    outdir = Path(run["result_uri"])
+    outdir.rename(outdir.with_name("moved-away"))
+
+
+async def test_vacuum_does_not_claim_the_outputs_of_a_load_failure(
+    client, valid_human_sample, stub_nextflow
+):
+    sample = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample, stub_drop_last=True)
+    run = await _drive(client, run_id)
+    assert run["status"] == "FAILED"
+    pk = _pk(sample)
+    _move_outputs_away(run)
+
+    await _tombstone(client, pk)
+    assert (await _vacuum(client, pk)).status_code == 200
+
+    report = await _deletion_report(client, pk)
+    assert report["content_erased"] is False
+    assert report["run_outputs_not_found"] == [run_id]
+
+
+async def test_vacuum_does_not_claim_the_outputs_of_a_cancelled_run(
+    client, valid_human_sample, stub_nextflow, local_dirs
+):
+    sample = await _upload(client, valid_human_sample)
+    finish = local_dirs / "finish"
+    run_id = await _launch(client, sample, stub_wait_for=str(finish))
+    local_runner.run_local_queue()  # starts it
+    pk = _pk(sample)
+    await _tombstone(client, pk)  # cancels the run; its process carries on
+    finish.touch()
+    assert local_runner._child is not None
+    local_runner._child[1].wait(30)
+    local_runner.run_local_queue()  # releases the run's lock
+    run = (await client.get(f"/api/v1/pipelines/{run_id}")).json()["data"]
+    assert run["status"] == "CANCELLED"
+    _move_outputs_away(run)
+
+    assert (await _vacuum(client, pk)).status_code == 200
+
+    report = await _deletion_report(client, pk)
+    assert report["content_erased"] is False
+    assert report["run_outputs_not_found"] == [run_id]
+
+
+async def test_vacuum_has_nothing_to_account_for_when_a_run_never_started(
+    client, valid_human_sample, stub_nextflow
+):
+    sample = await _upload(client, valid_human_sample)
+    await _launch(client, sample)
+    pk = _pk(sample)
+
+    await _tombstone(client, pk)
+    assert (await _vacuum(client, pk)).status_code == 200
+
+    report = await _deletion_report(client, pk)
+    assert (report["content_erased"], report["run_outputs_not_found"]) == (True, [])
