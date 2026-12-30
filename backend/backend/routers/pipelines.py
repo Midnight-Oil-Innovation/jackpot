@@ -1205,7 +1205,7 @@ def load_run_results(run_id: str, request: Request, db=Depends(get_db_dep)):  # 
         metadata={"lab_id": run.get("lab_id")},
         db_conn=db,
     )
-    reason = load_run(run_id)
+    reason = load_run(run_id, status=run["status"])
     if reason:
         return error("LOAD_FAILED", reason, status_code=422)
     db.commit()  # end this transaction so the loader's writes are visible to it

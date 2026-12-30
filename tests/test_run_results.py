@@ -7,6 +7,7 @@ Seam: the HTTP API, with the stub ``nextflow`` of ``test_local_pipeline_runner``
 from __future__ import annotations
 
 import json
+import threading
 import uuid
 from pathlib import Path
 
@@ -14,13 +15,14 @@ from test_local_pipeline_runner import (  # noqa: F401
     _clean_local_runs,
     _drive,
     _launch,
+    _stub_pid,
     _upload,
     local_dirs,
     stub_nextflow,
 )
 from test_pipelines_router_api import _make_user
 
-from backend import pipeline_results_loader
+from backend import local_runner, pipeline_results_loader
 from backend.config import get_settings
 from backend.database import execute_query
 from backend.pipeline_results_loader import SCHEMA_COLUMN_MAP
@@ -283,3 +285,22 @@ async def test_a_file_belongs_to_the_sample_that_produced_it(
     assert owners[f"fastp/{long}_R1.trimmed.fastq.gz"] == long
     assert owners[f"fastp/{long}.fastp.json"] == long
     assert owners["multiqc/multiqc_report.html"] is None
+
+
+async def test_a_run_failed_by_shutdown_is_not_completed_by_a_late_exit(
+    client, valid_human_sample, stub_nextflow, local_dirs, monkeypatch
+):
+    """The child ignores SIGTERM and finishes during the grace period."""
+    release = local_dirs / "release"
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample_id, stub_wait_for=str(release), stub_ignore_sigterm=True)
+    local_runner.run_local_queue()
+    await _stub_pid(client, run_id)
+    threading.Timer(0.5, release.touch).start()
+
+    local_runner.shutdown()
+
+    run = (await client.get(f"/api/v1/pipelines/{run_id}")).json()["data"]
+    assert run["status"] == "FAILED"
+    assert "shut down" in run["log_tail"]
+    assert (await _results(client, run_id))["samples"] == []

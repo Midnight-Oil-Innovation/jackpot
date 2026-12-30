@@ -41,30 +41,41 @@ def parse_multiqc(path: Path) -> dict[str, dict]:
     return samples
 
 
-def load_run(run_id: str) -> str | None:
-    """Load the run's outputs and complete it. Returns the reason if that fails."""
+def load_run(run_id: str, status: str = "RUNNING") -> str | None:
+    """Load the run's outputs and complete it. Returns the reason if that fails.
+
+    Does nothing unless the run is still in ``status``: a run the runner has
+    since failed (API shutdown) must stay failed.
+    """
     try:
         with get_db() as db:
-            _load(run_id, db)
+            _load(run_id, status, db)
     except Exception as exc:  # noqa: BLE001 — any failure here is the run's failure reason
         logger.exception("result_loading: run %s", run_id)
         reason = (LOAD_FAILED + str(exc)).replace("\x00", "")[:4096]
+        # A completed run that fails to reload keeps the results it has.
         execute_write(
             """
             UPDATE pipeline_runs
             SET status = 'FAILED', completed_at = NOW(), log_tail = :reason
-            WHERE run_id = :run_id AND status IN ('RUNNING', 'FAILED')
+            WHERE run_id = :run_id AND status = :status AND status <> 'COMPLETED'
             """,
-            {"run_id": run_id, "reason": reason},
+            {"run_id": run_id, "status": status, "reason": reason},
         )
         return reason
     return None
 
 
-def _load(run_id: str, db) -> None:
-    [run] = execute_query(
-        "SELECT * FROM pipeline_runs WHERE run_id = :run_id", {"run_id": run_id}, conn=db
+def _load(run_id: str, status: str, db) -> None:
+    # Locked until commit, so the status cannot change under the load.
+    locked = execute_query(
+        "SELECT * FROM pipeline_runs WHERE run_id = :run_id AND status = :status FOR UPDATE",
+        {"run_id": run_id, "status": status},
+        conn=db,
     )
+    if not locked:
+        return
+    [run] = locked
     root = output_dir(run)
     if root is None:
         raise ValueError("this run has no output directory on this machine")
@@ -132,7 +143,7 @@ def _load(run_id: str, db) -> None:
         UPDATE pipeline_runs
         SET status = 'COMPLETED', log_tail = NULL, multiqc_report_uri = :report,
             completed_at = CASE WHEN status = 'COMPLETED' THEN completed_at ELSE NOW() END
-        WHERE run_id = :run_id AND status IN ('RUNNING', 'FAILED', 'COMPLETED')
+        WHERE run_id = :run_id
         """,
         {"run_id": run_id, "report": f"{run['result_uri']}/{MULTIQC_REPORT}"},
         conn=db,

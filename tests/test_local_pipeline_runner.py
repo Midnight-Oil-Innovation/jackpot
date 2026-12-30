@@ -11,9 +11,13 @@ directory. The last test is opt-in and runs the real one:
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import signal
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -36,13 +40,16 @@ R2 = "SRR2584863_R2.fastq.gz"
 # Writes what it was handed into the output directory, so a test can read it
 # back through the run's result_uri.
 STUB_NEXTFLOW = f"""#!{sys.executable}
-import csv, json, sys, time
+import csv, json, os, signal, sys, time
 from pathlib import Path
 
 args = sys.argv[1:]
 value = lambda flag: args[args.index(flag) + 1]
 params = json.loads(Path(value("-params-file")).read_text())
+if params.get("stub_ignore_sigterm"):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
 print("N E X T F L O W (stub)", flush=True)
+Path("stub.pid").write_text(str(os.getpid()))  # cwd is the run directory
 while params.get("stub_wait_for") and not Path(params["stub_wait_for"]).exists():
     Path(".nextflow.log").write_text(
         "INFO nextflow.Session - Workflow completed\\n"
@@ -166,6 +173,37 @@ async def _drive(client, run_id: str, timeout: float = 30) -> dict:
             return run
         time.sleep(0.1)
     raise AssertionError(f"run {run_id} never finished")
+
+
+def _tick_in_a_process_that_exits(prelude: str = "") -> subprocess.Popen:
+    """One scheduler tick in a separate process, which then dies without cleanup.
+
+    That is an API that started a run and crashed: whatever it held is gone, and
+    the run's child outlives it.
+    """
+    code = (
+        "import os\nfrom backend import local_runner\n"
+        f"{prelude}\nlocal_runner.run_local_queue()\nos._exit(0)"
+    )
+    env = os.environ | {"PYTHONPATH": os.pathsep.join(sys.path)}
+    return subprocess.Popen([sys.executable, "-c", code], env=env)
+
+
+async def _stub_pid(client, run_id: str) -> int:
+    pid_file = Path((await _run(client, run_id))["work_dir"]).parent / "stub.pid"
+    deadline = time.monotonic() + 10
+    while not (pid_file.exists() and pid_file.read_text()):
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+    return int(pid_file.read_text())
+
+
+@pytest.fixture
+def release(local_dirs):
+    """Touch to let a waiting stub finish; touched on teardown so none lingers."""
+    path = local_dirs / "release"
+    yield path
+    path.touch()
 
 
 def _received(run: dict) -> dict:
@@ -334,7 +372,119 @@ async def test_the_api_schedules_the_runner(monkeypatch):
     async with backend.main.lifespan(backend.main.app):
         job = backend.main.scheduler.get_job("local_pipeline_runner")
 
+    assert job is not None
     assert job.func is local_runner.run_local_queue
+
+
+async def test_after_a_restart_a_run_whose_process_is_gone_is_failed(
+    client, valid_human_sample, stub_nextflow, release
+):
+    sample_id = await _upload(client, valid_human_sample)
+    first = await _launch(client, sample_id, stub_wait_for=str(release))
+    second = await _launch(client, sample_id)
+    assert _tick_in_a_process_that_exits().wait(30) == 0
+    os.kill(await _stub_pid(client, first), signal.SIGKILL)
+
+    run = await _drive(client, first)
+
+    assert run["status"] == "FAILED"
+    assert "process is gone" in run["log_tail"]
+    assert run["completed_at"]
+    assert (await _drive(client, second))["status"] == "COMPLETED"
+
+    local_runner.run_local_queue()  # reaping again changes nothing
+    assert await _run(client, first) == run
+
+
+async def test_after_a_restart_a_run_still_in_progress_is_left_alone(
+    client, valid_human_sample, stub_nextflow, release
+):
+    """The child outlived the API. Its exit status will be lost, so once it
+    ends it is failed, and only then does the next run start."""
+    sample_id = await _upload(client, valid_human_sample)
+    first = await _launch(client, sample_id, stub_wait_for=str(release))
+    second = await _launch(client, sample_id)
+    assert _tick_in_a_process_that_exits().wait(30) == 0
+    await _stub_pid(client, first)
+
+    local_runner.run_local_queue()
+
+    assert (await _run(client, first))["status"] == "RUNNING"
+    assert (await _run(client, second))["status"] == "QUEUED"
+    release.touch()
+    assert (await _drive(client, first))["status"] == "FAILED"
+    assert (await _drive(client, second))["status"] == "COMPLETED"
+
+
+async def test_a_second_scheduler_does_not_fail_an_exit_not_yet_recorded(
+    client, valid_human_sample, stub_nextflow
+):
+    """The child has exited and its owner has not ticked since: that run is
+    finished, not abandoned."""
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample_id)
+    local_runner.run_local_queue()
+    assert local_runner._child is not None
+    local_runner._child[1].wait(30)
+
+    assert _tick_in_a_process_that_exits().wait(30) == 0
+
+    assert (await _run(client, run_id))["status"] == "RUNNING"
+    assert (await _drive(client, run_id))["status"] == "COMPLETED"
+
+
+async def test_two_schedulers_racing_start_only_one_run(
+    client, valid_human_sample, stub_nextflow, local_dirs, release
+):
+    """The other scheduler is held mid-claim, its row updated but not committed,
+    while this one claims."""
+    sample_id = await _upload(client, valid_human_sample)
+    first = await _launch(client, sample_id, stub_wait_for=str(release))
+    second = await _launch(client, sample_id, stub_wait_for=str(release))
+    paused, go = local_dirs / "paused", local_dirs / "go"
+    other = _tick_in_a_process_that_exits(
+        "import time\nfrom pathlib import Path\nreal = local_runner._lock\n"
+        "def held_up(run_dir):\n"
+        f"    Path({str(paused)!r}).touch()\n"
+        f"    while not Path({str(go)!r}).exists(): time.sleep(0.05)\n"
+        "    return real(run_dir)\n"
+        "local_runner._lock = held_up"
+    )
+    deadline = time.monotonic() + 30
+    while not paused.exists():
+        assert time.monotonic() < deadline and other.poll() is None
+        time.sleep(0.05)
+    let_go = threading.Timer(1.0, go.touch)
+    let_go.start()
+
+    local_runner.run_local_queue()
+
+    let_go.join()
+    assert other.wait(30) == 0
+    assert (await _run(client, first))["status"] == "RUNNING"
+    assert (await _run(client, second))["status"] == "QUEUED"
+
+
+@pytest.mark.parametrize("ignores_sigterm", [False, True])
+async def test_api_shutdown_stops_the_run_in_progress(
+    client, valid_human_sample, stub_nextflow, release, monkeypatch, ignores_sigterm
+):
+    monkeypatch.setattr(local_runner, "SHUTDOWN_GRACE_SECONDS", 1)
+    monkeypatch.setattr(backend.main, "scheduler", AsyncIOScheduler())
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(
+        client, sample_id, stub_wait_for=str(release), stub_ignore_sigterm=ignores_sigterm
+    )
+
+    async with backend.main.lifespan(backend.main.app):
+        local_runner.run_local_queue()
+        pid = await _stub_pid(client, run_id)
+
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
+    run = await _run(client, run_id)
+    assert run["status"] == "FAILED"
+    assert "shut down" in run["log_tail"]
 
 
 @pytest.mark.real_nextflow
