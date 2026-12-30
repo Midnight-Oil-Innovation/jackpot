@@ -88,7 +88,7 @@ class SimpleStreamlit:
     def __getattr__(self, name: str):
         # Caching decorators must return the wrapped function unchanged,
         # whether used bare (@st.cache_resource) or called (@st.cache_data(ttl=...)).
-        if name in {"cache_data", "cache_resource"}:
+        if name in {"cache_data", "cache_resource", "fragment"}:
 
             def _cache(*ca, **ckw):
                 if ca and callable(ca[0]):
@@ -205,11 +205,8 @@ class FakeApiClient:
             }
         if path == "/api/v1/sample-access/requests":
             return []
-        if path.startswith("/api/v1/pipelines/") and "/" in path[len("/api/v1/pipelines/") :]:
-            # /tasks or /events
-            return {"results": []}
-        if path == "/api/v1/pipelines/":
-            return {"results": [], "total_count": 0}
+        if path == "/api/v1/projects/" or path.startswith("/api/v1/pipelines/"):
+            return []
         return {}
 
     def get(self, path, params=None):

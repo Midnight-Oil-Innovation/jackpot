@@ -10,6 +10,8 @@ inline HTML because Streamlit does not expose a native pill widget.
 
 from __future__ import annotations
 
+import html
+
 import streamlit as st
 
 # Order matters: used by ``st.selectbox`` filters to preserve the
@@ -87,6 +89,9 @@ _RUN_STATUS_COLORS: dict[str, tuple[str, str]] = {
 
 
 def _pill(label: str, fg: str, bg: str) -> str:
+    # The label can be a value a pipeline reported. The result is rendered as
+    # markdown with HTML allowed, so neither may get through: "[" opens a link.
+    label = html.escape(label).replace("[", "&#91;")
     return (
         f"<span style='display:inline-block;padding:2px 10px;border-radius:999px;"
         f"background:{bg};color:{fg};font-size:0.78rem;font-weight:600;"

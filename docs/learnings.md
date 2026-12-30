@@ -4252,3 +4252,16 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - Record a run's outcome (and commit it) before closing the lock.
 - A SIGKILLed Nextflow leaves its task processes running without the lock; the run is failed while they finish.
 - The lock is per host, and `uvicorn --reload` stops the run in progress.
+
+---
+
+## Launch and watch in the browser (#455) — 2026-12-30
+**What was built:** `GET /api/v1/pipelines/catalog`, and a pipelines page that picks project, pipeline and samples by name and lists runs that refresh themselves.
+**Key decisions:**
+- The catalog list makes the run status routes' check, `pipeline:read` at the project, and returns shared rows plus the project's own lab and project rows.
+- Refresh is `st.fragment(run_every=5)` on the run list. It polls for as long as the page is open: one request per tick, four with a run opened.
+- `tests/test_pipelines_page.py` runs the page under `AppTest` against the real API, so a wrong response shape fails; the stub in `tests/test_streamlit_pages.py` had hidden the tasks and events crash.
+**Watch out for:**
+- `/catalog` must stay registered before `/{run_id}`.
+- Launch does not check a catalog row's scope; only the list filters by it.
+- Anything a pipeline reports (task id and name, event type, status) is rendered with `st.text` or escaped by `_pill`, never as markdown.
