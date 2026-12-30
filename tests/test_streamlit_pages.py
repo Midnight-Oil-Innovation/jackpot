@@ -88,7 +88,7 @@ class SimpleStreamlit:
     def __getattr__(self, name: str):
         # Caching decorators must return the wrapped function unchanged,
         # whether used bare (@st.cache_resource) or called (@st.cache_data(ttl=...)).
-        if name in {"cache_data", "cache_resource"}:
+        if name in {"cache_data", "cache_resource", "fragment"}:
 
             def _cache(*ca, **ckw):
                 if ca and callable(ca[0]):
@@ -205,11 +205,8 @@ class FakeApiClient:
             }
         if path == "/api/v1/sample-access/requests":
             return []
-        if path.startswith("/api/v1/pipelines/") and "/" in path[len("/api/v1/pipelines/") :]:
-            # /tasks or /events
-            return {"results": []}
-        if path == "/api/v1/pipelines/":
-            return {"results": [], "total_count": 0}
+        if path == "/api/v1/projects/" or path.startswith("/api/v1/pipelines/"):
+            return []
         return {}
 
     def get(self, path, params=None):
@@ -480,3 +477,27 @@ def test_run_results_show_the_report_fetched_through_the_api(stubbed_streamlit, 
     assert "allow-same-origin" not in frame
     assert calls["download_button"][1] == b"<html>report</html>"
     assert "error" not in calls
+
+
+def test_a_fetched_file_survives_the_monitors_rerun(stubbed_streamlit, fake_client):
+    """The monitor reruns on a timer: a prepared download must not vanish with it."""
+    page = _reload_page("frontend.pages.pipelines")
+    base = "/api/v1/pipelines/jp-1"
+    fake_client.canned = {
+        ("GET", f"{base}/results"): {"has_multiqc": True, "files": [{"path": "fastp/S1.json"}]},
+        ("GET", f"{base}/multiqc"): b"<html>report</html>",
+        ("GET", f"{base}/outputs/fastp/S1.json"): b"{}",
+    }
+    run = {"run_id": "jp-1", "status": "COMPLETED"}
+
+    stubbed_streamlit.button = lambda label, **kw: label == "Prepare download"
+    page._render_results(fake_client, run)
+    del stubbed_streamlit.button
+    stubbed_streamlit.calls.clear()
+    page._render_results(fake_client, run)
+
+    labels = [a[0] for name, a, _ in stubbed_streamlit.calls if name == "download_button"]
+    assert labels == ["Download MultiQC report", "Download file"]
+    fetched = [path for _, path, _ in fake_client.calls]
+    assert fetched.count(f"{base}/multiqc") == 2  # inline and download, once each
+    assert fetched.count(f"{base}/outputs/fastp/S1.json") == 1

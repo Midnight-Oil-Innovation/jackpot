@@ -4265,3 +4265,16 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - Run results are sample data: `pipeline:read` is not enough. Each sample needs `sample:read_detail`, its sequence files also `sample:read_unscrubbed` until scrubbed, and run-wide files (the report) need every sample. Statistics files do not need the unscrubbed verb, and scrub status is the value recorded in `pipeline_runs.input_scrub_status` when the samplesheet was written, never the sample's current one.
 - "Does this sample exist" is `deletion.get_live_sample`, the one predicate behind both the sample routes and result serving. Vacuum removes a local run's files for the sample, its MultiQC report and its work directory; it does not stop a cancelled run's process that is still writing, and it does not clear the typed result tables.
 **Watch out for:** outputs are not registered in `sample_files`; the cluster weblog path still marks COMPLETED before it loads.
+
+---
+
+## Launch and watch in the browser (#455) — 2026-12-30
+**What was built:** `GET /api/v1/pipelines/catalog`, and a pipelines page that picks project, pipeline and samples by name and lists runs that refresh themselves.
+**Key decisions:**
+- The catalog list makes the run status routes' check, `pipeline:read` at the project, and returns shared rows plus the project's own lab and project rows.
+- Refresh is `st.fragment(run_every=5)` on the run list. It polls for as long as the page is open: one request per tick, four with a run opened.
+- `tests/test_pipelines_page.py` runs the page under `AppTest` against the real API, so a wrong response shape fails; the stub in `tests/test_streamlit_pages.py` had hidden the tasks and events crash.
+**Watch out for:**
+- `/catalog` must stay registered before `/{run_id}`.
+- Launch does not check a catalog row's scope; only the list filters by it.
+- Anything a pipeline reports (task id and name, event type, status) is rendered with `st.text` or escaped by `_pill`, never as markdown.
