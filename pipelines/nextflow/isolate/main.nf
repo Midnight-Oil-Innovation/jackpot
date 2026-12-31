@@ -6,7 +6,7 @@
 // --outdir      where fastp/, assembly/<sample>/, kraken2/, bracken/ and
 //               multiqc/ are written
 // --min_length  fastp --length_required
-// --refdata_dir the `jackpot refdata` directory; needs kraken2-standard-8gb
+// --refdata     the `jackpot refdata` directory; needs kraken2-standard-8gb
 // --kraken2_memory_mapping
 //               read Kraken2's 7.5 GB table from disk, for a container VM that
 //               cannot hold it. Slower.
@@ -21,7 +21,7 @@
 params.input = null
 params.outdir = null
 params.min_length = 15
-params.refdata_dir = null
+params.refdata = null
 params.kraken2_memory_mapping = false
 
 include { samplesheet; FASTP; MULTIQC } from '../modules/reads'
@@ -149,7 +149,7 @@ workflow {
     QUAST(SHOVILL.out)
     // Resolved, so that the container is given the directory a
     // `jackpot refdata register` link points at.
-    def db = file("${params.refdata_dir}/kraken2-standard-8gb", checkIfExists: true).toRealPath()
+    def db = file("${params.refdata}/kraken2-standard-8gb", checkIfExists: true).toRealPath()
     // After the assemblies: a small container VM cannot hold both at once.
     KRAKEN2(FASTP.out.reads, db, SHOVILL.out.collect().map { true })
     lengths = FASTP.out.json.map { tuple(it.name - '.fastp.json', bracken_read_length(it)) }

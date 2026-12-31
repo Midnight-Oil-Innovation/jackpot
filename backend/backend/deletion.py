@@ -499,7 +499,8 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str]]:
             # The runner records input_scrub_status just before it starts nextflow.
             started = published or run["input_scrub_status"] is not None
             gone = not (root and root.is_dir() and Path(run["work_dir"]).parent.is_dir())
-            written = output_owners([sample["sample_id"]], run["pipeline_name"])
+            pipeline = local_runner.pipeline_of(run["pipeline_catalog_id"], conn) or ""
+            written = output_owners([sample["sample_id"]], pipeline)
             expected = [root / name for name in written] if root else []
             missing = started and (gone or published and not all(f.is_file() for f in expected))
             (unaccounted if missing else cleared).append(run["run_id"])

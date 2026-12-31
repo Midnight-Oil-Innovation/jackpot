@@ -87,6 +87,15 @@ def _resolve_pipeline(pipeline_uri: str | None) -> Path | None:
     return None
 
 
+def pipeline_of(catalog_id: int | None, conn=None) -> str | None:
+    """Which in-repo pipeline a catalog entry runs: its directory's name."""
+    rows = execute_query(
+        "SELECT pipeline_uri FROM pipeline_catalog WHERE id = :id", {"id": catalog_id}, conn=conn
+    )
+    path = _resolve_pipeline(rows[0]["pipeline_uri"]) if rows else None
+    return path.name if path else None
+
+
 def launcher_type(catalog: dict, profile: Any) -> str:
     """``'local'`` if this runner will run the launch, else ``'native'``."""
     executor = profile.executor_type if profile else get_settings().pipeline_executor
@@ -267,11 +276,12 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         {"s": json.dumps(scrubbed), "id": run["id"]},
     )
     params = run_dir / "params.json"
-    # These go last: a launch parameter must not redirect any of them.
+    # The runner's own values go last: a launch parameter must not redirect the
+    # input or output, or name what reads are screened against.
     fixed = {
         "input": str(samplesheet),
         "outdir": run["result_uri"],
-        "refdata_dir": str(reference_root()),
+        "refdata": str(reference_root()),
     }
     params.write_text(json.dumps((run["parameters"] or {}) | fixed))
 

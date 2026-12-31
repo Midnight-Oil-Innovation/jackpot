@@ -259,12 +259,12 @@ async def test_the_pipeline_is_told_where_the_reference_data_is(
 ):
     # A launch parameter must not point the pipeline at another directory.
     sample = await _upload(client, valid_human_sample)
-    run_id = await _launch(client, sample, pipeline_id=_isolate(), refdata_dir="/etc")
+    run_id = await _launch(client, sample, pipeline_id=_isolate(), refdata="/etc")
 
     run = await _drive(client, run_id)
 
     received = json.loads((Path(run["result_uri"]) / "received.json").read_text())
-    assert received["params"]["refdata_dir"] == str(installed_reference_data.resolve())
+    assert received["params"]["refdata"] == str(installed_reference_data.resolve())
 
 
 @pytest.mark.real_nextflow
