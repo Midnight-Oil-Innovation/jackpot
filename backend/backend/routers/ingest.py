@@ -378,6 +378,9 @@ def _insert_sample_files(
     return inserted
 
 
+_MAX_SERIAL = 2**31 - 1  # labs.id is SERIAL
+
+
 def _normalize_lab_id(value: object) -> int | None:
     """The caller's ``lab_id`` as an int, or None when it is not plainly one.
 
@@ -386,13 +389,15 @@ def _normalize_lab_id(value: object) -> int | None:
     where PostgreSQL rounds to 2, so a value the two read differently would be
     authorized as one lab and written to another.
     """
-    if isinstance(value, bool):
+    if isinstance(value, str):
+        text = value.strip()
+        # Ten digits bounds the parse: int() raises past 4300 of them.
+        if not (text.isascii() and text.isdigit() and len(text) <= 10):
+            return None
+        value = int(text)
+    if isinstance(value, bool) or not isinstance(value, int):
         return None
-    if isinstance(value, int):
-        return value
-    if isinstance(value, str) and value.strip().isascii() and value.strip().isdigit():
-        return int(value.strip())
-    return None
+    return value if 0 < value <= _MAX_SERIAL else None
 
 
 def _require_sample_create(user: dict, metadata: dict) -> None:

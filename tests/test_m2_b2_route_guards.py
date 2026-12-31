@@ -788,12 +788,25 @@ async def test_csv_row_naming_a_project_of_another_lab_fails_as_that_row(client,
 
 def _other_lab_spellings(lab: int) -> list:
     """Ways to write ``lab`` that Python's ``int()`` and PostgreSQL read differently."""
-    return [hex(lab), oct(lab), bin(lab), lab - 0.5, f"{lab}.0", f"{lab}e0", [lab], {"id": lab}]
+    return [
+        hex(lab),
+        oct(lab),
+        bin(lab),
+        lab - 0.5,
+        f"{lab}.0",
+        f"{lab}e0",
+        [lab],
+        {"id": lab},
+        "9" * 5000,  # past int()'s digit limit
+        2**40,  # past the column's range
+        -lab,
+        True,
+    ]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("post", [_upload, _register], ids=["upload", "register"])
-@pytest.mark.parametrize("spelling", range(8))
+@pytest.mark.parametrize("spelling", range(12))
 async def test_ingest_refuses_a_lab_id_that_is_not_an_integer(
     client, monkeypatch, tmp_path, post, spelling
 ):
