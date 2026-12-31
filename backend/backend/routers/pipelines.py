@@ -114,6 +114,8 @@ def _serialise(row: dict | None) -> dict:
             out[key] = value
     # Per-sample data behind the output access check; not part of a run's view.
     out.pop("input_scrub_status", None)
+    # The run's callback credential. Only the generated Nextflow config carries it.
+    out.pop("pipeline_token", None)
     return out
 
 
@@ -251,13 +253,9 @@ def list_pipeline_runs(
         sort_by=sort_by,
         sort_dir=sort_dir,
     )
-    # strip the pipeline token — only the wrapper needs it
-    out = []
-    for r in rows:
-        d = _serialise(r)
-        d.pop("pipeline_token", None)
-        out.append(d)
-    return success_list(data=out, page=page, per_page=per_page, total=total)
+    return success_list(
+        data=[_serialise(r) for r in rows], page=page, per_page=per_page, total=total
+    )
 
 
 # ── GET /catalog ──────────────────────────────────────────────────────────────
@@ -1356,7 +1354,6 @@ def get_pipeline_run(
     task_summary = {r["status"] or "UNKNOWN": r["count"] for r in task_summary_rows}
 
     run_dict = _serialise(run)
-    run_dict.pop("pipeline_token", None)
     run_dict["recent_events"] = [_serialise(e) for e in recent_events]
     run_dict["task_summary"] = task_summary
     return success(data=run_dict)
@@ -1495,9 +1492,7 @@ def load_run_results(run_id: str, request: Request, db=Depends(get_db_dep)):  # 
     if reason:
         return error("LOAD_FAILED", reason, status_code=422)
     db.commit()  # end this transaction so the loader's writes are visible to it
-    loaded = _serialise(_fetch_run(run_id, db))
-    loaded.pop("pipeline_token", None)
-    return success(data=loaded)
+    return success(data=_serialise(_fetch_run(run_id, db)))
 
 
 # ── GET /{run_id}/tasks ───────────────────────────────────────────────────────

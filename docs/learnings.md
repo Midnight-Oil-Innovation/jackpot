@@ -4527,3 +4527,15 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 **Watch out for:**
 - Resume does not re-read the catalog. It reuses the previous run's `pipeline_catalog_id`, so a pipeline retired or re-scoped after a run can still be resumed in the project that ran it. Left as is: the run was in scope when launched.
 - `pipeline:run` is still checked at the project and was not touched. This is a data-scope filter, not a permission check.
+
+---
+
+## No response carries a run's callback token — 2026-12-31
+**What was built:** `_serialise` in `routers/pipelines.py` drops `pipeline_token`, so launch and resume no longer return it. The three reads that stripped it by hand now rely on the same line.
+**Key decisions:**
+- **Root cause.** The token is the credential a run's Nextflow process presents to post results and events. Launch and resume returned the whole `pipeline_runs` row, token included, while the list, the detail read and the reload each remembered to pop it. Five responses, three pops: the guard lived at the call sites, so a new response had to remember it.
+- **Stripped where every run row is serialized.** One line, and a response added later cannot forget it. The Nextflow config is rendered from the token value directly, never from a serialized row, so nothing that needs it lost it.
+- **Nothing read it from a response.** Not the frontend, not the CLI. The tests that need a token read it from the database.
+**Watch out for:**
+- A response built from a `pipeline_runs` row that does not pass through `_serialise` would carry the token again. `test_no_response_carries_a_runs_callback_token` covers launch, resume, detail and list, and checks for the stored token's value as well as the key.
+- Whoever launched a run before this fix may still hold that run's token. Tokens are per run and are not rotated.
