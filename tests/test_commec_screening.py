@@ -16,8 +16,11 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import shlex
 import shutil
+import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -49,7 +52,7 @@ from test_run_results import (
 )
 
 from backend.config import get_settings
-from backend.database import execute_query, execute_write
+from backend.database import execute_query, execute_write, reset_engine
 from backend.storage.factory import clear_cache
 
 SKIPPED_TX = json.loads((COMMEC_FIXTURES / "windows.skip-tx.output.json").read_text())
@@ -434,7 +437,7 @@ async def test_the_pipeline_is_told_where_the_databases_are(
     run, _ = await screened(client, valid_human_sample, None)
 
     received = json.loads((Path(run["result_uri"]) / "received.json").read_text())
-    assert received["params"]["refdata_dir"] == str((tmp_path / "refdata").resolve())
+    assert received["params"]["refdata"] == str((tmp_path / "refdata").resolve())
 
 
 async def test_a_launch_without_the_databases_is_refused_with_the_fetch_command(
@@ -468,6 +471,48 @@ async def test_a_commec_directory_missing_one_index_is_not_installed(tmp_path):
     (tmp_path / "commec" / "best_match" / "nucleotide" / "nucl.nal").unlink()
 
     assert not jackpot_refdata.is_installed("commec", tmp_path)
+
+
+def _alembic(db_url: str, *args: str) -> None:
+    env = os.environ | {"DATABASE_URL": db_url}
+    done = subprocess.run(
+        [sys.executable, "-m", "alembic", *args],
+        env=env,
+        cwd=REPO_ROOT / "backend",
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    reset_engine()
+
+
+SCRUBBER_RULES = (
+    "SELECT compatibility_rules AS r FROM pipeline_catalog WHERE pipeline_name = 'jackpot-scrubber'"
+)
+
+
+def _required_databases() -> list[str]:
+    [row] = execute_query(
+        "SELECT compatibility_rules->'required_databases' AS r FROM pipeline_catalog "
+        "WHERE pipeline_name = 'jackpot-isolate'"
+    )
+    return row["r"]
+
+
+def test_the_migration_round_trips(test_db_url):
+    """Up from empty is every other test; this is down and up again."""
+    assert "commec" in _required_databases()
+    assert execute_query("SELECT to_regclass('screening_results') AS t")[0]["t"]
+    scrubber_requirement = execute_query(SCRUBBER_RULES)
+
+    _alembic(test_db_url, "downgrade", "-1")
+    assert not execute_query("SELECT to_regclass('screening_results') AS t")[0]["t"]
+    assert "commec" not in _required_databases()
+
+    _alembic(test_db_url, "upgrade", "head")
+    assert "commec" in _required_databases()
+    assert execute_query("SELECT to_regclass('screening_results') AS t")[0]["t"]
+    assert scrubber_requirement == execute_query(SCRUBBER_RULES)
 
 
 # ── the real thing ─────────────────────────────────────────────────────────────

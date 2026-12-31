@@ -13,7 +13,7 @@
 // (split_contigs.py). The published file carries the window names the backend reads
 // positions back from.
 
-params.refdata_dir = null
+params.refdata = null
 
 // The commec image is published for amd64 only.
 def commec_platform() {
@@ -57,9 +57,9 @@ workflow SCREENING {
     contigs  // (sample, contigs.fa)
 
     main:
-    if (!params.refdata_dir) {
-        error 'refdata_dir is not set'
+    if (!params.refdata) {
+        error 'refdata is not set'
     }
-    database = file("${params.refdata_dir}/commec", checkIfExists: true, type: 'dir')
+    database = file("${params.refdata}/commec", checkIfExists: true, type: 'dir')
     SCREEN_CONTIGS(contigs, file("${moduleDir}/split_contigs.py", checkIfExists: true), database)
 }

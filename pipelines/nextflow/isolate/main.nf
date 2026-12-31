@@ -4,7 +4,7 @@
 //
 // --input      CSV samplesheet with columns sample,fastq_1,fastq_2
 // --outdir     where fastp/, assembly/<sample>/, screening/<sample>/ and multiqc/ are written
-// --refdata_dir the `jackpot refdata` directory: commec/ in it holds the screening databases
+// --refdata    the `jackpot refdata` directory: commec/ in it holds the screening databases
 // --min_length fastp --length_required
 //
 // The assembly/ layout is the one pipelines/bactopia/parsers/assembly.py reads.
