@@ -454,6 +454,37 @@ async def test_patch_updates_metadata_and_recomputes_quality(client, as_platform
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("unsafe", ["_foo", "x;$(id)"])
+async def test_patch_refuses_unsafe_sample_id(client, as_platform_admin, unsafe):
+    sid = "H-PATCH-SID"
+    _cleanup_samples(sid)
+    s = _insert_sample(sid)
+    resp = await client.patch(f"/api/v1/samples/{s['id']}", json={"sample_id": unsafe})
+    assert resp.status_code == 422, resp.text
+    assert "may not start with '_' or '-'" in resp.json()["error"]["message"]
+    stored = execute_query("SELECT sample_id FROM samples WHERE id = :id", {"id": s["id"]})
+    assert stored[0]["sample_id"] == sid
+    _cleanup_samples(sid)
+
+
+@pytest.mark.asyncio
+async def test_patch_leaves_a_stored_underscore_id_editable_and_renamable(
+    client, as_platform_admin
+):
+    """Only a change of sample_id is checked, so older rows are not frozen."""
+    old, renamed = "_H-PATCH-OLD", "H-PATCH_NEW"
+    _cleanup_samples("H-PATCH_NEW")
+    s = _insert_sample(old)
+    url = f"/api/v1/samples/{s['id']}"
+    resp = await client.patch(url, json={"sample_id": old, "comments": "kept"})
+    assert resp.status_code == 200, resp.text
+    resp = await client.patch(url, json={"sample_id": renamed})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["sample_id"] == renamed
+    _cleanup_samples(renamed)
+
+
+@pytest.mark.asyncio
 async def test_patch_locked_fields_rejected(client, as_platform_admin):
     sid = "H-PATCH-LOCK"
     _cleanup_samples(sid)
