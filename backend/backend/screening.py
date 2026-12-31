@@ -160,6 +160,11 @@ def summarize(result: dict, contigs: dict[str, int]) -> dict:
     }
 
 
+# What a run launched with ``screening=false`` stores: an INCOMPLETE screen, which is
+# not a pass anywhere that reads it, with this as its reason.
+SWITCHED_OFF = "screening was switched off at launch (screening=false), so nothing was screened"
+
+
 def not_screened(reason: str) -> dict:
     """The row for a sample whose result is missing or unreadable."""
     return {

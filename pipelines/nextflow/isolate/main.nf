@@ -13,6 +13,11 @@
 //   --kraken2_memory_mapping
 //                read Kraken2's 7.5 GB table from disk, for a container VM that
 //                cannot hold it. Slower.
+//   --screening  true (the default) screens the contigs with commec; false does not,
+//                and then neither runs nor needs the commec database. Commec takes
+//                about a day per bacterial genome, so a test run of the rest of the
+//                pipeline turns it off. The backend stores a run that did as not
+//                screened (never as clear) and audits the launch that did it.
 //
 // mlst/<sample>.tsv is mlst's own output. amrfinderplus/<sample>.tsv is the raw
 // `amrfinder --plus` table, with its Type column (AMR, STRESS, VIRULENCE), not
@@ -32,6 +37,7 @@ params.outdir = null
 params.refdata = null
 params.min_length = 15
 params.kraken2_memory_mapping = false
+params.screening = true
 
 include { samplesheet; FASTP; MULTIQC } from '../modules/reads'
 include { SCREENING } from '../modules/screening'
@@ -92,6 +98,11 @@ process QUAST {
 
 def memory_mapping() {
     params.kraken2_memory_mapping.toString().toBoolean()
+}
+
+// Off only when it says so: anything else, including a launcher that sets nothing, screens.
+def screening_enabled() {
+    params.screening.toString() != 'false'
 }
 
 process KRAKEN2 {
@@ -241,6 +252,8 @@ workflow {
     BRACKEN(KRAKEN2.out.join(lengths), db)
     MLST(SHOVILL.out, refdb('mlst'))
     AMRFINDERPLUS(SHOVILL.out, refdb('amrfinderplus'))
-    SCREENING(SHOVILL.out)
+    if (screening_enabled()) {
+        SCREENING(SHOVILL.out)
+    }
     MULTIQC(FASTP.out.json.collect())
 }

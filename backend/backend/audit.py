@@ -93,6 +93,11 @@ class AuditActions:
     # the validator once it lands; today the override is accepted
     # verbatim with this audit row capturing actor + override value.
     SLURM_LAUNCH_ACCOUNT_OVERRIDE = "SLURM_LAUNCH_ACCOUNT_OVERRIDE"
+    # Launch set the ``screening`` parameter to false, so the isolate pipeline did
+    # not screen its contigs for sequences of concern. Screening is a biosecurity
+    # control and any launcher may switch it off, so this row (actor + before, the
+    # default, + after) is how a later authorization review finds every such run.
+    SCREENING_DISABLED_AT_LAUNCH = "SCREENING_DISABLED_AT_LAUNCH"
 
     # File references (Phase P0f)
     RECONCILE_SAMPLE_FILES_HASH_COLLISION = "RECONCILE_SAMPLE_FILES_HASH_COLLISION"

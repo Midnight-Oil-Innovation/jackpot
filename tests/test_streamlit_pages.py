@@ -768,6 +768,28 @@ def test_an_incomplete_screen_is_never_shown_as_clear(stubbed_streamlit, fake_cl
     assert "no flags" not in _shown(stubbed_streamlit, "success", "info", "caption", "markdown")
 
 
+def test_a_run_launched_with_screening_off_says_so_and_is_not_cleared(
+    stubbed_streamlit, fake_client
+):
+    row = _screening_row(
+        outcome="INCOMPLETE",
+        complete=False,
+        reason="screening was switched off at launch (screening=false), so nothing was screened",
+        windows_screened=0,
+        stages={},
+        database_revisions=None,
+        tool_version=None,
+    )
+
+    _render_screening(stubbed_streamlit, fake_client, [row])
+
+    assert "not cleared" in _shown(stubbed_streamlit, "error")
+    assert "switched off at launch" in _shown(stubbed_streamlit, "text")
+    assert not _shown(stubbed_streamlit, "success")
+    # Not the message for a run that has no screening row at all.
+    assert "not been screened" not in _shown(stubbed_streamlit, "info", "warning", "error")
+
+
 def test_flags_are_listed_with_where_they_are_and_what_raised_them(stubbed_streamlit, fake_client):
     flag = {
         "contig": "contig00007",

@@ -571,13 +571,15 @@ def _load_screening(run: dict, sample_id: str, db) -> None:
     """Store what commec made of the contigs. Never raises: screening informs, it does not
     gate, so a missing or unreadable result is stored as an incomplete screen and the run
     completes with everything else it produced."""
-    row = screening.row(
-        sample_id,
-        screening.read(
+    if (run["parameters"] or {}).get("screening") is False:
+        # A row, not an absence: no row is what a pipeline that never screened looks like.
+        fields = screening.not_screened(screening.SWITCHED_OFF)
+    else:
+        fields = screening.read(
             output_file(run, f"screening/{sample_id}/{sample_id}.commec.json"),
             output_file(run, f"assembly/{sample_id}/shovill/{sample_id}.contigs.fa"),
-        ),
-    )
+        )
+    row = screening.row(sample_id, fields)
     row = {k: (json.dumps(v) if k in _SCREENING_JSON else v) for k, v in row.items()}
     columns = ["run_id", *row]
     placeholders = [f"CAST(:{c} AS JSONB)" if c in _SCREENING_JSON else f":{c}" for c in columns]
