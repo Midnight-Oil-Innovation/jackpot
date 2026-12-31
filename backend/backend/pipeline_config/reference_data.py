@@ -13,6 +13,7 @@ from pathlib import Path
 import jackpot_refdata
 from fastapi.responses import JSONResponse
 
+from backend import screening
 from backend.config import get_settings
 from backend.pipeline_config.compatibility import _parse_compatibility_rules
 from backend.responses import error
@@ -31,7 +32,7 @@ def refuse_missing_reference_data(
     A launch that switched screening off does not need commec's databases.
     """
     required = _parse_compatibility_rules(catalog).get("required_databases") or []
-    if (parameters or {}).get("screening") is False:
+    if not screening.enabled(parameters):
         required = [n for n in required if n != "commec"]
     root = reference_root()
     missing = [n for n in required if not jackpot_refdata.is_installed(n, root)]
