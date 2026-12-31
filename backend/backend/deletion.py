@@ -35,6 +35,7 @@ from backend.database import execute_query, execute_write
 from backend.federation.deletion_propagation import enqueue_deletion_events
 from backend.file_fingerprint import object_of
 from backend.notifications import create_notification
+from backend.pipeline_schemas import RESULT_SCHEMAS
 from backend.result_reads import output_dir, output_owners
 from backend.storage import StorageError, delete_file
 
@@ -497,7 +498,9 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str]]:
             # The runner records input_scrub_status just before it starts nextflow.
             started = published or run["input_scrub_status"] is not None
             gone = not (root and root.is_dir() and Path(run["work_dir"]).parent.is_dir())
-            missing = started and (gone or published and not all(f.is_file() for f in files))
+            written = output_owners([sample["sample_id"]], run["pipeline_name"])
+            expected = [root / name for name in written] if root else []
+            missing = started and (gone or published and not all(f.is_file() for f in expected))
             (unaccounted if missing else cleared).append(run["run_id"])
             for file in files:
                 file.unlink(missing_ok=True)
@@ -545,6 +548,12 @@ def vacuum_sample(
     uris -= _named_elsewhere(uris, sample["id"], conn)
 
     sentinel_ts = datetime.now(UTC).isoformat()
+    for table in RESULT_SCHEMAS:  # typed results are data about the sample too
+        execute_write(
+            f"DELETE FROM {table} WHERE sample_id = :sid RETURNING id",  # noqa: S608
+            {"sid": sample["sample_id"]},
+            conn=conn,
+        )
     execute_write(
         "UPDATE pipeline_results SET tombstoned = TRUE, metrics = CAST(:sent AS JSONB), "
         "results_json = CAST(:sent AS JSONB) WHERE sample_id = :sid RETURNING id",

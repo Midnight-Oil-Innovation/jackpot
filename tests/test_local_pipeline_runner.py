@@ -36,6 +36,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = REPO_ROOT / "pipelines" / "nextflow" / "plumbing" / "fixture"
 R1 = "SRR2584863_R1.fastq.gz"
 R2 = "SRR2584863_R2.fastq.gz"
+# A real QUAST report, shared with the parser tests in pipelines/.
+QUAST_REPORT = REPO_ROOT / "pipelines/tests/fixtures/bactopia/assembly/AZ-BACT-001/quast/report.tsv"
 
 # Writes what it was handed into the output directory, so a test can read it
 # back through the run's result_uri.
@@ -79,6 +81,16 @@ reported = rows[:-1] if params.get("stub_drop_last") else rows
         for row in reported
     }}}}}}
 ))
+if Path(value("run")).name == "isolate":
+    report = Path({str(QUAST_REPORT)!r}).read_text()
+    for row in rows[:-1] if params.get("stub_drop_quast") else rows:
+        sample = row["sample"]
+        for tool, name, text in (
+            ("shovill", sample + ".contigs.fa", ">contig00001\\nACGT\\n"),
+            ("quast", "report.tsv", report),
+        ):
+            (outdir / "assembly" / sample / tool).mkdir(parents=True)
+            (outdir / "assembly" / sample / tool / name).write_text(text)
 (outdir / "received.json").write_text(json.dumps(
     {{"argv": args, "params": params, "samples": rows,
       "config": Path(value("-c")).read_text()}}

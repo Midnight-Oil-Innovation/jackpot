@@ -4290,3 +4290,18 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - `sample_pk_in_run` is the one predicate for the result-post route and the manifest loader, which the weblog and log poller reach without that route.
 **Watch out for:**
 - Any new writer of per-sample results must call `sample_pk_in_run` first; the typed tables take `sample_id` as a string with no tie to the run.
+
+---
+
+## Isolate assembly and its metrics (#463) — 2026-12-30
+**What was built:** the `jackpot-isolate` pipeline (fastp, Shovill, QUAST, MultiQC), loading of its QUAST report into `assembly_qc`, and a size, contigs, N50 and GC table on the run's results.
+**Key decisions:**
+- No new read endpoint: `GET /api/v1/pipelines/{run_id}/results` already returns typed rows through `result_reads.run_results`, filtered to the samples the caller may read.
+- fastp, MultiQC and the samplesheet moved to `pipelines/nextflow/modules/reads.nf` so the pipelines share them.
+- Shovill is declared 8 GB, its own floor, and run unmodified. The container VM needs more than that (12 GiB with Rosetta is what this was run on).
+- `n_count` stays empty. QUAST's `# N's per 100 kbp` is a rate; the old parser key lacked the `# ` and so never matched.
+**Watch out for:**
+- A new per-sample output file needs its name in `result_reads.py`, or it belongs to no sample and erasure leaves it behind.
+- Vacuum now deletes the sample's typed result rows.
+- Shovill and QUAST are amd64 only. With Rosetta the fixture run (150,000 pairs) takes about four minutes and Shovill used about 1.5 GiB (sampled), far below the 8 GB its floor demands.
+- Fixture: `pipelines/nextflow/isolate/fixture/fetch.sh`; the reads are not committed.
