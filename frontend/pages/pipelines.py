@@ -176,6 +176,23 @@ def _render_results(client, run: dict) -> None:
                 ],
                 hide_index=True,
             )
+        assembly = (results.get("typed") or {}).get("assembly_qc")
+        if assembly:
+            st.subheader("Assembly")
+            st.dataframe(
+                [
+                    {
+                        "sample_id": a["sample_id"],
+                        "Genome size (bp)": a["total_length"],
+                        "Contigs": a["num_contigs"],
+                        "N50 (bp)": a["n50"],
+                        "GC (%)": a["gc_percent"],
+                    }
+                    for a in assembly
+                ],
+                hide_index=True,
+            )
+            st.caption("QUAST figures, over contigs of 500 bp or more.")
         if results.get("has_multiqc"):
             st.subheader("MultiQC report")
             key = (base, run.get("completed_at"))

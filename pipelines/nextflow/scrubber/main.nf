@@ -20,6 +20,8 @@ params.refdata = null
 // The image is bowtie2 2.5.5 and samtools 1.24, one tag for both architectures.
 // Not a param: a launch parameter must not choose what runs.
 
+include { samplesheet } from '../modules/reads.nf'
+
 process INDEX_HOST {
     container 'community.wave.seqera.io/library/bowtie2_htslib_samtools_pigz:6b1d52d30298d2b2'
     cpus 4
@@ -73,13 +75,7 @@ process SCRUB {
 }
 
 workflow {
-    samples = channel.fromPath(params.input, checkIfExists: true)
-        .splitCsv(header: true)
-        .map { row ->
-            // The sample name reaches shell text above, so it is restricted here too.
-            assert row.sample ==~ /[A-Za-z0-9][A-Za-z0-9._-]*/
-            tuple(row.sample, file(row.fastq_1, checkIfExists: true), file(row.fastq_2, checkIfExists: true))
-        }
+    samples = samplesheet(params.input)
     fasta = file("${params.refdata}/human-chm13v2/*_genomic.fna.gz", checkIfExists: true)
 
     INDEX_HOST(fasta)

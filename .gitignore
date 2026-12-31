@@ -129,3 +129,6 @@ claude-security-guidance-*/
 # Review-triage answers a session writes for its caller to read
 # (`.jackpot-triage/dispositions.json`). Per-run output, never committed.
 .jackpot-triage/
+
+# Isolate fixture reads, fetched by pipelines/nextflow/isolate/fixture/fetch.sh
+pipelines/nextflow/isolate/fixture/*.fastq.gz

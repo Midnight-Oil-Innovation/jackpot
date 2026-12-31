@@ -1,8 +1,23 @@
-Assembly	AZ-BACT-001
-# contigs	42
-Largest contig	512341
-Total length	4812345
-GC (%)	50.58
-N50	281234
-L50	7
-N's per 100 kbp	12.5
+Assembly	SA-1.contigs
+# contigs (>= 0 bp)	41
+# contigs (>= 1000 bp)	18
+# contigs (>= 5000 bp)	13
+# contigs (>= 10000 bp)	12
+# contigs (>= 25000 bp)	10
+# contigs (>= 50000 bp)	8
+Total length (>= 0 bp)	2879733
+Total length (>= 1000 bp)	2871786
+Total length (>= 5000 bp)	2861686
+Total length (>= 10000 bp)	2856145
+Total length (>= 25000 bp)	2816169
+Total length (>= 50000 bp)	2749713
+# contigs	20
+Largest contig	1241252
+Total length	2873414
+GC (%)	32.63
+N50	605839
+N90	105878
+auN	742385.9
+L50	2
+L90	6
+# N's per 100 kbp	0.00

@@ -10,7 +10,9 @@ A successful scrubber run is also the one thing that sets a sample's
 in the same transaction, so nothing reads the originals under that status.
 
 The parsers are written here because the backend may not import from
-``pipelines/`` (Rules 46 and 54).
+``pipelines/`` (Rules 46 and 54). The read pipelines report through MultiQC,
+the isolate pipeline adds a QUAST report per sample, and the scrubber writes
+read-pair counts of its own.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from backend.database import execute_query, execute_write, get_db
 from backend.deletion import lock_live_samples
 from backend.ingest_files import register_file
 from backend.pipeline_results_loader import _infer_file_type
+from backend.pipeline_schemas import RESULT_SCHEMAS
 from backend.result_reads import (
     MULTIQC_REPORT,
     output_dir,
@@ -41,6 +44,17 @@ logger = logging.getLogger(__name__)
 LOAD_FAILED = "Loading results failed: "
 
 MULTIQC_DATA = "multiqc/multiqc_data/multiqc_data.json"
+
+# Row label in QUAST's report.tsv -> assembly_qc column. "# N's per 100 kbp" is
+# left out on purpose: it is a rate, and n_count is a number of bases.
+_QUAST_COLUMNS = {
+    "Total length": "total_length",
+    "# contigs": "num_contigs",
+    "Largest contig": "largest_contig",
+    "N50": "n50",
+    "L50": "l50",
+    "GC (%)": "gc_percent",
+}
 
 
 def parse_multiqc(path: Path) -> dict[str, dict]:
@@ -147,6 +161,43 @@ def _adopt_scrubbed_reads(run: dict, sample_pk: int, sample_id: str, db) -> None
     )
 
 
+def parse_quast(path: Path) -> dict[str, str]:
+    """``{assembly_qc column: value}`` from a one-assembly QUAST ``report.tsv``."""
+    rows = dict(line.split("\t", 1) for line in path.read_text().splitlines() if "\t" in line)
+    if missing := [label for label in _QUAST_COLUMNS if label not in rows]:
+        raise ValueError(f"{path.name} has no row for {', '.join(missing)}")
+    return {column: rows[label] for label, column in _QUAST_COLUMNS.items()}
+
+
+def _load_assembly(run: dict, sample_id: str, db) -> None:
+    relative = f"assembly/{sample_id}/quast/report.tsv"
+    report = output_file(run, relative)
+    if report is None:
+        raise FileNotFoundError(f"{relative} is missing from the output directory")
+    # tool_version stays empty: the report does not say which QUAST wrote it.
+    row = (
+        RESULT_SCHEMAS["assembly_qc"]
+        .model_validate(
+            {
+                "sample_id": sample_id,
+                "tool_name": "QUAST",
+                "assembly_method": "shovill",
+                **parse_quast(report),
+            }
+        )
+        .model_dump(exclude_none=True)
+    )
+    columns = ["run_id", *row]
+    execute_write(
+        f"INSERT INTO assembly_qc ({', '.join(columns)}) "  # noqa: S608 — schema field names
+        f"VALUES ({', '.join(f':{c}' for c in columns)}) "
+        "ON CONFLICT (run_id, sample_id) DO UPDATE SET "
+        + ", ".join(f"{c} = EXCLUDED.{c}" for c in row),
+        {"run_id": run["run_id"], **row},
+        conn=db,
+    )
+
+
 def load_run(run_id: str, status: str = "RUNNING") -> str | None:
     """Load the run's outputs and complete it. Returns the reason if that fails.
 
@@ -199,12 +250,13 @@ def _load(run_id: str, status: str, db) -> None:
     root = output_dir(run)
     if root is None:
         raise ValueError("this run has no output directory on this machine")
-    pipeline = local_runner.pipeline_of(run["pipeline_catalog_id"], db)
-    scrubbing = pipeline == "scrubber"
+    # By the directory that ran, not the row's name: this decides who may say
+    # that reads are clean.
+    scrubbing = local_runner.pipeline_of(run["pipeline_catalog_id"], db) == "scrubber"
     if not scrubbing and not output_file(run, MULTIQC_REPORT):
         raise FileNotFoundError(f"{MULTIQC_REPORT} is missing from the output directory")
 
-    owners = output_owners(samples, pipeline)
+    owners = output_owners(samples)
     for relative in output_files(run):
         owner = owners.get(relative)
         execute_write(
@@ -252,6 +304,8 @@ def _load(run_id: str, status: str, db) -> None:
             },
             conn=db,
         )
+        if run["pipeline_name"] == "jackpot-isolate":
+            _load_assembly(run, sample_id, db)
 
     execute_write(
         """
