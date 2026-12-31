@@ -4305,3 +4305,17 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - Vacuum now deletes the sample's typed result rows.
 - Shovill and QUAST are amd64 only. With Rosetta the fixture run (150,000 pairs) takes about four minutes and Shovill used about 1.5 GiB (sampled), far below the 8 GB its floor demands.
 - Fixture: `pipelines/nextflow/isolate/fixture/fetch.sh`; the reads are not committed.
+
+---
+
+## Isolate MLST, AMR and virulence (#465) — 2026-12-30
+**What was built:** `jackpot-isolate` runs `mlst` and `amrfinder --plus` on the assembly, the loader writes `typing_results` and `amr_results`, and the run page shows the sequence type and the genes with the tool and database versions.
+**Key decisions:**
+- The raw AMRFinderPlus table is parsed, not hAMRonization's. hAMRonization drops all virulence rows and the `INTERNAL_STOP` row, and its `AMRResult` has no element type, so stress genes read as resistance. `amr_results` gained `element_type` (AMR, STRESS, VIRULENCE) and `method`.
+- The pipeline writes `<sample>.versions.json` beside each tool's table, because only the process that ran the tool knows its version and its database's. The loader stamps those, never the pipeline version.
+- The unindexed AMRFinderPlus database `jackpot refdata` installs (#480) is handled in the process: an indexed database is used as it is, otherwise `amrfinder_index` runs on a copy (the staged directory is read-only, and `refdata verify` would flag a changed one). Once #480 indexes at fetch time the copy branch never runs.
+- The runner passes `refdata_dir` to Nextflow after the launch parameters, so a parameter cannot point the pipeline at another directory. The catalog row now requires `mlst` and `amrfinderplus`, so the pre-launch check refuses a launch without them.
+**Watch out for:**
+- The migration appends to `required_databases` rather than replacing it, so another pipeline migration for the same row composes.
+- `mlst`, AMRFinderPlus and their versions files are sample-owned in `result_reads.py`; a new per-sample output must be listed there or erasure leaves it behind.
+- Counts on NCBI's assembly of SRR7706409 (13 AMR, 2 STRESS, 19 VIRULENCE, ST 8) are asserted against canned real output. A Shovill assembly of the 150,000-pair fixture finds a different set; the opt-in real test asserts ST 8, mecA and blaZ only.

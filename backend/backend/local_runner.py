@@ -266,10 +266,15 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         {"s": json.dumps(scrubbed), "id": run["id"]},
     )
     params = run_dir / "params.json"
-    # input and outdir go last: a launch parameter must not redirect either.
+    # input, outdir and refdata_dir go last: a launch parameter must not redirect any.
     params.write_text(
         json.dumps(
-            (run["parameters"] or {}) | {"input": str(samplesheet), "outdir": run["result_uri"]}
+            (run["parameters"] or {})
+            | {
+                "input": str(samplesheet),
+                "outdir": run["result_uri"],
+                "refdata_dir": str(Path(get_settings().reference_data_dir).expanduser().resolve()),
+            }
         )
     )
 
