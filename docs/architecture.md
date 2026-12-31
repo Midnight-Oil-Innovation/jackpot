@@ -27,7 +27,7 @@ JACKPOT is an operator-agnostic pathogen genomics and sample management platform
 
 The platform is **laptop-first, not cloud-first**. Cloud is the upgrade path, not the assumed path. The default `jackpot init` targets self-hosted commodity infrastructure. The default storage assumption is that the operator already has storage. The default executor is local Nextflow with a clear path to Slurm, HPC clusters, or cloud-burst. Cloud-native features (GKE, Cloud DLP, Workload Identity Federation) are scenario-specific configurations, not the baseline.
 
-Four deployment scenarios cover the architectural surface — self-hosted commodity (A), HPC (B), single-org cloud (C), and CI test (D). Multi-organization hosted-SaaS, federation membership, and Indigenous data sovereignty are runtime configurations applied on top of these scenarios rather than separate install paths. Federated learning capabilities (NVIDIA FLARE, PyTorch, ONNX) are installed by default in every deployment; the cryptographic infrastructure for homomorphic federated computation (TenSEAL, OpenFHE) is similarly present. Whether these capabilities are exercised depends on peer configuration, not on install-time choices.
+Four deployment scenarios cover the architectural surface — self-hosted commodity (A), HPC (B), single-org cloud (C), and CI test (D). Multi-organization hosted-SaaS, federation membership, and Indigenous data sovereignty are runtime configurations applied on top of these scenarios rather than separate install paths. Federated learning capabilities (Flower, PyTorch, ONNX) are installed by default in every deployment; encrypted federated computation runs behind the compute seam (ADR-0018), and its library is not fixed (ADR-0021). Whether these capabilities are exercised depends on peer configuration, not on install-time choices.
 
 The architectural pattern most distinctive to JACKPOT is its tiered metadata quality model — `PRELIMINARY / ANALYZABLE / SUBMITTABLE` — which makes metadata completeness a first-class queryable property. This pattern is endorsed by WHO's *Guiding principles for pathogen genome data sharing* (Principle 3), the WHO Attributes document for genomic data-sharing platforms (Section 2.6), and the PHA4GE SARS-CoV-2 contextual data standard (Griffiths et al. 2022). The pattern is detailed in §11.
 
@@ -221,7 +221,7 @@ Automated testing environment. Minimal infrastructure, ephemeral, no real worklo
 - Mock auth (single test user with all roles)
 - In-memory or temp-disk storage
 - Local-only Nextflow execution
-- ML stack (PyTorch, FLARE, ONNX) optional — installed only for tests that exercise them
+- ML stack (PyTorch, Flower, ONNX) optional — installed only for tests that exercise them
 
 Scenario D doesn't have an interactive `jackpot init` flow. Configuration is generated programmatically by the test harness.
 
@@ -275,9 +275,9 @@ The platform stack, by layer:
 
 **Workspace (in scenarios C and B).** JupyterHub on GKE (Scenario C) or on the institutional HPC (Scenario B). Three researcher Hub profiles: lightweight (CPU only), GPU-enabled, and large-memory.
 
-**ML stack — installed by default in every deployment.** PyTorch (CPU or CUDA, auto-detected via `nvidia-smi` at install). NVIDIA FLARE for federated learning. ONNX and ONNX Runtime for model interchange. scikit-learn for classical machine learning. These are core dependencies, not optional installs.
+**ML stack — installed by default in every deployment.** PyTorch (CPU or CUDA, auto-detected via `nvidia-smi` at install). Flower for federated learning (ADR-0024). ONNX and ONNX Runtime for model interchange. scikit-learn for classical machine learning. These are core dependencies, not optional installs.
 
-**Privacy and federation primitives.** TenSEAL or OpenFHE for homomorphic encryption workloads (specifically cryptWWDB). NVIDIA FLARE handles differential privacy, secure aggregation, private set intersection, and homomorphic encryption for FL workloads. PySyft is available as an alternate framework for specific MPC workloads where FLARE's primitives are insufficient.
+**Privacy and federation primitives.** Flower is the FL substrate and supplies secure aggregation for FL workloads. The other privacy primitives do not come from the FL framework. Differential privacy is applied through the release layer (ADR-0022). Homomorphic encryption workloads, specifically the cryptWWDB mass balance, run behind the compute seam with a versioned wire format (ADR-0018), and the encryption library is not fixed (ADR-0021). TenSEAL reproduces the published single-key baseline; it has no multiparty API, so the backend that removes the single decryptor is selected once the construction is settled. Private set intersection has no assigned component yet. PySyft is available as an alternate framework for specific MPC workloads where Flower's primitives are insufficient.
 
 **Background jobs.** APScheduler for in-process scheduled jobs (e.g., periodic file verification, scrubber queue management). Works across all scenarios from laptop to cloud. For multi-pod deployments in Scenario C, APScheduler is configured with leader election or disabled in favor of a Kubernetes CronJob.
 
@@ -384,7 +384,7 @@ The `gac` shell function provides a single-step lint-format-commit workflow (see
 
 - One interactive flow handles all four scenarios via OS detection plus a small number of policy questions
 - Federation is not asked at install time — federation services are installed by default and activated by adding peers post-install
-- ML stack (PyTorch, FLARE, ONNX) is installed by default; no developer-vs-operator role discrepancy
+- ML stack (PyTorch, Flower, ONNX) is installed by default; no developer-vs-operator role discrepancy
 - Sovereignty is not asked at install time — it is a post-install runtime policy configuration
 
 ### 6.2 The interactive flow
@@ -1332,20 +1332,22 @@ A deployment that never adds a peer simply has these services dormant. A deploym
 
 ### 20.4 Federated learning workload
 
+> **The FL substrate is decided by ADR-0024** (`docs/adr/0024-flower-is-the-fl-substrate.md`, 2026-12-30), which supersedes the May 2026 choice recorded in earlier revisions of this section.
+
 JACKPOT supports FL as a first-class workload via the L2 multi-round pattern:
 
-- **FL substrate: NVIDIA FLARE.** Selected as the primary FL substrate based on its production maturity, built-in privacy primitives (DP, HE, secure aggregation, PSI), healthcare deployment track record, and the unified Flower+PySyft-equivalent stack it provides in a single framework.
+- **FL substrate: Flower.** Selected because the PPFL evaluation testbed and the planned DP-FL integration JACKPOT intends to adopt both target it (ADR-0024). Privacy primitives are not bundled with the substrate: differential privacy comes from the release layer and encrypted computation from the compute seam. Federated statistics come first and need no FL framework; Flower is used when a model must be trained across sites.
 - **ML framework: PyTorch.** Primary. scikit-learn for classical ML.
 - **Model interchange: ONNX.** For Hugging Face imports and cross-system deployment.
 - **Round orchestration.** `federation_jobs` tracks multi-round federated computations: rounds, participants, status, current model checkpoint reference. The hub coordinates rounds; participants execute local training; the hub aggregates.
 - **Per-round cohort selection.** An FL round can target a subset of peers (e.g., 8 of 30 federated peers participate in this round); the cohort is captured per-round.
-- **Secure aggregation.** FLARE's built-in secure aggregation filters apply at the hub during model update collection.
+- **Secure aggregation.** Flower's secure aggregation protocol applies during model update collection. Its security level is semi-honest, and differential privacy is still required for any federated training (ADR-0024).
 
 ### 20.5 cryptWWDB workload (sibling to FL, not a subtype)
 
 cryptWWDB — encrypted wastewater federated computation per Driver et al. 2024 — is supported as a sibling workload to FL, using different infrastructure:
 
-- **HE library: TenSEAL or OpenFHE** (separate from FLARE). TenSEAL is what Driver et al. used; OpenFHE is a more recent alternative.
+- **HE backend: not fixed (ADR-0021).** It is separate from the FL substrate and runs behind the compute seam with a versioned wire format (ADR-0018). TenSEAL, which Driver et al. used, serves as the single-key baseline. It has no multiparty API, so the backend that removes the single decryptor is selected once the construction is settled.
 - **Three roles** in cryptWWDB: querying municipality, data-source municipality, and `data_source_lab` (a fourth federation role added for this workload).
 - **Policy checker module** sits between the federation router and the HE compute backend, enforcing access controls and detecting repeated queries.
 - **Encrypted operand routing.** The federation router handles opaque ciphertext payloads, routing them between municipalities and the Lab without parsing or filtering contents.
@@ -1583,7 +1585,7 @@ The May 2026 architectural reframing landed several new commitments that shape M
 
 **Phase P0m — Remaining pipeline adoptions (Month 4-5, parallel).** MycoSNP-NF, Aquascope, Tostadas, MicrobeTrace, PHES-ODM alignment. Largely parallel to deployment work.
 
-**Federation Stage 1 (Month 4-6, expanded scope).** FL substrate (NVIDIA FLARE) integration, cryptWWDB Stage 1 with `data_source_lab` role and policy checker (B-CWB-FED-1, B-CWB-POLICY-1), FL round orchestration, model artifact store, L1 query federation, L2 hub coordination for FL. Expanded scope (~8-10 weeks vs originally-scoped 4-6) because FL and cryptWWDB both need infrastructure in v1.
+**Federation Stage 1 (Month 4-6, expanded scope).** FL substrate (Flower) integration, cryptWWDB Stage 1 with `data_source_lab` role and policy checker (B-CWB-FED-1, B-CWB-POLICY-1), FL round orchestration, model artifact store, L1 query federation, L2 hub coordination for FL. Expanded scope (~8-10 weeks vs originally-scoped 4-6) because FL and cryptWWDB both need infrastructure in v1.
 
 **Future — Year 2+.** L3 bidirectional federation, TESSy export, Beacon v2 endpoint, Crypt4GH support, named policy profile framework, collective decision-making sovereignty pattern.
 
@@ -1689,7 +1691,7 @@ The platform's architectural commitments are anchored in published guidance:
 - Thorogood A, Rehm HL, Goodhand P, Page AJH, Joly Y, Baudis M, et al. *International federation of genomic medicine databases using GA4GH standards.* Cell Genomics. 2021;1(2):100032. doi:10.1016/j.xgen.2021.100032.
 
 **Federated learning frameworks and benchmarks.**
-- Roth HR, et al. *NVIDIA FLARE: Federated Learning from Simulation to Real-World.* arXiv:2210.13291. 2022.
+- Beutel DJ, et al. *Flower: A Friendly Federated Learning Research Framework.* arXiv:2007.14390. 2020.
 - Riedel et al. *FL framework comparison.* 2024. (Per the 9-paper review; full citation in `spec.md` deltas.)
 
 **cryptWWDB and privacy-preserving federated computation.**
