@@ -1,7 +1,7 @@
 > **Status:** Canonical — working spec for running pipelines on uploaded FASTQ, screening and anomaly detection.
-<!-- last_verified: 2026-12-29 -->
+<!-- last_verified: 2026-12-31 -->
 <!-- verified_by: manual -->
-<!-- verified_against: 4600ce3 -->
+<!-- verified_against: 0e04bf0 -->
 
 # Pipeline, screening and detection spec
 
@@ -152,10 +152,33 @@ Fixed inside milestones 1 and 2:
 Screening: commec on assembled contigs. It flags and never blocks. SeqScreen
 is second.
 
-Detection, first version, CPU only, per collection site: unclassified
-fraction, a k-mer outlier score against the site's baseline, and the
-trajectory of both over time. The written limit on its claim: it flags
-samples unusual for their site; it does not detect unknown pathogens.
+Detection, first version, CPU only, per collection site, four things:
+unclassified fraction, a k-mer outlier score against the site's baseline, the
+composition — a taxon absent from the site's approved baseline, at an
+abundance above the baseline's own leave-one-out maximum — and the trajectory
+of the first two over time. The written limit on its claim: it flags samples
+unusual for their site; it does not detect unknown pathogens.
+
+Composition is a signal because the k-mer arm measurably is not one: on the
+fixture the 2% *Vibrio cholerae* spike sits at Hellinger distance 0.015 from
+the baseline mean 6-mer vector, against a baseline leave-one-out median of
+0.015 and maximum of 0.055, so the spike is inside ordinary baseline variation
+while Bracken puts *V. cholerae* top of the spiked sample at 6.9% of
+classified reads and in no baseline sample at all. Measurements in
+`pipelines/nextflow/metagenomics/fixture/README.md`.
+
+Every bound is the baseline's own leave-one-out maximum, not a constant, and a
+baseline is fit from at least 8 approved samples. Eight is knowingly
+uncalibrated and carries a stated cost: a fresh draw from the site's own
+distribution is the largest of `n + 1` values with probability `1 / (n + 1)`,
+about 11% per signal at eight, against the 95% specificity ADR-0020 names,
+which needs 19. The rate is published beside every score rather than inferred.
+Below the floor the site shows "immature" and no score, per ADR-0020.
+
+A baseline is statistics of other samples, so it is shown whole or not at all:
+a caller who cannot read every member of a lab's baseline is shown no member
+count, no bounds, no false-alarm rate and no scores for that lab's samples,
+rather than a score fit from the subset they can read. ADR-0033.
 
 Order of evidence follows the gate model: screening gates novelty scoring,
 then tolerance, then budget. This supersedes the score-fusion section of
