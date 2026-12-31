@@ -7,11 +7,14 @@ caller is allowed to see and passes that in as a ``SampleAccess``.
 
 from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi.encoders import jsonable_encoder
 
+from backend import detection_provenance
 from backend.database import execute_query
 from backend.pipeline_schemas import RESULT_SCHEMAS
 
@@ -41,6 +44,15 @@ _COMPOSITION_OUTPUTS = (
     f"bracken/{{0}}_{KRAKEN2_DATABASE}.bracken.tsv",
     "bracken/{0}.bracken.version",
 )
+# What the metagenomics pipeline writes only for some samples or some launches: a
+# k-mer vector for a scrubbed sample, MEGAHIT's contigs and figures when the launch
+# asked for assembly. They are the sample's, and erased with it, but a run that
+# lacks them is not missing anything.
+_OPTIONAL_COMPOSITION_OUTPUTS = (
+    "kmer/{0}.kmer.json",
+    "megahit/{0}.contigs.fa.gz",
+    "megahit/{0}.assembly.json",
+)
 # Not in _PUBLISHED: the screen may legitimately write nothing (its process is allowed to
 # fail), and a file that was never written is no reason to doubt an erasure. The row
 # stored in its place says the sample was not cleared.
@@ -66,13 +78,14 @@ def output_owners(samples, pipeline: str | None = None) -> dict[str, str]:
     Exact names from the pipelines' publish rules: a prefix match would give
     sample "A"'s ``A_R1.trimmed.fastq.gz`` to a sample named "A_R1". Without
     ``pipeline`` these are all the names any pipeline gives a sample; with it,
-    only the files that pipeline writes.
+    only the files that pipeline always writes.
     """
     names = (
         _READ_OUTPUTS
         + _ASSEMBLY_OUTPUTS
         + _SPECIES_OUTPUTS
         + _COMPOSITION_OUTPUTS
+        + _OPTIONAL_COMPOSITION_OUTPUTS
         + _SCRUB_OUTPUTS
         + _SCREENING_OUTPUTS
         if pipeline is None
@@ -214,3 +227,74 @@ def run_results(run: dict, access: SampleAccess, db) -> dict:
         ],
         "has_multiqc": access.every_sample and output_file(run, MULTIQC_REPORT) is not None,
     }
+
+
+# The species a site's series shows by name; the rest are summed.
+SITE_SERIES_TAXA = 10
+
+
+def site_series(
+    site: str, readable_in: Callable[[str], frozenset[str]], db, top: int = SITE_SERIES_TAXA
+) -> dict:
+    """One collection site's samples over time: composition and unclassified fraction.
+
+    A sample appears once, from the newest completed run that read it. ``readable_in``
+    says which of a run's samples the caller may see; it is the caller's own check
+    for that run (``/results`` asks the same), so this view shows no sample, and no
+    column of one, that the run's own results would not. It adds no access of its own.
+    The k-mer vector is left out: it is for the scoring, not for reading.
+
+    The site and date are the sample's (``samples``), never what a result row says: a
+    run reporting another site's key cannot put its sample into that site's series.
+
+    ``taxa`` are the ``top`` species with the highest mean abundance across the
+    samples shown, and each sample's ``abundance`` has all of them (0.0 where Bracken
+    did not list one). ``other_percent`` is every other species Bracken listed.
+    """
+    candidates = execute_query(
+        """
+        SELECT d.run_id, d.sample_id, s.date_collected AS collection_date, d.total_reads,
+               d.unclassified_fraction, d.platform, d.batch,
+               d.host_reads_removed, d.host_depleted_reads
+        FROM detection_inputs d
+        JOIN pipeline_runs r ON r.run_id = d.run_id
+        JOIN samples s ON s.sample_id = d.sample_id
+        WHERE s.wwtp_name = :site AND r.status = 'COMPLETED' AND r.pipeline_name = :pipeline
+        ORDER BY r.completed_at DESC, d.id DESC
+        """,
+        {"site": site, "pipeline": detection_provenance.METAGENOMICS_PIPELINE},
+        conn=db,
+    )
+    newest: dict[str, dict] = {}
+    for row in candidates:
+        if row["sample_id"] not in newest and row["sample_id"] in readable_in(row["run_id"]):
+            newest[row["sample_id"]] = row
+    if not newest:
+        return {"site": site, "taxa": [], "samples": []}
+
+    species: dict[tuple[str, str], dict[str, float]] = defaultdict(dict)
+    for row in execute_query(
+        "SELECT run_id, sample_id, taxon_name, abundance_percent FROM taxonomic_profile "
+        "WHERE tool_name = 'bracken' AND rank = 'species' AND sample_id = ANY(:samples)",
+        {"samples": list(newest)},
+        conn=db,
+    ):
+        species[(row["run_id"], row["sample_id"])][row["taxon_name"]] = row["abundance_percent"]
+
+    shown = {sid: species[(row["run_id"], sid)] for sid, row in newest.items()}
+    mean = defaultdict(float)
+    for found in shown.values():
+        for name, percent in found.items():
+            mean[name] += percent / len(shown)
+    taxa = sorted(mean, key=lambda name: (-mean[name], name))[:top]
+
+    samples = [
+        {
+            **row,
+            "abundance": {name: shown[sid].get(name, 0.0) for name in taxa},
+            "other_percent": round(sum(p for n, p in shown[sid].items() if n not in taxa), 4),
+        }
+        for sid, row in newest.items()
+    ]
+    samples.sort(key=lambda s: (s["collection_date"] is None, s["collection_date"], s["sample_id"]))
+    return jsonable_encoder({"site": site, "taxa": taxa, "samples": samples})

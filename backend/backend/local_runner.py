@@ -396,7 +396,10 @@ def _check_read_type(sample_id: str, read_type: str, paths: list[str]) -> None:
 
 
 def _write_samplesheet(path: Path, sample_pks: list[int], single_ok: bool) -> dict[str, str]:
-    """One ``sample,fastq_1,fastq_2,read_type`` row per sample, from its file references.
+    """One ``sample,fastq_1,fastq_2,read_type,scrubbed`` row per sample, from its files.
+
+    ``scrubbed`` is ``true`` when the scrubber has cleaned the reads in the row, and is
+    how a pipeline knows it may keep something derived from them.
 
     A sample is one R1/R2 pair. With ``single_ok`` it may instead be one FASTQ of
     any direction, written with an empty ``fastq_2``; its platform must then say
@@ -427,11 +430,12 @@ def _write_samplesheet(path: Path, sample_pks: list[int], single_ok: bool) -> di
 
     with path.open("w", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["sample", "fastq_1", "fastq_2", "read_type"])
+        writer.writerow(["sample", "fastq_1", "fastq_2", "read_type", "scrubbed"])
         for sample_id, files in samples.items():
             if not is_safe_sample_id(sample_id):
                 raise ValueError(f"unsafe sample id {sample_id!r}. {SAMPLE_ID_RULE}")
             read_type = _READ_TYPES.get(files[0]["sequencing_platform"], "")
+            scrubbed = str(files[0]["scrub_status"] == "COMPLETE").lower()
             if single_ok and len(files) == 1 and files[0]["file_type"] == "FASTQ":
                 if not read_type:
                     raise ValueError(
@@ -440,7 +444,7 @@ def _write_samplesheet(path: Path, sample_pks: list[int], single_ok: bool) -> di
                     )
                 only = _local_path(files[0]["uri"])
                 _check_read_type(sample_id, read_type, [only])
-                writer.writerow([sample_id, only, "", read_type])
+                writer.writerow([sample_id, only, "", read_type, scrubbed])
                 continue
             if single_ok and len(files) > 2:
                 raise ValueError(
@@ -458,7 +462,7 @@ def _write_samplesheet(path: Path, sample_pks: list[int], single_ok: bool) -> di
                 reads.append(_local_path(uris[0]))
             if single_ok:
                 _check_read_type(sample_id, read_type, reads)
-            writer.writerow([sample_id, *reads, read_type])
+            writer.writerow([sample_id, *reads, read_type, scrubbed])
     return {str(row["id"]): row["scrub_status"] for row in rows}
 
 
