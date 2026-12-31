@@ -1,15 +1,23 @@
 // JACKPOT bacterial isolate pipeline: read trimming (fastp), assembly (Shovill),
-// assembly metrics (QUAST), species and contamination (Kraken2, Bracken) and a
-// MultiQC report on the reads.
+// assembly metrics (QUAST), species and contamination (Kraken2, Bracken), MLST,
+// AMRFinderPlus and a MultiQC report on the reads.
 //
-// --input       CSV samplesheet with columns sample,fastq_1,fastq_2
-// --outdir      where fastp/, assembly/<sample>/, kraken2/, bracken/ and
-//               multiqc/ are written
-// --min_length  fastp --length_required
-// --refdata     the `jackpot refdata` directory; needs kraken2-standard-8gb
-// --kraken2_memory_mapping
-//               read Kraken2's 7.5 GB table from disk, for a container VM that
-//               cannot hold it. Slower.
+//   --input      CSV samplesheet with the columns sample,fastq_1,fastq_2
+//   --outdir     where fastp/, assembly/<sample>/, kraken2/, bracken/, mlst/,
+//                amrfinderplus/ and multiqc/ are written
+//   --min_length fastp --length_required
+//   --refdata    the `jackpot refdata` directory; needs kraken2-standard-8gb,
+//                mlst and amrfinderplus, which are read, never written and never
+//                downloaded
+//   --kraken2_memory_mapping
+//                read Kraken2's 7.5 GB table from disk, for a container VM that
+//                cannot hold it. Slower.
+//
+// mlst/<sample>.tsv is mlst's own output. amrfinderplus/<sample>.tsv is the raw
+// `amrfinder --plus` table, with its Type column (AMR, STRESS, VIRULENCE), not
+// hAMRonization's, which drops the virulence genes. Beside each is
+// <sample>.versions.json: the tool's version and the database's, which only the
+// process that ran the tool can tell.
 //
 // The assembly/ layout is the one pipelines/bactopia/parsers/assembly.py reads,
 // kraken2/ the one pipelines/grandeur/parsers/kraken2.py reads.
@@ -20,8 +28,8 @@
 
 params.input = null
 params.outdir = null
-params.min_length = 15
 params.refdata = null
+params.min_length = 15
 params.kraken2_memory_mapping = false
 
 include { samplesheet; FASTP; MULTIQC } from '../modules/reads'
@@ -143,16 +151,93 @@ def bracken_read_length(fastp_json) {
     [50, 75, 100, 150, 200, 250, 300].min { (it - mean).abs() }
 }
 
+// A database directory of the reference data tree, as a path the process can read.
+def refdb(name) {
+    if (!params.refdata) {
+        error 'refdata is not set'
+    }
+    // Resolved, so that the container is given the directory a
+    // `jackpot refdata register` link points at.
+    file("${params.refdata}/${name}", checkIfExists: true).toRealPath()
+}
+
+process MLST {
+    tag "${sample}"
+    container 'community.wave.seqera.io/library/mlst:2.35.0--676d572b45193d77'
+    cpus 2
+    memory '2 GB'
+    publishDir params.outdir, mode: 'copy'
+
+    input:
+    tuple val(sample), path(contigs)
+    path mlst_db, stageAs: 'mlst_db'
+
+    output:
+    path "mlst/${sample}.tsv"
+    path "mlst/${sample}.versions.json"
+
+    script:
+    """
+    mkdir mlst
+    mlst --quiet --threads ${task.cpus} \\
+        --datadir mlst_db/db/pubmlst --blastdb mlst_db/db/blast/mlst.fa \\
+        ${contigs} > mlst/${sample}.tsv
+    # Assigned first, so a tool that cannot report its version fails the task
+    # instead of recording an empty one.
+    tool_version=\$(mlst --version | cut -d' ' -f2)
+    database_version=\$(cat mlst_db/db/VERSION.txt)
+    printf '{"tool_version": "%s", "database_version": "%s"}\\n' \\
+        "\$tool_version" "\$database_version" > mlst/${sample}.versions.json
+    """
+}
+
+process AMRFINDERPLUS {
+    tag "${sample}"
+    container 'community.wave.seqera.io/library/ncbi-amrfinderplus:4.2.7--60903f6584a51c19'
+    cpus 2
+    memory '4 GB'
+    publishDir params.outdir, mode: 'copy'
+
+    input:
+    tuple val(sample), path(contigs)
+    path amr_db, stageAs: 'amr_db'
+
+    output:
+    path "amrfinderplus/${sample}.tsv"
+    path "amrfinderplus/${sample}.versions.json"
+
+    script:
+    // `jackpot refdata fetch` leaves the database unindexed, and amrfinder refuses
+    // an unindexed one. An indexed one is used as it is; otherwise it is indexed in
+    // a copy (+116 MB, a few seconds), because the staged directory is read-only and
+    // is not ours to change. Nothing downloads: `amrfinder -u` is never run.
+    """
+    db=amr_db
+    if [ ! -e amr_db/AMRProt.fa.phr ]; then
+        cp -rL amr_db amr_db_indexed
+        amrfinder_index amr_db_indexed
+        db=amr_db_indexed
+    fi
+    mkdir amrfinderplus
+    amrfinder --nucleotide ${contigs} --plus --database "\$db" --threads ${task.cpus} \\
+        --output amrfinderplus/${sample}.tsv
+    tool_version=\$(amrfinder --version)
+    database_version=\$(cat "\$db"/version.txt)
+    printf '{"tool_version": "%s", "database_version": "%s"}\\n' \\
+        "\$tool_version" "\$database_version" > amrfinderplus/${sample}.versions.json
+    """
+}
+
 workflow {
     FASTP(samplesheet(params.input))
     SHOVILL(FASTP.out.reads)
     QUAST(SHOVILL.out)
-    // Resolved, so that the container is given the directory a
-    // `jackpot refdata register` link points at.
-    def db = file("${params.refdata}/kraken2-standard-8gb", checkIfExists: true).toRealPath()
+    def db = refdb('kraken2-standard-8gb')
     // After the assemblies: a small container VM cannot hold both at once.
     KRAKEN2(FASTP.out.reads, db, SHOVILL.out.collect().map { true })
     lengths = FASTP.out.json.map { tuple(it.name - '.fastp.json', bracken_read_length(it)) }
     BRACKEN(KRAKEN2.out.join(lengths), db)
+    MLST(SHOVILL.out, refdb('mlst'))
+    AMRFINDERPLUS(SHOVILL.out, refdb('amrfinderplus'))
     MULTIQC(FASTP.out.json.collect())
 }

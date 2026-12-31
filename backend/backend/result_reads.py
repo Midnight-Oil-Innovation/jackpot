@@ -23,7 +23,14 @@ _READ_OUTPUTS = (
     "fastp/{0}_R1.trimmed.fastq.gz",
     "fastp/{0}_R2.trimmed.fastq.gz",
 )
-_ASSEMBLY_OUTPUTS = ("assembly/{0}/shovill/{0}.contigs.fa", "assembly/{0}/quast/report.tsv")
+_ASSEMBLY_OUTPUTS = (
+    "assembly/{0}/shovill/{0}.contigs.fa",
+    "assembly/{0}/quast/report.tsv",
+    "mlst/{0}.tsv",
+    "mlst/{0}.versions.json",
+    "amrfinderplus/{0}.tsv",
+    "amrfinderplus/{0}.versions.json",
+)
 _SPECIES_OUTPUTS = ("kraken2/{0}_report.txt", "bracken/{0}_report.txt")
 _SCRUB_OUTPUTS = (
     "scrub/{0}.scrub.json",

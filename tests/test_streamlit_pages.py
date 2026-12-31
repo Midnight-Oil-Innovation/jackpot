@@ -566,3 +566,110 @@ def test_run_results_show_species_and_contamination(stubbed_streamlit, fake_clie
             "Unclassified (%)": 2.96,
         }
     ] in tables
+
+
+def test_run_results_show_the_sequence_type_and_the_genes_found(stubbed_streamlit, fake_client):
+    page = _reload_page("frontend.pages.pipelines")
+
+    def gene(symbol, element_type, **extra):
+        return {
+            "sample_id": "S1",
+            "gene_symbol": symbol,
+            "gene_name": f"{symbol} protein",
+            "element_type": element_type,
+            "drug_class": None,
+            "drug": None,
+            "identity_percent": 100.0,
+            "coverage_percent": 99.5,
+            "method": "EXACTX",
+            "tool_version": "4.2.7",
+            "reference_database": "AMRFinderPlus 2026-10-29.1",
+        } | extra
+
+    fake_client.canned = {
+        ("GET", "/api/v1/pipelines/jp-1/results"): {
+            "typed": {
+                "typing_results": [
+                    {
+                        "sample_id": "S1",
+                        "scheme": "saureus",
+                        "sequence_type": "8",
+                        "tool_version": "2.35.0",
+                        "scheme_version": "2025-12-29",
+                    }
+                ],
+                "amr_results": [
+                    gene("mecA", "AMR", drug_class="BETA-LACTAM", drug="METHICILLIN"),
+                    gene("lukF-PV", "VIRULENCE"),
+                    gene("cadD", "STRESS", method="BLASTX"),
+                ],
+            }
+        }
+    }
+
+    page._render_results(fake_client, {"run_id": "jp-1", "status": "COMPLETED"})
+
+    typing, genes = [args[0] for name, args, _ in stubbed_streamlit.calls if name == "dataframe"]
+    assert typing == [{"sample_id": "S1", "Scheme": "saureus", "Sequence type": "8"}]
+    assert [(g["Type"], g["Gene"]) for g in genes] == [
+        ("AMR", "mecA"),
+        ("STRESS", "cadD"),
+        ("VIRULENCE", "lukF-PV"),
+    ]
+    assert genes[0] == {
+        "sample_id": "S1",
+        "Type": "AMR",
+        "Gene": "mecA",
+        "Name": "mecA protein",
+        "Class": "BETA-LACTAM",
+        "Subclass": "METHICILLIN",
+        "Identity (%)": 100.0,
+        "Coverage (%)": 99.5,
+        "Method": "EXACTX",
+    }
+    texts = " ".join(args[0] for name, args, _ in stubbed_streamlit.calls if name == "text")
+    # Versions are shown, so a call can be traced to the database that made it.
+    assert "mlst 2.35.0" in texts and "2025-12-29" in texts
+    assert "AMRFinderPlus 4.2.7" in texts and "2026-10-29.1" in texts
+
+
+def test_tool_reported_versions_are_never_rendered_as_markdown(stubbed_streamlit, fake_client):
+    page = _reload_page("frontend.pages.pipelines")
+    hostile = "![x](http://example.invalid/x) **bold**"
+    fake_client.canned = {
+        ("GET", "/api/v1/pipelines/jp-1/results"): {
+            "typed": {
+                "typing_results": [
+                    {
+                        "sample_id": "S1",
+                        "scheme": "saureus",
+                        "sequence_type": "8",
+                        "tool_version": hostile,
+                        "scheme_version": hostile,
+                    }
+                ],
+                "amr_results": [
+                    {
+                        "sample_id": "S1",
+                        "gene_symbol": "mecA",
+                        "gene_name": "mecA protein",
+                        "element_type": "AMR",
+                        "drug_class": None,
+                        "drug": None,
+                        "identity_percent": 100.0,
+                        "coverage_percent": 100.0,
+                        "method": "EXACTX",
+                        "tool_version": hostile,
+                        "reference_database": f"AMRFinderPlus {hostile}",
+                    }
+                ],
+            }
+        }
+    }
+
+    page._render_results(fake_client, {"run_id": "jp-1", "status": "COMPLETED"})
+
+    showing = [
+        name for name, args, _ in stubbed_streamlit.calls if args and hostile in str(args[0])
+    ]
+    assert showing == ["text", "text"]

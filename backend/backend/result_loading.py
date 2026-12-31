@@ -11,8 +11,11 @@ in the same transaction, so nothing reads the originals under that status.
 
 The parsers are written here because the backend may not import from
 ``pipelines/`` (Rules 46 and 54). The read pipelines report through MultiQC,
-the isolate pipeline adds a QUAST report and the Kraken2 and Bracken reports
-per sample, and the scrubber writes read-pair counts of its own.
+the isolate pipeline adds, per sample, a QUAST report, the Kraken2 and Bracken
+reports, an ``mlst`` call and the raw AMRFinderPlus table, and the scrubber writes
+read-pair counts of its own. The AMRFinderPlus table is read directly:
+hAMRonization drops the virulence genes and the ``INTERNAL_STOP`` rows this loader
+exists to keep.
 """
 
 from __future__ import annotations
@@ -20,8 +23,11 @@ from __future__ import annotations
 import csv
 import json
 import logging
+import re
+from collections.abc import Callable
 from itertools import takewhile
 from pathlib import Path
+from typing import Any
 
 import jackpot_refdata
 
@@ -48,6 +54,8 @@ MULTIQC_DATA = "multiqc/multiqc_data/multiqc_data.json"
 
 # The database the isolate pipeline classifies with.
 _KRAKEN2_DATABASE = "kraken2-standard-8gb"
+
+_MLST_ALLELE = re.compile(r"^(?P<locus>[^()\s]+)\((?P<allele>.*)\)$")
 
 # Row label in QUAST's report.tsv -> assembly_qc column. "# N's per 100 kbp" is
 # left out on purpose: it is a rate, and n_count is a number of bases.
@@ -215,6 +223,57 @@ def top_genus_and_species(rows: list[dict]) -> tuple[dict, dict]:
     return genus, max(species, key=lambda row: row["reads"])
 
 
+def parse_mlst(path: Path) -> dict:
+    """``{scheme, sequence_type, allele_calls}`` from one ``mlst`` line.
+
+    ``mlst`` writes ``file, scheme, ST, locus(allele)...`` with no header, and
+    ``-`` where it has no scheme or no ST. An allele it is unsure of keeps its
+    marker, as in ``adk(~10)``.
+    """
+    lines = [line.split("\t") for line in path.read_text().splitlines() if line.strip()]
+    if len(lines) != 1 or len(lines[0]) < 3:
+        raise ValueError(f"{path.name} should hold one mlst line of 3 or more columns")
+    _, scheme, sequence_type, *loci = lines[0]
+    calls = {m["locus"]: m["allele"] for cell in loci if (m := _MLST_ALLELE.match(cell.strip()))}
+    return {
+        "scheme": scheme,
+        "sequence_type": None if sequence_type == "-" else sequence_type,
+        "allele_calls": calls or None,
+    }
+
+
+def parse_amrfinder(path: Path) -> list[dict]:
+    """One ``amr_results`` row per line of an AMRFinderPlus ``--plus`` table.
+
+    Columns are read by header name. ``NA`` is no value.
+    """
+
+    def cell(row: dict, name: str, kind: Callable[[str], Any] = str):
+        value = (row[name] or "").strip()
+        return None if value in ("", "NA") else kind(value)
+
+    with path.open(newline="") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    return [
+        {
+            "gene_symbol": row["Element symbol"],
+            "gene_name": cell(row, "Element name"),
+            "element_type": cell(row, "Type"),
+            "method": cell(row, "Method"),
+            "drug_class": cell(row, "Class"),
+            "drug": cell(row, "Subclass"),
+            "coverage_percent": cell(row, "% Coverage of reference", float),
+            "identity_percent": cell(row, "% Identity to reference", float),
+            "reference_accession": cell(row, "Closest reference accession"),
+            "contig_id": cell(row, "Contig id"),
+            "start_pos": cell(row, "Start", int),
+            "end_pos": cell(row, "Stop", int),
+            "strand": cell(row, "Strand"),
+        }
+        for row in rows
+    ]
+
+
 def _required_output(run: dict, relative: str) -> Path:
     path = output_file(run, relative)
     if path is None:
@@ -226,14 +285,65 @@ def _upsert(table: str, run_id: str, row: dict, key: tuple[str, ...], db) -> Non
     """Write one typed result row; ``row``'s names are the schema's fields."""
     row = RESULT_SCHEMAS[table].model_validate(row).model_dump(exclude_none=True)
     columns = ["run_id", *row]
+    values = [":run_id"] + [
+        f"CAST(:{c} AS JSONB)" if isinstance(row[c], dict) else f":{c}" for c in row
+    ]
     execute_write(
         f"INSERT INTO {table} ({', '.join(columns)}) "  # noqa: S608 — schema field names
-        f"VALUES ({', '.join(f':{c}' for c in columns)}) "
+        f"VALUES ({', '.join(values)}) "
         f"ON CONFLICT ({', '.join(key)}) DO UPDATE SET "
         + ", ".join(f"{c} = EXCLUDED.{c}" for c in row),
-        {"run_id": run_id, **row},
+        {"run_id": run_id}
+        | {c: json.dumps(v) if isinstance(v, dict) else v for c, v in row.items()},
         conn=db,
     )
+
+
+def _tool_output(run: dict, tool: str, sample_id: str) -> tuple[Path, dict]:
+    """A tool's table for one sample and the versions the pipeline recorded beside it."""
+    table = _required_output(run, f"{tool}/{sample_id}.tsv")
+    record = _required_output(run, f"{tool}/{sample_id}.versions.json")
+    versions = json.loads(record.read_text())
+    if missing := [k for k in ("tool_version", "database_version") if not versions.get(k)]:
+        raise ValueError(f"{record.name} has no {', '.join(missing)}")
+    return table, versions
+
+
+def _load_typing(run: dict, sample_id: str, db) -> None:
+    """The sample's ``mlst`` call, with the tool's and the scheme database's versions."""
+    report, versions = _tool_output(run, "mlst", sample_id)
+    _upsert(
+        "typing_results",
+        run["run_id"],
+        {
+            "sample_id": sample_id,
+            "tool_name": "mlst",
+            "tool_version": versions["tool_version"],
+            "scheme_version": versions["database_version"],
+            **parse_mlst(report),
+        },
+        ("run_id", "sample_id", "scheme"),
+        db,
+    )
+
+
+def _load_genes(run: dict, sample_id: str, db) -> None:
+    """The sample's AMRFinderPlus calls: resistance, virulence and stress genes."""
+    report, versions = _tool_output(run, "amrfinderplus", sample_id)
+    for gene in parse_amrfinder(report):
+        _upsert(
+            "amr_results",
+            run["run_id"],
+            {
+                "sample_id": sample_id,
+                "tool_name": "amrfinderplus",
+                "tool_version": versions["tool_version"],
+                "reference_database": f"AMRFinderPlus {versions['database_version']}",
+                **gene,
+            },
+            ("run_id", "sample_id", "gene_symbol", "contig_id", "start_pos"),
+            db,
+        )
 
 
 def _load_species(run: dict, sample_id: str, db) -> None:
@@ -404,6 +514,8 @@ def _load(run_id: str, status: str, db) -> None:
         if run["pipeline_name"] == "jackpot-isolate":
             _load_assembly(run, sample_id, db)
             _load_species(run, sample_id, db)
+            _load_typing(run, sample_id, db)
+            _load_genes(run, sample_id, db)
 
     execute_write(
         """

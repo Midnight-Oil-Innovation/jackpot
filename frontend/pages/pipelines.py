@@ -176,13 +176,14 @@ def _render_results(client, run: dict) -> None:
                 ],
                 hide_index=True,
             )
+        typed = results.get("typed") or {}
         classified = [
             s for s in results.get("samples") or [] if "contamination_percent" in s["metrics"]
         ]
         if classified:
             species = {
                 t["sample_id"]: t["taxon_name"]
-                for t in (results.get("typed") or {}).get("taxonomic_profile", [])
+                for t in typed.get("taxonomic_profile", [])
                 if t["rank"] == "S"
             }
             st.subheader("Species and contamination")
@@ -202,7 +203,7 @@ def _render_results(client, run: dict) -> None:
                 "Contamination: classified reads outside the top genus, estimated by Bracken. "
                 "Unclassified: all reads Kraken2 could not place."
             )
-        assembly = (results.get("typed") or {}).get("assembly_qc")
+        assembly = typed.get("assembly_qc")
         if assembly:
             st.subheader("Assembly")
             st.dataframe(
@@ -219,6 +220,49 @@ def _render_results(client, run: dict) -> None:
                 hide_index=True,
             )
             st.caption("QUAST figures, over contigs of 500 bp or more.")
+        typing = typed.get("typing_results")
+        if typing:
+            st.subheader("Sequence type")
+            st.dataframe(
+                [
+                    {
+                        "sample_id": t["sample_id"],
+                        "Scheme": t["scheme"],
+                        "Sequence type": t["sequence_type"],
+                    }
+                    for t in typing
+                ],
+                hide_index=True,
+            )
+            # st.text: the versions are the tool's own output, never markdown.
+            st.text(
+                f"mlst {typing[0]['tool_version']}, scheme database {typing[0]['scheme_version']}."
+            )
+        genes = typed.get("amr_results")
+        if genes:
+            st.subheader("Resistance, virulence and stress genes")
+            st.dataframe(
+                [
+                    {
+                        "sample_id": g["sample_id"],
+                        "Type": g["element_type"],
+                        "Gene": g["gene_symbol"],
+                        "Name": g["gene_name"],
+                        "Class": g["drug_class"],
+                        "Subclass": g["drug"],
+                        "Identity (%)": g["identity_percent"],
+                        "Coverage (%)": g["coverage_percent"],
+                        "Method": g["method"],
+                    }
+                    for g in sorted(
+                        genes,
+                        key=lambda g: (g["sample_id"], g["element_type"] or "", g["gene_symbol"]),
+                    )
+                ],
+                hide_index=True,
+            )
+            database = (genes[0]["reference_database"] or "").removeprefix("AMRFinderPlus ")
+            st.text(f"AMRFinderPlus {genes[0]['tool_version']}, database {database}.")
         if results.get("has_multiqc"):
             st.subheader("MultiQC report")
             key = (base, run.get("completed_at"))

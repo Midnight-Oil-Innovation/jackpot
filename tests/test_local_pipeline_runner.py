@@ -43,6 +43,10 @@ QUAST_REPORT = REPO_ROOT / "pipelines/tests/fixtures/bactopia/assembly/AZ-BACT-0
 ISOLATE_REPORTS = REPO_ROOT / "tests" / "fixtures" / "isolate"
 KRAKEN2_REPORT = ISOLATE_REPORTS / "SRR7706409.kraken2.report.txt"
 BRACKEN_REPORT = ISOLATE_REPORTS / "SRR7706409.bracken.report.txt"
+# `mlst` 2.35.0 (scheme database 2025-12-29) and `amrfinder --plus` 4.2.7 (database
+# 2026-10-29.1) run unmodified on NCBI's assembly GCA_003721195.1 of BioSample
+# SAMN09847863, the isolate of pipelines/nextflow/isolate/fixture/fetch.sh.
+ISOLATE_FIXTURES = REPO_ROOT / "tests/fixtures/isolate"
 
 # Writes what it was handed into the output directory, so a test can read it
 # back through the run's result_uri.
@@ -96,6 +100,18 @@ if Path(value("run")).name == "isolate":
         ):
             (outdir / "assembly" / sample / tool).mkdir(parents=True)
             (outdir / "assembly" / sample / tool / name).write_text(text)
+    # Real tool output for NCBI's assembly of the fixture isolate.
+    tools = (("mlst", "2.35.0", "2025-12-29"), ("amrfinderplus", "4.2.7", "2026-10-29.1"))
+    for tool, version, database in tools:
+        (outdir / tool).mkdir()
+        for row in rows[:-1] if params.get("stub_drop_" + tool) else rows:
+            sample = row["sample"]
+            source = Path({str(ISOLATE_FIXTURES)!r}) / ("SAMN09847863." + tool + ".tsv")
+            (outdir / tool / (sample + ".tsv")).write_text(source.read_text())
+            (outdir / tool / (sample + ".versions.json")).write_text(json.dumps(
+                {{"tool_version": "" if params.get("stub_blank_versions") else version,
+                 "database_version": database}}
+            ))
 if Path(value("run")).name == "isolate":
     reports = {{
         "kraken2": Path({str(KRAKEN2_REPORT)!r}).read_text(),
