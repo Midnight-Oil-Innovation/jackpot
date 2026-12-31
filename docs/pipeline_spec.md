@@ -175,6 +175,12 @@ computed from the host-depleted reads, stored as a feature alongside the
 fields above. A site baseline is the set of those vectors for its approved
 samples.
 
+The pipeline also writes one FracMinHash sketch per sample at k of 21, from
+the same host-depleted reads (ADR-0032). The sketch is stored and is not
+scored in the first version of detection. It feeds the k-mer control arm and
+later novelty search. The k of the frequency vector and the sketch's sampling
+rate are pinned before the first real run and recorded with each feature.
+
 ## 4. Milestones
 
 1. **Plumbing.** Upload, launch, watch, MultiQC, for the plumbing pipeline.
