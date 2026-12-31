@@ -223,11 +223,15 @@ def erase_snapshot(sample_pk: int, db) -> None:
     )
 
 
-def members(site: str, db, *, lab_id: int) -> list[dict]:
+def members(site: str, db, *, lab_id: int | None) -> list[dict]:
     """One lab's baseline for a site, each sample with the features that were approved.
 
     What a sample is scored against: pass the scored sample's lab. A ``lab_id`` of
-    None matches nothing.
+    None matches nothing, which is the point of admitting None in the annotation:
+    ``samples.lab_id`` is nullable, so a caller scoring a site's samples has a lab of
+    None to pass for some of them and the honest answer is an empty baseline. The
+    annotation said ``int`` while the docstring said otherwise, and every caller that
+    exercised the documented behaviour carried a ``pyright: ignore`` for it.
     """
     return _standing(site, db, lab_id=lab_id, every_lab=False)
 

@@ -765,7 +765,7 @@ async def test_one_labs_approvals_are_not_another_labs_baseline(client, approvab
 
     assert site_baseline.members(site, None, lab_id=other_lab) == []
     # A scorer with no lab gets nothing, not every lab's.
-    assert site_baseline.members(site, None, lab_id=None) == []  # pyright: ignore[reportArgumentType]
+    assert site_baseline.members(site, None, lab_id=None) == []
     [member] = site_baseline.members(site, None, lab_id=1)
     assert member["sample_id"] == sample_id
     assert member["kmer_vector"] == pytest.approx(VECTOR)
