@@ -18,17 +18,30 @@ from backend.pipeline_schemas import RESULT_SCHEMAS
 MULTIQC_REPORT = "multiqc/multiqc_report.html"
 
 
-def output_owners(samples) -> dict[str, str]:
+# The files each in-repo pipeline publishes for one sample, by its directory name.
+SAMPLE_OUTPUTS = {
+    "plumbing": (
+        "fastp/{}.fastp.json",
+        "fastp/{}_R1.trimmed.fastq.gz",
+        "fastp/{}_R2.trimmed.fastq.gz",
+    ),
+    "scrubber": (
+        "scrub/{}.scrub.json",
+        "scrub/{}_R1.clean.fastq.gz",
+        "scrub/{}_R2.clean.fastq.gz",
+    ),
+}
+
+
+def output_owners(samples, pipeline: str | None = None) -> dict[str, str]:
     """``{relative path: sample}`` for the files that belong to one sample.
 
     Exact names from the pipeline's publish rules: a prefix match would give
     sample "A"'s ``A_R1.trimmed.fastq.gz`` to a sample named "A_R1".
     """
-    return {
-        f"fastp/{sample}{suffix}": sample
-        for sample in samples
-        for suffix in (".fastp.json", "_R1.trimmed.fastq.gz", "_R2.trimmed.fastq.gz")
-    }
+    every = [pattern for patterns in SAMPLE_OUTPUTS.values() for pattern in patterns]
+    patterns = SAMPLE_OUTPUTS.get(pipeline or "") or every
+    return {pattern.format(sample): sample for sample in samples for pattern in patterns}
 
 
 @dataclass(frozen=True)
@@ -47,7 +60,10 @@ class SampleAccess:
     def allows(self, relative: str) -> bool:
         """May the caller have the output file at ``relative``?"""
         owner = output_owners(self.readable).get(relative)
-        statistics = relative.startswith("multiqc/") or relative == f"fastp/{owner}.fastp.json"
+        statistics = relative.startswith("multiqc/") or relative in (
+            f"fastp/{owner}.fastp.json",
+            f"scrub/{owner}.scrub.json",
+        )
         if owner:
             return statistics or owner in self.reads
         return self.every_sample and (statistics or self.reads == self.readable)

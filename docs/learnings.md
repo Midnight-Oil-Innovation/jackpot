@@ -4290,3 +4290,19 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - `sample_pk_in_run` is the one predicate for the result-post route and the manifest loader, which the weblog and log poller reach without that route.
 **Watch out for:**
 - Any new writer of per-sample results must call `sample_pk_in_run` first; the typed tables take `sample_id` as a string with no tie to the run.
+
+---
+
+## Human-read removal as a real run (#468) — 2026-12-30
+**What was built:** `pipelines/nextflow/scrubber` (bowtie2 against T2T-CHM13v2.0), and a loader that records the removed pair counts, swaps the sample's reads for the cleaned ones and sets `scrub_status = 'COMPLETE'`.
+**Key decisions:**
+- `COMPLETE` and the file swap happen in one transaction. Marking the sample without replacing its files would let a pipeline that requires scrubbed reads read the originals. The originals are archived `sample_files` rows, not deleted.
+- The loader decides it is a scrubber run from the directory the catalog row resolves to, never from the row's name, which the registrant chooses.
+- It refuses if the sample's files are not the ones named in the run's samplesheet.
+- The weblog receiver answers 409 for a local run: the launcher holds the run's token and could otherwise complete a run that failed.
+- `refdata` reaches the pipeline from the runner, after launch parameters, so a launch cannot point the scrub at another reference.
+- The bowtie2 index is built by the first run into the reference directory (`storeDir`), with fixed low-memory settings. Nothing downloads.
+**Watch out for:**
+- A new pipeline that publishes per-sample files adds them to `result_reads.SAMPLE_OUTPUTS`, or vacuum and output access treat the files as run-wide.
+- No catalog row is seeded for the scrubber yet; it needs a migration.
+- The cleaned reads live in the run's output directory. Deleting that directory deletes the sample's reads.

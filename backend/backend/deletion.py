@@ -490,7 +490,9 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str]]:
         cleared, unaccounted = [], []
         for run in runs:
             root = output_dir(run)
-            files = [root / name for name in output_owners([sample["sample_id"]])] if root else []
+            pipeline = local_runner.pipeline_of(run["pipeline_catalog_id"], conn)
+            owned = output_owners([sample["sample_id"]], pipeline)
+            files = [root / name for name in owned] if root else []
             published = run["status"] == "COMPLETED" or (run["log_tail"] or "").startswith(
                 LOAD_FAILED
             )
