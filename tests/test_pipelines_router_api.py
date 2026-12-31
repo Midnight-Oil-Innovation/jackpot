@@ -1483,3 +1483,63 @@ async def test_launch_allows_a_sample_the_scan_has_not_reached(client, as_platfo
     finally:
         _cleanup_samples(prefix)
         _cleanup_catalog_by_id(cat_id)
+
+
+# ─────────── the run's callback token never appears in a response ───────────
+
+
+def _stored_token(run_id: str) -> str:
+    return execute_query(
+        "SELECT pipeline_token FROM pipeline_runs WHERE run_id = :r", {"r": run_id}
+    )[0]["pipeline_token"]
+
+
+@pytest.mark.asyncio
+async def test_no_response_carries_a_runs_callback_token(client, as_platform_admin):
+    """The token lets its holder post results and events as the run. Only the
+    generated Nextflow config needs it; a launcher must not get it back."""
+    prefix = _unique("TOK")
+    _cleanup_samples(prefix)
+    sample = _insert_sample(f"{prefix}-A")
+    cat_id = _insert_catalog(
+        pipeline_name=_unique("jp-tok"),
+        compatibility_rules={"source_types": ["Human"]},
+        pipeline_uri="https://github.com/jackpot-surv/pipelines",
+        default_profile="gcp",
+    )
+    run_ids: list[str] = []
+    try:
+        launched = await client.post(
+            "/api/v1/pipelines/launch",
+            json={
+                "pipeline_id": cat_id,
+                "sample_ids": [sample["sample_id"]],
+                "project_id": SEED_PROJECT_ID,
+            },
+        )
+        assert launched.status_code == 201, launched.text
+        run_ids.append(launched.json()["data"]["run_id"])
+
+        failed, _ = _seed_run(status="FAILED")
+        run_ids.append(failed)
+        resumed = await client.post(f"/api/v1/pipelines/{failed}/resume", json={})
+        assert resumed.status_code == 201, resumed.text
+        run_ids.append(resumed.json()["data"]["run_id"])
+
+        responses = [
+            launched,
+            resumed,
+            await client.get(f"/api/v1/pipelines/{run_ids[0]}"),
+            await client.get("/api/v1/pipelines/", params={"per_page": 200}),
+        ]
+        tokens = [_stored_token(r) for r in run_ids]
+        assert all(len(t) >= 16 for t in tokens)  # canary: there is something to leak
+        for resp in responses:
+            assert resp.status_code in (200, 201), resp.text
+            assert "pipeline_token" not in resp.text
+            assert not any(t in resp.text for t in tokens)
+    finally:
+        for run_id in run_ids:
+            _cleanup_run(run_id)
+        _cleanup_samples(prefix)
+        _cleanup_catalog_by_id(cat_id)
