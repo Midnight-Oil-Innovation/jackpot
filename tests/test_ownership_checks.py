@@ -27,6 +27,7 @@ from test_pipelines_router_api import (
     _unique,
 )
 
+from backend.authz.principal import project_resource_scope, sample_resource_scope
 from backend.database import execute_query, execute_write
 
 
@@ -143,6 +144,81 @@ async def test_resume_refuses_a_run_holding_a_sample_from_outside_the_project(
     assert resp.status_code == 422, resp.text
     assert resp.json()["error"]["code"] == "SAMPLES_NOT_IN_PROJECT"
     assert [r["run_id"] for r in _runs(ctx["pipeline_id"])] == [run_id]
+
+
+@pytest.fixture
+def runner_who_cannot_read(monkeypatch):
+    """A user who may run pipelines in the seed project and read nothing in it.
+
+    The launch side of the same pair: launch asks for ``sample:read_detail`` on
+    every input, so this caller could never have started the run they resume.
+    """
+    prefix = _unique("RSM")
+    email = f"{_unique('runner')}@test.com"
+    user_id = _make_user(email)
+    execute_write(
+        "INSERT INTO authz_capability_grants (principal_id, capability, scope_ref, source) "
+        "VALUES (:p, 'pipeline:run', :s, 'direct')",
+        {"p": str(user_id), "s": project_resource_scope(SEED_PROJECT_ID)},
+    )
+    sample = _insert_sample(f"{prefix}-IN")
+    cat_id = _insert_catalog(pipeline_name=_unique("jp-rsm"))
+    run_id = _unique("rsm-run")
+    execute_write(
+        "INSERT INTO pipeline_runs (lab_id, project_id, launched_by_id, pipeline_name, "
+        "sample_ids, status, launcher_type, run_id, pipeline_token, pipeline_catalog_id) "
+        "VALUES (1, :p, 1, 'rsm', :s, 'FAILED', 'native', :r, 'tok', :c)",
+        {"p": SEED_PROJECT_ID, "s": [sample["id"]], "r": run_id, "c": cat_id},
+    )
+    _switch_user(email, monkeypatch)
+    yield {"sample": sample, "pipeline_id": cat_id, "run_id": run_id, "user_id": user_id}
+
+    for row in _runs(cat_id):
+        _cleanup_run(row["run_id"])
+    _cleanup_catalog_by_id(cat_id)
+    execute_write(
+        "DELETE FROM authz_capability_grants WHERE principal_id = :u", {"u": str(user_id)}
+    )
+    _cleanup_samples(prefix)
+    _cleanup_users([email])
+
+
+@pytest.mark.asyncio
+async def test_resume_refuses_a_run_over_a_sample_the_caller_cannot_read(
+    client, runner_who_cannot_read
+):
+    ctx = runner_who_cannot_read
+    # The premise: launch refuses this caller the same sample, for the same reason.
+    launch = await client.post(
+        "/api/v1/pipelines/launch",
+        json={
+            "pipeline_id": ctx["pipeline_id"],
+            "sample_ids": [ctx["sample"]["sample_id"]],
+            "project_id": SEED_PROJECT_ID,
+        },
+    )
+    assert launch.status_code == 403, launch.text
+
+    resp = await client.post(f"/api/v1/pipelines/{ctx['run_id']}/resume", json={})
+
+    assert resp.status_code == 403, resp.text
+    assert resp.json()["error"] == launch.json()["error"]
+    assert [r["run_id"] for r in _runs(ctx["pipeline_id"])] == [ctx["run_id"]]
+
+
+@pytest.mark.asyncio
+async def test_resume_goes_ahead_once_the_caller_can_read_the_sample(
+    client, runner_who_cannot_read
+):
+    """Canary: the read grant is the only thing the refusal above was about."""
+    ctx = runner_who_cannot_read
+    execute_write(
+        "INSERT INTO authz_capability_grants (principal_id, capability, scope_ref, source) "
+        "VALUES (:p, 'sample:read_detail', :s, 'direct')",
+        {"p": str(ctx["user_id"]), "s": sample_resource_scope(ctx["sample"]["id"])},
+    )
+    resp = await client.post(f"/api/v1/pipelines/{ctx['run_id']}/resume", json={})
+    assert resp.status_code == 201, resp.text
 
 
 @pytest.fixture

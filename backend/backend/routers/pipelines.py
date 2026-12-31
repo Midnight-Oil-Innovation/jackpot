@@ -330,6 +330,23 @@ class LaunchRequest(BaseModel):
     _screening_is_a_boolean = field_validator("parameters")(screening.validated)
 
 
+def _refuse_unreadable(user: dict, samples: list[dict]) -> Any:
+    """403 for the first of ``samples`` (``id``, ``sample_id``) the caller may not read.
+
+    ``sample:read_detail`` is the verb for "may use this as pipeline input", asked
+    per sample so a PUBLIC sample, an owned one and a per-sample grant all count.
+    Launch and resume both start work over samples, so both ask here.
+    """
+    for sample in samples:
+        if not permits(user, "sample:read_detail", sample_id=sample["id"]):
+            return error(
+                "ACCESS_DENIED",
+                f"You do not have access to sample {sample['sample_id']}.",
+                status_code=403,
+            )
+    return None
+
+
 def _refuse_outside_project(sample_pks: list[int], project_id: int, db: Any) -> Any:
     """422 if any sample belongs to a different project than the run, else None.
 
@@ -439,25 +456,8 @@ def _authorize_and_resolve_launch_inputs(
             ),
         )
 
-    # Every input sample must be readable by the caller. M2-B3 converts this
-    # rather than dropping it (the backlog entry is explicit), and moves it to
-    # the sample's own scope: sample:read_detail is the verb for "may use this
-    # as pipeline input", and checking per sample rather than per lab is what
-    # picks up a PUBLIC sample, an owned one, and a per-sample access grant —
-    # paths the lab test could not see at all.
-    for sample in sample_rows:
-        if not permits(user, "sample:read_detail", sample_id=sample["id"]):
-            return (
-                None,
-                None,
-                None,
-                None,
-                error(
-                    "ACCESS_DENIED",
-                    f"You do not have access to sample {sample['sample_id']}.",
-                    status_code=403,
-                ),
-            )
+    if err := _refuse_unreadable(user, sample_rows):
+        return (None, None, None, None, err)
 
     sample_pks = [s["id"] for s in sample_rows]
     if err := _refuse_outside_project(sample_pks, payload.project_id, db):
@@ -1606,8 +1606,17 @@ def resume_pipeline(
             status_code=400,
         )
 
-    # A resume is a second launch of the stored samples.
-    if err := _refuse_outside_project(previous.get("sample_ids") or [], previous["project_id"], db):
+    # A resume is a second launch of the stored samples, so it asks what launch
+    # asks of them: the caller may still read each one, and each is in the project.
+    sample_pks = previous.get("sample_ids") or []
+    stored = execute_query(
+        "SELECT id, sample_id FROM samples WHERE id = ANY(:ids) ORDER BY sample_id",
+        {"ids": sample_pks},
+        conn=db,
+    )
+    if err := _refuse_unreadable(user, stored):
+        return err
+    if err := _refuse_outside_project(sample_pks, previous["project_id"], db):
         return err
 
     new_id = new_run_id()

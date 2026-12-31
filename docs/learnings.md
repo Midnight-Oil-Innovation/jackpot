@@ -4539,3 +4539,16 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 **Watch out for:**
 - A response built from a `pipeline_runs` row that does not pass through `_serialise` would carry the token again. `test_no_response_carries_a_runs_callback_token` covers launch, resume, detail and list, and checks for the stored token's value as well as the key.
 - Whoever launched a run before this fix may still hold that run's token. Tokens are per run and are not rotated.
+
+---
+
+## Resume asks what launch asks of a run's samples — 2026-12-31
+**What was built:** `POST /api/v1/pipelines/{run_id}/resume` now requires `sample:read_detail` on every sample the run holds, through `_refuse_unreadable`, the check launch already made inline.
+**Key decisions:**
+- **Root cause.** Launch checked `pipeline:run` at the project and `sample:read_detail` on each input. Resume checked only `pipeline:run`, then started the same work over the stored samples. A caller who lost read access to a sample, or never had it, could resume a run over it and receive a new run of their own.
+- **One function, two callers.** The loop moved out of the launch resolver unchanged; launch and resume both call it. The capability, the scope and the message are the ones launch used. Nothing under `authz/` or `auth/guards.py` changed.
+- **Read access is asked before project membership**, the order launch uses, so a caller without access learns nothing about where a sample lives.
+**Watch out for:**
+- This is the fourth time a check on one writer was missing on its sibling (`PATCH /samples/{id}`, `register_pipeline_result`, resume's screening switch, and this). When a route starts work that another route also starts, grep for what the other one asks first.
+- A sample deleted since the run was launched has no row left to check and is passed over, as it was before.
+- The test's caller holds `pipeline:run` at the project by a hand-issued grant and nothing else. No preset produces that today; it is the smallest principal that separates the two checks.
