@@ -5,6 +5,10 @@ written through the parser-registration route, the real writer. ``site_baseline`
 read directly: ``members`` is what the scoring (#471) is to read. One test reads the
 source for writers. A change to what was approved is made the way a writer would make it,
 including in SQL where no route does it.
+
+The species snapshot (#471 slice 2) is the exception to that seam: the hole it closes
+is in ``result_loading`` itself, so the reload test drives the real loader on a real
+Bracken table, through the stub ``nextflow`` of ``test_site_series``.
 """
 
 # ruff: noqa: F811 - the fixtures imported below are used as arguments
@@ -20,9 +24,17 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 from test_detection_provenance import VECTOR, _register, seeded  # noqa: F401
+from test_local_pipeline_runner import (  # noqa: F401 - fixtures, used by name
+    _clean_local_runs,
+    _drive,
+    _launch,
+    local_dirs,
+)
+from test_metagenomics_pipeline import DATABASE, _metagenomics, reference_data  # noqa: F401
 from test_run_results import _grant, _make_user, _pk
+from test_site_series import _scrubbed_sample, scrubber, stub_nextflow  # noqa: F401
 
-from backend import site_baseline
+from backend import result_loading, site_baseline
 from backend.authz.principal import lab_resource_scope, sample_resource
 from backend.authz.reseed import GRANT_SOURCE, sync_membership_grants
 from backend.authz.scope import scope_uri
@@ -38,21 +50,67 @@ WRITE = re.compile(
 )
 
 
+# What a run's Bracken table leaves for a sample, as the snapshot reads it.
+PROFILE = {"Salmonella enterica": 18.836, "Escherichia coli": 4.2}
+# Rows the snapshot must not take: another rank, another tool, and a nameless taxon,
+# which cannot be a JSON key. Stored for every approvable sample, so dropping any one
+# of those three filters fails most of this file rather than one test.
+_NOT_THE_PROFILE = (
+    ("590", "Salmonella", "genus", 20.0, "bracken"),
+    ("1280", "Staphylococcus aureus", "species", 9.9, "kraken2"),
+    ("9999", None, "species", 1.0, "bracken"),
+)
+
+
+def _store_profile(run_id: str, sample_id: str, species: dict[str, float]) -> None:
+    """Write what a metagenomics run's composition load would have written."""
+    rows = [
+        (str(1_000_000 + i), name, "species", percent, "bracken")
+        for i, (name, percent) in enumerate(species.items())
+    ]
+    for taxon_id, name, rank, percent, tool in [*rows, *_NOT_THE_PROFILE]:
+        execute_write(
+            "INSERT INTO taxonomic_profile (run_id, sample_id, taxon_id, taxon_name, "
+            "rank, abundance_percent, tool_name) VALUES (:run_id, :sample_id, :taxon_id, "
+            ":name, :rank, :percent, :tool)",
+            {
+                "run_id": run_id,
+                "sample_id": sample_id,
+                "taxon_id": taxon_id,
+                "name": name,
+                "rank": rank,
+                "percent": percent,
+                "tool": tool,
+            },
+        )
+
+
 @pytest.fixture
 def approvable(client, seeded):
-    """A sample of a site with a completed metagenomics run that stored its vector."""
+    """A sample of a site with a completed metagenomics run that stored its vector
+    and its species composition.
 
-    async def make(site: str | None = None) -> tuple[str, str, str]:
+    ``seeded`` tears down the run's other result rows; the profile is this fixture's.
+    """
+    profiled: list[str] = []
+
+    async def make(
+        site: str | None = None, *, profile: dict[str, float] | None = PROFILE
+    ) -> tuple[str, str, str]:
         site = site or f"plant-{uuid.uuid4().hex[:8]}"
         run_id, token, sample_id = seeded("COMPLETE", site=site)
         response = await _register(
             client, run_id, token, sample_id, kmer_vector=VECTOR, unclassified_fraction=0.2
         )
         assert response.status_code == 201, response.text
+        _store_profile(run_id, sample_id, profile or {})
+        profiled.append(run_id)
         _complete(run_id)
         return site, run_id, sample_id
 
-    return make
+    yield make
+    for run_id in profiled:
+        execute_write("DELETE FROM taxonomic_profile WHERE run_id = :r", {"r": run_id})
 
 
 def _complete(run_id: str) -> None:
@@ -80,6 +138,17 @@ def _audit(sample_id: str) -> list[dict]:
         "AND action LIKE '%BASELINE%' ORDER BY id",
         {"id": str(_pk(sample_id))},
     )
+
+
+def _migration(name: str):
+    """A migration module, loaded so a test can call a function it exposes."""
+    spec = importlib.util.spec_from_file_location(
+        f"_mig_{name}", BACKEND.parent / "db/migrations/versions" / f"{name}.py"
+    )
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _as(monkeypatch, email: str) -> None:
@@ -354,6 +423,123 @@ async def test_reloading_the_same_features_keeps_the_approval(client, approvable
     assert len(_audit(sample_id)) == 1
 
 
+# ── The species snapshot ─────────────────────────────────────────────────────
+#
+# The composition cannot be defended the way the features on ``detection_inputs``
+# are: a reload rewrites ``taxonomic_profile`` by DELETE then INSERT, so a trigger
+# there would end every approval on every reload. It is snapshotted onto the entry
+# instead, by migration ``c3a8e2b61f47``.
+
+
+async def test_the_snapshot_is_the_species_composition_the_run_stored(client, approvable):
+    """Bracken's species lines, by name, and nothing else the run classified."""
+    site, run_id, sample_id = await approvable()
+
+    assert (await _approve(client, sample_id, run_id)).status_code == 201
+
+    [member] = site_baseline.members(site, None, lab_id=1)
+    assert member["species_percent"] == pytest.approx(PROFILE)
+
+
+async def test_a_run_that_stored_no_species_profile_cannot_be_approved(client, approvable):
+    """An approval of a run with no composition would be an approval of nothing.
+
+    The run here is not bare: it holds a genus line, a kraken2 species line and a
+    nameless one, so this also pins that none of the three is the profile.
+    """
+    site, run_id, sample_id = await approvable(profile=None)
+
+    response = await _approve(client, sample_id, run_id)
+
+    assert response.status_code == 422, response.text
+    assert "Bracken species profile" in response.json()["error"]["message"]
+    assert site_baseline.listing(site, None) == []
+    assert _audit(sample_id) == []
+
+
+async def test_reloading_a_runs_results_does_not_move_an_approved_snapshot(
+    client, valid_human_sample, stub_nextflow, reference_data, scrubber, monkeypatch
+):
+    """The real loader, because the hole was in it.
+
+    ``result_loading._load_composition`` reloads ``taxonomic_profile`` by DELETE then
+    INSERT and no trigger watches that table, so a reload used to change what a
+    baseline member contributed with no approval and no audit row. It leaves the
+    features on ``detection_inputs`` alone, so #470's triggers see nothing and the
+    approval rightly stands — now with the composition it was approved with.
+
+    Driven through the pipeline rather than in SQL: no other test runs a reload past
+    an approval, which is the gap.
+    """
+    site = f"plant-{uuid.uuid4().hex[:8]}"
+    sample_id = await _scrubbed_sample(client, valid_human_sample, scrubber)
+    execute_write(
+        "UPDATE samples SET wwtp_name = :site WHERE sample_id = :s", {"site": site, "s": sample_id}
+    )
+    run_id = await _launch(client, sample_id, pipeline_id=_metagenomics())
+    run = await _drive(client, run_id)
+    assert run["status"] == "COMPLETED", run["log_tail"]
+    _member(monkeypatch, "Lab Director")
+    assert (await _approve(client, sample_id, run_id)).status_code == 201
+    [approved] = site_baseline.members(site, None, lab_id=1)
+    assert approved["species_percent"], "the run stored a species profile"
+
+    # The same run, reloaded, with one species' abundance changed in its Bracken table.
+    table = Path(run["result_uri"]) / "bracken" / f"{sample_id}_{DATABASE}.bracken.tsv"
+    before = table.read_text()
+    table.write_text(before.replace("\t0.18836\n", "\t0.01000\n"))
+    assert table.read_text() != before, "the Bracken table was not changed"
+    assert result_loading.load_run(run_id, "COMPLETED") is None
+
+    stored = _species_now(run_id, sample_id)
+    assert stored != pytest.approx(approved["species_percent"]), "the reload changed nothing"
+    [member] = site_baseline.members(site, None, lab_id=1)
+    assert member["species_percent"] == pytest.approx(approved["species_percent"])
+    assert len(_audit(sample_id)) == 1
+
+
+async def test_the_migration_backfills_a_standing_entrys_composition(client, approvable):
+    """The column defaults to ``{}``, which for a deployment that already has standing
+    approvals would be a snapshot of nothing. Run against the committed rows and rolled
+    back, so the suite sees the migration's own SQL rather than a copy of it.
+    """
+    site, run_id, sample_id = await approvable()
+    assert (await _approve(client, sample_id, run_id)).status_code == 201
+    migration = _migration("c3a8e2b61f47_site_baseline_species_snapshot")
+    pk = _pk(sample_id)
+
+    engine, _ = _get_engine()
+    with engine.connect() as conn:
+        trans = conn.begin()
+        try:
+            conn.execute(text("UPDATE site_baseline_entries SET species_percent = '{}'::jsonb"))
+            migration.backfill(conn)
+            [stored] = conn.execute(
+                text(
+                    "SELECT species_percent FROM site_baseline_entries "
+                    "WHERE sample_pk = :pk AND removed_at IS NULL"
+                ),
+                {"pk": pk},
+            ).all()
+        finally:
+            trans.rollback()
+
+    assert stored[0] == pytest.approx(PROFILE)
+
+
+def _species_now(run_id: str, sample_id: str) -> dict[str, float]:
+    """The run's Bracken species composition as it is stored now."""
+    return {
+        r["taxon_name"]: r["abundance_percent"]
+        for r in execute_query(
+            "SELECT taxon_name, abundance_percent FROM taxonomic_profile "
+            "WHERE run_id = :r AND sample_id = :s AND tool_name = 'bracken' "
+            "AND rank = 'species' AND taxon_name IS NOT NULL",
+            {"r": run_id, "s": sample_id},
+        )
+    }
+
+
 async def test_an_archived_sample_leaves_the_baseline(client, approvable):
     site, run_id, sample_id = await approvable()
     assert (await _approve(client, sample_id, run_id)).status_code == 201
@@ -541,7 +727,9 @@ async def test_one_labs_approvals_are_not_another_labs_baseline(client, approvab
     [member] = site_baseline.members(site, None, lab_id=1)
     assert member["sample_id"] == sample_id
     assert member["kmer_vector"] == pytest.approx(VECTOR)
-    assert "kmer_vector" not in site_baseline.listing(site, None)[0]
+    shown = site_baseline.listing(site, None)[0]
+    assert "kmer_vector" not in shown
+    assert "species_percent" not in shown
 
 
 # ── Writers and the migration ────────────────────────────────────────────────
@@ -598,14 +786,7 @@ def test_the_writer_guard_sees_an_async_or_method_writer():
 
 def test_the_migration_issues_the_verb_to_lab_directors_at_their_lab():
     """A fresh database gets it from the preset, so the rows are deleted first."""
-    spec = importlib.util.spec_from_file_location(
-        "_mig_b7d40e1f9a25",
-        BACKEND.parent / "db/migrations/versions"
-        "/b7d40e1f9a25_site_baseline_entries_and_approver_grant.py",
-    )
-    assert spec and spec.loader
-    migration = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(migration)
+    migration = _migration("b7d40e1f9a25_site_baseline_entries_and_approver_grant")
     held = (
         "SELECT principal_id, scope_ref, source FROM authz_capability_grants "
         "WHERE capability = 'anomaly:approve_baseline'"
