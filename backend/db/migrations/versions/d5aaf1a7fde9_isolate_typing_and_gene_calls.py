@@ -10,7 +10,7 @@ fetched both. Added to whatever the row already requires, so a migration for
 another database does not have to know about this one.
 
 Revision ID: d5aaf1a7fde9
-Revises: 36cd267397a2
+Revises: 35d389b207f8
 Create Date: 2026-12-30 17:21:51.829627
 
 """
@@ -21,7 +21,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "d5aaf1a7fde9"  # pragma: allowlist secret
-down_revision: str | None = "36cd267397a2"  # pragma: allowlist secret
+down_revision: str | None = "35d389b207f8"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

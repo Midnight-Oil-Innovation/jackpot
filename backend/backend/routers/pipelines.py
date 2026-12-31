@@ -1092,6 +1092,11 @@ def receive_pipeline_event(
     if not _authorize_run_callback(run):
         raise HTTPException(status_code=403, detail="capability 'pipeline:write_results' required")
 
+    # Only the local runner saw how a local run ended, and the launcher holds
+    # this token: an event from them must not complete a run that failed.
+    if run.get("launcher_type") == "local":
+        raise HTTPException(status_code=409, detail="The local runner owns this run's status.")
+
     # Always persist the raw event
     execute_write(
         """

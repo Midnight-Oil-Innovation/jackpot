@@ -4,7 +4,7 @@
 // --input       CSV samplesheet with columns sample,fastq_1,fastq_2
 // --outdir      where fastp/, assembly/<sample>/, mlst/, amrfinderplus/ and multiqc/
 //               are written
-// --refdata_dir the `jackpot refdata` directory: mlst/ and amrfinderplus/ in it are
+// --refdata    the `jackpot refdata` directory: mlst/ and amrfinderplus/ in it are
 //               read, never written and never downloaded
 // --min_length  fastp --length_required
 //
@@ -22,7 +22,7 @@
 
 params.input = null
 params.outdir = null
-params.refdata_dir = null
+params.refdata = null
 params.min_length = 15
 
 include { samplesheet; FASTP; MULTIQC } from '../modules/reads'
@@ -82,11 +82,11 @@ process QUAST {
 }
 
 // A database directory of the reference data tree, as a path the process can read.
-def refdata(name) {
-    if (!params.refdata_dir) {
-        error 'refdata_dir is not set'
+def refdb(name) {
+    if (!params.refdata) {
+        error 'refdata is not set'
     }
-    file("${params.refdata_dir}/${name}", checkIfExists: true)
+    file("${params.refdata}/${name}", checkIfExists: true)
 }
 
 process MLST {
@@ -160,7 +160,7 @@ workflow {
     FASTP(samplesheet(params.input))
     SHOVILL(FASTP.out.reads)
     QUAST(SHOVILL.out)
-    MLST(SHOVILL.out, refdata('mlst'))
-    AMRFINDERPLUS(SHOVILL.out, refdata('amrfinderplus'))
+    MLST(SHOVILL.out, refdb('mlst'))
+    AMRFINDERPLUS(SHOVILL.out, refdb('amrfinderplus'))
     MULTIQC(FASTP.out.json.collect())
 }

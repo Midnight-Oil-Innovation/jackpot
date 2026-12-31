@@ -4293,6 +4293,21 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 
 ---
 
+## Human-read removal as a real run (#468) — 2026-12-30
+**What was built:** `pipelines/nextflow/scrubber` (bowtie2 against T2T-CHM13v2.0), and a loader that records the removed pair counts, swaps the sample's reads for the cleaned ones and sets `scrub_status = 'COMPLETE'`.
+**Key decisions:**
+- `COMPLETE` and the file swap happen in one transaction. Marking the sample without replacing its files would let a pipeline that requires scrubbed reads read the originals. The originals are archived `sample_files` rows, not deleted.
+- The loader decides it is a scrubber run from the directory the catalog row resolves to, never from the row's name, which the registrant chooses.
+- It refuses if the sample's files are not the ones named in the run's samplesheet.
+- The weblog receiver answers 409 for a local run: the launcher holds the run's token and could otherwise complete a run that failed.
+- `refdata` reaches the pipeline from the runner, after launch parameters, so a launch cannot point the scrub at another reference.
+- The bowtie2 index is built by the first run into the reference directory (`storeDir`). Nothing downloads. Measured: the build takes 65 minutes and 5.5 GB resident on 4 CPUs, so it needs a VM above 6 GB once; scrubbing itself peaks near 3.6 GB.
+- Alignment is local (`--very-sensitive-local`). On 50,000 real human pairs, 0.21% stayed; end-to-end left 0.64%. It also removed 4 of 1,000 *E. coli* pairs on short chance matches.
+**Watch out for:**
+- A new pipeline that publishes per-sample files adds them to `result_reads._PUBLISHED`, under its directory name, or vacuum and output access treat the files as run-wide.
+- The `jackpot-scrubber` catalog row does not require scrub itself. Requiring it is a per-row `required_scrub`; no shipped row sets it.
+- The cleaned reads live in the run's output directory. Deleting that directory deletes the sample's reads.
+
 ## Isolate assembly and its metrics (#463) — 2026-12-30
 **What was built:** the `jackpot-isolate` pipeline (fastp, Shovill, QUAST, MultiQC), loading of its QUAST report into `assembly_qc`, and a size, contigs, N50 and GC table on the run's results.
 **Key decisions:**
@@ -4314,7 +4329,7 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - The raw AMRFinderPlus table is parsed, not hAMRonization's. hAMRonization drops all virulence rows and the `INTERNAL_STOP` row, and its `AMRResult` has no element type, so stress genes read as resistance. `amr_results` gained `element_type` (AMR, STRESS, VIRULENCE) and `method`.
 - The pipeline writes `<sample>.versions.json` beside each tool's table, because only the process that ran the tool knows its version and its database's. The loader stamps those, never the pipeline version.
 - The unindexed AMRFinderPlus database `jackpot refdata` installs (#480) is handled in the process: an indexed database is used as it is, otherwise `amrfinder_index` runs on a copy (the staged directory is read-only, and `refdata verify` would flag a changed one). Once #480 indexes at fetch time the copy branch never runs.
-- The runner passes `refdata_dir` to Nextflow after the launch parameters, so a parameter cannot point the pipeline at another directory. The catalog row now requires `mlst` and `amrfinderplus`, so the pre-launch check refuses a launch without them.
+- The runner passes `refdata` to Nextflow after the launch parameters, so a parameter cannot point the pipeline at another directory. The catalog row now requires `mlst` and `amrfinderplus`, so the pre-launch check refuses a launch without them.
 **Watch out for:**
 - The migration appends to `required_databases` rather than replacing it, so another pipeline migration for the same row composes.
 - `mlst`, AMRFinderPlus and their versions files are sample-owned in `result_reads.py`; a new per-sample output must be listed there or erasure leaves it behind.
