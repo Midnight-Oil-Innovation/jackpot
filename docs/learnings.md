@@ -4404,19 +4404,21 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - Hostile publishes plain `.tar`; the fake archives in tests were all gzip, and only the real fetch showed that extraction refused it.
 
 ## Long-read and single-end scrubbing — 2026-12-30
-**What was built:** the scrubber takes a one-file sample: minimap2 for Oxford Nanopore and PacBio, bowtie2 for Illumina and Ion Torrent.
+**What was built:** the scrubber takes a one-file sample: minimap2 then bowtie2 for Oxford Nanopore and PacBio, bowtie2 for Illumina and Ion Torrent.
 **Key decisions:**
-- The samplesheet is `sample,fastq_1,fastq_2,read_type`; a one-file sample has an empty `fastq_2`. `read_type` comes from `samples.sequencing_platform`. `Other` is refused: the wrong aligner leaves human reads behind and still says `COMPLETE`.
-- Only the scrubber admits a one-file sample. The other pipelines require a pair, as before.
-- The file is selected by count, not `read_direction`, which is NULL for an uploaded long-read file and `LONG_READ` for one registered by role.
-- For the scrubber every file of the sample must be in the row, so a hybrid sample (pair plus long reads) is refused at launch. Scrubbing it is not supported.
-- A one-file sample's counts are `reads_in`, `reads_out`, `reads_removed`; a pair's stay `read_pairs_*`. Its cleaned file is `scrub/{sample}.single.clean.fastq.gz`.
+- The samplesheet is `sample,fastq_1,fastq_2,read_type`; a one-file sample has an empty `fastq_2`. `read_type` comes from `samples.sequencing_platform`. `Other` is refused as a single file: the wrong aligner leaves human reads behind and still says `COMPLETE`.
+- Long reads get both aligners over every read, not a length or proportion threshold. minimap2 alone left 6.7% of 150 bp human reads at 1% error; bowtie2 local left 0.0%. The table is in `pipelines/nextflow/scrubber/main.nf`. The loader refuses a long-read log that does not show both.
+- The platform is the submitter's claim, so the runner reads every file first, with the upload's own bounded parser (`check_sequence_file`): a short-read platform (or a pair) with a read over 1000 bases is refused, as is a long-read platform with no read over 301, or a pair of long reads. 1000 is where bowtie2 local still left no more than at 301 bases.
+- Reading holds no `_mutex`; a run whose start overlaps API shutdown is stopped and failed.
+- Only the scrubber admits a one-file sample. The file is selected by count, not `read_direction`, which is NULL for an uploaded long-read file.
+- A one-file sample's counts are `reads_in`, `reads_out`, `reads_removed`; a pair's stay `read_pairs_*`.
+- The loader refuses to mark a sample scrubbed if `fastq_r1_uri` or `fastq_r2_uri` names a file no file row records. Vacuum deletes every location a file row records (`uri`, `raw_uri`, `original_uri`, `alternate_uris`); before, it read only the first two. `/register` no longer takes either column from the metadata.
 **Watch out for:**
-- Building the minimap2 index was OOM-killed in a 12 GiB Colima VM. The real long-read test passed with a `.mmi` built on the host (`mappy`, same index format) and placed in the index directory.
-- Long-read depletion is unmeasured: the real test uses reads simulated from the reference itself.
-- The platform is the submitter's claim, so the runner reads every record before the scrubber starts. A short-read platform (or a pair) with any read over 1000 bases is refused; a long-read platform is refused if more than a quarter of the reads are 301 bases or fewer, or if it is a pair. Wrapped FASTQ is refused. Neither bound is calibrated on real long-read data, and short reads that are under a quarter of a long-read file still go to minimap2.
-- The loader refuses to mark a sample scrubbed if `fastq_r1_uri` or `fastq_r2_uri` names a file the run did not read; overwriting it would leave unscrubbed reads that erasure cannot find. `/register` no longer takes either from the metadata.
-- Single-end leaves about twice the human residual of paired (0.44% against 0.21%), because a pair is dropped if either mate aligns.
+- Building the minimap2 index was OOM-killed in a 12 GiB Colima VM. The real long-read test passed with a `.mmi` built on the host (`mappy`, same index format).
+- bowtie2 on long reads is slow (about 0.1 Mbp/s on 4 threads for bacterial reads). Splitting by length (bowtie2 only under about 2000 bases) would cut it, at up to 0.3% of 10%-error human reads of 2000 bases.
+- The removal table is from reads simulated from the reference itself; real long reads are not measured.
+- A scrub reads each file under the upload limits (`max_upload_reads`, `max_upload_decompressed_bytes`, `upload_check_timeout_seconds`), so a registered file beyond them is refused.
+- Vacuum still skips `file://` URIs (#482), so originals on local disk survive erasure.
 
 ## Screening is switchable at launch — 2026-12-30
 **What was built:** the isolate pipeline takes `--screening` (default true); a launch with `"parameters": {"screening": false}` skips commec, and the backend stores and audits that.

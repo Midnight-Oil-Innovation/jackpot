@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import itertools
 import json
 import os
@@ -25,6 +26,7 @@ import tempfile
 import time
 import urllib.request
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 import jackpot_refdata
@@ -45,9 +47,11 @@ from test_local_pipeline_runner import (  # noqa: F401
 )
 from test_run_results import _tombstone
 
+from backend import local_runner
 from backend.config import get_settings
 from backend.database import execute_query, execute_write
-from backend.storage.factory import clear_cache
+from backend.storage.factory import clear_cache, get_storage_backend
+from backend.storage.settings import JackpotBucket, get_bucket_name
 
 # The human spike: the first 50,000 read pairs of public run ERR4279204 (Coriell
 # HG03743, 1000 Genomes, open access), renamed HUMANSPIKE_<n>. Fetched rather
@@ -85,13 +89,19 @@ for row in rows:
     for suffix in ("_R1", "_R2") if paired else (".single",):
         with gzip.open(outdir / "scrub" / f"{{name}}{{suffix}}.clean.fastq.gz", "wt") as out:
             out.write(f"@{{name}}{{suffix}}\\nACGT\\n+\\nIIII\\n")
-    # Hostile's log for 10 pairs, or 20 unpaired reads: it counts reads.
-    log = dict(version="2.0.2", aligner="bowtie2", index="{INDEX}", options=[],
-               fastq1_in_name="in_R1.fastq.gz", fastq2_in_name="in_R2.fastq.gz",
-               reads_in=20, reads_out=14, reads_removed=6, reads_removed_proportion=0.3)
-    log.update(params.get("stub_counts", {{}}))
+    # Hostile's log for 10 pairs, or 20 unpaired reads: it counts reads. Long
+    # reads go through both aligners, one after the other, and log twice.
+    runs = [("bowtie2", 20, 14)]
+    if row.get("read_type") == "long_read":
+        runs = [("minimap2", 20, 16), ("bowtie2", 16, 14)]
+    logs = []
+    for aligner, reads_in, reads_out in runs[: params.get("stub_runs", 2)]:
+        log = dict(version="2.0.2", aligner=aligner, index="{INDEX}", options=[],
+                   reads_in=reads_in, reads_out=reads_out, reads_removed=reads_in - reads_out)
+        log.update(params.get("stub_counts", {{}}))
+        logs.append(log)
     if not params.get("stub_no_counts"):
-        (outdir / "scrub" / f"{{name}}.scrub.json").write_text(json.dumps([log]))
+        (outdir / "scrub" / f"{{name}}.scrub.json").write_text(json.dumps(logs))
 (outdir / "received.json").write_text(json.dumps(
     {{"argv": args, "params": params, "samples": rows}}))
 sys.exit(int(params.get("stub_exit", 0)))
@@ -438,6 +448,20 @@ async def _pair(client, metadata: dict, platform: str, r1: bytes, r2: bytes) -> 
     return sample_id
 
 
+async def test_long_reads_need_both_aligners_in_the_log(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    """minimap2 alone leaves short human reads in a long-read file."""
+    sample_id = await _single(client, valid_human_sample, "Oxford_Nanopore")
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"), stub_runs=1)
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "FAILED"
+    assert "expected minimap2+bowtie2" in run["log_tail"]
+    assert (await _sample(client, sample_id))["scrub_status"] == "PENDING"
+
+
 async def _assert_scrub_refused(client, catalog, sample_id: str, reason: str) -> None:
     before = await _sample(client, sample_id)
     run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
@@ -455,14 +479,12 @@ async def _assert_scrub_refused(client, catalog, sample_id: str, reason: str) ->
     [
         ("Illumina", LONG_READS, "a read of 5000 bases"),
         ("Illumina", _fastq(*[150] * 50, 5000), "a read of 5000 bases"),
-        ("Oxford_Nanopore", SHORT_READS, "301 bases or fewer"),
-        ("PacBio", _fastq(*[150] * 3, *[5000] * 7), "301 bases or fewer"),
+        ("Oxford_Nanopore", SHORT_READS, "no read is longer than 150 bases"),
     ],
     ids=[
         "long-declared-short",
         "one-long-among-short",
         "short-declared-long",
-        "mixed-declared-long",
     ],
 )
 async def test_reads_that_contradict_the_platform_are_refused(
@@ -504,7 +526,7 @@ async def test_a_fastq_with_wrapped_lines_is_refused(
         gzip.compress(b"@r\nACGT\nACGT\n+\nIIII\nIIII\n")
     )
 
-    await _assert_scrub_refused(client, catalog, sample_id, "four-line FASTQ")
+    await _assert_scrub_refused(client, catalog, sample_id, "record 1:")
 
 
 async def test_a_short_pair_from_another_platform_is_still_scrubbed(
@@ -534,11 +556,15 @@ async def test_a_read_file_the_run_did_not_read_refuses_the_scrub(
 
 
 @pytest.mark.parametrize(
-    "platform, read_type",
-    [("Oxford_Nanopore", "long_read"), ("PacBio", "long_read"), ("Illumina", "short_read")],
+    "platform, read_type, aligners",
+    [
+        ("Oxford_Nanopore", "long_read", "minimap2+bowtie2"),
+        ("PacBio", "long_read", "minimap2+bowtie2"),
+        ("Illumina", "short_read", "bowtie2"),
+    ],
 )
 async def test_a_single_file_sample_is_scrubbed(
-    client, valid_human_sample, stub_nextflow, catalog, platform, read_type
+    client, valid_human_sample, stub_nextflow, catalog, platform, read_type, aligners
 ):
     sample_id = await _single(client, valid_human_sample, platform)
     run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
@@ -561,7 +587,7 @@ async def test_a_single_file_sample_is_scrubbed(
         "reads_removed": 6,
         "tool": "hostile",
         "tool_version": "2.0.2",
-        "aligner": "bowtie2",
+        "aligner": aligners,
         "reference": INDEX,
     }
 
@@ -645,6 +671,103 @@ async def test_a_promoted_file_is_still_scrubbed(
     run = await _drive(client, run_id)
 
     assert run["status"] == "COMPLETED", run["log_tail"]
+
+
+def _stored_object(key: str) -> tuple[str, Callable[[], bool]]:
+    """Put an object in the local bucket store; ``(gs:// URI, does it still exist)``."""
+    backend = get_storage_backend(JackpotBucket.SEQUENCES)
+    backend.upload(key, io.BytesIO(SHORT_READS))
+    uri = f"gs://{get_bucket_name(JackpotBucket.SEQUENCES)}/{key}"
+    return uri, lambda: backend.exists(key)
+
+
+@pytest.mark.parametrize("shared", [False, True])
+async def test_vacuum_erases_every_location_of_the_original_reads(
+    client, valid_human_sample, stub_nextflow, catalog, shared
+):
+    """A promoted and deduplicated file keeps its other locations on its row; the scrub
+    archives that row, and erasure has to reach all of them."""
+    sample_id = await _upload(client, valid_human_sample)
+    pk = _pk(sample_id)
+    source, source_exists = _stored_object(f"incoming/{sample_id}_R1.fastq.gz")
+    alias, alias_exists = _stored_object(f"mirror/{sample_id}_R1.fastq.gz")
+    # As promotion to MANAGED leaves it: the row's uri has moved, the sample's
+    # column and the row's original_uri still name the source.
+    execute_write("UPDATE samples SET fastq_r1_uri = :u WHERE id = :id", {"u": source, "id": pk})
+    execute_write(
+        "UPDATE sample_files SET original_uri = :u, alternate_uris = ARRAY[CAST(:a AS TEXT)] "
+        "WHERE sample_id_fk = :id AND read_direction = 'R1'",
+        {"u": source, "a": alias, "id": pk},
+    )
+    if shared:
+        other = await _upload(client, valid_human_sample)
+        execute_write(
+            "UPDATE sample_files SET original_uri = :u "
+            "WHERE sample_id_fk = :id AND read_direction = 'R1'",
+            {"u": source, "id": _pk(other)},
+        )
+    run = await _drive(client, await _launch(client, sample_id, pipeline_id=catalog("scrubber")))
+    assert run["status"] == "COMPLETED", run["log_tail"]
+
+    await _tombstone(client, pk)
+    response = await client.post(
+        f"/api/v1/samples/{pk}/vacuum-now", json={"justification": "erasure"}
+    )
+
+    assert response.status_code == 200, response.text
+    assert (source_exists(), alias_exists()) == (shared, False)
+
+
+@pytest.mark.parametrize(
+    "limit, value, content, reason",
+    [
+        ("MAX_UPLOAD_DECOMPRESSED_BYTES", "1000", SHORT_READS, "more than 1000 bytes"),
+        ("MAX_UPLOAD_READS", "5", SHORT_READS, "more than 5 reads"),
+        # One record with no end, far past what a read can be.
+        (
+            "MAX_UPLOAD_COMPRESSION_RATIO",
+            "30",
+            gzip.compress(b"A" * 40_000_000, mtime=0),
+            "expands",
+        ),
+    ],
+    ids=["too-many-bytes", "too-many-reads", "bomb"],
+)
+async def test_the_read_check_is_bounded(
+    client, valid_human_sample, stub_nextflow, catalog, monkeypatch, limit, value, content, reason
+):
+    """A registered file has passed no upload limit, and the runner reads all of it."""
+    sample_id = await _single(client, valid_human_sample, "Illumina")
+    [file] = (await _sample(client, sample_id))["files"]
+    Path(file["uri"].removeprefix("file://")).write_bytes(content)
+    monkeypatch.setenv(limit, value)
+    get_settings.cache_clear()
+
+    await _assert_scrub_refused(client, catalog, sample_id, reason)
+
+
+async def test_reading_the_files_blocks_neither_the_queue_nor_shutdown(
+    client, valid_human_sample, stub_nextflow, catalog, monkeypatch
+):
+    sample_id = await _single(client, valid_human_sample, "Illumina")
+    real = local_runner.check_sequence_file
+    held = []
+
+    def check(*args, **kwargs):
+        held.append(local_runner._mutex.locked())
+        if not held[-1]:
+            local_runner.shutdown()  # would deadlock if the mutex were held
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(local_runner, "check_sequence_file", check)
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+
+    run = await _drive(client, run_id)
+
+    assert held == [False]
+    assert run["status"] == "FAILED"
+    assert "shut down" in run["log_tail"]
+    assert (await _sample(client, sample_id))["scrub_status"] == "PENDING"
 
 
 def _human_spike(mate: int) -> bytes:
@@ -777,7 +900,11 @@ async def test_real_scrubber_takes_long_and_single_end_reads(
         monkeypatch.setenv("JACKPOT_REFERENCE_DATA_DIR", str(reference))
         get_settings.cache_clear()
         reads = {
-            "Oxford_Nanopore": _long_reads(reference / INDEX / f"{INDEX}.fa.gz"),
+            # Short human reads among the long ones: minimap2 misses some of these.
+            "Oxford_Nanopore": _long_reads(reference / INDEX / f"{INDEX}.fa.gz")
+            + gzip.compress(
+                b"".join(gzip.decompress(_human_spike(1)).splitlines(keepends=True)[: 4 * 500])
+            ),
             "Illumina": (FIXTURE / R1).read_bytes() + _human_spike(1),
         }
         ids = {}
@@ -809,9 +936,10 @@ async def test_real_scrubber_takes_long_and_single_end_reads(
             human = [n for n in kept if n.startswith("HUMANSPIKE_")]
             print(platform, counts[sample_id], f"{len(human)} human reads left")
             assert counts[sample_id]["reads_out"] == len(kept)
-        assert counts[ids["Oxford_Nanopore"]]["aligner"] == "minimap2"
-        assert counts[ids["Oxford_Nanopore"]]["reads_in"] == 100
-        assert counts[ids["Oxford_Nanopore"]]["reads_out"] == 50  # the bacterial half
+        assert counts[ids["Oxford_Nanopore"]]["aligner"] == "minimap2+bowtie2"
+        assert counts[ids["Oxford_Nanopore"]]["reads_in"] == 600
+        # The 50 bacterial reads, and the few short human ones bowtie2 also misses.
+        assert 50 <= counts[ids["Oxford_Nanopore"]]["reads_out"] <= 55
         assert counts[ids["Illumina"]]["aligner"] == "bowtie2"
         assert counts[ids["Illumina"]]["reads_in"] == SPIKE_PAIRS + 1000
         assert counts[ids["Illumina"]]["reads_removed"] >= SPIKE_PAIRS * 99 // 100

@@ -39,14 +39,12 @@ from __future__ import annotations
 
 import csv
 import fcntl
-import gzip
 import json
 import logging
 import os
 import signal
 import subprocess  # nosec B404 — fixed-argv nextflow invocation, no shell
 import threading
-from itertools import zip_longest
 from pathlib import Path
 from typing import IO, Any
 
@@ -54,9 +52,10 @@ import jackpot_refdata
 
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db
-from backend.file_detector import SAMPLE_ID_RULE, is_safe_sample_id
+from backend.file_detector import SAMPLE_ID_RULE, is_gzip_name, is_safe_sample_id
 from backend.pipeline_config.reference_data import reference_root
 from backend.result_loading import load_run
+from backend.sequence_content import check_sequence_file, deadline_in
 from backend.services.launchers import LaunchSpec
 from backend.services.launchers.nextflow_launcher import launcher
 
@@ -79,6 +78,7 @@ _child: tuple[str, subprocess.Popen, Path] | None = None
 _child_lock: IO[bytes] | None = None
 # The tick runs in a worker thread and shutdown on the event loop.
 _mutex = threading.Lock()
+_shutdowns = 0  # so a run being started when the API stops does not outlive it
 
 
 def _resolve_pipeline(pipeline_uri: str | None) -> Path | None:
@@ -124,8 +124,27 @@ def prepare_run(run_id: str, profile: Any) -> tuple[str, str, str]:
 
 def run_local_queue() -> None:
     """Scheduler job: finish the run in progress, then start the next one."""
+    global _child, _child_lock
     with _mutex:
-        _tick()
+        claimed = _tick()
+        seen = _shutdowns
+    if claimed is None:
+        return
+    # Starting a run reads all of its read files, so it holds no mutex. The run
+    # is RUNNING and locked, so nothing else claims or fails it meanwhile.
+    run, lock = claimed
+    try:
+        process = _start(run, lock.fileno())
+    except Exception as exc:  # noqa: BLE001 — a claimed run must not stay RUNNING
+        logger.exception("local_runner: could not start run %s", run["run_id"])
+        _fail(run["run_id"], f"Could not start the run: {exc}")
+        lock.close()
+        return
+    with _mutex:
+        _child = (run["run_id"], process, Path(run["work_dir"]).parent)
+        _child_lock = lock
+        if seen != _shutdowns:
+            _end_child()
 
 
 def shutdown() -> None:
@@ -134,17 +153,21 @@ def shutdown() -> None:
     Left running it could never complete, because only the process that started
     it sees its exit status, and it would hold up the queue until it ended.
     """
+    global _shutdowns
     with _mutex:
-        if _child is None:
-            return
-        run_id, process, run_dir = _child
-        if process.poll() is None:
-            _stop(process)
-            _fail(
-                run_id,
-                f"The API shut down while this run was in progress.\n{_log_tail(run_dir)}",
-            )
-        _tick(claim=False)  # records an exit that beat us, and releases the lock
+        _shutdowns += 1
+        _end_child()
+
+
+def _end_child() -> None:
+    """Stop the run in progress and record it as failed. The caller holds ``_mutex``."""
+    if _child is None:
+        return
+    run_id, process, run_dir = _child
+    if process.poll() is None:
+        _stop(process)
+        _fail(run_id, f"The API shut down while this run was in progress.\n{_log_tail(run_dir)}")
+    _tick(claim=False)  # records an exit that beat us, and releases the lock
 
 
 def _stop(process: subprocess.Popen) -> None:
@@ -156,13 +179,14 @@ def _stop(process: subprocess.Popen) -> None:
         process.wait()
 
 
-def _tick(claim: bool = True) -> None:
+def _tick(claim: bool = True) -> tuple[dict, IO[bytes]] | None:
+    """Record a finished run; return the next one claimed, for the caller to start."""
     global _child, _child_lock
     if _child is not None:
         run_id, process, run_dir = _child
         code = process.poll()
         if code is None:
-            return
+            return None
         if code == 0:
             load_run(run_id)  # completes the run only if its results load
         else:
@@ -172,18 +196,7 @@ def _tick(claim: bool = True) -> None:
             _child_lock.close()  # only now: the outcome is recorded
 
     _fail_abandoned()
-    claimed = _claim_next() if claim else None
-    if claimed is None:
-        return
-    run, lock = claimed
-    try:
-        process = _start(run, lock.fileno())
-        _child = (run["run_id"], process, Path(run["work_dir"]).parent)
-        _child_lock = lock
-    except Exception as exc:  # noqa: BLE001 — a claimed run must not stay RUNNING
-        logger.exception("local_runner: could not start run %s", run["run_id"])
-        _fail(run["run_id"], f"Could not start the run: {exc}")
-        lock.close()
+    return _claim_next() if claim else None
 
 
 def _lock(run_dir: Path) -> IO[bytes]:
@@ -334,29 +347,27 @@ _READ_TYPES = {
 
 # No short-read platform reaches this, merged mates included.
 _LONGEST_SHORT_READ = 1000
-# 2x300 is the longest Illumina read. A file in which more than a quarter are no
-# longer than that is not long-read data. ponytail: neither bound is calibrated.
-_SHORT_IN_A_LONG_FILE = 301
+# 2x300 is the longest Illumina read. A file with nothing longer is not long-read data.
+_LONGEST_ILLUMINA_READ = 301
 
 
-def _read_lengths(path: str) -> tuple[int, int, int]:
-    """``(reads, longest, reads of short-read length)`` of a four-line FASTQ.
+def _longest_read(path: str) -> int:
+    """The longest read of a FASTQ, read in full under the upload limits.
 
-    The whole file is read: its first records could be arranged to say anything.
+    In full because the first records could be arranged to say anything, and
+    bounded because a registered file has passed no upload check.
     """
-    with open(path, "rb") as probe:
-        opener = gzip.open if probe.read(2) == b"\x1f\x8b" else open
-    reads = longest = short = 0
-    with opener(path, "rb") as handle:
-        for name, seq, plus, qual in zip_longest(*[handle] * 4, fillvalue=b""):
-            length = len(seq.rstrip())
-            # A wrapped record would hide how long the read is.
-            if not (name[:1] == b"@" and plus[:1] == b"+" and len(qual.rstrip()) == length):
-                raise ValueError(f"{path} is not a four-line FASTQ at read {reads + 1}")
-            reads += 1
-            longest = max(longest, length)
-            short += length <= _SHORT_IN_A_LONG_FILE
-    return reads, longest, short
+    settings = get_settings()
+    stats = check_sequence_file(
+        Path(path),
+        "FASTQ",
+        compressed=is_gzip_name(path),
+        max_decompressed_bytes=settings.max_upload_decompressed_bytes,
+        max_compression_ratio=settings.max_upload_compression_ratio,
+        max_reads=settings.max_upload_reads,
+        deadline=deadline_in(settings.upload_check_timeout_seconds),
+    )
+    return stats.longest if stats else 0  # a FASTQ always has them
 
 
 def _check_read_type(sample_id: str, read_type: str, paths: list[str]) -> None:
@@ -371,14 +382,13 @@ def _check_read_type(sample_id: str, read_type: str, paths: list[str]) -> None:
             "the scrubber takes long reads as one file"
         )
     for path in paths:
-        reads, longest, short = _read_lengths(path)
-        if read_type == "long_read":
-            if short * 4 > reads:
-                raise ValueError(
-                    f"sample {sample_id} is long reads by its sequencing_platform, but {short} "
-                    f"of {reads} reads are {_SHORT_IN_A_LONG_FILE} bases or fewer"
-                )
-        elif longest > _LONGEST_SHORT_READ:
+        longest = _longest_read(path)
+        if read_type == "long_read" and longest <= _LONGEST_ILLUMINA_READ:
+            raise ValueError(
+                f"sample {sample_id} is long reads by its sequencing_platform, but no read "
+                f"is longer than {longest} bases"
+            )
+        if read_type != "long_read" and longest > _LONGEST_SHORT_READ:
             raise ValueError(
                 f"sample {sample_id} has a read of {longest} bases, which is not short-read data; "
                 "check its sequencing_platform"

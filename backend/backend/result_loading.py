@@ -101,26 +101,39 @@ def parse_multiqc(path: Path) -> dict[str, dict]:
     return samples
 
 
-def parse_scrub_counts(path: Path, paired: bool) -> dict:
-    """One sample's counts from Hostile's log, refused unless they add up.
+def parse_scrub_counts(path: Path, paired: bool, long_read: bool) -> dict:
+    """One sample's counts from Hostile's logs, refused unless they add up.
 
     Hostile counts reads; a pair is two of them, and is counted as one pair here.
+    Long reads go through minimap2 and then bowtie2, one log each: minimap2 alone
+    leaves short human reads, so both must be there.
     """
-    [report] = json.loads(path.read_text())
+    reports = json.loads(path.read_text())
+    expected = ["minimap2", "bowtie2"] if long_read else ["bowtie2"]
+    aligners = [str(r["aligner"]) for r in reports]
+    if aligners != expected:
+        raise ValueError(
+            f"{path.name} logs {'+'.join(aligners) or 'nothing'}; expected {'+'.join(expected)}"
+        )
     keys = ("reads_in", "reads_out", "reads_removed")
-    reads = [report[key] for key in keys]
     per_count = 2 if paired else 1
-    if not all(type(n) is int and n >= 0 and n % per_count == 0 for n in reads) or (
-        reads[0] != reads[1] + reads[2]
-    ):
-        raise ValueError(f"{path.name} has inconsistent read counts: {reads}")
+    passed_on = reports[0]["reads_in"]
+    for report in reports:
+        reads = [report[key] for key in keys]
+        if not all(type(n) is int and n >= 0 and n % per_count == 0 for n in reads) or (
+            reads[0] != reads[1] + reads[2] or reads[0] != passed_on
+        ):
+            raise ValueError(f"{path.name} has inconsistent read counts: {reads}")
+        passed_on = reads[1]
     if paired:
         keys = ("read_pairs_in", "read_pairs_out", "read_pairs_removed")
+    first_in = reports[0]["reads_in"]
+    reads = [first_in, passed_on, first_in - passed_on]
     counts = {key: n // per_count for key, n in zip(keys, reads, strict=True)}
     return counts | {
         "tool": "hostile",
-        "tool_version": str(report["version"]),
-        "aligner": str(report["aligner"]),
+        "tool_version": str(reports[0]["version"]),
+        "aligner": "+".join(aligners),
     }
 
 
@@ -715,7 +728,9 @@ def _load(run_id: str, status: str, db) -> None:
         if scrubbing:
             row = taken[sample_id]
             counts = parse_scrub_counts(
-                root / f"scrub/{sample_id}.scrub.json", paired=bool(row["fastq_2"])
+                root / f"scrub/{sample_id}.scrub.json",
+                paired=bool(row["fastq_2"]),
+                long_read=not row["fastq_2"] and row["read_type"] == "long_read",
             )
             metrics = {"scrub": counts | {"reference": jackpot_refdata.HOSTILE_INDEX}}
             _adopt_scrubbed_reads(run, live[sample_id], row, db)

@@ -557,7 +557,7 @@ def _check_upload(path: Path, deadline: float) -> int | None:
             raise HTTPException(
                 status_code=400, detail=f"{path.name} is not a FASTQ or FASTA file."
             )
-        return check_sequence_file(
+        stats = check_sequence_file(
             path,
             file_type,
             compressed=is_gzip_name(path.name),
@@ -566,6 +566,7 @@ def _check_upload(path: Path, deadline: float) -> int | None:
             max_reads=settings.max_upload_reads,
             deadline=deadline,
         )
+        return stats.reads if stats else None
     except FileDetectorError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except SequenceContentError as exc:

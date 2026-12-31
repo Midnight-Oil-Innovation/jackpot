@@ -396,6 +396,11 @@ def _delete_storage_uri(uri: str) -> bool:
         return False
 
 
+# Every column of a file row that names its bytes: what vacuum erases, and what
+# keeps an object another sample shares.
+_FILE_LOCATIONS = "ARRAY[uri, raw_uri, original_uri] || COALESCE(alternate_uris, ARRAY[]::TEXT[])"
+
+
 def _named_elsewhere(uris: set[str], sample_id: int, conn) -> set[str]:
     """The ``uris`` whose object another sample still names, in any spelling."""
     targets = {u: object_of(u) for u in uris}
@@ -406,8 +411,7 @@ def _named_elsewhere(uris: set[str], sample_id: int, conn) -> set[str]:
     rows = execute_query(
         f"""
         SELECT r.u FROM (
-            SELECT sample_id_fk AS sid,
-                   unnest(ARRAY[uri, raw_uri] || COALESCE(alternate_uris, ARRAY[]::TEXT[])) AS u
+            SELECT sample_id_fk AS sid, unnest({_FILE_LOCATIONS}) AS u
               FROM sample_files
             UNION ALL
             SELECT id, unnest(ARRAY[{", ".join(CONTENT_URI_COLUMNS)}]) FROM samples
@@ -543,12 +547,12 @@ def vacuum_sample(
     outputs_removed, outputs_not_found = _remove_run_outputs(sample, conn)
     uris = {sample[c] for c in CONTENT_URI_COLUMNS if sample.get(c)}
     file_rows = execute_query(
-        "SELECT uri, raw_uri FROM sample_files WHERE sample_id_fk = :id",
+        f"SELECT unnest({_FILE_LOCATIONS}) AS u FROM sample_files "  # noqa: S608
+        "WHERE sample_id_fk = :id",
         {"id": sample["id"]},
         conn=conn,
     )
-    for fr in file_rows:
-        uris.update(u for u in (fr["uri"], fr.get("raw_uri")) if u)
+    uris.update(fr["u"] for fr in file_rows if fr["u"])
     # An object another sample still names must survive this sample's vacuum.
     uris -= _named_elsewhere(uris, sample["id"], conn)
 
