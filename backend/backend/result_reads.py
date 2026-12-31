@@ -24,6 +24,7 @@ _READ_OUTPUTS = (
     "fastp/{0}_R2.trimmed.fastq.gz",
 )
 _ASSEMBLY_OUTPUTS = ("assembly/{0}/shovill/{0}.contigs.fa", "assembly/{0}/quast/report.tsv")
+_SPECIES_OUTPUTS = ("kraken2/{0}_report.txt", "bracken/{0}_report.txt")
 _SCRUB_OUTPUTS = (
     "scrub/{0}.scrub.json",
     "scrub/{0}_R1.clean.fastq.gz",
@@ -31,7 +32,10 @@ _SCRUB_OUTPUTS = (
 )
 # What an in-repo pipeline, by directory name, publishes for each sample, if not
 # just the reads.
-_PUBLISHED = {"isolate": _READ_OUTPUTS + _ASSEMBLY_OUTPUTS, "scrubber": _SCRUB_OUTPUTS}
+_PUBLISHED = {
+    "isolate": _READ_OUTPUTS + _ASSEMBLY_OUTPUTS + _SPECIES_OUTPUTS,
+    "scrubber": _SCRUB_OUTPUTS,
+}
 
 
 def output_owners(samples, pipeline: str | None = None) -> dict[str, str]:
@@ -43,7 +47,7 @@ def output_owners(samples, pipeline: str | None = None) -> dict[str, str]:
     only the files that pipeline writes.
     """
     names = (
-        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS + _SCRUB_OUTPUTS
+        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS + _SPECIES_OUTPUTS + _SCRUB_OUTPUTS
         if pipeline is None
         else _PUBLISHED.get(pipeline, _READ_OUTPUTS)
     )

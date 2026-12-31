@@ -533,3 +533,36 @@ def test_run_results_show_assembly_size_contigs_n50_and_gc(stubbed_streamlit, fa
             "GC (%)": 32.63,
         }
     ]
+
+
+def test_run_results_show_species_and_contamination(stubbed_streamlit, fake_client):
+    page = _reload_page("frontend.pages.pipelines")
+    taxon = {"sample_id": "S1", "abundance_percent": 99.02}
+    fake_client.canned = {
+        ("GET", "/api/v1/pipelines/jp-1/results"): {
+            "samples": [
+                {
+                    "sample_id": "S1",
+                    "metrics": {"contamination_percent": 0.67, "unclassified_percent": 2.96},
+                }
+            ],
+            "typed": {
+                "taxonomic_profile": [
+                    taxon | {"rank": "G", "taxon_name": "Staphylococcus"},
+                    taxon | {"rank": "S", "taxon_name": "Staphylococcus aureus"},
+                ]
+            },
+        }
+    }
+
+    page._render_results(fake_client, {"run_id": "jp-1", "status": "COMPLETED"})
+
+    tables = [args[0] for name, args, _ in stubbed_streamlit.calls if name == "dataframe"]
+    assert [
+        {
+            "sample_id": "S1",
+            "Species": "Staphylococcus aureus",
+            "Contamination (%)": 0.67,
+            "Unclassified (%)": 2.96,
+        }
+    ] in tables

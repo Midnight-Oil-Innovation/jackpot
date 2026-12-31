@@ -176,6 +176,32 @@ def _render_results(client, run: dict) -> None:
                 ],
                 hide_index=True,
             )
+        classified = [
+            s for s in results.get("samples") or [] if "contamination_percent" in s["metrics"]
+        ]
+        if classified:
+            species = {
+                t["sample_id"]: t["taxon_name"]
+                for t in (results.get("typed") or {}).get("taxonomic_profile", [])
+                if t["rank"] == "S"
+            }
+            st.subheader("Species and contamination")
+            st.dataframe(
+                [
+                    {
+                        "sample_id": s["sample_id"],
+                        "Species": species.get(s["sample_id"]),
+                        "Contamination (%)": s["metrics"]["contamination_percent"],
+                        "Unclassified (%)": s["metrics"]["unclassified_percent"],
+                    }
+                    for s in classified
+                ],
+                hide_index=True,
+            )
+            st.caption(
+                "Contamination: classified reads outside the top genus, estimated by Bracken. "
+                "Unclassified: all reads Kraken2 could not place."
+            )
         assembly = (results.get("typed") or {}).get("assembly_qc")
         if assembly:
             st.subheader("Assembly")

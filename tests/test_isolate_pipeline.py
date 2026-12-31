@@ -1,8 +1,11 @@
-"""Ticket #463 — the isolate pipeline's assembly metrics are loaded and served.
+"""Tickets #463 and #464 — the isolate pipeline's results are loaded and served.
+
+#463 is the assembly metrics, #464 the species call and contamination estimate.
 
 Seam: the HTTP API, with the stub ``nextflow`` of ``test_local_pipeline_runner``
-writing a real QUAST report. The last test is opt-in: real Nextflow, Shovill and
-QUAST on the fixture that ``pipelines/nextflow/isolate/fixture/fetch.sh`` fetches.
+writing a real QUAST report. The last test is opt-in: real Nextflow and tools on
+the fixture that ``pipelines/nextflow/isolate/fixture/fetch.sh`` fetches, with the
+databases installed by ``jackpot refdata``.
 
     uv run pytest -m real_nextflow tests/test_isolate_pipeline.py --no-cov -s
 """
@@ -17,6 +20,7 @@ import time
 import uuid
 from pathlib import Path
 
+import jackpot_refdata
 import pytest
 from test_local_pipeline_runner import (  # noqa: F401
     REPO_ROOT,
@@ -38,10 +42,31 @@ from test_run_results import (
     _vacuum,
 )
 
+from backend.config import get_settings
 from backend.database import execute_query
 from backend.storage.factory import clear_cache
 
 FIXTURE = REPO_ROOT / "pipelines" / "nextflow" / "isolate" / "fixture"
+
+
+@pytest.fixture(autouse=True)
+def installed_reference_data(request, tmp_path, monkeypatch):
+    """Every database the isolate pipeline needs, present as far as the launch check can tell."""
+    if request.node.get_closest_marker("real_nextflow"):
+        yield None  # the real run reads the real databases
+        return
+    root = tmp_path / "refdata"
+    for name, entry in jackpot_refdata.CATALOG.items():
+        for file in entry.files:
+            path = root / name / file
+            path.mkdir(parents=True) if file.endswith("/") else (
+                path.parent.mkdir(parents=True, exist_ok=True),
+                path.touch(),
+            )
+    monkeypatch.setenv(jackpot_refdata.DIR_ENV_VAR, str(root))
+    get_settings.cache_clear()
+    yield root
+    get_settings.cache_clear()
 
 
 def _isolate() -> int:
@@ -141,6 +166,107 @@ async def test_erasing_a_sample_removes_its_assembly(
     assert (report["content_erased"], report["run_outputs_not_found"]) == (True, [])
 
 
+async def test_launch_without_the_kraken2_database_is_refused_with_the_fetch_command(
+    client, valid_human_sample, stub_nextflow, installed_reference_data
+):
+    shutil.rmtree(installed_reference_data / "kraken2-standard-8gb")
+    sample = await _upload(client, valid_human_sample)
+
+    response = await client.post(
+        "/api/v1/pipelines/launch",
+        json={"pipeline_id": _isolate(), "sample_ids": [sample], "project_id": 1},
+    )
+
+    assert response.status_code == 400, response.text
+    failure = response.json()["error"]
+    assert failure["code"] == "REFERENCE_DATA_MISSING"
+    assert failure["detail"]["command"].endswith("fetch kraken2-standard-8gb")
+
+
+async def test_results_give_the_species_and_a_clean_isolate_reads_as_clean(
+    client, valid_human_sample, stub_nextflow
+):
+    run_id, _, [sample_id] = await _completed_run(client, valid_human_sample)
+
+    results = await _results(client, run_id)
+
+    by_rank = {row["rank"]: row for row in results["typed"]["taxonomic_profile"]}
+    species = by_rank["S"]
+    assert (species["sample_id"], species["taxon_name"]) == (sample_id, "Staphylococcus aureus")
+    assert (species["taxon_id"], species["read_count"]) == ("1280", 18606)
+    assert species["abundance_percent"] == 99.02
+    assert by_rank["G"]["taxon_name"] == "Staphylococcus"
+    assert species["reference_database"] == "kraken2-standard-8gb 2026-10-22"
+    # Neither report says which version wrote it; the pipeline's is not it.
+    assert (species["tool_name"], species["tool_version"]) == ("bracken", None)
+    [sample] = results["samples"]
+    # 99.33% of the reads are in the top genus. Only 10.04% are at species level
+    # in the raw Kraken2 report, which is not 90% contamination.
+    assert sample["metrics"]["contamination_percent"] == 0.67
+    assert sample["metrics"]["unclassified_percent"] == 2.96
+
+
+def _bracken(*rows: tuple[float, str, str, int]) -> str:
+    """Rows of (percent, rank, name, depth) as Bracken's report writes them."""
+    return "".join(
+        f"{percent:6.2f}\t{int(percent * 100)}\t0\t{rank}\t{n}\t{'  ' * depth}{name}\n"
+        for n, (percent, rank, name, depth) in enumerate(rows, start=1)
+    )
+
+
+async def test_the_species_is_the_one_inside_the_top_genus(
+    client, valid_human_sample, stub_nextflow
+):
+    # A 60% genus split between two species, and a 40% contaminant that is one.
+    mixed = _bracken(
+        (100.0, "R", "root", 0),
+        (60.0, "G", "Escherichia", 1),
+        (35.0, "S", "Escherichia coli", 2),
+        (25.0, "S", "Escherichia albertii", 2),
+        (40.0, "G", "Klebsiella", 1),
+        (40.0, "S", "Klebsiella pneumoniae", 2),
+    )
+    sample = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample, pipeline_id=_isolate(), stub_bracken_report=mixed)
+    run = await _drive(client, run_id)
+    assert run["status"] == "COMPLETED", run["log_tail"]
+
+    results = await _results(client, run_id)
+
+    assert [r["taxon_name"] for r in results["typed"]["taxonomic_profile"]] == [
+        "Escherichia",
+        "Escherichia coli",
+    ]
+    assert results["samples"][0]["metrics"]["contamination_percent"] == 40.0
+
+
+@pytest.mark.parametrize("tool", ["kraken2", "bracken"])
+async def test_a_sample_without_a_classification_report_fails_the_load(
+    client, valid_human_sample, stub_nextflow, tool
+):
+    sample = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample, pipeline_id=_isolate(), **{f"stub_drop_{tool}": 1})
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "FAILED"
+    assert f"{tool}/{sample}_report.txt is missing" in run["log_tail"]
+    assert not (await _results(client, run_id))["typed"]
+
+
+async def test_the_pipeline_is_told_where_the_reference_data_is(
+    client, valid_human_sample, stub_nextflow, installed_reference_data
+):
+    # A launch parameter must not point the pipeline at another directory.
+    sample = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample, pipeline_id=_isolate(), refdata="/etc")
+
+    run = await _drive(client, run_id)
+
+    received = json.loads((Path(run["result_uri"]) / "received.json").read_text())
+    assert received["params"]["refdata"] == str(installed_reference_data.resolve())
+
+
 @pytest.mark.real_nextflow
 async def test_real_nextflow_assembles_the_isolate(client, valid_human_sample, monkeypatch):
     reads = [FIXTURE / f"SRR7706409_R{mate}.fastq.gz" for mate in (1, 2)]
@@ -175,6 +301,14 @@ async def test_real_nextflow_assembles_the_isolate(client, valid_human_sample, m
         assert 32 < row["gc_percent"] < 34
         assert row["num_contigs"] < 200
         assert row["n50"] > 50_000
+        results = await _results(client, run_id)
+        [sample] = results["samples"]
+        print(f"species and contamination: {results['typed']['taxonomic_profile']}")
+        print(sample["metrics"])
+        [species] = [t for t in results["typed"]["taxonomic_profile"] if t["rank"] == "S"]
+        assert species["taxon_name"] == "Staphylococcus aureus"
+        # A pure isolate. 100 minus Kraken2's species share would be about 90.
+        assert sample["metrics"]["contamination_percent"] < 5
     finally:
         clear_cache()
         shutil.rmtree(root, ignore_errors=True)

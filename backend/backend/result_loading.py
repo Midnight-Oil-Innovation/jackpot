@@ -11,8 +11,8 @@ in the same transaction, so nothing reads the originals under that status.
 
 The parsers are written here because the backend may not import from
 ``pipelines/`` (Rules 46 and 54). The read pipelines report through MultiQC,
-the isolate pipeline adds a QUAST report per sample, and the scrubber writes
-read-pair counts of its own.
+the isolate pipeline adds a QUAST report and the Kraken2 and Bracken reports
+per sample, and the scrubber writes read-pair counts of its own.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from __future__ import annotations
 import csv
 import json
 import logging
+from itertools import takewhile
 from pathlib import Path
 
 import jackpot_refdata
@@ -44,6 +45,9 @@ logger = logging.getLogger(__name__)
 LOAD_FAILED = "Loading results failed: "
 
 MULTIQC_DATA = "multiqc/multiqc_data/multiqc_data.json"
+
+# The database the isolate pipeline classifies with.
+_KRAKEN2_DATABASE = "kraken2-standard-8gb"
 
 # Row label in QUAST's report.tsv -> assembly_qc column. "# N's per 100 kbp" is
 # left out on purpose: it is a rate, and n_count is a number of bases.
@@ -169,32 +173,125 @@ def parse_quast(path: Path) -> dict[str, str]:
     return {column: rows[label] for label, column in _QUAST_COLUMNS.items()}
 
 
-def _load_assembly(run: dict, sample_id: str, db) -> None:
-    relative = f"assembly/{sample_id}/quast/report.tsv"
-    report = output_file(run, relative)
-    if report is None:
-        raise FileNotFoundError(f"{relative} is missing from the output directory")
-    # tool_version stays empty: the report does not say which QUAST wrote it.
-    row = (
-        RESULT_SCHEMAS["assembly_qc"]
-        .model_validate(
+def parse_kraken_report(path: Path) -> list[dict]:
+    """The rows of a report as Kraken2 writes it, and Bracken after it.
+
+    ``depth`` is the indentation of the name, which is how the report draws the
+    taxonomy tree.
+    """
+    rows = []
+    for line in path.read_text().splitlines():
+        if not line:
+            continue
+        percent, reads, _, rank, taxid, name = line.split("\t")
+        rows.append(
             {
-                "sample_id": sample_id,
-                "tool_name": "QUAST",
-                "assembly_method": "shovill",
-                **parse_quast(report),
+                "percent": float(percent),
+                "reads": int(reads),
+                "rank": rank.strip(),
+                "taxid": taxid.strip(),
+                "name": name.strip(),
+                "depth": len(name) - len(name.lstrip()),
             }
         )
-        .model_dump(exclude_none=True)
-    )
+    return rows
+
+
+def top_genus_and_species(rows: list[dict]) -> tuple[dict, dict]:
+    """The genus with the most reads, and the species with the most reads in it.
+
+    ponytail: a dominant organism with no genus in the NCBI taxonomy is passed
+    over, and close genera (Escherichia and Shigella) count against each other.
+    """
+    genera = [i for i, row in enumerate(rows) if row["rank"] == "G"]
+    if not genera:
+        raise ValueError("the Bracken report names no genus")
+    at = max(genera, key=lambda i: rows[i]["reads"])
+    genus = rows[at]
+    inside = takewhile(lambda row: row["depth"] > genus["depth"], rows[at + 1 :])
+    species = [row for row in inside if row["rank"] == "S"]
+    if not species:
+        raise ValueError(f"the Bracken report names no species of {genus['name']}")
+    return genus, max(species, key=lambda row: row["reads"])
+
+
+def _required_output(run: dict, relative: str) -> Path:
+    path = output_file(run, relative)
+    if path is None:
+        raise FileNotFoundError(f"{relative} is missing from the output directory")
+    return path
+
+
+def _upsert(table: str, run_id: str, row: dict, key: tuple[str, ...], db) -> None:
+    """Write one typed result row; ``row``'s names are the schema's fields."""
+    row = RESULT_SCHEMAS[table].model_validate(row).model_dump(exclude_none=True)
     columns = ["run_id", *row]
     execute_write(
-        f"INSERT INTO assembly_qc ({', '.join(columns)}) "  # noqa: S608 — schema field names
+        f"INSERT INTO {table} ({', '.join(columns)}) "  # noqa: S608 — schema field names
         f"VALUES ({', '.join(f':{c}' for c in columns)}) "
-        "ON CONFLICT (run_id, sample_id) DO UPDATE SET "
+        f"ON CONFLICT ({', '.join(key)}) DO UPDATE SET "
         + ", ".join(f"{c} = EXCLUDED.{c}" for c in row),
-        {"run_id": run["run_id"], **row},
+        {"run_id": run_id, **row},
         conn=db,
+    )
+
+
+def _load_species(run: dict, sample_id: str, db) -> None:
+    """Species call and contamination estimate from the read classification.
+
+    Contamination is the share of Bracken's reads outside the top genus. The raw
+    Kraken2 report cannot give it: most reads of a pure isolate stop above
+    species, many above genus. Bracken redistributes them.
+    """
+    kraken = parse_kraken_report(_required_output(run, f"kraken2/{sample_id}_report.txt"))
+    bracken = parse_kraken_report(_required_output(run, f"bracken/{sample_id}_report.txt"))
+    database = f"{_KRAKEN2_DATABASE} {jackpot_refdata.CATALOG[_KRAKEN2_DATABASE].version}"
+    genus, species = top_genus_and_species(bracken)
+    for taxon in (genus, species):
+        # tool_version stays empty: the report does not say which Bracken wrote it.
+        _upsert(
+            "taxonomic_profile",
+            run["run_id"],
+            {
+                "sample_id": sample_id,
+                "taxon_id": taxon["taxid"],
+                "taxon_name": taxon["name"],
+                "rank": taxon["rank"],
+                "abundance_percent": taxon["percent"],
+                "read_count": taxon["reads"],
+                "reference_database": database,
+                "tool_name": "bracken",
+            },
+            ("run_id", "sample_id", "taxon_id", "tool_name"),
+            db,
+        )
+    estimate = {
+        "contamination_percent": round(100 - genus["percent"], 2),
+        # Kraken2 writes no "U" row when every read is classified.
+        "unclassified_percent": next((r["percent"] for r in kraken if r["rank"] == "U"), 0.0),
+    }
+    execute_write(
+        "UPDATE pipeline_results SET metrics = metrics || CAST(:m AS JSONB) "
+        "WHERE run_id = :run_id AND sample_id = :sample_id",
+        {"run_id": run["run_id"], "sample_id": sample_id, "m": json.dumps(estimate)},
+        conn=db,
+    )
+
+
+def _load_assembly(run: dict, sample_id: str, db) -> None:
+    report = _required_output(run, f"assembly/{sample_id}/quast/report.tsv")
+    # tool_version stays empty: the report does not say which QUAST wrote it.
+    _upsert(
+        "assembly_qc",
+        run["run_id"],
+        {
+            "sample_id": sample_id,
+            "tool_name": "QUAST",
+            "assembly_method": "shovill",
+            **parse_quast(report),
+        },
+        ("run_id", "sample_id"),
+        db,
     )
 
 
@@ -306,6 +403,7 @@ def _load(run_id: str, status: str, db) -> None:
         )
         if run["pipeline_name"] == "jackpot-isolate":
             _load_assembly(run, sample_id, db)
+            _load_species(run, sample_id, db)
 
     execute_write(
         """
