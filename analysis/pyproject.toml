@@ -1,0 +1,20 @@
+[project]
+name = "jackpot-analysis"
+version = "0.1.0"
+description = "Pure anomaly scoring for a wastewater collection site's time series"
+requires-python = ">=3.12"
+license = { text = "AGPL-3.0-or-later" }
+authors = [{ name = "JACKPOT Maintainers" }]
+# Deliberately empty, and checked: analysis/tests/test_analysis_imports_nothing.py
+# fails if this key gains an entry, if an optional-dependencies or dependency-groups
+# table appears, or if any module under jackpot_analysis/ imports outside the
+# standard-library allowlist. ADR-0019 is the reason — a package with no platform
+# dependency runs unchanged in a site adapter, on a cluster, or in a research repo.
+dependencies = []
+
+[build-system]
+requires      = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["jackpot_analysis"]

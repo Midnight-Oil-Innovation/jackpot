@@ -625,6 +625,15 @@ def vacuum_sample(
             {"sid": sample["sample_id"]},
             conn=conn,
         )
+    # So is the species composition copied onto a baseline approval (#471). The
+    # approval row survives as the audit record of who admitted the sample; what
+    # it copied of the sample does not.
+    #
+    # Imported here, not at module scope: site_baseline takes lock_live_samples
+    # from this module, so a top-level import is a cycle.
+    from backend import site_baseline
+
+    site_baseline.erase_snapshot(sample["id"], conn)
     execute_write(
         "UPDATE pipeline_results SET tombstoned = TRUE, metrics = CAST(:sent AS JSONB), "
         "results_json = CAST(:sent AS JSONB) WHERE sample_id = :sid RETURNING id",

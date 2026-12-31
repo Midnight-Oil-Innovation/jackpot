@@ -9,6 +9,10 @@
 #   backend/   FastAPI service, Streamlit UI, validators, ingest pipeline
 #   cli/       jackpot CLI + SDK (programmatic access to the API)
 #   schema/    LinkML metadata schema + helper module exposing schema paths
+#   analysis/  jackpot-analysis — pure scoring functions, zero dependencies.
+#              Nothing depends on it yet: the adapter that calls it is a later
+#              slice of #471 and adds it to backend/pyproject.toml then. It is a
+#              member now so `uv sync` installs it and its tests collect.
 #
 # Excluded from the workspace by design (per P0d plan):
 #   pipelines/  Nextflow workflows + parsers — has its own pyproject.toml
@@ -21,7 +25,7 @@
 #               backend's pytest config which adds it to testpaths.
 
 [tool.uv.workspace]
-members = ["backend", "cli", "schema"]
+members = ["analysis", "backend", "cli", "schema"]
 
 # Pytest config lives at the workspace root so `uv run pytest` from
 # anywhere uses one canonical configuration. Backend's tests live at
@@ -30,7 +34,7 @@ members = ["backend", "cli", "schema"]
 # member, so its tests are run separately by the pipelines CI job.
 [tool.pytest.ini_options]
 asyncio_mode  = "auto"
-testpaths     = ["tests", "schema/tests", "cli/tests", "backend/tests"]
+testpaths     = ["tests", "schema/tests", "cli/tests", "backend/tests", "analysis/tests"]
 # No exclusions: tests/test_every_test_file_is_collected.py fails on the next
 # test_*.py to land outside this list, and carries why that guard exists.
 pythonpath    = [".", "backend", "tests"]  # "tests" so tests/container_images.py

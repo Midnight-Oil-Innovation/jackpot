@@ -193,7 +193,7 @@ The five pillars:
 
 - **Pillar I — Bio-Anomaly Detection Stack** (`jackpot-immune-bio`). Negative Selection Algorithm + Dendritic Cell Algorithm + AMAnD-as-NSA + multi-modal danger fusion. The genomics anomaly detector.
 - **Pillar II — Platform Self-Defense AIS** (`jackpot-immune-sec`). The same NSA substrate, retargeted to detect anomalous platform behavior. Cyberbiosecurity defense built from the same code as bio-anomaly detection.
-- **Pillar III — Federation as Immune Network** (`jackpot-immune-net`). Federation members as B-cell colonies; cross-cell confirmation as co-stimulation; trust calibration as autoimmunity prevention. NVIDIA FLARE as the FL substrate, with TenSEAL/OpenFHE as HE siblings for the cryptWWDB workload.
+- **Pillar III — Federation as Immune Network** (`jackpot-immune-net`). Federation members as B-cell colonies; cross-cell confirmation as co-stimulation; trust calibration as autoimmunity prevention. Flower as the FL substrate (ADR-0024), with an encryption backend behind the compute seam as the sibling for the cryptWWDB workload. The encryption library is not fixed (ADR-0021).
 - **Pillar IV — Training as First-Class Citizen.** JACKPOT Academy. Workforce capacity as platform infrastructure. Module 9 (Negative selection in practice) students implement detectors that get PR'd into the production `jackpot-amand` module.
 - **Pillar V — Gaming as First-Class Citizen.** Outbreak: Field Edition (solo narrative), SENTINEL (cooperative cell-based), OPERATION: WILDFIRE (competitive ARG-flavored). Game players generate adversarial training data; game mechanics stress-test federation trust dynamics.
 

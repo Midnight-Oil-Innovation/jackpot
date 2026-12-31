@@ -20,6 +20,7 @@ COPY pyproject.toml uv.lock ./
 COPY backend/ ./backend/
 COPY cli/ ./cli/
 COPY schema/ ./schema/
+COPY analysis/ ./analysis/
 
 # Install dependencies with the workspace fully present.
 #

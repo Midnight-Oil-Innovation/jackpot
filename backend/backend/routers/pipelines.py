@@ -1293,6 +1293,16 @@ def get_site_baseline(
     )
 
 
+def _without_snapshot(entry: dict) -> dict:
+    """An approval row as a caller sees it, minus the composition it snapshotted.
+
+    The snapshot is for the fit, as the k-mer vector is, and `listing` already
+    drops both for the same reason: an echo of a write has no use for a species
+    map that grows with the sample's profile.
+    """
+    return {k: v for k, v in entry.items() if k != "species_percent"}
+
+
 @router.post("/site-baseline", status_code=201)
 def approve_baseline_sample(
     payload: BaselineApproval,
@@ -1301,7 +1311,7 @@ def approve_baseline_sample(
 ):
     user = get_current_user(request)
     entry = site_baseline.approve(user, payload.sample_id, payload.run_id, db)
-    return success(data=jsonable_encoder(entry), status_code=201)
+    return success(data=jsonable_encoder(_without_snapshot(entry)), status_code=201)
 
 
 @router.delete("/site-baseline")
@@ -1311,7 +1321,8 @@ def remove_baseline_sample(
     db=Depends(get_db_dep),  # noqa: B008
 ):
     user = get_current_user(request)
-    return success(data=jsonable_encoder(site_baseline.remove(user, sample_id, db)))
+    entry = site_baseline.remove(user, sample_id, db)
+    return success(data=jsonable_encoder(_without_snapshot(entry)))
 
 
 @router.get("/{run_id}")

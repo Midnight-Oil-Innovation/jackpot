@@ -209,6 +209,8 @@ Also rewrite `immune_platform.md` §9.4 (replace literal NSA with the Protocol) 
 
 ## 2. DCA fusion — saturating, suppression-aware, function- and trajectory-weighted
 
+> **Superseded as the platform design by ADR-0020** (`docs/adr/0020-detection-gate-order-and-separate-signals.md`, 2026-12-30). The platform orders evidence by gates and stores each signal separately. The fusion design in this section is retained as a research hypothesis to be tested against the gate order, not as what the platform ships.
+
 **Decision.** Replace the fixed-weight linear sum with a Greensmith-faithful structure:
 a **core** that a single strong unexplained-and-persistent signal can drive high on its own,
 **danger boosters** combined by noisy-OR (concordance compounds but is not required), and
