@@ -781,3 +781,112 @@ async def test_csv_row_naming_a_project_of_another_lab_fails_as_that_row(client,
     finally:
         _cleanup_samples("B2-PCSV")
         _cleanup_users(emails)
+
+
+# ──────── ingest: the lab that is authorized is the lab that is written ────────
+
+
+def _other_lab_spellings(lab: int) -> list:
+    """Ways to write ``lab`` that Python's ``int()`` and PostgreSQL read differently."""
+    return [hex(lab), oct(lab), bin(lab), lab - 0.5, f"{lab}.0", f"{lab}e0", [lab], {"id": lab}]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("post", [_upload, _register], ids=["upload", "register"])
+@pytest.mark.parametrize("spelling", range(8))
+async def test_ingest_refuses_a_lab_id_that_is_not_an_integer(
+    client, monkeypatch, tmp_path, post, spelling
+):
+    """A lab_id the capability check cannot read must not reach the INSERT,
+    where PostgreSQL would read ``'0x2'`` as lab 2 with nobody having asked
+    whether the caller may write there."""
+    monkeypatch.setattr(
+        "backend.routers.ingest.stage_file",
+        lambda _fileobj, key: f"gs://jackpot-staging/{key}",
+    )
+    emails: list[str] = []
+    _cleanup_samples("B2-LAB")
+    other = _other_lab()
+    lab_id = _other_lab_spellings(other)[spelling]
+    try:
+        u = _member("lab", SEED_LAB_ID, "Lab Collaborator", monkeypatch)
+        emails.append(u["email"])
+        meta = _valid_metadata("B2-LAB-01", lab_id=lab_id, project_id=_foreign_project())
+        resp = await post(client, meta, tmp_path)
+        assert resp.status_code == 422, resp.text
+        assert "lab_id" in resp.text
+        assert not _sample_exists("B2-LAB-01")
+    finally:
+        _cleanup_samples("B2-LAB")
+        _cleanup_users(emails)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("post", [_upload, _register], ids=["upload", "register"])
+async def test_ingest_without_a_lab_id_is_refused_by_name(client, monkeypatch, tmp_path, post):
+    monkeypatch.setattr(
+        "backend.routers.ingest.stage_file",
+        lambda _fileobj, key: f"gs://jackpot-staging/{key}",
+    )
+    emails: list[str] = []
+    try:
+        u = _member("nolab", SEED_LAB_ID, "Lab Collaborator", monkeypatch)
+        emails.append(u["email"])
+        meta = _valid_metadata("B2-LAB-02", lab_id=SEED_LAB_ID, project_id=SEED_PROJECT_ID)
+        del meta["lab_id"]
+        resp = await post(client, meta, tmp_path)
+        assert resp.status_code == 422, resp.text
+        assert "lab_id" in resp.text
+    finally:
+        _cleanup_samples("B2-LAB")
+        _cleanup_users(emails)
+
+
+@pytest.mark.asyncio
+async def test_a_numeric_string_lab_id_is_still_authorized_as_that_lab(
+    client, monkeypatch, tmp_path
+):
+    """CSV cells and form fields are strings: "1" is lab 1, checked as lab 1."""
+    emails: list[str] = []
+    _cleanup_samples("B2-LAB")
+    other = _other_lab()
+    try:
+        u = _member("strlab", SEED_LAB_ID, "Lab Collaborator", monkeypatch)
+        emails.append(u["email"])
+        meta = _valid_metadata("B2-LAB-03", lab_id=str(other), project_id=_foreign_project())
+        resp = await _register(client, meta, tmp_path)
+        assert resp.status_code == 403, resp.text
+
+        meta.update(lab_id=str(SEED_LAB_ID), project_id=SEED_PROJECT_ID)
+        resp = await _register(client, meta, tmp_path)
+        assert resp.status_code == 201, resp.text
+    finally:
+        _cleanup_samples("B2-LAB")
+        _cleanup_users(emails)
+
+
+@pytest.mark.asyncio
+async def test_csv_row_with_a_hex_lab_id_fails_as_that_row(client, monkeypatch):
+    emails: list[str] = []
+    _cleanup_samples("B2-LCSV")
+    other = _other_lab()
+    try:
+        u = _member("lcsv", SEED_LAB_ID, "Lab Collaborator", monkeypatch)
+        emails.append(u["email"])
+        row = _valid_metadata("B2-LCSV-1", lab_id=hex(other), project_id=_foreign_project())
+        columns = [*row, "files"]
+        cells = {k: v[0] if isinstance(v, list) else v for k, v in row.items()}
+        cells["files"] = "B2-LCSV-1_R1.fastq.gz"
+        csv_text = ",".join(columns) + "\n" + ",".join(str(cells[c]) for c in columns)
+        resp = await client.post(
+            "/api/v1/ingest/csv",
+            files={"file": ("rows.csv", csv_text.encode(), "text/csv")},
+        )
+        assert resp.status_code == 200, resp.text
+        data = resp.json()["data"]
+        assert data["success"] == 0, data
+        assert "lab_id" in str(data["errors"][0]["detail"]), data
+        assert not _sample_exists("B2-LCSV-1")
+    finally:
+        _cleanup_samples("B2-LCSV")
+        _cleanup_users(emails)
