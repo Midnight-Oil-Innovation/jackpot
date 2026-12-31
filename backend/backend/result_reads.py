@@ -275,6 +275,12 @@ def _as_signal(signal: site_anomaly.Signal) -> dict:
     }
 
 
+#: Why a baseline is withheld, in the words the caller is shown. It names the
+#: condition and not the members: saying how many were unreadable would be the
+#: disclosure it exists to prevent.
+WITHHELD = "the baseline includes approved samples this caller cannot read"
+
+
 def _as_baseline(baseline: site_anomaly.Baseline, lab_id: int | None) -> dict:
     """One fitted baseline, as a caller sees it: how it was fit, not what from.
 
@@ -283,6 +289,10 @@ def _as_baseline(baseline: site_anomaly.Baseline, lab_id: int | None) -> dict:
     samples' measurements, and a caller reading this site's series has not asked to
     read them, nor necessarily been granted them. ``bounds`` is keyed in
     ``SIGNAL_ORDER``, so it lines up with each sample's ``novelty`` list.
+
+    Reached only for a baseline every one of whose members this caller may read.
+    Otherwise the count, the bounds and the rate are themselves the leak — each is a
+    statistic *of* those members — and ``_withheld`` answers in place of this.
     """
     return {
         "lab_id": lab_id,
@@ -295,26 +305,82 @@ def _as_baseline(baseline: site_anomaly.Baseline, lab_id: int | None) -> dict:
     }
 
 
-def _anomaly(site: str, rows: list[dict], species: dict[str, dict[str, float]], db) -> dict:
-    """Score the site's visible samples, each against its own lab's baseline.
+def _withheld(site: str, lab_id: int | None) -> dict:
+    """A baseline this caller may not have the shape of, and nothing about its members.
 
-    One fit per distinct lab, because ``wwtp_name`` is free text and two labs may
-    write the same one; a sample is scored against the approvals of the lab that
-    holds it and no other (``site_baseline.members``' contract). ``rows`` arrive in
-    the order the series shows them, and ``previous`` is the row before this one in
-    that order — the site's series as a reader sees it, across labs, because a
-    trajectory is a property of the site's timeline and not of a tenancy.
+    Deliberately not ``_as_baseline`` minus some keys: the point is that this dict is
+    built from the site and the lab alone and has no access to a fit, so no later edit
+    can let a count or a bound through it. ``mature`` is false because that is the one
+    word every reader already knows means "no score here", and the reason says which
+    kind of "no".
+    """
+    return {"lab_id": lab_id, "site": site, "mature": False, "reason": WITHHELD}
 
-    A sample that is itself an approved member of the baseline it is scored against
-    is compared with a mean and a species set that include it, so it scores low by
-    construction. The bounds stay leave-one-out either way, and the honest reading is
-    that scoring a baseline member says little; nothing here pretends otherwise.
+
+def _fit_per_lab(
+    site: str, labs: list[int | None], readable_in: Callable[[str], frozenset[str]], db
+) -> dict[int | None, tuple[site_anomaly.Baseline, bool]]:
+    """Per lab, the baseline its samples are scored against and whether it is withheld.
+
+    One fit per lab, because ``wwtp_name`` is free text and two labs may write the
+    same one; a sample is scored against the approvals of the lab that holds it and no
+    other (``site_baseline.members``' contract).
+
+    **A score is withheld whole, or given whole.** A baseline's bounds are leave-one-out
+    maxima over its members, its count is a count of them, and ``novel_taxon`` answers
+    which species they do not list — every figure the fit produces is a statistic of
+    the members, so a caller who cannot read one member cannot be shown any of them.
+    The alternative, fitting from the readable subset, is worse than refusing: it
+    makes a sample's score a function of who is looking, so two analysts comparing
+    notes on the same sample disagree about whether it was unusual and neither is
+    wrong. ``GET /site-baseline`` filters membership by the same ``readable_in`` and
+    can do so row by row because it returns the rows; a fit is not row-wise.
+
+    The withheld lab still gets a ``Baseline``, fit from nothing, so that every signal
+    of its samples comes back unevaluated through the ordinary immature path. No
+    second code path decides what a withheld sample's evidence looks like, and the
+    pure package needs no new parameter to express it.
     """
     # Imported here and not at module level: ``site_baseline`` reaches ``deletion``,
     # which imports this module's output helpers, so a module-level edge would be an
     # import cycle that breaks whichever of the two is imported first.
     from backend import site_baseline
 
+    fitted: dict[int | None, tuple[site_anomaly.Baseline, bool]] = {}
+    for lab_id in labs:
+        members = site_baseline.members(site, db, lab_id=lab_id)
+        if any(member["sample_id"] not in readable_in(member["run_id"]) for member in members):
+            fitted[lab_id] = (site_anomaly.fit([], site), True)
+            continue
+        fitted[lab_id] = (
+            site_anomaly.fit(
+                [_feature_row(member, member["species_percent"] or {}, None) for member in members],
+                site,
+            ),
+            False,
+        )
+    return fitted
+
+
+def _anomaly(
+    site: str,
+    rows: list[dict],
+    species: dict[str, dict[str, float]],
+    readable_in: Callable[[str], frozenset[str]],
+    db,
+) -> dict:
+    """Score the site's visible samples, each against its own lab's baseline.
+
+    ``rows`` arrive in the order the series shows them, and ``previous`` is the row
+    before this one in that order — the site's series as a reader sees it, across
+    labs, because a trajectory is a property of the site's timeline and not of a
+    tenancy.
+
+    A sample that is itself an approved member of the baseline it is scored against
+    is compared with a mean and a species set that include it, so it scores low by
+    construction. The bounds stay leave-one-out either way, and the honest reading is
+    that scoring a baseline member says little; nothing here pretends otherwise.
+    """
     screening = {
         (row["run_id"], row["sample_id"]): row["outcome"]
         for row in execute_query(
@@ -324,25 +390,21 @@ def _anomaly(site: str, rows: list[dict], species: dict[str, dict[str, float]], 
             conn=db,
         )
     }
-    fitted = {
-        lab_id: site_anomaly.fit(
-            [
-                _feature_row(member, member["species_percent"] or {}, None)
-                for member in site_baseline.members(site, db, lab_id=lab_id)
-            ],
-            site,
-        )
+    fitted = _fit_per_lab(
+        site,
         # Sorted for a stable response; a lab-less sample sorts last and fits nothing,
         # which `members` already answers with no rows rather than with every lab's.
-        for lab_id in sorted({row["lab_id"] for row in rows}, key=lambda lab: (lab is None, lab))
-    }
+        sorted({row["lab_id"] for row in rows}, key=lambda lab: (lab is None, lab)),
+        readable_in,
+        db,
+    )
 
     previous: site_anomaly.FeatureRow | None = None
     for row in rows:
         feature = _feature_row(
             row, species[row["sample_id"]], screening.get((row["run_id"], row["sample_id"]))
         )
-        found = site_anomaly.evidence(feature, fitted[row["lab_id"]], previous=previous)
+        found = site_anomaly.evidence(feature, fitted[row["lab_id"]][0], previous=previous)
         # Gate order, ADR-0020: screening gates novelty, then tolerance, then budget.
         # `SampleEvidence`'s field order is that order and this mirrors it.
         row["evidence"] = {
@@ -354,7 +416,10 @@ def _anomaly(site: str, rows: list[dict], species: dict[str, dict[str, float]], 
         previous = feature
 
     return {
-        "baselines": [_as_baseline(base, lab_id) for lab_id, base in fitted.items()],
+        "baselines": [
+            _withheld(site, lab_id) if withheld else _as_baseline(base, lab_id)
+            for lab_id, (base, withheld) in fitted.items()
+        ],
         "limits": site_anomaly.CLAIM_LIMIT,
     }
 
@@ -367,10 +432,17 @@ def site_series(
     A sample appears once, from the newest completed run that read it. ``readable_in``
     says which of a run's samples the caller may see; it is the caller's own check
     for that run (``/results`` asks the same), so this view shows no sample, and no
-    column of one, that the run's own results would not. It adds no access of its own,
-    and the scoring adds none either: it reads the same visible samples, plus the
-    baselines their labs approved, and returns no measurement of a baseline member.
+    column of one, that the run's own results would not. It adds no access of its own.
     The k-mer vector is left out: it is for the scoring, not for reading.
+
+    **The scoring reads more than it shows, so it asks the same question again.** A
+    baseline is other samples' measurements, and a lab's standing approvals are not
+    all readable by every caller who can read one sample at the site. Every figure a
+    fit produces — the member count, each bound, the false-alarm rate, and which
+    species ``novel_taxon`` found missing — is a statistic *of* those members, so a
+    baseline with any member this caller cannot read is withheld whole:
+    ``_fit_per_lab`` has the argument, including why the readable subset is not fit
+    from instead.
 
     The site and date are the sample's (``samples``), never what a result row says: a
     run reporting another site's key cannot put its sample into that site's series.
@@ -443,7 +515,7 @@ def site_series(
     # Scored in the order the series shows, because `previous` is the row before this
     # one in that order; and before the scoring-only columns are dropped, because the
     # vector is what the k-mer signals are computed from.
-    anomaly = _anomaly(site, samples, shown, db)
+    anomaly = _anomaly(site, samples, shown, readable_in, db)
     for row in samples:
         for column in _SCORING_ONLY:
             del row[column]

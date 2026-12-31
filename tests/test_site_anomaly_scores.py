@@ -25,7 +25,7 @@ from test_local_pipeline_runner import (  # noqa: F401 - fixtures, used by name
     local_dirs,
 )
 from test_metagenomics_pipeline import reference_data  # noqa: F401 - fixture, used by name
-from test_run_results import _pk
+from test_run_results import _as_reader_of, _pk
 from test_site_baseline import (  # noqa: F401 - fixtures, used by name
     PROFILE,
     _approve,
@@ -33,8 +33,14 @@ from test_site_baseline import (  # noqa: F401 - fixtures, used by name
     other_lab,
 )
 from test_site_series import scrubber, stub_nextflow  # noqa: F401 - fixtures, used by name
+from test_streamlit_pages import (  # noqa: F401 - fixtures, used by name
+    _reload_page,
+    fake_client,
+    stubbed_streamlit,
+)
 
 from backend.database import execute_write
+from backend.result_reads import WITHHELD
 
 SERIES = "/api/v1/pipelines/site-series"
 # One signal's bound and value, named once: the composition signal is the one these
@@ -279,3 +285,215 @@ async def test_no_measurement_of_a_baseline_member_is_returned(client, approvabl
     assert all("species_percent" not in sample for sample in series["samples"])
     assert set(_baseline_of(series, 1)) & {"members_detail", "kmer_vector", "mean_kmer"} == set()
     assert isinstance(_baseline_of(series, 1)["members"], int)
+
+
+# ── A score never differs by who is looking ──────────────────────────────────
+
+
+async def test_a_baseline_with_a_member_the_caller_cannot_read_is_withheld_whole(
+    client, approvable, monkeypatch
+):
+    """Every figure a fit produces is a statistic of its members.
+
+    So a caller who may read the scored sample but not the baseline it is scored
+    against gets no member count, no bounds, no false-alarm rate, no values and no
+    novel-taxon name — not a score fit from the subset they can read, which would make
+    "is this sample unusual" a question with a different answer per viewer.
+
+    Both answers are read from the same site in one test, because all-or-nothing is a
+    claim about the pair and not about either alone.
+    """
+    site = "anomaly-withheld"
+    await _approved_series(client, approvable, site, 8)
+    _, _, mine = await approvable(site, profile=PROFILE | {"Vibrio cholerae": 6.9})
+    _dated(mine, 9)
+
+    full = _baseline_of(await _series(client, site), 1)
+    flagged = _signal(_sample_of(await _series(client, site), mine), NOVEL)
+
+    assert (full["members"], full["mature"]) == (8, True)
+    assert (flagged["exceeds"], flagged["detail"]) == (True, "Vibrio cholerae")
+
+    # A caller granted this one sample. Each approvable sample has a run of its own,
+    # so every baseline member sits behind a run this caller reads nothing from.
+    _as_reader_of(client, monkeypatch, mine)
+    series = await _series(client, site)
+
+    assert [s["sample_id"] for s in series["samples"]] == [mine]
+    withheld = _baseline_of(series, 1)
+    assert withheld == {"lab_id": 1, "site": site, "mature": False, "reason": WITHHELD}
+    # Named one by one: each is a statistic of members this caller may not read, and a
+    # regression would most likely restore them one key at a time.
+    assert not {"members", "bounds", "false_alarm_per_signal"} & set(withheld)
+    for signal in _sample_of(series, mine)["evidence"]["novelty"]:
+        assert (signal["value"], signal["bound"], signal["detail"]) == (None, None, None), signal
+        assert (signal["evaluated"], signal["exceeds"]) == (False, False), signal
+    # The claim limit is not a member's measurement and is still said.
+    assert series["anomaly"]["limits"] == site_anomaly.CLAIM_LIMIT
+
+
+# ── The page ─────────────────────────────────────────────────────────────────
+
+PAGE = "frontend.pages.wastewater_site"
+
+
+def _signal_payload(name: str, **fields) -> dict:
+    return {
+        "name": name,
+        "value": None,
+        "bound": None,
+        "exceeds": False,
+        "evaluated": False,
+        "detail": None,
+    } | fields
+
+
+def _page_payload(*, mature: bool, signals: list[dict]) -> dict:
+    """What the page is handed: one sample, one baseline, as the API shapes them."""
+    return {
+        "site": "plant-a",
+        "taxa": ["Escherichia coli"],
+        "samples": [
+            {
+                "sample_id": "S1",
+                "run_id": "r1",
+                "collection_date": "2026-01-08",
+                "total_reads": 1000,
+                "unclassified_fraction": 0.3,
+                "platform": "NovaSeq 6000",
+                "batch": None,
+                "host_reads_removed": None,
+                "host_depleted_reads": None,
+                "abundance": {"Escherichia coli": 12.5},
+                "other_percent": 3.0,
+                "evidence": {
+                    "screening": "NO_FLAGS",
+                    "novelty": signals,
+                    "tolerance": None,
+                    "budget": None,
+                },
+            }
+        ],
+        "anomaly": {
+            "baselines": [
+                {
+                    "lab_id": 1,
+                    "site": "plant-a",
+                    "members": 9 if mature else 3,
+                    "mature": mature,
+                    "reason": None if mature else "3 approved samples; 8 needed",
+                    "false_alarm_per_signal": 0.1 if mature else None,
+                    "bounds": dict.fromkeys(site_anomaly.SIGNAL_ORDER),
+                }
+            ],
+            "limits": site_anomaly.CLAIM_LIMIT,
+        },
+    }
+
+
+def _draw(stubbed_streamlit, fake_client, payload: dict) -> list[tuple]:
+    fake_client.canned[("GET", "/api/v1/wastewater/sites")] = ["plant-a"]
+    fake_client.canned[("GET", SERIES)] = payload
+    _reload_page(PAGE)
+    return stubbed_streamlit.calls
+
+
+def _texts(calls: list[tuple], name: str) -> list[str]:
+    return [str(args[0]) for called, args, _ in calls if called == name and args]
+
+
+def _tables(calls: list[tuple]) -> list:
+    return [args[0] for called, args, _ in calls if called == "dataframe" and args]
+
+
+def test_the_page_captions_the_claim_limit_from_the_payload(stubbed_streamlit, fake_client):
+    """Read off the response, not written here. A page holding its own copy of the
+    sentence is a claim limit that outlives the scoring it describes."""
+    calls = _draw(
+        stubbed_streamlit,
+        fake_client,
+        _page_payload(
+            mature=True,
+            signals=[_signal_payload(name) for name in site_anomaly.SIGNAL_ORDER],
+        ),
+    )
+
+    assert site_anomaly.CLAIM_LIMIT in _texts(calls, "caption")
+
+
+def test_an_immature_baseline_is_a_notice_with_the_count_and_no_table(
+    stubbed_streamlit, fake_client
+):
+    calls = _draw(
+        stubbed_streamlit,
+        fake_client,
+        _page_payload(
+            mature=False,
+            signals=[_signal_payload(name) for name in site_anomaly.SIGNAL_ORDER],
+        ),
+    )
+
+    [notice] = [w for w in _texts(calls, "warning") if "not scored" in w]
+    assert "3 approved samples; 8 needed" in notice
+    # The charts' own "Samples" expander table is the only one left.
+    assert not any(
+        "unclassified_trend" in str(list(getattr(t, "columns", []))) for t in _tables(calls)
+    )
+    assert site_anomaly.CLAIM_LIMIT in _texts(calls, "caption")
+
+
+def test_a_mature_baseline_gets_a_table_the_false_alarm_rate_and_marked_exceedances(
+    stubbed_streamlit, fake_client
+):
+    calls = _draw(
+        stubbed_streamlit,
+        fake_client,
+        _page_payload(
+            mature=True,
+            signals=[
+                _signal_payload(
+                    site_anomaly.NOVEL_TAXON,
+                    value=6.9,
+                    bound=0.0,
+                    exceeds=True,
+                    evaluated=True,
+                    detail="Vibrio cholerae",
+                ),
+                _signal_payload(site_anomaly.UNCLASSIFIED, value=0.01, bound=0.05, evaluated=True),
+                # Computed by nothing: an immature-shaped signal inside a mature
+                # baseline, which is what a member carrying no k-mer vector leaves.
+                _signal_payload(site_anomaly.KMER_DISTANCE),
+            ],
+        ),
+    )
+
+    assert any("10.0%" in text for text in _texts(calls, "text")), _texts(calls, "text")
+    [scores] = [t for t in _tables(calls) if site_anomaly.NOVEL_TAXON in list(t.columns)]
+    [row] = scores.to_dict("records")
+    assert row[site_anomaly.NOVEL_TAXON] == "6.9 vs 0 EXCEEDS"
+    assert row[site_anomaly.UNCLASSIFIED] == "0.01 vs 0.05"
+    assert row[site_anomaly.KMER_DISTANCE] == "not evaluated"
+    assert row["Screening"] == "NO_FLAGS"
+    # The taxon name is table data; nothing on this page renders it as markdown.
+    assert row["Detail"] == "Vibrio cholerae"
+    assert "Vibrio cholerae" not in " ".join(_texts(calls, "markdown") + _texts(calls, "write"))
+
+
+def test_a_not_evaluated_signal_is_never_shown_as_fine(stubbed_streamlit, fake_client):
+    """The whole reason ``evaluated`` is on the wire: ``exceeds`` is false either way."""
+    calls = _draw(
+        stubbed_streamlit,
+        fake_client,
+        _page_payload(
+            mature=True,
+            signals=[
+                _signal_payload(site_anomaly.KMER_TREND),
+                _signal_payload(site_anomaly.UNCLASSIFIED, value=0.0, bound=0.2, evaluated=True),
+            ],
+        ),
+    )
+
+    [scores] = [t for t in _tables(calls) if site_anomaly.KMER_TREND in list(t.columns)]
+    [row] = scores.to_dict("records")
+    assert row[site_anomaly.KMER_TREND] == "not evaluated"
+    assert row[site_anomaly.KMER_TREND] not in ("", None, row[site_anomaly.UNCLASSIFIED])

@@ -1,11 +1,19 @@
 """
-One wastewater collection site over time (spec #451, ticket #467).
+One wastewater collection site over time (spec #451, tickets #467 and #471).
 
 Reads ``GET /api/v1/pipelines/site-series`` and draws, across the site's samples,
 the species composition Bracken reported and the share of read pairs Kraken2 left
 unclassified. A jump in the second without a change in the first is a library or
 instrument change more often than biology, so the batch and platform are listed
 under the charts.
+
+Under those, one row per sample of how unusual it is for this site: a column per
+signal, each the sample's value against the bound this site's own approved samples
+reached. Nothing here decides anything. Which signals exist, what bounds them,
+whether one was evaluated at all, and what a score claims are every one of them the
+API's answer, computed in ``jackpot_analysis.site_anomaly``; this module formats
+them and nothing else. No signal is combined with another, here or anywhere
+(ADR-0020).
 
 The view only shows samples whose results the signed-in user may read.
 """
@@ -100,6 +108,82 @@ def _render_unclassified(series: dict) -> None:
     st.altair_chart(chart, use_container_width=True)
 
 
+#: What a cell says when the API reports a signal it could not compute. Never blank
+#: and never a dash: a signal that was not evaluated and one that was evaluated and
+#: stayed inside its bound both carry ``exceeds: false``, and a cell that renders them
+#: alike shows a sample nobody measured as a sample that looked fine.
+NOT_EVALUATED = "not evaluated"
+#: Marks a value past its bound. A word, so it survives a copy-paste out of the table
+#: and reads the same to a screen reader.
+EXCEEDS = "EXCEEDS"
+
+
+def _cell(signal: dict) -> str:
+    """One signal as a reader reads it: the value against the bound, or why neither."""
+    if not signal["evaluated"]:
+        return NOT_EVALUATED
+    past = f" {EXCEEDS}" if signal["exceeds"] else ""
+    return f"{signal['value']:.4g} vs {signal['bound']:.4g}{past}"
+
+
+def _score_frame(series: dict) -> pd.DataFrame:
+    """One row per sample, one column per signal, in the order the API sent them.
+
+    ``Detail`` carries whatever a signal names — for the composition signal that is a
+    taxon name Bracken reported. It is table data, not markdown, like every other
+    tool-reported string on this page: a species name is whatever a classifier's
+    database says it is, and ``st.markdown`` on one is an injection point a previous
+    ticket had to close.
+    """
+    rows = []
+    for sample in series["samples"]:
+        evidence = sample["evidence"]
+        row = {
+            "Sample": sample["sample_id"],
+            "Collected": sample["collection_date"],
+            "Screening": evidence["screening"] or NOT_EVALUATED,
+        }
+        row |= {signal["name"]: _cell(signal) for signal in evidence["novelty"]}
+        row["Detail"] = ", ".join(
+            signal["detail"] for signal in evidence["novelty"] if signal["detail"]
+        )
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def _render_scores(series: dict) -> None:
+    """The scores table, or the reason there is none."""
+    anomaly = series.get("anomaly")
+    if not anomaly:
+        return
+    st.subheader("How unusual each sample is for this site")
+    # The one sentence saying what a score claims, as the scoring module wrote it.
+    # Echoed, never restated here: a second copy is a claim limit that can drift from
+    # the thing computing the scores.
+    st.caption(anomaly["limits"])
+    for baseline in anomaly["baselines"]:
+        if baseline["mature"]:
+            st.text(
+                f"Lab {baseline['lab_id']}: fit from {baseline['members']} approved samples. "
+                f"A sample from this site's own distribution exceeds any one signal "
+                f"{baseline['false_alarm_per_signal']:.1%} of the time."
+            )
+        else:
+            # One branch for every reason there is no score, because ``reason`` is the
+            # only thing that tells them apart and it is the API's sentence: a thin
+            # baseline says how thin and what it needs, a withheld one says the caller
+            # cannot read all of its members. The page holds neither the readiness
+            # floor nor the visibility rule, so it cannot disagree with the fit about
+            # either, and a reason it has never seen still renders.
+            st.warning(
+                f"Lab {baseline['lab_id']}: not scored — {baseline['reason']}. "
+                "Every signal for its samples reads as not evaluated."
+            )
+    if not any(baseline["mature"] for baseline in anomaly["baselines"]):
+        return
+    st.dataframe(_score_frame(series), use_container_width=True, hide_index=True)
+
+
 def render() -> None:
     st.title(PAGE_TITLE)
     if not current_user():
@@ -132,9 +216,14 @@ def render() -> None:
     cols[2].metric("Last", series["samples"][-1]["collection_date"])
     _render_composition(series)
     _render_unclassified(series)
+    _render_scores(series)
     with st.expander("Samples"):
         st.dataframe(
-            pd.DataFrame(series["samples"]).drop(columns=["abundance"]),
+            # ``evidence`` is nested and has its own table above; a column of dicts
+            # here would be unreadable rather than extra.
+            pd.DataFrame(series["samples"]).drop(
+                columns=["abundance", "evidence"], errors="ignore"
+            ),
             use_container_width=True,
             hide_index=True,
         )
