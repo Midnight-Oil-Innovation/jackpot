@@ -505,7 +505,7 @@ def lock_live_samples(sample_ids: list[int], conn) -> list[dict]:
     )
 
 
-def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str]]:
+def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str], set[str]]:
     """Erase what local runs over this sample left on this machine (§5).
 
     Removes the sample's own files, the MultiQC report (it aggregates the
@@ -513,12 +513,12 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str]]:
     removed while any of those runs still has a live process; the sample stays
     TOMBSTONED for the next attempt, as it does if a removal fails.
 
-    Returns ``(run ids cleared, run ids whose files are unaccounted for)``. The
-    second must not be reported as erased: a run that started, whatever became
-    of it, may have written files that now live elsewhere when its directories
-    are missing. A run whose nextflow finished cleanly (completed, or failed
-    only at loading) also published every file of this sample, so each one is
-    expected.
+    Returns ``(run ids cleared, run ids whose files are unaccounted for, paths
+    of the files this call erased)``. The second must not be reported as erased:
+    a run that started, whatever became of it, may have written files that now
+    live elsewhere when its directories are missing. A run whose nextflow
+    finished cleanly (completed, or failed only at loading) also published every
+    file of this sample, so each one is expected.
     """
     # The runner imports the loader, which imports this module.
     from backend import local_runner
@@ -544,7 +544,7 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str]]:
                 ) from None
             except FileNotFoundError:
                 pass  # no run directory, so no process either
-        cleared, unaccounted = [], []
+        cleared, unaccounted, erased = [], [], set()
         for run in runs:
             root = output_dir(run)
             files = [root / name for name in output_owners([sample["sample_id"]])] if root else []
@@ -563,11 +563,15 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str]]:
             )
             (unaccounted if missing else cleared).append(run["run_id"])
             for file in files:
+                # Only a file's one name takes its bytes with it: not a link, and
+                # not a file already gone, which may only have been moved.
+                if file.is_file() and not file.is_symlink() and file.stat().st_nlink == 1:
+                    erased.add(str(file.resolve()))
                 file.unlink(missing_ok=True)
             for directory in ([root / "multiqc"] if root else []) + [Path(run["work_dir"])]:
                 if directory.exists():
                     shutil.rmtree(directory)
-        return cleared, unaccounted
+        return cleared, unaccounted, erased
     finally:
         for lock in locks:
             lock.close()
@@ -595,7 +599,7 @@ def vacuum_sample(
                 f"(deletion_status={sample['deletion_status']})."
             ),
         )
-    outputs_removed, outputs_not_found = _remove_run_outputs(sample, conn)
+    outputs_removed, outputs_not_found, erased = _remove_run_outputs(sample, conn)
     uris = {sample[c] for c in CONTENT_URI_COLUMNS if sample.get(c)}
     own, unproven = file_locations(sample["id"], conn)
     uris |= own
@@ -657,7 +661,11 @@ def vacuum_sample(
         conn,
     )
 
-    outcomes = {uri: _delete_storage_uri(uri) for uri in sorted(uris)}
+    # A sample's cleaned reads are a run's outputs, outside managed storage.
+    outcomes = {
+        uri: "deleted" if local_path_of(uri) in erased else _delete_storage_uri(uri)
+        for uri in sorted(uris)
+    }
     deleted, failed, skipped = (
         [u for u, o in outcomes.items() if o == outcome]
         for outcome in ("deleted", "failed", "skipped")
