@@ -4514,3 +4514,16 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 **Watch out for:**
 - This is the shape Rule 73 describes, with PostgreSQL as the second implementation: a value is checked in one language and interpreted in another. Any id taken from a request body and bound raw into SQL after a Python-side check has it. `project_id` is bound raw too, but both of its readers are PostgreSQL, so they agree.
 - A missing `lab_id` is now a 422 on every ingest path where it was an unhandled NOT NULL error.
+
+---
+
+## Launch applies the catalog's scope — 2026-12-31
+**What was built:** `POST /api/v1/pipelines/launch` now looks a pipeline up with the same scope predicate `GET /api/v1/pipelines/catalog` lists by, so a pipeline scoped to another lab or another project answers 404 instead of launching.
+**Key decisions:**
+- **Root cause.** Launch selected the catalog row by `id` and `is_active` only. `scope_lab_id` and `scope_project_id` were read by the list endpoint (#455) and nowhere on the path that acts on a choice, so the list hid a lab's private pipeline and launch ran it for anyone who sent its id.
+- **One predicate, two readers.** Both use `_CATALOG_IN_PROJECT_SCOPE`. No second expression of the rule exists to drift.
+- **Out of scope reads as not found**, the answer an inactive or unknown id already gets, so the response does not confirm that another lab's pipeline exists.
+- **The test uses the list as its oracle** (Rule 73): for rows of every visibility it asserts launch refuses exactly the ids the list leaves out. It runs as the instance admin so nothing but scope can be what refuses.
+**Watch out for:**
+- Resume does not re-read the catalog. It reuses the previous run's `pipeline_catalog_id`, so a pipeline retired or re-scoped after a run can still be resumed in the project that ran it. Left as is: the run was in scope when launched.
+- `pipeline:run` is still checked at the project and was not touched. This is a data-scope filter, not a permission check.

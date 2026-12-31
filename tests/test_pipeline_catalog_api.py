@@ -18,6 +18,8 @@ from test_pipelines_router_api import (
     _unique,
 )
 
+from backend.database import execute_write
+
 URL = "/api/v1/pipelines/catalog"
 
 
@@ -87,3 +89,42 @@ async def test_unknown_project_is_404_for_the_instance_admin(client, monkeypatch
     _switch_user("admin@example.org", monkeypatch)
     resp = await client.get(URL, params={"project_id": 999999})
     assert resp.status_code == 404, resp.text
+
+
+@pytest.mark.asyncio
+async def test_launch_accepts_exactly_the_pipelines_the_catalog_lists(client, catalog, monkeypatch):
+    """The list is the oracle: a pipeline a project is not offered is one it
+    cannot launch by guessing the id. Run as the instance admin, so only the
+    catalog's scope can be what refuses."""
+    _switch_user("admin@example.org", monkeypatch)
+    other_project = _other_project_id(_ensure_other_lab())
+    name = _unique("cat-other-project")
+    scoped = _insert_catalog(pipeline_name=name, tier="lab", scope_lab_id=None)
+    execute_write(
+        "UPDATE pipeline_catalog SET scope_project_id = :p WHERE id = :id",
+        {"p": other_project, "id": scoped},
+    )
+    rows = {**catalog, "other_project": (scoped, name)}
+    try:
+        resp = await client.get(URL, params={"project_id": SEED_PROJECT_ID, "per_page": 200})
+        listed = {p["id"] for p in resp.json()["data"]}
+
+        refused = set()
+        for cat_id, _ in rows.values():
+            resp = await client.post(
+                "/api/v1/pipelines/launch",
+                json={
+                    "pipeline_id": cat_id,
+                    "sample_ids": ["CAT-NO-SUCH-SAMPLE"],
+                    "project_id": SEED_PROJECT_ID,
+                },
+            )
+            # Every launch here fails; what differs is whether it got past the pipeline.
+            if resp.status_code == 404 and "Pipeline" in resp.text:
+                refused.add(cat_id)
+
+        ids = {cat_id for cat_id, _ in rows.values()}
+        assert refused == ids - listed
+        assert refused == {rows[k][0] for k in ("other_lab", "retired", "other_project")}
+    finally:
+        _cleanup_catalog_by_id(scoped)

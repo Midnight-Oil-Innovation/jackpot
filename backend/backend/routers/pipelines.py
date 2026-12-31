@@ -397,9 +397,12 @@ def _authorize_and_resolve_launch_inputs(
             ),
         )
 
+    # The same scope the catalog list applies, so a pipeline a project is not
+    # offered cannot be launched by id. Out of scope reads as not found.
     catalog_rows = execute_query(
-        "SELECT * FROM pipeline_catalog WHERE id = :id AND is_active = TRUE LIMIT 1",
-        {"id": payload.pipeline_id},
+        "SELECT * FROM pipeline_catalog "
+        f"WHERE id = :id AND is_active AND {_CATALOG_IN_PROJECT_SCOPE} LIMIT 1",
+        {"id": payload.pipeline_id, "lab_id": lab_id, "project_id": payload.project_id},
         conn=db,
     )
     if not catalog_rows:
