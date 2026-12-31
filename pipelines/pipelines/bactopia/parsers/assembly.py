@@ -37,7 +37,7 @@ _QUAST_COLUMN_MAP: dict[str, str] = {
     "N50": "n50",
     "L50": "l50",
     "GC (%)": "gc_percent",
-    "N's per 100 kbp": "n_count",
+    # "# N's per 100 kbp" is not mapped: it is a rate, and n_count is a number of bases.
 }
 
 
@@ -124,12 +124,11 @@ def _parse_quast(
 
 def _coerce(column: str, raw: str) -> object:
     float_cols = {"gc_percent"}
-    int_cols = {"total_length", "num_contigs", "largest_contig", "n50", "l50", "n_count"}
+    int_cols = {"total_length", "num_contigs", "largest_contig", "n50", "l50"}
     try:
         if column in float_cols:
             return float(raw)
         if column in int_cols:
-            # QUAST sometimes emits floats ("0.00") for N count — cast via float first.
             return int(float(raw))
     except ValueError:
         return None

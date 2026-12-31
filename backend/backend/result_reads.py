@@ -18,17 +18,30 @@ from backend.pipeline_schemas import RESULT_SCHEMAS
 MULTIQC_REPORT = "multiqc/multiqc_report.html"
 
 
-def output_owners(samples) -> dict[str, str]:
+_READ_OUTPUTS = (
+    "fastp/{0}.fastp.json",
+    "fastp/{0}_R1.trimmed.fastq.gz",
+    "fastp/{0}_R2.trimmed.fastq.gz",
+)
+_ASSEMBLY_OUTPUTS = ("assembly/{0}/shovill/{0}.contigs.fa", "assembly/{0}/quast/report.tsv")
+# What an in-repo pipeline publishes for each sample, if more than the reads.
+_PUBLISHED = {"jackpot-isolate": _READ_OUTPUTS + _ASSEMBLY_OUTPUTS}
+
+
+def output_owners(samples, pipeline_name: str | None = None) -> dict[str, str]:
     """``{relative path: sample}`` for the files that belong to one sample.
 
-    Exact names from the pipeline's publish rules: a prefix match would give
-    sample "A"'s ``A_R1.trimmed.fastq.gz`` to a sample named "A_R1".
+    Exact names from the pipelines' publish rules: a prefix match would give
+    sample "A"'s ``A_R1.trimmed.fastq.gz`` to a sample named "A_R1". Without
+    ``pipeline_name`` these are all the names any pipeline gives a sample; with
+    it, only the files that pipeline writes.
     """
-    return {
-        f"fastp/{sample}{suffix}": sample
-        for sample in samples
-        for suffix in (".fastp.json", "_R1.trimmed.fastq.gz", "_R2.trimmed.fastq.gz")
-    }
+    names = (
+        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS
+        if pipeline_name is None
+        else _PUBLISHED.get(pipeline_name, _READ_OUTPUTS)
+    )
+    return {name.format(sample): sample for sample in samples for name in names}
 
 
 @dataclass(frozen=True)

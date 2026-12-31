@@ -126,27 +126,22 @@ class TestBactopiaAssembly:
         assert result.result_type == "assembly_qc"
         payload = result.payload
         assert payload["sample_id"] == "AZ-BACT-001"
-        assert payload["num_contigs"] == 42
-        assert payload["total_length"] == 4812345
-        assert payload["n50"] == 281234
-        assert payload["gc_percent"] == pytest.approx(50.58)
+        # Real QUAST 5.3.0 output for a 2.9 Mb S. aureus assembly.
+        assert payload["num_contigs"] == 20
+        assert payload["total_length"] == 2873414
+        assert payload["n50"] == 605839
+        assert payload["gc_percent"] == pytest.approx(32.63)
+        # "# N's per 100 kbp" is a rate, not a number of N bases.
+        assert "n_count" not in payload
         assert payload["tool_name"] == "quast"
         assert payload["assembly_method"] == "shovill"
 
-    def test_quast_column_map_covers_expected_keys(self):
-        # A guard test: if upstream bactopia/QUAST renames a metric, we
-        # want a test failure rather than a silent drop.
-        for upstream, target in _QUAST_COLUMN_MAP.items():
-            assert upstream
-            assert target in {
-                "total_length",
-                "num_contigs",
-                "largest_contig",
-                "n50",
-                "l50",
-                "gc_percent",
-                "n_count",
-            }
+    def test_every_mapped_label_is_in_a_real_report(self):
+        # A label QUAST does not write is a metric silently dropped.
+        report = FIXTURES / "assembly" / "AZ-BACT-001" / "quast" / "report.tsv"
+        labels = {line.split("\t")[0] for line in report.read_text().splitlines()}
+        assert _QUAST_COLUMN_MAP
+        assert set(_QUAST_COLUMN_MAP) <= labels
 
     def test_collects_contigs(self):
         artifacts = assembly.collect(FIXTURES / "assembly", METADATA)
