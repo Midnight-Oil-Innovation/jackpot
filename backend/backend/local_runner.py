@@ -42,7 +42,6 @@ import fcntl
 import json
 import logging
 import os
-import re
 import signal
 import subprocess  # nosec B404 — fixed-argv nextflow invocation, no shell
 import threading
@@ -51,6 +50,7 @@ from typing import IO, Any
 
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db
+from backend.file_detector import SAMPLE_ID_RULE, is_safe_sample_id
 from backend.result_loading import load_run
 from backend.services.launchers import LaunchSpec
 from backend.services.launchers.nextflow_launcher import launcher
@@ -68,9 +68,6 @@ _ENGINE_CONFIG = {
     "APPTAINER": "apptainer.enabled = true\napptainer.autoMounts = true\n",
     "SINGULARITY": "singularity.enabled = true\nsingularity.autoMounts = true\n",
 }
-
-# The sample name ends up in file names and shell text inside pipelines.
-_SAFE_SAMPLE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 # (run_id, child process, run directory) of the run in progress.
 _child: tuple[str, subprocess.Popen, Path] | None = None
@@ -333,10 +330,8 @@ def _write_samplesheet(path: Path, sample_pks: list[int]) -> dict[str, str]:
         writer = csv.writer(handle)
         writer.writerow(["sample", "fastq_1", "fastq_2"])
         for sample_id, files in samples.items():
-            if not _SAFE_SAMPLE_ID.fullmatch(sample_id):
-                raise ValueError(
-                    f"sample id {sample_id!r} may only contain letters, digits, '.', '_' and '-'"
-                )
+            if not is_safe_sample_id(sample_id):
+                raise ValueError(f"unsafe sample id {sample_id!r}. {SAMPLE_ID_RULE}")
             reads = []
             for direction in ("R1", "R2"):
                 uris = [f["uri"] for f in files if f["read_direction"] == direction]
