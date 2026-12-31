@@ -866,6 +866,95 @@ async def test_a_sample_whose_row_was_merged_away_is_not_attested_erased(
     assert (report["storage_merged_away_count"], report["content_erased"]) == (1, False)
 
 
+def _drop_audit_keys(action: str, resource_id: str, *keys: str) -> None:
+    """Make an audit row look as it did before those keys were recorded."""
+    execute_write(
+        "UPDATE audit_log SET metadata = metadata - CAST(:keys AS TEXT[]) "
+        "WHERE action = :a AND resource_id = :r",
+        {"keys": list(keys), "a": action, "r": resource_id},
+    )
+
+
+async def test_a_merge_that_recorded_no_owner_could_have_taken_this_samples_row(
+    client, valid_human_sample, stub_nextflow
+):
+    """Unrecorded is not none. A merge made before the sample existed cannot be its."""
+    earlier, theirs = [await _upload(client, valid_human_sample) for _ in range(2)]
+
+    def legacy_merge() -> None:
+        survivor = _long_read_row(_pk(theirs), _stored_object(f"long/{uuid.uuid4()}")[0])
+        merged = _long_read_row(_pk(earlier), _stored_object(f"long/{uuid.uuid4()}")[0])
+        _merge_by_content_hash(merged, survivor)
+        _drop_audit_keys(
+            "RECONCILE_SAMPLE_FILES_HASH_COLLISION", str(survivor["id"]), "merged_sample_id"
+        )
+
+    legacy_merge()
+    older, newer = earlier, await _upload(client, valid_human_sample)
+    before = await _vacuum(client, _pk(newer))
+    after = await _vacuum(client, _pk(older))
+
+    assert before["storage_merged_unattributed_count"] == 0
+    assert after["storage_merged_unattributed_count"] >= 1
+    assert after["content_erased"] is False
+
+
+@pytest.mark.parametrize("key", ["storage_kept_shared", "storage_skipped"])
+async def test_an_erasure_that_recorded_less_than_this_is_not_attested(
+    client, valid_human_sample, stub_nextflow, key
+):
+    pk = _pk(await _upload(client, valid_human_sample))
+    assert (await _vacuum(client, pk))["storage_unverified_delete_count"] == 0
+    _drop_audit_keys("HARD_DELETE_SAMPLE", str(pk), key)
+
+    report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
+
+    assert (report["storage_unverified_delete_count"], report["content_erased"]) == (1, False)
+
+
+def _staged_file(key: str) -> tuple[str, Path]:
+    """Put a file in managed local storage, as an upload does: ``(file:// URI, path)``."""
+    backend = get_storage_backend(JackpotBucket.SEQUENCES)
+    uri = backend.upload(key, io.BytesIO(SHORT_READS)).uri
+    return uri, Path(uri.removeprefix("file://"))
+
+
+async def test_vacuum_deletes_a_staged_local_file_and_records_what_it_cannot(
+    client, valid_human_sample, stub_nextflow, tmp_path
+):
+    """#482. Skipped is not deleted."""
+    sample_id = await _upload(client, valid_human_sample)
+    pk = _pk(sample_id)
+    staged_uri, staged = _staged_file(f"local/{sample_id}.fastq.gz")
+    outside = tmp_path / "outside.fastq.gz"
+    outside.write_bytes(SHORT_READS)
+    escape = staged.with_name(f"{sample_id}-escape.fastq.gz")
+    escape.symlink_to(outside)
+    for uri in (staged_uri, f"file://{escape}", "https://example.org/reads.fastq.gz"):
+        _long_read_row(pk, uri)
+
+    report = await _vacuum(client, pk)
+
+    assert (staged.exists(), outside.exists()) == (False, True)
+    assert (report["storage_skipped_count"], report["content_erased"]) == (2, False)
+
+
+async def test_vacuum_keeps_a_local_file_another_sample_names_differently(
+    client, valid_human_sample, stub_nextflow
+):
+    mine, theirs = [await _upload(client, valid_human_sample) for _ in range(2)]
+    uri, staged = _staged_file(f"local/{mine}.fastq.gz")
+    alias = staged.with_name(f"{theirs}-alias.fastq.gz")
+    alias.symlink_to(staged)
+    _long_read_row(_pk(mine), uri)
+    _long_read_row(_pk(theirs), str(alias))
+
+    report = await _vacuum(client, _pk(mine))
+
+    assert staged.exists()
+    assert (report["storage_kept_shared_count"], report["content_erased"]) == (1, False)
+
+
 async def test_a_column_naming_a_merged_in_location_refuses_the_scrub(
     client, valid_human_sample, stub_nextflow, catalog
 ):
