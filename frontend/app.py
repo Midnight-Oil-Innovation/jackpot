@@ -51,7 +51,9 @@ def main() -> None:
         "- **Import spreadsheet** — interactive xlsx/csv/tsv import wizard (I-1)\n"
         "- **Submissions** — generate NCBI/GISAID/ENA/DDBJ packages, track lifecycle (I-2)\n"
         "- **Wastewater** — Freyja lineage-abundance time-series per sewershed (B-WW-1)\n"
-        "- **Multi-target panel** — SARS-CoV-2 / RSV / Influenza A side-by-side (B-WW-ADV-1)"
+        "- **Multi-target panel** — SARS-CoV-2 / RSV / Influenza A side-by-side (B-WW-ADV-1)\n"
+        "- **Wastewater site over time** — composition and unclassified fraction of one site's "
+        "metagenomics runs"
     )
 
 

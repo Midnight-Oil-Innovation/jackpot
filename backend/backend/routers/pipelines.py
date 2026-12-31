@@ -29,7 +29,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 
-from backend import local_runner, screening
+from backend import detection_provenance, local_runner, screening
 from backend.audit import AuditActions, log_audit
 from backend.auth.guards import (
     get_current_user,
@@ -74,6 +74,7 @@ from backend.result_reads import (
     output_file,
     relative_output,
     run_results,
+    site_series,
 )
 
 logger = logging.getLogger(__name__)
@@ -1215,6 +1216,30 @@ def receive_pipeline_event(
 # ── GET /{run_id} ─────────────────────────────────────────────────────────────
 
 
+@router.get("/site-series")
+def get_site_series(
+    request: Request,
+    site: str = Query(..., min_length=1),
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    """A collection site's samples over time, as far as the caller may see them.
+
+    No access rule of its own: for each run that holds the site's samples it asks
+    ``_result_access``, which is what ``GET /{run_id}/results`` asks, and shows what
+    that run's results would show this caller.
+    """
+    get_current_user(request)
+    seen: dict[str, frozenset[str]] = {}
+
+    def readable_in(run_id: str) -> frozenset[str]:
+        if run_id not in seen:
+            found = _result_access(run_id, request, db)
+            seen[run_id] = frozenset() if isinstance(found, JSONResponse) else found[1].readable
+        return seen[run_id]
+
+    return success(data=site_series(site, readable_in, db))
+
+
 @router.get("/{run_id}")
 def get_pipeline_run(
     run_id: str,
@@ -1895,7 +1920,8 @@ def register_pipeline_result(
 
     rows = execute_query(
         """
-        SELECT run_id, project_id, pipeline_token, pipeline_name, pipeline_version
+        SELECT run_id, project_id, pipeline_token, pipeline_name, pipeline_version,
+               input_scrub_status
         FROM pipeline_runs
         WHERE run_id = :run_id
         """,
@@ -1934,12 +1960,20 @@ def register_pipeline_result(
     record["run_id"] = run_id  # URL is authoritative
 
     # The token speaks for the run, not for whichever sample the body names.
-    if sample_pk_in_run(run_id, validated.sample_id, db) is None:
+    sample_pk = sample_pk_in_run(run_id, validated.sample_id, db)
+    if sample_pk is None:
         return error(
             "SAMPLE_NOT_IN_RUN",
             f"Sample {validated.sample_id} is not in run {run_id}.",
             status_code=422,
         )
+    # The sample's own site and date, and no vector from reads the run did not scrub.
+    try:
+        record = detection_provenance.vetted(
+            result_type, record, run, sample_pk, validated.sample_id, db
+        )
+    except detection_provenance.VectorRefusedError as exc:
+        return error("KMER_VECTOR_REFUSED", str(exc), status_code=422)
 
     cols, placeholders, params = _split_jsonb_fields(record)
     insert_sql = (

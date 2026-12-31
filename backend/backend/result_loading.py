@@ -34,13 +34,14 @@ from typing import Any
 import jackpot_refdata
 from sqlalchemy import text
 
-from backend import screening
+from backend import detection_provenance, screening
 from backend.audit import AuditActions, log_audit
 from backend.database import execute_query, execute_write, get_db
 from backend.deletion import lock_live_samples
 from backend.ingest_files import register_file
 from backend.pipeline_results_loader import _infer_file_type
 from backend.pipeline_schemas import RESULT_SCHEMAS
+from backend.pipeline_schemas.detection_inputs import KMER_DIMENSIONS, KMER_K
 from backend.result_reads import (
     KRAKEN2_DATABASE,
     MULTIQC_REPORT,
@@ -374,6 +375,62 @@ def read_name_fields(reads: Path | None) -> tuple[str | None, str | None]:
     return (batch.group(1) if batch else None), (index.group(1) if index else None)
 
 
+def _kmer_vector(run: dict, sample_pk: int, sample_id: str) -> list[float] | None:
+    """The sample's k-mer vector, if its reads were host-depleted, else None.
+
+    A vector built from reads that still hold human sequence would carry that
+    sequence into a stored feature, so an unscrubbed sample gets none, whatever
+    the pipeline wrote. The pipeline is told which samples are scrubbed (the
+    samplesheet) and must have written one for each of them.
+    """
+    if not detection_provenance.reads_were_scrubbed(run, sample_pk):
+        return None
+    data = json.loads(_required_output(run, f"kmer/{sample_id}.kmer.json").read_text())
+    if data["k"] != KMER_K:
+        raise ValueError(f"kmer/{sample_id}.kmer.json is k={data['k']}, not k={KMER_K}")
+    return data["vector"]
+
+
+def _host_counts(sample_id: str, db) -> dict:
+    """Read pairs the scrubber removed from the sample and kept, from its latest run."""
+    found = execute_query(
+        """
+        SELECT r.metrics -> 'scrub' AS scrub
+        FROM pipeline_results r
+        JOIN pipeline_runs p ON p.run_id = r.run_id
+        WHERE r.sample_id = :sample_id AND p.status = 'COMPLETED'
+          AND r.metrics -> 'scrub' IS NOT NULL AND NOT r.tombstoned
+        ORDER BY p.completed_at DESC, p.id DESC
+        LIMIT 1
+        """,
+        {"sample_id": sample_id},
+        conn=db,
+    )
+    if not found:
+        return {}
+    scrub = found[0]["scrub"]
+    return {
+        "host_reads_removed": scrub["read_pairs_removed"],
+        "host_depleted_reads": scrub["read_pairs_out"],
+    }
+
+
+def _assembly_figures(run: dict, sample_id: str) -> tuple[dict, dict]:
+    """``(detection_inputs fields, tool versions)`` of MEGAHIT's assembly, if the run made one."""
+    found = output_file(run, f"megahit/{sample_id}.assembly.json")
+    if found is None:
+        return {}, {}
+    data = json.loads(found.read_text())
+    reads = data["reads"]
+    return (
+        {
+            "contig_n50": data["n50"],
+            "fraction_assembled": data["reads_in_contigs"] / reads if reads else 0.0,
+        },
+        {"megahit": str(data["tool_version"])},
+    )
+
+
 def _load_composition(run: dict, sample_id: str, db) -> None:
     stem = f"{sample_id}_{KRAKEN2_DATABASE}"
     report = _required_output(run, f"kraken2/{stem}.kraken2.report.txt")
@@ -384,12 +441,12 @@ def _load_composition(run: dict, sample_id: str, db) -> None:
     }
     total, unclassified = parse_kraken2_report(report)
     [sample] = execute_query(
-        "SELECT wwtp_name, date_collected, sequencing_instrument, sequencing_platform "
+        "SELECT id, sequencing_instrument, sequencing_platform "
         "FROM samples WHERE sample_id = :sample_id",
         {"sample_id": sample_id},
         conn=db,
     )
-    site = {"collection_site_key": sample["wwtp_name"], "collection_date": sample["date_collected"]}
+    site = detection_provenance.sample_site(sample_id, db)
 
     taxa = [
         RESULT_SCHEMAS["taxonomic_profile"]
@@ -424,6 +481,13 @@ def _load_composition(run: dict, sample_id: str, db) -> None:
         )
 
     batch, index = read_name_fields(output_file(run, f"fastp/{sample_id}_R1.trimmed.fastq.gz"))
+    kmer_vector = _kmer_vector(run, sample["id"], sample_id)
+    host = {}
+    if kmer_vector is not None:
+        versions["kmer_vector"] = f"k={KMER_K}, canonical, {KMER_DIMENSIONS} dimensions"
+        host = _host_counts(sample_id, db)
+    assembly, assembler = _assembly_figures(run, sample_id)
+    versions |= assembler
     inputs = (
         RESULT_SCHEMAS["detection_inputs"]
         .model_validate(
@@ -435,6 +499,9 @@ def _load_composition(run: dict, sample_id: str, db) -> None:
                 "platform": sample["sequencing_instrument"] or sample["sequencing_platform"],
                 "batch": batch,
                 "library_index": index,
+                "kmer_vector": kmer_vector,
+                **host,
+                **assembly,
                 "tool_versions": versions,
                 "database_versions": {
                     KRAKEN2_DATABASE: jackpot_refdata.CATALOG[KRAKEN2_DATABASE].version

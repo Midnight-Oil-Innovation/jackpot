@@ -315,7 +315,10 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
 
 
 def _write_samplesheet(path: Path, sample_pks: list[int]) -> dict[str, str]:
-    """One ``sample,fastq_1,fastq_2`` row per sample, from its file references.
+    """One ``sample,fastq_1,fastq_2,scrubbed`` row per sample, from its file references.
+
+    ``scrubbed`` is ``true`` when the scrubber has cleaned the reads in the row, and is
+    how a pipeline knows it may keep something derived from them.
 
     Returns ``{sample pk: scrub_status}`` as the reads were taken.
     """
@@ -340,7 +343,7 @@ def _write_samplesheet(path: Path, sample_pks: list[int]) -> dict[str, str]:
 
     with path.open("w", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["sample", "fastq_1", "fastq_2"])
+        writer.writerow(["sample", "fastq_1", "fastq_2", "scrubbed"])
         for sample_id, files in samples.items():
             if not is_safe_sample_id(sample_id):
                 raise ValueError(f"unsafe sample id {sample_id!r}. {SAMPLE_ID_RULE}")
@@ -353,7 +356,8 @@ def _write_samplesheet(path: Path, sample_pks: list[int]) -> dict[str, str]:
                         f"sample {sample_id} needs exactly one {direction} file, found {len(uris)}"
                     )
                 reads.append(_local_path(uris[0]))
-            writer.writerow([sample_id, *reads])
+            scrubbed = str(files[0]["scrub_status"] == "COMPLETE").lower()
+            writer.writerow([sample_id, *reads, scrubbed])
     return {str(row["id"]): row["scrub_status"] for row in rows}
 
 
