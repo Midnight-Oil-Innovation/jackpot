@@ -38,6 +38,7 @@ from backend import screening
 from backend.audit import AuditActions, log_audit
 from backend.database import execute_query, execute_write, get_db
 from backend.deletion import lock_live_samples
+from backend.file_fingerprint import canonical_uri
 from backend.ingest_files import VALID_ROLES, register_file
 from backend.pipeline_results_loader import _infer_file_type
 from backend.pipeline_schemas import RESULT_SCHEMAS
@@ -150,11 +151,31 @@ def _adopt_scrubbed_reads(run: dict, sample_pk: int, taken_row: dict, db) -> Non
         conn=db,
     )
     held = {f["uri"].removeprefix("file://") for f in current}
+    before = execute_query(
+        "SELECT scrub_status, fastq_r1_uri, fastq_r2_uri FROM samples WHERE id = :id FOR UPDATE",
+        {"id": sample_pk},
+        conn=db,
+    )[0]
     if held != {uri.removeprefix("file://") for uri in clean.values()}:  # not loaded before
         if held != {taken_row["fastq_1"], taken_row["fastq_2"]} - {""}:
             raise ValueError(
                 f"sample {sample_id}'s files have changed since the run read them; "
                 "run the scrubber again"
+            )
+        # Both columns are overwritten below. Reads that only a column names would
+        # stay on disk unscrubbed, where erasure no longer finds them.
+        named = {canonical_uri(u) for u in (before["fastq_r1_uri"], before["fastq_r2_uri"]) if u}
+        known = {
+            canonical_uri(uri)
+            for f in current
+            # a promoted or deduplicated file keeps its other locations on the row
+            for uri in (f["uri"], f["original_uri"], *(f["alternate_uris"] or []))
+            if uri
+        }
+        if named - known:
+            raise ValueError(
+                f"sample {sample_id} names a read file the run did not read; "
+                "it cannot be marked scrubbed"
             )
         execute_write(
             "UPDATE sample_files SET is_archived = TRUE "
@@ -184,11 +205,6 @@ def _adopt_scrubbed_reads(run: dict, sample_pk: int, taken_row: dict, db) -> Non
                 conn=db,
             )
 
-    before = execute_query(
-        "SELECT scrub_status, fastq_r1_uri, fastq_r2_uri FROM samples WHERE id = :id FOR UPDATE",
-        {"id": sample_pk},
-        conn=db,
-    )[0]
     after = {
         "scrub_status": "COMPLETE",
         "fastq_r1_uri": clean["R1"],

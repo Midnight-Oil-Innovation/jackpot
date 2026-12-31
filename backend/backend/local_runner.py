@@ -39,12 +39,14 @@ from __future__ import annotations
 
 import csv
 import fcntl
+import gzip
 import json
 import logging
 import os
 import signal
 import subprocess  # nosec B404 — fixed-argv nextflow invocation, no shell
 import threading
+from itertools import zip_longest
 from pathlib import Path
 from typing import IO, Any
 
@@ -330,12 +332,66 @@ _READ_TYPES = {
 }
 
 
+# No short-read platform reaches this, merged mates included.
+_LONGEST_SHORT_READ = 1000
+# 2x300 is the longest Illumina read. A file in which more than a quarter are no
+# longer than that is not long-read data. ponytail: neither bound is calibrated.
+_SHORT_IN_A_LONG_FILE = 301
+
+
+def _read_lengths(path: str) -> tuple[int, int, int]:
+    """``(reads, longest, reads of short-read length)`` of a four-line FASTQ.
+
+    The whole file is read: its first records could be arranged to say anything.
+    """
+    with open(path, "rb") as probe:
+        opener = gzip.open if probe.read(2) == b"\x1f\x8b" else open
+    reads = longest = short = 0
+    with opener(path, "rb") as handle:
+        for name, seq, plus, qual in zip_longest(*[handle] * 4, fillvalue=b""):
+            length = len(seq.rstrip())
+            # A wrapped record would hide how long the read is.
+            if not (name[:1] == b"@" and plus[:1] == b"+" and len(qual.rstrip()) == length):
+                raise ValueError(f"{path} is not a four-line FASTQ at read {reads + 1}")
+            reads += 1
+            longest = max(longest, length)
+            short += length <= _SHORT_IN_A_LONG_FILE
+    return reads, longest, short
+
+
+def _check_read_type(sample_id: str, read_type: str, paths: list[str]) -> None:
+    """Refuse reads that are not what their aligner takes.
+
+    ``read_type`` comes from the platform the submitter declared, and the wrong
+    aligner leaves human reads in a sample that is then marked COMPLETE.
+    """
+    if read_type == "long_read" and len(paths) > 1:
+        raise ValueError(
+            f"sample {sample_id} is a pair of long reads by its sequencing_platform; "
+            "the scrubber takes long reads as one file"
+        )
+    for path in paths:
+        reads, longest, short = _read_lengths(path)
+        if read_type == "long_read":
+            if short * 4 > reads:
+                raise ValueError(
+                    f"sample {sample_id} is long reads by its sequencing_platform, but {short} "
+                    f"of {reads} reads are {_SHORT_IN_A_LONG_FILE} bases or fewer"
+                )
+        elif longest > _LONGEST_SHORT_READ:
+            raise ValueError(
+                f"sample {sample_id} has a read of {longest} bases, which is not short-read data; "
+                "check its sequencing_platform"
+            )
+
+
 def _write_samplesheet(path: Path, sample_pks: list[int], single_ok: bool) -> dict[str, str]:
     """One ``sample,fastq_1,fastq_2,read_type`` row per sample, from its file references.
 
     A sample is one R1/R2 pair. With ``single_ok`` it may instead be one FASTQ of
     any direction, written with an empty ``fastq_2``; its platform must then say
-    whether the reads are long, and no file may be left out of the row.
+    whether the reads are long, and no file may be left out of the row. The reads
+    themselves must agree with the platform (:func:`_check_read_type`).
 
     Returns ``{sample pk: scrub_status}`` as the reads were taken.
     """
@@ -372,7 +428,9 @@ def _write_samplesheet(path: Path, sample_pks: list[int], single_ok: bool) -> di
                         f"sample {sample_id} has one read file and its sequencing_platform "
                         "does not say whether the reads are long or short"
                     )
-                writer.writerow([sample_id, _local_path(files[0]["uri"]), "", read_type])
+                only = _local_path(files[0]["uri"])
+                _check_read_type(sample_id, read_type, [only])
+                writer.writerow([sample_id, only, "", read_type])
                 continue
             if single_ok and len(files) > 2:
                 raise ValueError(
@@ -388,6 +446,8 @@ def _write_samplesheet(path: Path, sample_pks: list[int], single_ok: bool) -> di
                         f"sample {sample_id} needs exactly one {direction} file, found {len(uris)}"
                     )
                 reads.append(_local_path(uris[0]))
+            if single_ok:
+                _check_read_type(sample_id, read_type, reads)
             writer.writerow([sample_id, *reads, read_type])
     return {str(row["id"]): row["scrub_status"] for row in rows}
 

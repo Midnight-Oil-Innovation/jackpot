@@ -4414,6 +4414,8 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 **Watch out for:**
 - Building the minimap2 index was OOM-killed in a 12 GiB Colima VM. The real long-read test passed with a `.mmi` built on the host (`mappy`, same index format) and placed in the index directory.
 - Long-read depletion is unmeasured: the real test uses reads simulated from the reference itself.
+- The platform is the submitter's claim, so the runner reads every record before the scrubber starts. A short-read platform (or a pair) with any read over 1000 bases is refused; a long-read platform is refused if more than a quarter of the reads are 301 bases or fewer, or if it is a pair. Wrapped FASTQ is refused. Neither bound is calibrated on real long-read data, and short reads that are under a quarter of a long-read file still go to minimap2.
+- The loader refuses to mark a sample scrubbed if `fastq_r1_uri` or `fastq_r2_uri` names a file the run did not read; overwriting it would leave unscrubbed reads that erasure cannot find. `/register` no longer takes either from the metadata.
 - Single-end leaves about twice the human residual of paired (0.44% against 0.21%), because a pair is dropped if either mate aligns.
 
 ## Screening is switchable at launch — 2026-12-30

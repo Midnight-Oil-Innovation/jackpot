@@ -102,8 +102,9 @@ process SCRUB {
 workflow {
     def index = "${params.hostile_index}/human-t2t-hla-argos985"
     rows = samplesheetRows(params.input).map { row ->
-        // Never guessed: the wrong aligner leaves human reads behind.
-        assert row.fastq_2 || row.read_type in ['long_read', 'short_read']
+        // Never guessed: the wrong aligner leaves human reads behind. A pair goes
+        // to bowtie2. The runner has checked the reads against read_type.
+        assert row.fastq_2 ? row.read_type != 'long_read' : row.read_type in ['long_read', 'short_read']
         row
     }.branch { row ->
         long_read: !row.fastq_2 && row.read_type == 'long_read'

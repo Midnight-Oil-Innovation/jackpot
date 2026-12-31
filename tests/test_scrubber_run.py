@@ -394,18 +394,143 @@ async def test_vacuum_erases_the_scrubbed_reads_too(
     assert report["run_outputs_not_found"] == []
 
 
-async def _single(client, metadata: dict, platform: str) -> str:
-    """Upload a sample that is one read file."""
+def _fastq(*lengths: int) -> bytes:
+    """A gzipped FASTQ with one read of each length."""
+    return gzip.compress(
+        "".join(f"@r{n}\n{'A' * k}\n+\n{'I' * k}\n" for n, k in enumerate(lengths)).encode(),
+        mtime=0,
+    )
+
+
+LONG_READS = _fastq(*[5000] * 7, 200)
+SHORT_READS = _fastq(*[150] * 8)
+
+
+async def _single(client, metadata: dict, platform: str, content: bytes | None = None) -> str:
+    """Upload a sample that is one read file, long reads if the platform makes them."""
+    if content is None:
+        content = LONG_READS if platform in ("Oxford_Nanopore", "PacBio") else SHORT_READS
     sample_id = f"T468-{uuid.uuid4().hex[:8]}"
     metadata = {k: v for k, v in metadata.items() if k != "fastq_r1_uri"}
     metadata |= {"sample_id": sample_id, "sequencing_platform": platform}
     response = await client.post(
         "/api/v1/ingest/upload",
         data={"metadata": json.dumps(metadata)},
-        files={"fastq_r1": (f"{sample_id}.fastq.gz", (FIXTURE / R1).read_bytes())},
+        files={"fastq_r1": (f"{sample_id}.fastq.gz", content)},
     )
     assert response.status_code == 201, response.text
     return sample_id
+
+
+async def _pair(client, metadata: dict, platform: str, r1: bytes, r2: bytes) -> str:
+    sample_id = f"T468-{uuid.uuid4().hex[:8]}"
+    metadata = {k: v for k, v in metadata.items() if k != "fastq_r1_uri"}
+    metadata |= {"sample_id": sample_id, "sequencing_platform": platform}
+    response = await client.post(
+        "/api/v1/ingest/upload",
+        data={"metadata": json.dumps(metadata)},
+        files={
+            "fastq_r1": (f"{sample_id}_R1.fastq.gz", r1),
+            "fastq_r2": (f"{sample_id}_R2.fastq.gz", r2),
+        },
+    )
+    assert response.status_code == 201, response.text
+    return sample_id
+
+
+async def _assert_scrub_refused(client, catalog, sample_id: str, reason: str) -> None:
+    before = await _sample(client, sample_id)
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "FAILED"
+    assert reason in run["log_tail"]
+    assert await _sample(client, sample_id) == before
+    assert before["scrub_status"] == "PENDING"
+
+
+@pytest.mark.parametrize(
+    "platform, content, reason",
+    [
+        ("Illumina", LONG_READS, "a read of 5000 bases"),
+        ("Illumina", _fastq(*[150] * 50, 5000), "a read of 5000 bases"),
+        ("Oxford_Nanopore", SHORT_READS, "301 bases or fewer"),
+        ("PacBio", _fastq(*[150] * 3, *[5000] * 7), "301 bases or fewer"),
+    ],
+    ids=[
+        "long-declared-short",
+        "one-long-among-short",
+        "short-declared-long",
+        "mixed-declared-long",
+    ],
+)
+async def test_reads_that_contradict_the_platform_are_refused(
+    client, valid_human_sample, stub_nextflow, catalog, platform, content, reason
+):
+    """The platform is the submitter's claim; it must not choose the aligner unchecked."""
+    sample_id = await _single(client, valid_human_sample, platform, content)
+
+    await _assert_scrub_refused(client, catalog, sample_id, reason)
+
+
+@pytest.mark.parametrize(
+    "platform, content, reason",
+    [
+        ("Oxford_Nanopore", LONG_READS, "a pair of long reads"),
+        ("PacBio", SHORT_READS, "a pair of long reads"),
+        ("Illumina", LONG_READS, "a read of 5000 bases"),
+        ("Other", LONG_READS, "a read of 5000 bases"),
+    ],
+    ids=["ont-long", "pacbio-short-content", "long-declared-illumina", "long-declared-other"],
+)
+async def test_a_pair_of_long_reads_is_refused(
+    client, valid_human_sample, stub_nextflow, catalog, platform, content, reason
+):
+    """A pair goes to bowtie2, which is not for long reads."""
+    sample_id = await _pair(client, valid_human_sample, platform, SHORT_READS, content)
+
+    await _assert_scrub_refused(client, catalog, sample_id, reason)
+
+
+async def test_a_fastq_with_wrapped_lines_is_refused(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    """Wrapping hides how long a read is. A registered file has not been through the
+    upload's own format check."""
+    sample_id = await _single(client, valid_human_sample, "Illumina")
+    [file] = (await _sample(client, sample_id))["files"]
+    Path(file["uri"].removeprefix("file://")).write_bytes(
+        gzip.compress(b"@r\nACGT\nACGT\n+\nIIII\nIIII\n")
+    )
+
+    await _assert_scrub_refused(client, catalog, sample_id, "four-line FASTQ")
+
+
+async def test_a_short_pair_from_another_platform_is_still_scrubbed(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    sample_id = await _pair(client, valid_human_sample, "Other", SHORT_READS, SHORT_READS)
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+
+    assert (await _drive(client, run_id))["status"] == "COMPLETED"
+
+
+@pytest.mark.parametrize("paired", [True, False])
+async def test_a_read_file_the_run_did_not_read_refuses_the_scrub(
+    client, valid_human_sample, stub_nextflow, catalog, paired
+):
+    """Overwriting the column would leave unscrubbed reads that erasure cannot find."""
+    if paired:
+        sample_id = await _upload(client, valid_human_sample)
+    else:
+        sample_id = await _single(client, valid_human_sample, "Illumina")
+    other = f"file:///srv/elsewhere/{sample_id}_R2.fastq.gz"
+    execute_write(
+        "UPDATE samples SET fastq_r2_uri = :u WHERE id = :id", {"u": other, "id": _pk(sample_id)}
+    )
+
+    await _assert_scrub_refused(client, catalog, sample_id, "the run did not read")
 
 
 @pytest.mark.parametrize(
@@ -497,6 +622,29 @@ async def test_other_pipelines_still_need_a_pair(
 
     assert run["status"] == "FAILED"
     assert "exactly one R" in run["log_tail"]
+
+
+async def test_a_promoted_file_is_still_scrubbed(
+    client, valid_human_sample, stub_nextflow, catalog, tmp_path
+):
+    """Promotion moves ``sample_files.uri`` and keeps the old one on the row, while the
+    sample's own column goes on naming it: erasure can still find it there."""
+    sample_id = await _upload(client, valid_human_sample)
+    row = execute_query(
+        "SELECT id, uri FROM sample_files WHERE sample_id_fk = :s AND read_direction = 'R1'",
+        {"s": _pk(sample_id)},
+    )[0]
+    moved = tmp_path / "promoted_R1.fastq.gz"
+    shutil.copy(row["uri"].removeprefix("file://"), moved)
+    execute_write(
+        "UPDATE sample_files SET uri = :new, original_uri = :old WHERE id = :id",
+        {"new": f"file://{moved.resolve()}", "old": row["uri"], "id": row["id"]},
+    )
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "COMPLETED", run["log_tail"]
 
 
 def _human_spike(mate: int) -> bytes:

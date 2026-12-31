@@ -1013,8 +1013,7 @@ def _build_sample_record(payload: "_RegisterRequest", user: dict, db: Any) -> tu
     record["ingest_method"] = "register"
     record.setdefault("sharing_level", "PRIVATE")
     record["fastq_r1_uri"] = fastq_r1_uri
-    if fastq_r2_uri is not None:
-        record["fastq_r2_uri"] = fastq_r2_uri
+    record["fastq_r2_uri"] = fastq_r2_uri  # from the files only, never the metadata
 
     return record, validation
 
