@@ -10,8 +10,10 @@ databases installed by ``jackpot refdata``.
 
     uv run pytest -m real_nextflow tests/test_isolate_pipeline.py --no-cov -s
 
-It needs the mlst and amrfinderplus databases, from ``jackpot refdata fetch`` in
-the directory ``JACKPOT_REFERENCE_DATA_DIR`` names (default ``~/.jackpot/refdata``).
+It needs the kraken2-standard-8gb, mlst and amrfinderplus databases, from
+``jackpot refdata fetch`` in the directory ``JACKPOT_REFERENCE_DATA_DIR`` names
+(default ``~/.jackpot/refdata``). It launches with ``screening=false``: commec takes
+about a day per bacterial genome (``test_commec_screening.py`` has the real screen).
 """
 
 # ruff: noqa: F811 — the fixtures imported below are used as arguments
@@ -74,6 +76,21 @@ def installed_reference_data(request, tmp_path, monkeypatch):
     monkeypatch.setenv(jackpot_refdata.DIR_ENV_VAR, str(root))
     get_settings.cache_clear()
     yield root
+
+
+def install_commec(root: Path) -> None:
+    """A reference data directory in which ``commec`` counts as installed.
+
+    The isolate pipeline screens its contigs, so a launch is refused until the
+    databases are there; only the real_nextflow test uses the real ones.
+    """
+    for name in jackpot_refdata.CATALOG["commec"].files:
+        path = root / "commec" / name
+        if name.endswith("/"):
+            path.mkdir(parents=True, exist_ok=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"")
     get_settings.cache_clear()
 
 
@@ -422,7 +439,7 @@ async def test_real_nextflow_assembles_and_types_the_isolate(
         )
         assert response.status_code == 201, response.text
         started = time.monotonic()
-        run_id = await _launch(client, sample_id, pipeline_id=_isolate())
+        run_id = await _launch(client, sample_id, pipeline_id=_isolate(), screening=False)
 
         run = await _drive(client, run_id, timeout=3600)
 
@@ -452,6 +469,10 @@ async def test_real_nextflow_assembles_and_types_the_isolate(
         genes = {g["gene_symbol"]: g for g in results["amr_results"]}
         assert {"mecA", "blaZ"} <= genes.keys()
         assert {g["element_type"] for g in genes.values()} == {"AMR", "STRESS", "VIRULENCE"}
+        # Screening was switched off, and the run says so rather than saying nothing.
+        [screen] = results["screening_results"]
+        assert (screen["outcome"], screen["complete"]) == ("INCOMPLETE", False)
+        assert "switched off" in screen["reason"]
         print(
             "genes:",
             collections.Counter(g["element_type"] for g in genes.values()),

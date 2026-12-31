@@ -52,6 +52,10 @@ _OPTIONAL_COMPOSITION_OUTPUTS = (
     "megahit/{0}.contigs.fa.gz",
     "megahit/{0}.assembly.json",
 )
+# Not in _PUBLISHED: the screen may legitimately write nothing (its process is allowed to
+# fail), and a file that was never written is no reason to doubt an erasure. The row
+# stored in its place says the sample was not cleared.
+_SCREENING_OUTPUTS = ("screening/{0}/{0}.commec.json",)
 _SCRUB_OUTPUTS = (
     "scrub/{0}.scrub.json",
     "scrub/{0}_R1.clean.fastq.gz",
@@ -81,6 +85,7 @@ def output_owners(samples, pipeline: str | None = None) -> dict[str, str]:
         + _COMPOSITION_OUTPUTS
         + _OPTIONAL_COMPOSITION_OUTPUTS
         + _SCRUB_OUTPUTS
+        + _SCREENING_OUTPUTS
         if pipeline is None
         else _PUBLISHED.get(pipeline, _READ_OUTPUTS)
     )

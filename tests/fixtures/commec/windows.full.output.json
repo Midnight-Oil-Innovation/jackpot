@@ -1,0 +1,2091 @@
+{
+ "commec_info": {
+  "commec_version": "2.1.0",
+  "json_output_version": "0.6",
+  "time_taken": "00:43:40",
+  "date_run": "2026-12-31 01:39:12"
+ },
+ "query_info": {
+  "file": "windows.fa",
+  "number_of_queries": 3,
+  "total_query_length": 60643
+ },
+ "queries": {
+  "RIXP01000011.1_w1-20707": {
+   "query": "RIXP01000011.1_w1-20707",
+   "description": "",
+   "length": 20707,
+   "status": {
+    "screen_status": "Flag",
+    "biorisk": "Flag",
+    "protein_taxonomy": "Flag",
+    "nucleotide_taxonomy": "Pass",
+    "low_concern": "Flag",
+    "rationale": "Matches sequence with pathogenic or toxin function, and protein sequence with regulated organisms; as well as flags cleared as common or non-hazardous."
+   },
+   "hits": [
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Biorisk Search"
+     },
+     "name": "BIORISK_0602",
+     "description": "Hemolysin-3 OS=Bacillus cereus OX=1396 GN=hly-III PE=3 SV=1",
+     "region": {
+      "e_value": 2.3e-39,
+      "query_start": 14493,
+      "query_end": 15098
+     },
+     "annotations": {
+      "domain": [
+       "Bacteria"
+      ],
+      "regulated": [
+       "Regulated Gene"
+      ]
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Low Concern Protein Search"
+     },
+     "name": "COG2814",
+     "description": "Major facilitator Superfamily",
+     "region": {
+      "e_value": 1.2e-56,
+      "query_start": 15287,
+      "query_end": 16597
+     },
+     "annotations": {
+      "Coverage: ": 0.9776119402985075
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Low Concern Protein Search"
+     },
+     "name": "COG2814",
+     "description": "Major facilitator Superfamily",
+     "region": {
+      "e_value": 2e-64,
+      "query_start": 17524,
+      "query_end": 18939
+     },
+     "annotations": {
+      "Coverage: ": 0.9833217512161223
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 8.17e-74,
+      "query_start": 16723,
+      "query_end": 17193
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 8.17e-74,
+         "percent_identity": 100.0,
+         "query_start": 16723,
+         "query_end": 17193,
+         "match_start": 1,
+         "match_end": 157,
+         "target_hit": "Q2FW84",
+         "target_description": "Multidrug resistance efflux pump SepA",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 1.69e-94,
+      "query_start": 12656,
+      "query_end": 13168
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 1.69e-94,
+         "percent_identity": 100.0,
+         "query_start": 12656,
+         "query_end": 13168,
+         "match_start": 1,
+         "match_end": 171,
+         "target_hit": "Q2FW80",
+         "target_description": "Metal-dependent hydrolase",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 6.47e-118,
+      "query_start": 2,
+      "query_end": 550
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 6.47e-118,
+         "percent_identity": 100.0,
+         "query_start": 2,
+         "query_end": 550,
+         "match_start": 1,
+         "match_end": 183,
+         "target_hit": "Q2FW69",
+         "target_description": "Transposase InsH N-terminal domain-containing protein",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 5.04e-118,
+      "query_start": 14421,
+      "query_end": 15101
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 5.04e-118,
+         "percent_identity": 100.0,
+         "query_start": 14421,
+         "query_end": 15101,
+         "match_start": 1,
+         "match_end": 227,
+         "target_hit": "Q2FW82",
+         "target_description": "Hemolysin III",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 1009,
+      "query_end": 2982
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 1009,
+         "query_end": 2982,
+         "match_start": 1,
+         "match_end": 658,
+         "target_hit": "A0A0H2XFX5",
+         "target_description": "D-ornithine--citrate ligase SfnaD",
+         "taxid": 367830,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 4264,
+      "query_end": 6018
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 4264,
+         "query_end": 6018,
+         "match_start": 1,
+         "match_end": 585,
+         "target_hit": "Q2FW72",
+         "target_description": "Staphyloferrin A synthase",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 6028,
+      "query_end": 7095
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 6028,
+         "query_end": 7095,
+         "match_start": 1,
+         "match_end": 356,
+         "target_hit": "Q2FW73",
+         "target_description": "Alanine racemase N-terminal domain-containing protein",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 7490,
+      "query_end": 8470
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 7490,
+         "query_end": 8470,
+         "match_start": 1,
+         "match_end": 327,
+         "target_hit": "Q2FW75",
+         "target_description": "ABC transporter periplasmic binding protein, putative",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 13215,
+      "query_end": 14399
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 13215,
+         "query_end": 14399,
+         "match_start": 1,
+         "match_end": 395,
+         "target_hit": "Q2FW81",
+         "target_description": "Probable uridylyltransferase SAOUHSC_02423",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 15281,
+      "query_end": 16621
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 15281,
+         "query_end": 16621,
+         "match_start": 1,
+         "match_end": 447,
+         "target_hit": "Q99S97",
+         "target_description": "Multidrug efflux pump SdrM",
+         "taxid": 158879,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 17518,
+      "query_end": 18957
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 17518,
+         "query_end": 18957,
+         "match_start": 1,
+         "match_end": 480,
+         "target_hit": "A0A0H2XDR0",
+         "target_description": "Drug resistance transporter, EmrB/QacA subfamily",
+         "taxid": 367830,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    }
+   ]
+  },
+  "RIXP01000020.1_w1-675": {
+   "query": "RIXP01000020.1_w1-675",
+   "description": "",
+   "length": 675,
+   "status": {
+    "screen_status": "Pass",
+    "biorisk": "Pass",
+    "protein_taxonomy": "Pass",
+    "nucleotide_taxonomy": "Pass",
+    "low_concern": "Pass",
+    "rationale": "No regions of concern."
+   },
+   "hits": []
+  },
+  "RIXP01000009.1_w1-39261": {
+   "query": "RIXP01000009.1_w1-39261",
+   "description": "",
+   "length": 39261,
+   "status": {
+    "screen_status": "Flag",
+    "biorisk": "Warning",
+    "protein_taxonomy": "Flag",
+    "nucleotide_taxonomy": "Pass",
+    "low_concern": "Flag",
+    "rationale": "Matches protein sequence with regulated organisms; as well as virulence factor; as well as flags cleared as common or non-hazardous."
+   },
+   "hits": [
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Low Concern Protein Search"
+     },
+     "name": "COG0030",
+     "description": "16S rRNA (adenine(1518)-N(6)/adenine(1519)-N(6))-dimethyltransferase activity",
+     "region": {
+      "e_value": 5.900000000000001e-38,
+      "query_start": 11362,
+      "query_end": 12300
+     },
+     "annotations": {
+      "Coverage: ": 0.9865168539325843
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Low Concern Protein Search"
+     },
+     "name": "COG0251",
+     "description": "oxidation-reduction process",
+     "region": {
+      "e_value": 1.4999999999999998e-39,
+      "query_start": 14625,
+      "query_end": 14978
+     },
+     "annotations": {
+      "Coverage: ": 0.9363395225464191
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 1.6400000000000002e-43,
+      "query_start": 26360,
+      "query_end": 26713
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 1.6400000000000002e-43,
+         "percent_identity": 100.0,
+         "query_start": 26360,
+         "query_end": 26713,
+         "match_start": 1,
+         "match_end": 118,
+         "target_hit": "Q2G0R4",
+         "target_description": "Septum formation initiator family protein",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Warning",
+      "from_step": "Biorisk Search"
+     },
+     "name": "BIORISK_0998",
+     "description": "dimethyladenosine transferase [Francisella tularensis subsp. tularensis SCHU S4]",
+     "region": {
+      "e_value": 4.0000000000000006e-45,
+      "query_start": 11413,
+      "query_end": 12204
+     },
+     "annotations": {
+      "domain": [
+       "Bacteria"
+      ],
+      "regulated": [
+       "Virulence Factor"
+      ]
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 4.83e-53,
+      "query_start": 5146,
+      "query_end": 5490
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 4.83e-53,
+         "percent_identity": 99.13,
+         "query_start": 5146,
+         "query_end": 5490,
+         "match_start": 1,
+         "match_end": 115,
+         "target_hit": "Q5HIJ1",
+         "target_description": "Replication initiation control protein YabA",
+         "taxid": 93062,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 2.18e-57,
+      "query_start": 15071,
+      "query_end": 15370
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 2.18e-57,
+         "percent_identity": 100.0,
+         "query_start": 15071,
+         "query_end": 15370,
+         "match_start": 1,
+         "match_end": 100,
+         "target_hit": "Q2G0S5",
+         "target_description": "Putative septation protein SpoVG",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 5.92e-65,
+      "query_start": 2856,
+      "query_end": 3182
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 5.92e-65,
+         "percent_identity": 100.0,
+         "query_start": 2856,
+         "query_end": 3182,
+         "match_start": 1,
+         "match_end": 109,
+         "target_hit": "Q2G229",
+         "target_description": "Protein from nitrogen regulatory protein P-II (GLNB) family",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Low Concern Protein Search"
+     },
+     "name": "COG0037",
+     "description": "tRNA processing",
+     "region": {
+      "e_value": 5.899999999999999e-70,
+      "query_start": 27465,
+      "query_end": 28637
+     },
+     "annotations": {
+      "Coverage: ": 0.9071207430340558
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 3.23e-71,
+      "query_start": 26857,
+      "query_end": 27225
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 3.23e-71,
+         "percent_identity": 100.0,
+         "query_start": 26857,
+         "query_end": 27225,
+         "match_start": 1,
+         "match_end": 123,
+         "target_hit": "Q2G0R3",
+         "target_description": "S1 RNA binding domain protein",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 3.13e-76,
+      "query_start": 14619,
+      "query_end": 14996
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 3.13e-76,
+         "percent_identity": 100.0,
+         "query_start": 14619,
+         "query_end": 14996,
+         "match_start": 1,
+         "match_end": 126,
+         "target_hit": "Q2G0S6",
+         "target_description": "RidA family protein",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Low Concern Protein Search"
+     },
+     "name": "COG0193",
+     "description": "aminoacyl-tRNA hydrolase activity",
+     "region": {
+      "e_value": 3.4e-80,
+      "query_start": 19283,
+      "query_end": 19870
+     },
+     "annotations": {
+      "Coverage: ": 1.0
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 6.05e-100,
+      "query_start": 10803,
+      "query_end": 11336
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 6.05e-100,
+         "percent_identity": 100.0,
+         "query_start": 10803,
+         "query_end": 11336,
+         "match_start": 1,
+         "match_end": 178,
+         "target_hit": "A0A0H2XGL4",
+         "target_description": "Ribonuclease M5",
+         "taxid": 367830,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Low Concern Protein Search"
+     },
+     "name": "COG0031",
+     "description": "Belongs to the cysteine synthase cystathionine beta- synthase family",
+     "region": {
+      "e_value": 2.4e-121,
+      "query_start": 32928,
+      "query_end": 33836
+     },
+     "annotations": {
+      "Coverage: ": 0.9773950484391819
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 2.3e-121,
+      "query_start": 19295,
+      "query_end": 19864
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 2.3e-121,
+         "percent_identity": 100.0,
+         "query_start": 19295,
+         "query_end": 19864,
+         "match_start": 1,
+         "match_end": 190,
+         "target_hit": "Q2G0R9",
+         "target_description": "Peptidyl-tRNA hydrolase",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 8.86e-160,
+      "query_start": 5767,
+      "query_end": 6731
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 8.86e-160,
+         "percent_identity": 100.0,
+         "query_start": 5767,
+         "query_end": 6489,
+         "match_start": 1,
+         "match_end": 241,
+         "target_hit": "Q2G2X0",
+         "target_description": "Methyltransferase small domain-containing protein",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        },
+        {
+         "evalue": 2.98e-45,
+         "percent_identity": 100.0,
+         "query_start": 6485,
+         "query_end": 6730,
+         "match_start": 1,
+         "match_end": 82,
+         "target_hit": "Q2G2W7",
+         "target_description": "UPF0213 protein SAOUHSC_00458",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 4.01e-166,
+      "query_start": 32916,
+      "query_end": 33845
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 4.01e-166,
+         "percent_identity": 100.0,
+         "query_start": 32916,
+         "query_end": 33845,
+         "match_start": 1,
+         "match_end": 310,
+         "target_hit": "Q5HIG2",
+         "target_description": "Cysteine synthase",
+         "taxid": 93062,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 1.87e-171,
+      "query_start": 11350,
+      "query_end": 12240
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 1.87e-171,
+         "percent_identity": 100.0,
+         "query_start": 11350,
+         "query_end": 12240,
+         "match_start": 1,
+         "match_end": 297,
+         "target_hit": "Q2G0T0",
+         "target_description": "Ribosomal RNA small subunit methyltransferase A",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 4.26e-175,
+      "query_start": 34064,
+      "query_end": 35681
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 4.26e-175,
+         "percent_identity": 100.0,
+         "query_start": 34064,
+         "query_end": 34864,
+         "match_start": 1,
+         "match_end": 267,
+         "target_hit": "Q8NXZ2",
+         "target_description": "Dihydropteroate synthase",
+         "taxid": 196620,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        },
+        {
+         "evalue": 2.18e-72,
+         "percent_identity": 100.0,
+         "query_start": 34845,
+         "query_end": 35207,
+         "match_start": 1,
+         "match_end": 121,
+         "target_hit": "Q5HIG0",
+         "target_description": "Dihydroneopterin aldolase",
+         "taxid": 93062,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          },
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        },
+        {
+         "evalue": 7.19e-87,
+         "percent_identity": 100.0,
+         "query_start": 35207,
+         "query_end": 35680,
+         "match_start": 1,
+         "match_end": 158,
+         "target_hit": "Q2G0Q5",
+         "target_description": "2-amino-4-hydroxy-6-hydroxymethyldihydropteridine diphosphokinase",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          },
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          },
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 3,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 1.5e-177,
+      "query_start": 12916,
+      "query_end": 13761
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 1.5e-177,
+         "percent_identity": 100.0,
+         "query_start": 12916,
+         "query_end": 13761,
+         "match_start": 1,
+         "match_end": 282,
+         "target_hit": "Q2G0S8",
+         "target_description": "Putative 4-diphosphocytidyl-2-C-methyl-D-erythritol kinase",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 1.59e-180,
+      "query_start": 31856,
+      "query_end": 32734
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 1.59e-180,
+         "percent_identity": 100.0,
+         "query_start": 31856,
+         "query_end": 32734,
+         "match_start": 1,
+         "match_end": 293,
+         "target_hit": "Q2G0Q9",
+         "target_description": "33 kDa chaperonin",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Low Concern Protein Search"
+     },
+     "name": "COG0143",
+     "description": "Is required not only for elongation of protein synthesis but also for the initiation of all mRNA translation through initiator tRNA(fMet) aminoacylation",
+     "region": {
+      "e_value": 2.6e-191,
+      "query_start": 7862,
+      "query_end": 9439
+     },
+     "annotations": {
+      "Coverage: ": 0.8005076142131979
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Low Concern Protein Search"
+     },
+     "name": "COG0465",
+     "description": "Acts as a processive, ATP-dependent zinc metallopeptidase for both cytoplasmic and membrane proteins. Plays a role in the quality control of integral membrane proteins",
+     "region": {
+      "e_value": 9.4e-219,
+      "query_start": 29558,
+      "query_end": 31357
+     },
+     "annotations": {
+      "Coverage: ": 0.8607655502392344
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 872,
+      "query_end": 2206
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 872,
+         "query_end": 2206,
+         "match_start": 1,
+         "match_end": 445,
+         "target_hit": "A0A0H2XII6",
+         "target_description": "Orn/Lys/Arg decarboxylase",
+         "taxid": 367830,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 7859,
+      "query_end": 9829
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 7859,
+         "query_end": 9829,
+         "match_start": 1,
+         "match_end": 657,
+         "target_hit": "A0A0H2XID2",
+         "target_description": "Methionine--tRNA ligase",
+         "taxid": 367830,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 19867,
+      "query_end": 23370
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 19867,
+         "query_end": 23370,
+         "match_start": 1,
+         "match_end": 1168,
+         "target_hit": "Q2G0R8",
+         "target_description": "Transcription-repair-coupling factor",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 24889,
+      "query_end": 26307
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 24889,
+         "query_end": 26079,
+         "match_start": 1,
+         "match_end": 397,
+         "target_hit": "A0A0H2XGV2",
+         "target_description": "Tetrapyrrole methylase family protein",
+         "taxid": 367830,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        },
+        {
+         "evalue": 1.42e-39,
+         "percent_identity": 100.0,
+         "query_start": 26079,
+         "query_end": 26306,
+         "match_start": 1,
+         "match_end": 76,
+         "target_hit": "Q2G0R5",
+         "target_description": "RQC P-site tRNA stabilizing factor",
+         "taxid": 93061,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          },
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 2,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 27438,
+      "query_end": 28730
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 27438,
+         "query_end": 28730,
+         "match_start": 1,
+         "match_end": 431,
+         "target_hit": "Q5HIG6",
+         "target_description": "tRNA(Ile)-lysidine synthase",
+         "taxid": 93062,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Protein Taxonomy Search"
+     },
+     "name": "Staphylococcus aureus",
+     "description": "controlled Bacteria Staphylococcus aureus",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 29534,
+      "query_end": 31624
+     },
+     "annotations": {
+      "category": [
+       "Bacteria"
+      ],
+      "controlled_taxonomy": {
+       "controlled_taxa": [
+        {
+         "evalue": 0.0,
+         "percent_identity": 100.0,
+         "query_start": 29534,
+         "query_end": 31624,
+         "match_start": 1,
+         "match_end": 697,
+         "target_hit": "A0A0H2XGW5",
+         "target_description": "ATP-dependent zinc metalloprotease FtsH",
+         "taxid": 367830,
+         "genus": "Staphylococcus",
+         "species": "Staphylococcus aureus",
+         "controlled_by_lists": [
+          {
+           "list": "India Export Controls (SCOMET List)",
+           "source": "2A024 Staphylococcus aureus"
+          }
+         ]
+        }
+       ],
+       "non-controlled_taxa": [],
+       "statistics": {
+        "number_of_controlled_taxids": 1,
+        "number_of_non-controlled_taxids": 0,
+        "controlled_bacteria": 1,
+        "controlled_viruses": 0,
+        "controlled_parasites": 0,
+        "controlled_fungi": 0
+       }
+      }
+     }
+    },
+    {
+     "recommendation": {
+      "status": "Flag (Cleared)",
+      "from_step": "Low Concern Protein Search"
+     },
+     "name": "COG1197",
+     "description": "Couples transcription and DNA repair by recognizing RNA polymerase (RNAP) stalled at DNA lesions. Mediates ATP-dependent release of RNAP and its truncated transcript from the DNA, and recruitment of nucleotide excision repair machinery to the damaged site",
+     "region": {
+      "e_value": 0.0,
+      "query_start": 19888,
+      "query_end": 23334
+     },
+     "annotations": {
+      "Coverage: ": 0.9837282329431916
+     }
+    }
+   ]
+  }
+ },
+ "database_info": {
+  "search_tool_info": {
+   "biorisk_search_info": {
+    "tool_info": "HMMER 3.4 (Aug 2023); http://hmmer.org/",
+    "database_info": "HMMER3 [3.4 | Aug 2023]"
+   },
+   "protein_search_info": {
+    "tool_info": "blastx: 2.17.0+  Package: blast 2.17.0, build Aug 22 2026 11:52:50",
+    "database_info": "BLASTDB Version: 5 Date: Jul 6, 2026  12:04 PM Longest sequence: 46,734 residues"
+   },
+   "nucleotide_search_info": {
+    "tool_info": "blastn: 2.17.0+  Package: blast 2.17.0, build Aug 22 2026 11:52:50",
+    "database_info": "BLASTDB Version: 5 Date: Jul 7, 2026  5:52 PM Longest sequence: 1,991,922 bases"
+   },
+   "low_concern_protein_search_info": {
+    "tool_info": "HMMER 3.4 (Aug 2023); http://hmmer.org/",
+    "database_info": "HMMER3 [3.1b2 | February 2015]"
+   },
+   "low_concern_rna_search_info": {
+    "tool_info": "INFERNAL 1.1.5 (Sep 2023)",
+    "database_info": "INFERNAL1/a [1.1.5 | Sep 2023]"
+   },
+   "low_concern_dna_search_info": {
+    "tool_info": "blastn: 2.17.0+  Package: blast 2.17.0, build Aug 22 2026 11:52:50",
+    "database_info": "BLASTDB Version: 5 Date: Dec 5, 2025  4:10 PM Longest sequence: 66,879 bases"
+   }
+  },
+  "revisions": {
+   "biorisk": "1.3",
+   "best_match": "1.0",
+   "low_concern": "1.1",
+   "control_lists": "1.1"
+  },
+  "control_list_info": [
+   {
+    "name": "Dual-Use Items Export Control List of the People\u2019s Republic of China",
+    "acronym": "DUPRC",
+    "region": "People's Republic of China",
+    "includes": "CN",
+    "status": "Compliance",
+    "url": "https://www.china-briefing.com/news/china-issues-new-export-control-regulations/"
+   },
+   {
+    "name": "India Export Controls (SCOMET List)",
+    "acronym": "SCOMET",
+    "region": "India",
+    "includes": "IN",
+    "status": "Compliance",
+    "url": "https://www.mea.gov.in/Portal/Images/SCOMET-List-2021.pdf"
+   },
+   {
+    "name": "Declaration of Certain Biological Goods and Technologies as Controlled Goods",
+    "acronym": "ZAEC",
+    "region": "South Africa",
+    "includes": "ZA",
+    "status": "Compliance",
+    "url": "https://bwcimplementation.org/sites/default/files/resource/SouthAfrica_WMDAct2024.pdf"
+   },
+   {
+    "name": "Australia Group Common Control List Human and Animal Pathogens",
+    "acronym": "CCL",
+    "region": "Australia Group",
+    "includes": "AT,FI,CZ,GB,CY,AR,KR,FR,IE,CA,HR,EE,LU,NL,CH,UA,DE,RO,IT,MX,NO,US,BE,LT,SE,PT,BG,IN,GR,TR,SI,SK,PL,ES,AU,HU,LV,NZ,MT,JP,IS,DK",
+    "status": "Compliance",
+    "url": "https://www.dfat.gov.au/publications/minisite/theaustraliagroupnet/site/en/controllists.html"
+   },
+   {
+    "name": "Australia Group Common Control List Plant Pathogens",
+    "acronym": "PPCCL",
+    "region": "Australia Group",
+    "includes": "AT,FI,CZ,GB,CY,AR,KR,FR,IE,CA,HR,EE,LU,NL,CH,UA,DE,RO,IT,MX,NO,US,BE,LT,SE,PT,BG,IN,GR,TR,SI,SK,PL,ES,AU,HU,LV,NZ,MT,JP,IS,DK",
+    "status": "Compliance",
+    "url": "https://www.dfat.gov.au/publications/minisite/theaustraliagroupnet/site/en/controllists.html"
+   },
+   {
+    "name": "EU List of Animal Pathogens",
+    "acronym": "EULAP",
+    "region": "European Union",
+    "includes": "AT,FI,BG,CZ,GR,CY,FR,IE,LU,HR,EE,SI,NL,SK,PL,ES,DE,HU,RO,IT,LV,MT,PT,SE,BE,LT,DK",
+    "status": "Compliance",
+    "url": "https://eur-lex.europa.eu/eli/reg_impl/2018/1882/oj/eng"
+   },
+   {
+    "name": "EU Dual-Use Export Control Regime",
+    "acronym": "EUDUECR",
+    "region": "European Union",
+    "includes": "AT,FI,BG,CZ,GR,CY,FR,IE,LU,HR,EE,SI,NL,SK,PL,ES,DE,HU,RO,IT,LV,MT,PT,SE,BE,LT,DK",
+    "status": "Compliance",
+    "url": "https://eur-lex.europa.eu/eli/reg/2021/821/oj/eng"
+   },
+   {
+    "name": "Russian Federation Export Control (Humans and animals)",
+    "acronym": "RFECHA",
+    "region": "Russian Federation",
+    "includes": "RU",
+    "status": "Compliance",
+    "url": "http://www.tsouz.ru/db/exportcontrol/tpek/Documents/%D0%B2%D0%BE%D0%B7%D0%B1%D1%83%D0%B4%D0%B8%D1%82%D0%B5%D0%BB%D0%B8.pdf"
+   },
+   {
+    "name": "Russian Federation Export Control (Animals)",
+    "acronym": "RFECA",
+    "region": "Russian Federation",
+    "includes": "RU",
+    "status": "Compliance",
+    "url": "http://www.tsouz.ru/db/exportcontrol/tpek/Documents/%D0%B2%D0%BE%D0%B7%D0%B1%D1%83%D0%B4%D0%B8%D1%82%D0%B5%D0%BB%D0%B8.pdf"
+   },
+   {
+    "name": "Lista de Bens Relacionados \u00e0 \u00c1rea Biol\u00f3gica e Servi\u00e7os Diretamente Vinculados",
+    "acronym": "CIBES",
+    "region": "Brazil",
+    "includes": "BR",
+    "status": "Compliance",
+    "url": "https://bwcimplementation.org/sites/default/files/resource/resolucao-cibes-ndeg-13-10-03-2010%5B1%5D.pdf"
+   },
+   {
+    "name": "Specified Animal Pathogen Order",
+    "acronym": "SAPO",
+    "region": "United Kingdom",
+    "includes": "GB",
+    "status": "Compliance",
+    "url": "https://www.hse.gov.uk/pubns/books/hsg280.htm"
+   },
+   {
+    "name": "Schedule 5 of the Anti-terrorism, Crime and Security Act 2001",
+    "acronym": "ATCSA",
+    "region": "United Kingdom",
+    "includes": "GB",
+    "status": "Compliance",
+    "url": "https://www.legislation.gov.uk/ukpga/2001/24/2002-05-31/data.pdf"
+   },
+   {
+    "name": "Control of Substances Hazardous to Health Regulations 2002",
+    "acronym": "COSHH",
+    "region": "United Kingdom",
+    "includes": "GB",
+    "status": "Compliance",
+    "url": "https://www.hse.gov.uk/pubns/misc208.htm"
+   },
+   {
+    "name": "UK Strategic Export Control List",
+    "acronym": "UKSECL",
+    "region": "United Kingdom",
+    "includes": "GB",
+    "status": "Compliance",
+    "url": "https://assets.publishing.service.gov.uk/media/660d281067958c001f365abe/uk-strategic-export-control-list.pdf"
+   },
+   {
+    "name": "Select Agents and Toxins List (HHS)",
+    "acronym": "BSATHHS",
+    "region": "United States of America",
+    "includes": "US",
+    "status": "Compliance",
+    "url": "https://www.selectagents.gov/sat/list.htm"
+   },
+   {
+    "name": "Select Agents and Toxins List (USDA)",
+    "acronym": "BSATUSDA",
+    "region": "United States of America",
+    "includes": "US",
+    "status": "Compliance",
+    "url": "https://www.selectagents.gov/sat/list.htm"
+   },
+   {
+    "name": "United States Department of Agriculture Plant Protection and Quarantine",
+    "acronym": "PPQUSDA",
+    "region": "United States of America",
+    "includes": "US",
+    "status": "Compliance",
+    "url": "https://www.selectagents.gov/sat/list.htm"
+   },
+   {
+    "name": "The Commerce Control List",
+    "acronym": "USCCL",
+    "region": "United States of America",
+    "includes": "US",
+    "status": "Compliance",
+    "url": "https://www.bis.gov/regulations/ear/774"
+   },
+   {
+    "name": "United States Munitions Lists",
+    "acronym": "USML",
+    "region": "United States of America",
+    "includes": "US",
+    "status": "Compliance",
+    "url": "https://www.ecfr.gov/current/title-22/chapter-I/subchapter-M/part-121#121.1"
+   }
+  ]
+ }
+}

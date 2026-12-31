@@ -18,6 +18,7 @@ from .detection_inputs import DetectionInputs
 from .mag_qc import MAGQC
 from .nextclade import NextcladeResult
 from .pangolin import PangolinResult
+from .screening_results import ScreeningResult
 from .taxonomic_profile import TaxonomicProfile
 from .tb_typing import TBTypingResult
 from .typing_result import TypingResult
@@ -34,6 +35,7 @@ RESULT_SCHEMAS: dict[str, type] = {
     "taxonomic_profile": TaxonomicProfile,
     "detection_inputs": DetectionInputs,
     "wastewater_lineage_abundance": WastewaterLineageAbundance,
+    "screening_results": ScreeningResult,
 }
 
 __all__ = [
@@ -44,6 +46,7 @@ __all__ = [
     "MAGQC",
     "NextcladeResult",
     "PangolinResult",
+    "ScreeningResult",
     "TaxonomicProfile",
     "TBTypingResult",
     "TypingResult",

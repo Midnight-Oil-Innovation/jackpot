@@ -1,17 +1,23 @@
 // JACKPOT bacterial isolate pipeline: read trimming (fastp), assembly (Shovill),
 // assembly metrics (QUAST), species and contamination (Kraken2, Bracken), MLST,
-// AMRFinderPlus and a MultiQC report on the reads.
+// AMRFinderPlus, screening of the contigs for sequences of concern (commec) and a
+// MultiQC report on the reads.
 //
 //   --input      CSV samplesheet with the columns sample,fastq_1,fastq_2
 //   --outdir     where fastp/, assembly/<sample>/, kraken2/, bracken/, mlst/,
-//                amrfinderplus/ and multiqc/ are written
+//                amrfinderplus/, screening/<sample>/ and multiqc/ are written
 //   --min_length fastp --length_required
 //   --refdata    the `jackpot refdata` directory; needs kraken2-standard-8gb,
-//                mlst and amrfinderplus, which are read, never written and never
+//                mlst, amrfinderplus and commec, which are read, never written and never
 //                downloaded
 //   --kraken2_memory_mapping
 //                read Kraken2's 7.5 GB table from disk, for a container VM that
 //                cannot hold it. Slower.
+//   --screening  true (the default) screens the contigs with commec; false does not,
+//                and then neither runs nor needs the commec database. Commec takes
+//                about a day per bacterial genome, so a test run of the rest of the
+//                pipeline turns it off. The backend stores a run that did as not
+//                screened (never as clear) and audits the launch that did it.
 //
 // mlst/<sample>.tsv is mlst's own output. amrfinderplus/<sample>.tsv is the raw
 // `amrfinder --plus` table, with its Type column (AMR, STRESS, VIRULENCE), not
@@ -31,8 +37,10 @@ params.outdir = null
 params.refdata = null
 params.min_length = 15
 params.kraken2_memory_mapping = false
+params.screening = true
 
 include { samplesheet; FASTP; MULTIQC } from '../modules/reads'
+include { SCREENING } from '../modules/screening'
 
 // Shovill and QUAST are published for amd64 only.
 def amd64() {
@@ -90,6 +98,11 @@ process QUAST {
 
 def memory_mapping() {
     params.kraken2_memory_mapping.toString().toBoolean()
+}
+
+// Off only when it says so: anything else, including a launcher that sets nothing, screens.
+def screening_enabled() {
+    params.screening.toString() != 'false'
 }
 
 process KRAKEN2 {
@@ -239,5 +252,8 @@ workflow {
     BRACKEN(KRAKEN2.out.join(lengths), db)
     MLST(SHOVILL.out, refdb('mlst'))
     AMRFINDERPLUS(SHOVILL.out, refdb('amrfinderplus'))
+    if (screening_enabled()) {
+        SCREENING(SHOVILL.out)
+    }
     MULTIQC(FASTP.out.json.collect())
 }

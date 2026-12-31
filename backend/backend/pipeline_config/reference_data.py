@@ -23,9 +23,16 @@ def reference_root() -> Path:
     return Path(get_settings().reference_data_dir).expanduser().resolve()
 
 
-def refuse_missing_reference_data(catalog: dict) -> JSONResponse | None:
-    """The error response for a launch of ``catalog``, or None if it may queue."""
+def refuse_missing_reference_data(
+    catalog: dict, parameters: dict | None = None
+) -> JSONResponse | None:
+    """The error response for a launch of ``catalog``, or None if it may queue.
+
+    A launch that switched screening off does not need commec's databases.
+    """
     required = _parse_compatibility_rules(catalog).get("required_databases") or []
+    if (parameters or {}).get("screening") is False:
+        required = [n for n in required if n != "commec"]
     root = reference_root()
     missing = [n for n in required if not jackpot_refdata.is_installed(n, root)]
     if not missing:
