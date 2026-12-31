@@ -734,6 +734,15 @@ def _merge_by_content_hash(merged: dict, survivor: dict) -> None:
         assert jobs._reconcile_collision(merged, "f" * 64, survivor, db)
 
 
+def _hard_delete_record(pk: int) -> dict:
+    [audit] = execute_query(
+        "SELECT metadata FROM audit_log WHERE action = 'HARD_DELETE_SAMPLE' "
+        "AND resource_type = 'sample' AND resource_id = :id",
+        {"id": str(pk)},
+    )
+    return audit["metadata"]
+
+
 async def _vacuum(client, sample_pk: int) -> dict:
     """Erase the sample and return its deletion report."""
     await _tombstone(client, sample_pk)
@@ -769,12 +778,7 @@ async def test_vacuum_leaves_a_location_merged_in_from_another_sample(
     assert (report["storage_not_proven_count"], report["content_erased"]) == (1, False)
     # The location may be another sample's, so only the audit trail names it.
     assert their_uri not in json.dumps(report)
-    [audit] = execute_query(
-        "SELECT metadata FROM audit_log WHERE action = 'HARD_DELETE_SAMPLE' "
-        "AND resource_type = 'sample' AND resource_id = :id",
-        {"id": str(pk)},
-    )
-    assert audit["metadata"]["storage_not_proven"] == [their_uri]
+    assert _hard_delete_record(pk)["storage_not_proven"] == [their_uri]
 
 
 async def test_a_column_does_not_prove_a_merged_in_location_is_the_samples_own(
@@ -1202,3 +1206,93 @@ async def test_real_scrubber_takes_long_and_single_end_reads(
     finally:
         clear_cache()
         shutil.rmtree(root, ignore_errors=True)
+
+
+async def _scrubbed(client, metadata, catalog) -> tuple[int, list[Path]]:
+    """A sample scrubbed here: ``(pk, the two cleaned files its rows now name)``."""
+    sample_id = await _upload(client, metadata)
+    run = await _drive(client, await _launch(client, sample_id, pipeline_id=catalog("scrubber")))
+    assert run["status"] == "COMPLETED", run["log_tail"]
+    scrub = Path(run["result_uri"]).resolve() / "scrub"
+    return _pk(sample_id), [scrub / f"{sample_id}_R{n}.clean.fastq.gz" for n in (1, 2)]
+
+
+async def test_cleaned_reads_that_vacuum_removed_from_the_run_are_attested_erased(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    """They are outside managed storage; removing the run's outputs is what erased them."""
+    pk, clean = await _scrubbed(client, valid_human_sample, catalog)
+
+    report = await _vacuum(client, pk)
+
+    assert not any(f.exists() for f in clean)
+    assert (report["storage_skipped_count"], report["content_erased"]) == (0, True)
+    assert {f"file://{f}" for f in clean} <= set(_hard_delete_record(pk)["storage_deleted"])
+
+
+@pytest.mark.parametrize("how", ["symlinked", "hardlinked", "moved"])
+async def test_a_cleaned_read_vacuum_did_not_see_go_is_not_attested_erased(
+    client, valid_human_sample, stub_nextflow, catalog, tmp_path, how
+):
+    """The bytes are elsewhere: unlinking a link, or nothing, erases none of them."""
+    pk, clean = await _scrubbed(client, valid_human_sample, catalog)
+    kept = tmp_path / "kept.fastq.gz"
+    if how == "hardlinked":
+        os.link(clean[0], kept)
+    else:
+        clean[0].rename(kept)
+        if how == "symlinked":
+            clean[0].symlink_to(kept)
+    _long_read_row(pk, f"file://{kept}")  # where the bytes are, if a link led there
+
+    report = await _vacuum(client, pk)
+
+    assert kept.is_file()
+    assert report["content_erased"] is False
+    # The other cleaned file did go; this one and where its bytes are did not.
+    assert sorted(_hard_delete_record(pk)["storage_skipped"]) == sorted(
+        [f"file://{clean[0]}", f"file://{kept}"]
+    )
+
+
+async def test_only_a_removed_run_output_is_deleted_beyond_managed_storage(
+    client, valid_human_sample, stub_nextflow, catalog, tmp_path
+):
+    """Differential: what storage deletes alone would skip stays skipped, save the outputs."""
+    pk, clean = await _scrubbed(client, valid_human_sample, catalog)
+    outside = tmp_path / "outside.fastq.gz"
+    outside.write_bytes(SHORT_READS)
+    alias = tmp_path / "alias.fastq.gz"
+    alias.symlink_to(clean[0])  # a second name for a removed file: its bytes are gone
+    unproven = [
+        f"file://{outside}",
+        "https://example.org/reads.fastq.gz",
+        f"file://{clean[0]}?v=1",
+        f"file://elsewhere{clean[0]}",
+        f"file://{clean[0]}.bak",
+        f"file://{clean[0].parent}/never-written.fastq.gz",
+    ]
+    for uri in [*unproven, str(alias)]:
+        _long_read_row(pk, uri)
+
+    report = await _vacuum(client, pk)
+
+    record = _hard_delete_record(pk)
+    assert outside.is_file()
+    assert sorted(record["storage_skipped"]) == sorted(unproven)
+    assert (report["storage_skipped_count"], report["content_erased"]) == (len(unproven), False)
+    managed = f"file://{Path(get_settings().local_storage_root).resolve()}/"
+    beyond = {u for u in record["storage_deleted"] if not u.startswith(managed)}
+    assert beyond == {str(alias), *(f"file://{f}" for f in clean)}
+
+
+async def test_a_removed_run_output_another_sample_names_is_still_not_attested(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    pk, clean = await _scrubbed(client, valid_human_sample, catalog)
+    other = await _upload(client, valid_human_sample)
+    _long_read_row(_pk(other), str(clean[0]))  # the same file, spelled as a path
+
+    report = await _vacuum(client, pk)
+
+    assert (report["storage_kept_shared_count"], report["content_erased"]) == (1, False)
