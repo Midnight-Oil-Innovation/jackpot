@@ -74,6 +74,7 @@ from backend.result_reads import (
     output_file,
     relative_output,
     run_results,
+    site_series,
 )
 
 logger = logging.getLogger(__name__)
@@ -1177,6 +1178,30 @@ def receive_pipeline_event(
 
 
 # ── GET /{run_id} ─────────────────────────────────────────────────────────────
+
+
+@router.get("/site-series")
+def get_site_series(
+    request: Request,
+    site: str = Query(..., min_length=1),
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    """A collection site's samples over time, as far as the caller may see them.
+
+    No access rule of its own: for each run that holds the site's samples it asks
+    ``_result_access``, which is what ``GET /{run_id}/results`` asks, and shows what
+    that run's results would show this caller.
+    """
+    get_current_user(request)
+    seen: dict[str, frozenset[str]] = {}
+
+    def readable_in(run_id: str) -> frozenset[str]:
+        if run_id not in seen:
+            found = _result_access(run_id, request, db)
+            seen[run_id] = frozenset() if isinstance(found, JSONResponse) else found[1].readable
+        return seen[run_id]
+
+    return success(data=site_series(site, readable_in, db))
 
 
 @router.get("/{run_id}")

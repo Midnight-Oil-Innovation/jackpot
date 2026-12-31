@@ -14,6 +14,7 @@ every abundance row.
 | `mock` | ERR2984773 | Even mock community, 8 bacteria and 2 yeasts, MiSeq 2x151, study PRJEB29504 | The composition has a known answer |
 | `copenhagen` | ERR3562861 to ERR3562870 | Lynetten plant, Copenhagen, DNA shotgun, NextSeq 550 | The primary wastewater series |
 | `la` | 12 runs, SRR31712291 to SRR31712310 | Hyperion plant, Los Angeles, RNA-seq | The RNA control |
+| `copenhagen-spike` | `COPENHAGEN-SPIKE` | ERR3562870 with 2.0% of its pairs swapped for *Vibrio cholerae* pairs, built in silico by `spike.py` | The sample the detection work must flag |
 
 ## mock: ERR2984773
 
@@ -85,6 +86,53 @@ spread above is what the database gives, not a statement about the mix.
   Kaufman JT, Whiteson KL. "Deep metatranscriptomic sequencing data of wastewater from Los
   Angeles, USA, 2023-2024." Sci Data 13:158 (2026), doi 10.1038/s41597-025-06475-7,
   PMC12873240. Data: BioProject PRJNA1198001.
+
+## copenhagen-spike: the one sample with something in it
+
+Neither public series has a known anomaly, so `spike.py` (after `fetch.sh copenhagen`) writes
+`copenhagen-spike/COPENHAGEN-SPIKE_R{1,2}.fastq.gz`, checked against the md5s in `spike.tsv`.
+Upload it as site `copenhagen-lynetten`, collected `2016-01-12`, NextSeq 550: a week after the
+last baseline sample. The build is deterministic (seed 467); its docstring is the full method, in short:
+
+- **Base:** the 1,000,000 pairs of ERR3562870, the last sample of the series.
+- **Spike:** every 50th pair, at index 25, 75, 125 and so on (20,000 pairs, 2.0%), is replaced.
+  The replacement is a simulated pair from *Vibrio cholerae* O1 El Tor N16961, NC_002505.1 and
+  NC_002506.1 (4,033,464 bp, sequence md5 in `spike.tsv`), fetched from NCBI. Fragments are
+  350 bp on average (sd 50), placed uniformly on either strand; each base errs with the
+  probability its quality character gives, and the replaced pair's headers and quality strings
+  are kept, so nothing in the file's format marks the pair.
+- **Why this organism:** cholera is the textbook wastewater target and Denmark has none in
+  quantity. Measured on the ten baseline samples, see below.
+- **Not independent of the baseline.** The spiked sample is ERR3562870 plus the spike, so a
+  baseline that contains ERR3562870 contains its twin. Score the spike against the first nine
+  samples, or know that the spike is being compared with a copy of itself that is 2% different.
+- **What it should and should not do:** *V. cholerae* should be a clear step in Bracken's
+  composition for this sample and in none of the ten; the unclassified fraction should move
+  little (the spike pairs classify well); the k-mer vector should move further from the nine
+  baseline vectors than any baseline sample does. The unspiked series should raise none of
+  these. The measurements are below.
+
+## What each sample stores for the detection work
+
+`detection_inputs`, one row per run and sample (`backend/backend/pipeline_schemas/detection_inputs.py`):
+
+- **k-mer vector** (`kmer_vector`): the frequency of each of the 2,080 canonical 6-mers of the
+  sample's reads, in lexicographic order, summing to 1. k is 6; a 6-mer and its reverse
+  complement count as one, and the 64 palindromes stand alone, so the length is
+  (4^6 + 4^3) / 2 = 2,080 for every sample whatever its read count or diversity. Depth is
+  normalised by dividing by the number of 6-mers counted (windows with an N are skipped), so
+  1,000,000 and 2,000,000 pairs of one library give the same vector up to sampling noise.
+  Computed by `bin/kmer_vector.py` from the fastp-trimmed reads, and **only for a sample whose
+  `scrub_status` is COMPLETE**: the runner marks those rows `scrubbed` in the samplesheet, the
+  pipeline computes the vector for those and no others, and the loader refuses to store one for
+  a run whose input was not scrubbed. The reads are the scrubber's output, whichever aligner it
+  used; nothing here depends on which.
+- **Host counts** (`host_reads_removed`, `host_depleted_reads`): the read pairs the scrubber
+  removed and kept for the sample, from its latest completed scrubber run.
+- **Assembly** (`contig_n50`, `fraction_assembled`): only when the launch sets `assemble=true`
+  (default off). MEGAHIT 1.2.10 on the trimmed reads; `fraction_assembled` is the share of reads
+  (mates counted separately) that Bowtie2 maps back onto the contigs, which is how "went into
+  contigs" is measured without MEGAHIT's own bookkeeping.
 
 ## Rejected
 
