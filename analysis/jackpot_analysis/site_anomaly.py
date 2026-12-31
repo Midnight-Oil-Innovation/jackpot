@@ -219,6 +219,8 @@ def _leave_one_out_unclassified(values: Sequence[float]) -> float | None:
     """Largest distance from a member's unclassified fraction to the others' median."""
     if len(values) < 2:
         return None
+    # Listed because holding one out is slice-and-join, and ``Sequence`` has no ``+``.
+    values = list(values)
     return max(
         abs(value - statistics.median(values[:i] + values[i + 1 :]))
         for i, value in enumerate(values)
@@ -229,6 +231,7 @@ def _leave_one_out_kmer(vectors: Sequence[tuple[float, ...]]) -> float | None:
     """Largest distance from a member's vector to the mean of the other members'."""
     if len(vectors) < 2:
         return None
+    vectors = list(vectors)
     return max(
         hellinger(vector, _mean(vectors[:i] + vectors[i + 1 :])) for i, vector in enumerate(vectors)
     )
@@ -243,6 +246,7 @@ def _leave_one_out_novel(rows: Sequence[FeatureRow]) -> float | None:
     """
     if len(rows) < 2:
         return None
+    rows = list(rows)
     return max(
         _novel_to(
             row.species_percent,
