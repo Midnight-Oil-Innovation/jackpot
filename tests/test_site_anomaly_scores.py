@@ -18,6 +18,8 @@ What a sample is scored against is therefore what an approver actually approved.
 # ruff: noqa: F811 - the fixtures imported below are used as arguments
 from __future__ import annotations
 
+import sys
+
 from jackpot_analysis import site_anomaly
 from test_detection_provenance import seeded  # noqa: F401 - fixture, used by name
 from test_local_pipeline_runner import (  # noqa: F401 - fixtures, used by name
@@ -392,10 +394,20 @@ def _page_payload(*, mature: bool, signals: list[dict]) -> dict:
 
 
 def _draw(stubbed_streamlit, fake_client, payload: dict) -> list[tuple]:
+    """Render the page over ``payload`` and return what it drew.
+
+    The page is imported here and never at this module's top level: a page module
+    runs ``render()`` on import, so importing one for a constant would run it against
+    the real ``streamlit`` and the real API before any fixture is in place.
+    """
     fake_client.canned[("GET", "/api/v1/wastewater/sites")] = ["plant-a"]
     fake_client.canned[("GET", SERIES)] = payload
     _reload_page(PAGE)
     return stubbed_streamlit.calls
+
+
+def _page_constant(name: str) -> str:
+    return getattr(sys.modules[PAGE], name)
 
 
 def _texts(calls: list[tuple], name: str) -> list[str]:
@@ -477,6 +489,30 @@ def test_a_mature_baseline_gets_a_table_the_false_alarm_rate_and_marked_exceedan
     # The taxon name is table data; nothing on this page renders it as markdown.
     assert row["Detail"] == "Vibrio cholerae"
     assert "Vibrio cholerae" not in " ".join(_texts(calls, "markdown") + _texts(calls, "write"))
+
+
+def test_the_page_renders_a_withheld_baseline_as_not_evaluated_with_its_reason(
+    stubbed_streamlit, fake_client
+):
+    """The withheld entry carries no member count, so a page reading one would raise.
+
+    Built from ``_withheld``'s four keys and not from ``_page_payload``, which always
+    supplies a count: a page that reached for ``members`` on a baseline that is not
+    mature would pass every other test in this file.
+    """
+    payload = _page_payload(
+        mature=False, signals=[_signal_payload(name) for name in site_anomaly.SIGNAL_ORDER]
+    )
+    payload["anomaly"]["baselines"] = [
+        {"lab_id": 1, "site": "plant-a", "mature": False, "reason": WITHHELD}
+    ]
+
+    calls = _draw(stubbed_streamlit, fake_client, payload)
+
+    [notice] = [w for w in _texts(calls, "warning") if "not scored" in w]
+    assert WITHHELD in notice
+    assert _page_constant("NOT_EVALUATED") in notice
+    assert not any(site_anomaly.NOVEL_TAXON in list(t.columns) for t in _tables(calls))
 
 
 def test_a_not_evaluated_signal_is_never_shown_as_fine(stubbed_streamlit, fake_client):
