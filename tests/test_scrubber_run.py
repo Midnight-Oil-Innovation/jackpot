@@ -1,0 +1,456 @@
+"""Ticket #468 — human-read removal is a real run, and only it marks reads clean.
+
+Seam: the HTTP API plus ``run_local_queue``, with a stub ``nextflow`` writing
+the scrubber's output layout. The last test is opt-in and removes a real human
+spike; it needs the human reference installed:
+
+    uv run jackpot refdata fetch human-chm13v2
+    uv run pytest -m real_nextflow tests/test_scrubber_run.py --no-cov
+
+``JACKPOT_REFERENCE_DATA_DIR`` names another reference directory.
+"""
+
+# ruff: noqa: F811 — the fixtures imported below are used as arguments
+from __future__ import annotations
+
+import gzip
+import hashlib
+import itertools
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+import urllib.request
+import uuid
+from pathlib import Path
+
+import jackpot_refdata
+import pytest
+from test_local_pipeline_runner import (  # noqa: F401
+    FIXTURE,
+    R1,
+    R2,
+    REPO_ROOT,
+    _clean_local_runs,
+    _drive,
+    _launch,
+    _received,
+    _run,
+    _upload,
+    _use_local_dirs,
+    local_dirs,
+)
+from test_run_results import _tombstone
+
+from backend.config import get_settings
+from backend.database import execute_query, execute_write
+from backend.storage.factory import clear_cache
+
+# The human spike: the first 50,000 read pairs of public run ERR4279204 (Coriell
+# HG03743, 1000 Genomes, open access), renamed HUMANSPIKE_<n>. Fetched rather
+# than committed: it is 8 MB of one person's reads. The digests are of the
+# renamed, uncompressed FASTQ.
+SPIKE_URL = "https://ftp.sra.ebi.ac.uk/vol1/fastq/ERR427/004/ERR4279204/ERR4279204_{}.fastq.gz"
+SPIKE_PAIRS = 50_000
+SPIKE_SHA256 = dict(
+    enumerate(
+        (
+            "2fe4ad74d1bbe4afc0e52cb4d191eeb2"  # pragma: allowlist secret
+            "6326aafec0ceaf5bb5cafc3183f3b756",  # pragma: allowlist secret
+            "7f53284ca8f596284e7b40e876c43453"  # pragma: allowlist secret
+            "554f9f930fa53b300991c344f9aee360",  # pragma: allowlist secret
+        ),
+        start=1,
+    )
+)
+HUMAN_FASTA = "GCA_009914755.4_T2T-CHM13v2.0_genomic.fna.gz"
+
+STUB_NEXTFLOW = f"""#!{sys.executable}
+import csv, gzip, json, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+value = lambda flag: args[args.index(flag) + 1]
+params = json.loads(Path(value("-params-file")).read_text())
+with open(params["input"], newline="") as handle:
+    rows = list(csv.DictReader(handle))
+outdir = Path(params["outdir"])
+(outdir / "scrub").mkdir(parents=True)
+for row in rows:
+    name = row["sample"]
+    for direction in ("R1", "R2"):
+        with gzip.open(outdir / "scrub" / f"{{name}}_{{direction}}.clean.fastq.gz", "wt") as out:
+            out.write(f"@{{name}}/{{direction}}\\nACGT\\n+\\nIIII\\n")
+    counts = dict(read_pairs_in=10, read_pairs_out=7, read_pairs_removed=3,
+                  tool="bowtie2", tool_version="2.5.5")
+    counts.update(params.get("stub_counts", {{}}))
+    if not params.get("stub_no_counts"):
+        (outdir / "scrub" / f"{{name}}.scrub.json").write_text(json.dumps(counts))
+(outdir / "received.json").write_text(json.dumps(
+    {{"argv": args, "params": params, "samples": rows}}))
+sys.exit(int(params.get("stub_exit", 0)))
+"""
+
+
+@pytest.fixture
+def stub_nextflow(local_dirs, monkeypatch):
+    bin_dir = local_dirs / "bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "nextflow"
+    stub.write_text(STUB_NEXTFLOW)
+    stub.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir), prepend=":")
+
+
+def _catalog(pipeline: str, **rules) -> int:
+    name = f"t468-{uuid.uuid4().hex[:8]}"
+    return execute_write(
+        "INSERT INTO pipeline_catalog (pipeline_name, pipeline_version, parser_version, "
+        "pipeline_uri, compatibility_rules) VALUES (:n, '1', '1', :u, CAST(:r AS JSONB)) "
+        "RETURNING id",
+        {"n": name, "u": f"pipelines/nextflow/{pipeline}", "r": json.dumps(rules)},
+    )[0]["id"]
+
+
+@pytest.fixture
+def catalog(_clean_local_runs):
+    """Catalog rows for one test, removed with their runs."""
+    made: list[int] = []
+
+    def make(pipeline: str, **rules) -> int:
+        made.append(_catalog(pipeline, **rules))
+        return made[-1]
+
+    yield make
+    execute_write("DELETE FROM pipeline_runs WHERE pipeline_catalog_id = ANY(:ids)", {"ids": made})
+    execute_write("DELETE FROM pipeline_catalog WHERE id = ANY(:ids)", {"ids": made})
+
+
+def _pk(sample_id: str) -> int:
+    return execute_query("SELECT id FROM samples WHERE sample_id = :s", {"s": sample_id})[0]["id"]
+
+
+async def _sample(client, sample_id: str) -> dict:
+    response = await client.get(f"/api/v1/samples/{_pk(sample_id)}")
+    assert response.status_code == 200, response.text
+    return response.json()["data"]
+
+
+async def _results(client, run_id: str) -> dict:
+    response = await client.get(f"/api/v1/pipelines/{run_id}/results")
+    assert response.status_code == 200, response.text
+    return response.json()["data"]
+
+
+async def test_a_successful_scrubber_run_marks_the_sample_and_records_the_counts(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    sample_id = await _upload(client, valid_human_sample)
+    assert (await _sample(client, sample_id))["scrub_status"] == "PENDING"
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "COMPLETED", run["log_tail"]
+    sample = await _sample(client, sample_id)
+    assert sample["scrub_status"] == "COMPLETE"
+    clean = f"file://{Path(run['result_uri']).resolve()}/scrub/{sample_id}_"
+    assert {f["read_direction"]: f["uri"] for f in sample["files"]} == {
+        "R1": f"{clean}R1.clean.fastq.gz",
+        "R2": f"{clean}R2.clean.fastq.gz",
+    }
+    assert {f["scrub_status"] for f in sample["files"]} == {"COMPLETE"}
+    assert sample["fastq_r1_uri"] == f"{clean}R1.clean.fastq.gz"
+    [result] = (await _results(client, run_id))["samples"]
+    assert result["metrics"]["scrub"] == {
+        "read_pairs_in": 10,
+        "read_pairs_out": 7,
+        "read_pairs_removed": 3,
+        "tool": "bowtie2",
+        "tool_version": "2.5.5",
+        "reference": "GCA_009914755.4",
+    }
+
+
+async def test_loading_a_scrubber_run_again_changes_nothing(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+    await _drive(client, run_id)
+    before = await _sample(client, sample_id)
+
+    response = await client.post(f"/api/v1/pipelines/{run_id}/load")
+
+    assert response.status_code == 200, response.text
+    assert await _sample(client, sample_id) == before
+
+
+@pytest.mark.parametrize(
+    "parameters",
+    [
+        {"stub_exit": 3},
+        {"stub_no_counts": True},
+        {"stub_counts": {"read_pairs_removed": 4}},  # 7 + 4 != 10
+        {"stub_counts": {"read_pairs_removed": "3"}},
+    ],
+)
+async def test_an_unsuccessful_scrubber_run_leaves_the_sample_unscrubbed(
+    client, valid_human_sample, stub_nextflow, catalog, parameters
+):
+    sample_id = await _upload(client, valid_human_sample)
+    before = await _sample(client, sample_id)
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"), **parameters)
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "FAILED"
+    assert await _sample(client, sample_id) == before
+    assert before["scrub_status"] == "PENDING"
+
+
+async def test_only_the_scrubber_pipeline_marks_reads_clean(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    """A catalog row's name is the registrant's choice; what ran is what counts."""
+    sample_id = await _upload(client, valid_human_sample)
+    pipeline_id = catalog("plumbing")
+    execute_write(
+        "UPDATE pipeline_catalog SET pipeline_name = :n WHERE id = :id",
+        {"n": f"jackpot-scrubber-{pipeline_id}", "id": pipeline_id},
+    )
+    run_id = await _launch(client, sample_id, pipeline_id=pipeline_id)
+
+    await _drive(client, run_id)  # the stub wrote scrubber outputs all the same
+
+    assert (await _sample(client, sample_id))["scrub_status"] == "PENDING"
+
+
+async def test_reads_added_after_the_run_took_them_are_not_marked_clean(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"), stub_no_counts=True)
+    run = await _drive(client, run_id)
+    execute_write(
+        "INSERT INTO sample_files (sample_id_fk, uri, filename, file_type, read_direction) "
+        "VALUES (:s, :u, 'late.fastq.gz', 'FASTQ', 'UNPAIRED')",
+        {"s": _pk(sample_id), "u": f"file:///srv/late/{sample_id}.fastq.gz"},
+    )
+    counts = '{"read_pairs_in": 1, "read_pairs_out": 1, "read_pairs_removed": 0, '
+    counts += '"tool": "bowtie2", "tool_version": "2.5.5"}'
+    (Path(run["result_uri"]) / "scrub" / f"{sample_id}.scrub.json").write_text(counts)
+
+    response = await client.post(f"/api/v1/pipelines/{run_id}/load")
+
+    assert response.status_code == 422, response.text
+    assert "changed since" in response.json()["error"]["message"]
+    assert (await _sample(client, sample_id))["scrub_status"] == "PENDING"
+
+
+@pytest.mark.parametrize("event", ["workflow.started", "workflow.complete", "process.failed"])
+async def test_a_weblog_event_cannot_move_a_local_run(
+    client, valid_human_sample, stub_nextflow, catalog, event
+):
+    """The launcher holds the run's token; only the runner saw what nextflow did."""
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"), stub_exit=3)
+    failed = await _drive(client, run_id)
+    token = execute_query(
+        "SELECT pipeline_token FROM pipeline_runs WHERE run_id = :r", {"r": run_id}
+    )[0]["pipeline_token"]
+
+    response = await client.post(
+        "/api/v1/pipelines/events",
+        json={"event": event, "runId": run_id, "workflow": {"success": True}},
+        headers={"X-Pipeline-Token": token},
+    )
+
+    assert response.status_code == 409, response.text
+    assert await _run(client, run_id) == failed
+    assert (await _sample(client, sample_id))["scrub_status"] == "PENDING"
+
+
+async def test_a_pipeline_that_requires_scrubbed_reads_waits_for_the_scrubber(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    sample_id = await _upload(client, valid_human_sample)
+    downstream = catalog("plumbing", required_scrub=True)
+    launch = {"pipeline_id": downstream, "sample_ids": [sample_id], "project_id": 1}
+
+    refused = await client.post("/api/v1/pipelines/launch", json=launch)
+
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["error"]["code"] == "INCOMPATIBLE_SAMPLES"
+
+    scrub = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+    await _drive(client, scrub)
+    run_id = await _launch(client, sample_id, pipeline_id=downstream)
+    run = await _drive(client, run_id)
+
+    [row] = _received(run)["samples"]
+    assert row["fastq_1"].endswith(f"/scrub/{sample_id}_R1.clean.fastq.gz")
+    assert row["fastq_2"].endswith(f"/scrub/{sample_id}_R2.clean.fastq.gz")
+
+
+async def test_a_launch_parameter_cannot_choose_the_reference(
+    client, valid_human_sample, stub_nextflow, catalog, local_dirs
+):
+    """An empty "reference" would remove nothing and still pass for a scrub."""
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(
+        client, sample_id, pipeline_id=catalog("scrubber"), refdata=str(local_dirs / "mine")
+    )
+
+    run = await _drive(client, run_id)
+
+    expected = Path(get_settings().reference_data_dir).expanduser().resolve()
+    assert _received(run)["params"]["refdata"] == str(expected)
+
+
+async def test_launch_is_refused_until_the_human_reference_is_installed(
+    client, valid_human_sample, stub_nextflow, catalog, local_dirs, monkeypatch
+):
+    monkeypatch.setenv("JACKPOT_REFERENCE_DATA_DIR", str(local_dirs / "refdata"))
+    get_settings.cache_clear()
+    sample_id = await _upload(client, valid_human_sample)
+    pipeline_id = catalog("scrubber", required_databases=["human-chm13v2"])
+
+    response = await client.post(
+        "/api/v1/pipelines/launch",
+        json={"pipeline_id": pipeline_id, "sample_ids": [sample_id], "project_id": 1},
+    )
+
+    assert response.status_code == 400, response.text
+    assert "fetch human-chm13v2" in response.json()["error"]["message"]
+
+
+async def test_the_shipped_catalog_row_runs_the_scrubber(
+    client, valid_human_sample, stub_nextflow, local_dirs, monkeypatch
+):
+    installed = local_dirs / "refdata" / "human-chm13v2"
+    installed.mkdir(parents=True)
+    for name in jackpot_refdata.CATALOG["human-chm13v2"].files:  # presence is all a launch checks
+        (installed / name).touch()
+    monkeypatch.setenv("JACKPOT_REFERENCE_DATA_DIR", str(installed.parent))
+    get_settings.cache_clear()
+    [row] = execute_query(
+        "SELECT id FROM pipeline_catalog WHERE pipeline_name = 'jackpot-scrubber'"
+    )
+    sample_id = await _upload(client, valid_human_sample)
+
+    run_id = await _launch(client, sample_id, pipeline_id=row["id"])
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "COMPLETED", run["log_tail"]
+    assert (await _sample(client, sample_id))["scrub_status"] == "COMPLETE"
+
+
+async def test_vacuum_erases_the_scrubbed_reads_too(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    sample_id = await _upload(client, valid_human_sample)
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+    run = await _drive(client, run_id)
+    pk = _pk(sample_id)
+    scrubbed = sorted((Path(run["result_uri"]) / "scrub").iterdir())
+    assert len(scrubbed) == 3
+
+    await _tombstone(client, pk)
+    response = await client.post(
+        f"/api/v1/samples/{pk}/vacuum-now", json={"justification": "erasure"}
+    )
+
+    assert response.status_code == 200, response.text
+    assert not any(path.exists() for path in scrubbed)
+    report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
+    assert report["run_outputs_not_found"] == []
+
+
+def _human_spike(mate: int) -> bytes:
+    """One mate of the spike as gzipped FASTQ, kept under ``work/`` between runs."""
+    cached = REPO_ROOT / "work" / "fixtures" / f"ERR4279204_50k_R{mate}.fastq.gz"
+    if not cached.is_file():
+        url = SPIKE_URL.format(mate)
+        with (
+            urllib.request.urlopen(url, timeout=120) as response,  # noqa: S310
+            gzip.open(response, "rt") as handle,
+        ):
+            lines = list(itertools.islice(handle, 4 * SPIKE_PAIRS))
+        lines[0::4] = [f"@HUMANSPIKE_{n}/{mate}\n" for n in range(1, SPIKE_PAIRS + 1)]
+        lines[2::4] = ["+\n"] * SPIKE_PAIRS
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        cached.write_bytes(gzip.compress("".join(lines).encode()))
+    content = cached.read_bytes()
+    assert hashlib.sha256(gzip.decompress(content)).hexdigest() == SPIKE_SHA256[mate]
+    return content
+
+
+def _names(path: str | Path) -> list[str]:
+    """Read names of a gzipped FASTQ, without any mate suffix."""
+    with gzip.open(path, "rt") as handle:
+        return [line[1:].split()[0].split("/")[0] for i, line in enumerate(handle) if i % 4 == 0]
+
+
+@pytest.mark.real_nextflow
+async def test_real_scrubber_removes_the_human_spike(
+    client, valid_human_sample, catalog, monkeypatch
+):
+    """1000 E. coli pairs plus 50,000 human ones: the human go, the E. coli stay."""
+    reference = Path(
+        os.environ.get("JACKPOT_REFERENCE_DATA_DIR", "~/.jackpot/refdata")
+    ).expanduser()
+    if not (reference / "human-chm13v2" / HUMAN_FASTA).is_file():
+        pytest.skip("run `jackpot refdata fetch human-chm13v2` first")
+    # Colima shares only $HOME with its containers, so tmp_path will not do.
+    root = Path(tempfile.mkdtemp(prefix=".e2e-", dir=REPO_ROOT))
+    try:
+        _use_local_dirs(monkeypatch, root)
+        monkeypatch.setenv("JACKPOT_REFERENCE_DATA_DIR", str(reference))
+        get_settings.cache_clear()
+        sample_id = f"SPIKE-{uuid.uuid4().hex[:8]}"
+        metadata = {k: v for k, v in valid_human_sample.items() if k != "fastq_r1_uri"}
+        mixed = {
+            "fastq_r1": (R1, (FIXTURE / R1).read_bytes() + _human_spike(1)),
+            "fastq_r2": (R2, (FIXTURE / R2).read_bytes() + _human_spike(2)),
+        }
+        response = await client.post(
+            "/api/v1/ingest/upload",
+            data={"metadata": json.dumps(metadata | {"sample_id": sample_id})},
+            files=mixed,
+        )
+        assert response.status_code == 201, response.text
+        pipeline_id = catalog("scrubber", required_databases=["human-chm13v2"])
+        started = time.monotonic()
+        run_id = await _launch(client, sample_id, pipeline_id=pipeline_id)
+
+        # The first run on a machine also builds the index, which takes hours.
+        run = await _drive(client, run_id, timeout=4 * 3600)
+
+        print(f"scrubber run took {time.monotonic() - started:.0f}s")
+        assert run["status"] == "COMPLETED", run["log_tail"]
+        sample = await _sample(client, sample_id)
+        assert sample["scrub_status"] == "COMPLETE"
+        [result] = (await _results(client, run_id))["samples"]
+        counts = result["metrics"]["scrub"]
+        print(counts)
+        for direction, carrier in (("R1", R1), ("R2", R2)):
+            clean = Path(run["result_uri"]) / "scrub" / f"{sample_id}_{direction}.clean.fastq.gz"
+            kept = _names(clean)
+            human = {n for n in kept if n.startswith("HUMANSPIKE_")}
+            ecoli = set(kept) - human
+            print(f"{direction}: {len(human)} human pairs left, {1000 - len(ecoli)} E. coli lost")
+            # Real reads: a few do not align to the reference at all.
+            assert len(human) <= SPIKE_PAIRS // 200
+            # And the rest of the sample survives: removing everything would not
+            # pass. A short chance match can take a pair with it.
+            assert ecoli <= set(_names(FIXTURE / carrier))
+            assert len(ecoli) >= 990
+            assert counts["read_pairs_out"] == len(kept) == len(human) + len(ecoli)
+        assert counts["read_pairs_in"] == SPIKE_PAIRS + 1000
+        assert counts["read_pairs_removed"] == counts["read_pairs_in"] - counts["read_pairs_out"]
+    finally:
+        clear_cache()
+        shutil.rmtree(root, ignore_errors=True)

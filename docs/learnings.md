@@ -4293,6 +4293,21 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 
 ---
 
+## Human-read removal as a real run (#468) — 2026-12-30
+**What was built:** `pipelines/nextflow/scrubber` (bowtie2 against T2T-CHM13v2.0), and a loader that records the removed pair counts, swaps the sample's reads for the cleaned ones and sets `scrub_status = 'COMPLETE'`.
+**Key decisions:**
+- `COMPLETE` and the file swap happen in one transaction. Marking the sample without replacing its files would let a pipeline that requires scrubbed reads read the originals. The originals are archived `sample_files` rows, not deleted.
+- The loader decides it is a scrubber run from the directory the catalog row resolves to, never from the row's name, which the registrant chooses.
+- It refuses if the sample's files are not the ones named in the run's samplesheet.
+- The weblog receiver answers 409 for a local run: the launcher holds the run's token and could otherwise complete a run that failed.
+- `refdata` reaches the pipeline from the runner, after launch parameters, so a launch cannot point the scrub at another reference.
+- The bowtie2 index is built by the first run into the reference directory (`storeDir`). Nothing downloads. Measured: the build takes 65 minutes and 5.5 GB resident on 4 CPUs, so it needs a VM above 6 GB once; scrubbing itself peaks near 3.6 GB.
+- Alignment is local (`--very-sensitive-local`). On 50,000 real human pairs, 0.21% stayed; end-to-end left 0.64%. It also removed 4 of 1,000 *E. coli* pairs on short chance matches.
+**Watch out for:**
+- A new pipeline that publishes per-sample files adds them to `result_reads._PUBLISHED`, under its directory name, or vacuum and output access treat the files as run-wide.
+- The `jackpot-scrubber` catalog row does not require scrub itself. Requiring it is a per-row `required_scrub`; no shipped row sets it.
+- The cleaned reads live in the run's output directory. Deleting that directory deletes the sample's reads.
+
 ## Isolate assembly and its metrics (#463) — 2026-12-30
 **What was built:** the `jackpot-isolate` pipeline (fastp, Shovill, QUAST, MultiQC), loading of its QUAST report into `assembly_qc`, and a size, contigs, N50 and GC table on the run's results.
 **Key decisions:**

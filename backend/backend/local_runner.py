@@ -51,6 +51,7 @@ from typing import IO, Any
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db
 from backend.file_detector import SAMPLE_ID_RULE, is_safe_sample_id
+from backend.pipeline_config.reference_data import reference_root
 from backend.result_loading import load_run
 from backend.services.launchers import LaunchSpec
 from backend.services.launchers.nextflow_launcher import launcher
@@ -84,6 +85,15 @@ def _resolve_pipeline(pipeline_uri: str | None) -> Path | None:
     if path.is_relative_to(PIPELINES_DIR) and (path / "main.nf").is_file():
         return path
     return None
+
+
+def pipeline_of(catalog_id: int | None, conn=None) -> str | None:
+    """Which in-repo pipeline a catalog entry runs: its directory's name."""
+    rows = execute_query(
+        "SELECT pipeline_uri FROM pipeline_catalog WHERE id = :id", {"id": catalog_id}, conn=conn
+    )
+    path = _resolve_pipeline(rows[0]["pipeline_uri"]) if rows else None
+    return path.name if path else None
 
 
 def launcher_type(catalog: dict, profile: Any) -> str:
@@ -266,12 +276,14 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         {"s": json.dumps(scrubbed), "id": run["id"]},
     )
     params = run_dir / "params.json"
-    # input and outdir go last: a launch parameter must not redirect either.
-    params.write_text(
-        json.dumps(
-            (run["parameters"] or {}) | {"input": str(samplesheet), "outdir": run["result_uri"]}
-        )
-    )
+    # The runner's own values go last: a launch parameter must not redirect the
+    # input or output, or name what reads are screened against.
+    fixed = {
+        "input": str(samplesheet),
+        "outdir": run["result_uri"],
+        "refdata": str(reference_root()),
+    }
+    params.write_text(json.dumps((run["parameters"] or {}) | fixed))
 
     command = launcher.build_command(
         LaunchSpec(

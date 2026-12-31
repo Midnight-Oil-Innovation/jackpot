@@ -24,22 +24,28 @@ _READ_OUTPUTS = (
     "fastp/{0}_R2.trimmed.fastq.gz",
 )
 _ASSEMBLY_OUTPUTS = ("assembly/{0}/shovill/{0}.contigs.fa", "assembly/{0}/quast/report.tsv")
-# What an in-repo pipeline publishes for each sample, if more than the reads.
-_PUBLISHED = {"jackpot-isolate": _READ_OUTPUTS + _ASSEMBLY_OUTPUTS}
+_SCRUB_OUTPUTS = (
+    "scrub/{0}.scrub.json",
+    "scrub/{0}_R1.clean.fastq.gz",
+    "scrub/{0}_R2.clean.fastq.gz",
+)
+# What an in-repo pipeline, by directory name, publishes for each sample, if not
+# just the reads.
+_PUBLISHED = {"isolate": _READ_OUTPUTS + _ASSEMBLY_OUTPUTS, "scrubber": _SCRUB_OUTPUTS}
 
 
-def output_owners(samples, pipeline_name: str | None = None) -> dict[str, str]:
+def output_owners(samples, pipeline: str | None = None) -> dict[str, str]:
     """``{relative path: sample}`` for the files that belong to one sample.
 
     Exact names from the pipelines' publish rules: a prefix match would give
     sample "A"'s ``A_R1.trimmed.fastq.gz`` to a sample named "A_R1". Without
-    ``pipeline_name`` these are all the names any pipeline gives a sample; with
-    it, only the files that pipeline writes.
+    ``pipeline`` these are all the names any pipeline gives a sample; with it,
+    only the files that pipeline writes.
     """
     names = (
-        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS
-        if pipeline_name is None
-        else _PUBLISHED.get(pipeline_name, _READ_OUTPUTS)
+        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS + _SCRUB_OUTPUTS
+        if pipeline is None
+        else _PUBLISHED.get(pipeline, _READ_OUTPUTS)
     )
     return {name.format(sample): sample for sample in samples for name in names}
 
@@ -60,7 +66,10 @@ class SampleAccess:
     def allows(self, relative: str) -> bool:
         """May the caller have the output file at ``relative``?"""
         owner = output_owners(self.readable).get(relative)
-        statistics = relative.startswith("multiqc/") or relative == f"fastp/{owner}.fastp.json"
+        statistics = relative.startswith("multiqc/") or relative in (
+            f"fastp/{owner}.fastp.json",
+            f"scrub/{owner}.scrub.json",
+        )
         if owner:
             return statistics or owner in self.reads
         return self.every_sample and (statistics or self.reads == self.readable)

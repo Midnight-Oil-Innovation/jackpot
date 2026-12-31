@@ -254,6 +254,10 @@ async def test_every_column_the_cluster_loader_maps_exists(
     token = execute_query(
         "SELECT pipeline_token FROM pipeline_runs WHERE run_id = :r", {"r": run_id}
     )[0]["pipeline_token"]
+    # The weblog is the cluster path; a local run belongs to the runner.
+    execute_write(
+        "UPDATE pipeline_runs SET launcher_type = 'native' WHERE run_id = :r", {"r": run_id}
+    )
     # The manifest lives in a bucket; only that read is replaced.
     monkeypatch.setattr(
         pipeline_results_loader,
