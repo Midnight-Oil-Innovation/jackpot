@@ -264,6 +264,28 @@ def _require_safe_sample_id(value: object) -> None:
         raise HTTPException(status_code=422, detail=f"Unsafe sample_id {value!r}. {SAMPLE_ID_RULE}")
 
 
+def _require_project_in_lab(project_id: object, lab_id: object, conn) -> None:
+    """Refuse a sample filed under a project of a lab other than its own.
+
+    ``sample:create`` is checked at ``lab_id`` and says nothing about
+    ``project_id``, which arrives in the same body. Launch trusts
+    ``samples.project_id`` to say whose sample it is, so the pair is checked
+    where the row is written. An unknown project gets the same answer as
+    another lab's, so the refusal does not say which projects exist.
+    """
+    if project_id is None or lab_id is None:
+        return  # both columns are NOT NULL; the INSERT refuses
+    if not execute_query(
+        "SELECT 1 FROM projects WHERE id = :project AND lab_id = :lab",
+        {"project": project_id, "lab": lab_id},
+        conn=conn,
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail=f"project_id {project_id} is not a project of lab {lab_id}.",
+        )
+
+
 def _insert_sample(payload: dict, conn) -> dict:
     payload = _coerce_types(payload)
     # The validator requires ``sample_type``; the column is ``sample_type_ww``.
@@ -275,6 +297,7 @@ def _insert_sample(payload: dict, conn) -> dict:
         raise HTTPException(status_code=422, detail="sample_id is required.")
     # Every path that creates a sample comes through here (upload, csv, register).
     _require_safe_sample_id(filtered["sample_id"])
+    _require_project_in_lab(filtered.get("project_id"), filtered.get("lab_id"), conn)
     placeholders = [f":{c}" for c in cols]
     query = (
         f"INSERT INTO samples ({', '.join(cols)}) VALUES ({', '.join(placeholders)}) RETURNING *"

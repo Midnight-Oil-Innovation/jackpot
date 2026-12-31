@@ -75,7 +75,9 @@ async def _upload(
         "sequencing_protocol": "https://www.protocols.io/view/example",
         "collection_facility": "Example Hospital",
         "lab_id": lab_id,
-        "project_id": 1,
+        "project_id": execute_query(
+            "SELECT id FROM projects WHERE lab_id = :l ORDER BY id LIMIT 1", {"l": lab_id}
+        )[0]["id"],
     }
     files = {"fastq_r1": (r1_name, body, "application/gzip")}
     if r2_name:
@@ -155,6 +157,11 @@ def other_lab():
         "INSERT INTO labs (organization_id, display_name, description, created_by_id) "
         "VALUES (1, 'HARD Other Lab', 'second lab', 1) RETURNING id"
     )[0]["id"]
+    execute_write(
+        "INSERT INTO projects (lab_id, display_name, description, created_by_id) "
+        "VALUES (:l, 'HARD Other Project', 'second lab', 1)",
+        {"l": lab_id},
+    )
     user_id = execute_write(
         "INSERT INTO users (email, name, organization_id, is_active) "
         "VALUES (:e, :e, 1, TRUE) RETURNING id",
@@ -170,6 +177,7 @@ def other_lab():
     execute_write("DELETE FROM lab_membership WHERE user_id = :u", {"u": user_id})
     execute_write("UPDATE audit_log SET actor_id = NULL WHERE actor_id = :u", {"u": user_id})
     execute_write("DELETE FROM users WHERE id = :u", {"u": user_id})
+    execute_write("DELETE FROM projects WHERE lab_id = :id", {"id": lab_id})
     execute_write("DELETE FROM labs WHERE id = :id", {"id": lab_id})
 
 
