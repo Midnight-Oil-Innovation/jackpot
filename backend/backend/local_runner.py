@@ -139,9 +139,8 @@ def shutdown() -> None:
         run_id, process, run_dir = _child
         if process.poll() is None:
             _stop(process)
-            _finish(
+            _fail(
                 run_id,
-                "FAILED",
                 f"The API shut down while this run was in progress.\n{_log_tail(run_dir)}",
             )
         _tick(claim=False)  # records an exit that beat us, and releases the lock
@@ -166,7 +165,7 @@ def _tick(claim: bool = True) -> None:
         if code == 0:
             load_run(run_id)  # completes the run only if its results load
         else:
-            _finish(run_id, "FAILED", f"nextflow exited with code {code}\n{_log_tail(run_dir)}")
+            _fail(run_id, f"nextflow exited with code {code}\n{_log_tail(run_dir)}")
         _child = None
         if _child_lock is not None:
             _child_lock.close()  # only now: the outcome is recorded
@@ -182,7 +181,7 @@ def _tick(claim: bool = True) -> None:
         _child_lock = lock
     except Exception as exc:  # noqa: BLE001 — a claimed run must not stay RUNNING
         logger.exception("local_runner: could not start run %s", run["run_id"])
-        _finish(run["run_id"], "FAILED", f"Could not start the run: {exc}")
+        _fail(run["run_id"], f"Could not start the run: {exc}")
         lock.close()
 
 
@@ -217,7 +216,7 @@ def _fail_abandoned() -> None:
         )
         if (run_dir / "console.log").exists():
             message += "\n" + _log_tail(run_dir)
-        _finish(run["run_id"], "FAILED", message)
+        _fail(run["run_id"], message)
         if lock is not None:
             lock.close()
 
@@ -256,7 +255,7 @@ def _claim_next() -> tuple[dict, IO[bytes]] | None:
             # Before the commit, so RUNNING is never visible without the lock held.
             return run, _lock(Path(run["work_dir"]).parent)
         except OSError as exc:
-            _finish(run["run_id"], "FAILED", f"Could not start the run: {exc}", conn=db)
+            _fail(run["run_id"], f"Could not start the run: {exc}", conn=db)
             return None
 
 
@@ -378,13 +377,14 @@ def _log_tail(run_dir: Path) -> str:
         return handle.read().decode("utf-8", errors="replace").replace("\x00", "")
 
 
-def _finish(run_id: str, status: str, log_tail: str | None = None, conn=None) -> None:
+def _fail(run_id: str, log_tail: str, conn=None) -> None:
+    """Record a RUNNING run as failed. Completing one is load_run's job."""
     execute_write(
         """
         UPDATE pipeline_runs
-        SET status = :status, completed_at = NOW(), log_tail = :log_tail
+        SET status = 'FAILED', completed_at = NOW(), log_tail = :log_tail
         WHERE run_id = :run_id AND status = 'RUNNING'
         """,
-        {"run_id": run_id, "status": status, "log_tail": log_tail},
+        {"run_id": run_id, "log_tail": log_tail},
         conn=conn,
     )

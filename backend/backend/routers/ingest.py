@@ -289,7 +289,6 @@ def _insert_sample_files(
     sample_id_fk: int,
     detected,
     uri_map: dict[str, str],
-    size_map: dict[str, int],
     scrub_status: str,
     ingest_method: str,
     storage_intent: str,
@@ -302,8 +301,8 @@ def _insert_sample_files(
     ``storage_state`` per file. ``storage_intent`` is the user-facing
     intent (``EXTERNAL`` / ``MANAGED`` / ``MIRRORED``); it lands directly
     on the row as ``storage_state``. ``fingerprint_map`` lets callers
-    pass precomputed fingerprints for files whose bytes they already
-    have in memory (e.g. ``/upload``).
+    pass precomputed fingerprints for files whose bytes they have already
+    read (e.g. ``/upload``); a file registered by URI alone has no size.
     """
     inserted: list[dict] = []
     fingerprint_map = fingerprint_map or {}
@@ -312,7 +311,7 @@ def _insert_sample_files(
         if rows_naming(uri, conn):
             raise HTTPException(status_code=422, detail=f"{uri} is already registered.")
         fp = fingerprint_map.get(f.filename)
-        size = fp[0] if fp else size_map.get(f.filename)
+        size = fp[0] if fp else 0
         head_hash = fp[1] if fp else None
         tail_hash = fp[2] if fp else None
         row = execute_write(
@@ -379,7 +378,6 @@ def _require_sample_create(user: dict, metadata: dict) -> None:
 def _ingest_one(
     metadata: dict,
     uri_map: dict[str, str],
-    size_map: dict[str, int],
     user: dict,
     db,
     ingest_method: str,
@@ -395,7 +393,7 @@ def _ingest_one(
     to every ``sample_files`` row created here (``EXTERNAL`` /
     ``MANAGED`` / ``MIRRORED``). Default ``EXTERNAL`` per Critical Rule
     57. ``fingerprint_map`` lets callers pass precomputed cheap
-    fingerprints for files whose bytes they already have in memory.
+    fingerprints for files whose bytes they have already read.
     """
     validation = validate_sample(metadata)
     if not validation.valid:
@@ -449,7 +447,6 @@ def _ingest_one(
         sample["id"],
         detected,
         uri_map,
-        size_map,
         scrub_status,
         ingest_method,
         storage_intent,
@@ -652,7 +649,6 @@ async def upload(
         raise HTTPException(status_code=422, detail="R1 and R2 must have different filenames.")
 
     uri_map: dict[str, str] = {}
-    size_map: dict[str, int] = {}
     fingerprint_map: dict[str, tuple[int, str, str]] = {}
     # Unique per request: a repeat sample_id fails only at INSERT, after staging,
     # and must not have overwritten the existing sample's files by then.
@@ -663,7 +659,6 @@ async def upload(
     for (_, filename), (uri, fingerprint) in zip(named, staged, strict=True):
         fingerprint_map[filename] = fingerprint
         uri_map[filename] = uri
-        size_map[filename] = fingerprint[0]
 
     # /upload always stages bytes into JACKPOT-managed storage.
     # TODO(P0f F-9): when a fresh upload cheap-fingerprint-matches an
@@ -674,7 +669,6 @@ async def upload(
     sample, files = _ingest_one(
         meta,
         uri_map,
-        size_map,
         user,
         db,
         "gui",
@@ -840,11 +834,9 @@ def run_csv_ingest(*, csv_text: str | io.TextIOBase, user: dict, db) -> dict:
                 )
             sample_id = metadata.get("sample_id", f"row-{idx}")
             uri_map = {fn: f"gs://jackpot-staging/{sample_id}/{fn}" for fn in filenames}
-            size_map = {fn: 0 for fn in filenames}
             sample, _files = _ingest_one(
                 metadata,
                 uri_map,
-                size_map,
                 user,
                 db,
                 "csv",
