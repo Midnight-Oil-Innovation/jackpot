@@ -121,6 +121,13 @@ class Signal:
     `value` and `bound` are None where the input does not support the statistic —
     an immature baseline, a missing vector, no previous sample. `exceeds` is then
     False: no evidence is not weak evidence.
+
+    Which is why `evaluated` exists and every reader must carry it. A signal that
+    could not be computed and a signal that was computed and stayed inside its
+    bound both read `exceeds=False`, and they mean opposite things: the second is
+    a sample this site has seen the likes of, the first is a sample nobody looked
+    at. Eight approved members of which one carries a k-mer vector fits no k-mer
+    bound, and without this field the page would show that silence as calm.
     """
 
     name: str
@@ -128,6 +135,7 @@ class Signal:
     bound: float | None
     exceeds: bool
     detail: str | None
+    evaluated: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -296,7 +304,13 @@ def fit(members: Iterable[FeatureRow], site: str, *, minimum: int = MIN_MEMBERS)
     Below `minimum` members the result is immature: every derived field None and
     `reason` naming the count. ADR-0020 requires showing "immature" rather than a
     score a thin baseline cannot support.
+
+    `minimum` may only be raised. A caller who could lower it could buy a mature
+    baseline, and so a score, from any number of samples — the floor is the whole
+    of what stops a score nothing supports, so it is not a caller's to soften.
     """
+    if minimum < MIN_MEMBERS:
+        raise ValueError(f"minimum may not go below MIN_MEMBERS ({MIN_MEMBERS}), got {minimum}")
     rows = tuple(sorted(members, key=lambda row: (row.collection_date or date.min, row.sample_id)))
     if len(rows) < minimum:
         return Baseline(
@@ -318,6 +332,29 @@ def fit(members: Iterable[FeatureRow], site: str, *, minimum: int = MIN_MEMBERS)
         row.unclassified_fraction for row in rows if row.unclassified_fraction is not None
     ]
 
+    bounds = {
+        UNCLASSIFIED: _leave_one_out_unclassified(unclassified),
+        KMER_DISTANCE: _leave_one_out_kmer(vectors),
+        NOVEL_TAXON: _leave_one_out_novel(rows),
+        UNCLASSIFIED_TREND: _largest_step(unclassified),
+        KMER_TREND: _largest_kmer_step(vectors),
+    }
+    # Enough members, and not one usable feature between them: the count says
+    # mature and nothing was fit. Reporting that as a mature baseline would make
+    # every signal read "did not exceed" when none of them was ever computed.
+    if all(bound is None for bound in bounds.values()):
+        return Baseline(
+            site=site,
+            members=rows,
+            mature=False,
+            reason=f"{len(rows)} approved samples carry no feature a bound can be fit from",
+            false_alarm_per_signal=None,
+            bounds=bounds,
+            mean_kmer=None,
+            median_unclassified=None,
+            species=frozenset(),
+        )
+
     return Baseline(
         site=site,
         members=rows,
@@ -327,13 +364,7 @@ def fit(members: Iterable[FeatureRow], site: str, *, minimum: int = MIN_MEMBERS)
         # probability. Reported per signal, not per sample: five signals are
         # returned and this is the rate of each one alone.
         false_alarm_per_signal=1.0 / (len(rows) + 1),
-        bounds={
-            UNCLASSIFIED: _leave_one_out_unclassified(unclassified),
-            KMER_DISTANCE: _leave_one_out_kmer(vectors),
-            NOVEL_TAXON: _leave_one_out_novel(rows),
-            UNCLASSIFIED_TREND: _largest_step(unclassified),
-            KMER_TREND: _largest_kmer_step(vectors),
-        },
+        bounds=bounds,
         mean_kmer=_mean(vectors) if vectors else None,
         median_unclassified=statistics.median(unclassified) if unclassified else None,
         species=frozenset(name for row in rows for name in row.species_percent),
@@ -343,7 +374,9 @@ def fit(members: Iterable[FeatureRow], site: str, *, minimum: int = MIN_MEMBERS)
 def _signal(name: str, value: float | None, detail: str | None, baseline: Baseline) -> Signal:
     bound = baseline.bounds.get(name)
     if not baseline.mature:
-        return Signal(name=name, value=None, bound=None, exceeds=False, detail=None)
+        return Signal(
+            name=name, value=None, bound=None, exceeds=False, detail=None, evaluated=False
+        )
     return Signal(
         name=name,
         value=value,
@@ -352,6 +385,7 @@ def _signal(name: str, value: float | None, detail: str | None, baseline: Baseli
         # is ordinary. None on either side is no evidence, not weak evidence.
         exceeds=value is not None and bound is not None and value > bound,
         detail=detail,
+        evaluated=value is not None and bound is not None,
     )
 
 
