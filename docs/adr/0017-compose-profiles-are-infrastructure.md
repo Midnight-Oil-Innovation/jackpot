@@ -39,6 +39,10 @@ unless the infrastructure differs.
 A compose profile is added **when a service set differs** — never because a
 category of operator differs.
 
+> **Amended by ADR-0027** (`docs/adr/0027-parapet-support-is-an-optional-extra.md`,
+> 2026-12-30), which adds a fifth axis: optional extra, answering which optional
+> backend set is installed. ADR-0026 settles how policy presets are named.
+
 ## Why two profiles
 
 `docker-compose.yml` gates five services on five profile names. The names

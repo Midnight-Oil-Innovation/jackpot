@@ -1,13 +1,15 @@
-> **Status:** Canonical — entry point for the cryptWWDB integration workstream (resolves B-CWB-DOC-2).
+> **Status:** Reference - earlier architectural mapping of cryptWWDB onto JACKPOT (resolved B-CWB-DOC-2). Superseded in part by ADR-0019, ADR-0021, ADR-0022 and ADR-0025; not a statement of the current design.
 <!-- last_verified: 2026-08-28 -->
 <!-- verified_by: backfill -->
 <!-- verified_against: 57f190e -->
 
 # cryptWWDB integration — JACKPOT architectural mapping
 
+> **Superseded in part (2026-12-30).** Four ADRs change the design below. ADR-0019 (`docs/adr/0019-analysis-packages-import-nothing-from-backend.md`): this work is a separate package that imports nothing from `backend`, so the file locations under `backend/` in this document no longer apply. ADR-0021 (`docs/adr/0021-non-python-behind-a-process-boundary.md`): the encryption backend sits behind a process boundary with a versioned wire format, and the library is not fixed. ADR-0022 (`docs/adr/0022-release-layer-mandatory-ciphertexts-ephemeral.md`): every result passes a release layer and ciphertexts are not persisted. ADR-0025 (`docs/adr/0025-sample-time-is-a-protected-input.md`): sample time is a protected input, and the published time check does not meet that requirement. The single-key TenSEAL plan and the multi-key follow-on described below are the earlier design; the construction that removes the single decryptor is an open question.
+
 ## Overview
 
-This document maps the privacy-preserving wastewater epidemiology database framework cryptWWDB (Driver et al. — *Science of the Total Environment* 940:173315, 2024; NSF award 2115075) onto JACKPOT's integration surface as of development HEAD. cryptWWDB is a homomorphic-encryption-based framework that lets two or more municipalities share wastewater concentration and flow data through a third-party laboratory and a computation coordinator without revealing per-site values to one another. The framework matters to JACKPOT because the platform already commits to operator-agnostic federation and a privacy seam (AIS hooks) into which an MPC/HE backend can plug; cryptWWDB is the first concrete query type that exercises that seam end to end. This file resolves the dangling `docs/cryptwwdb_integration.md` reference from `todo.md` item **B-CWB-DOC-2** and is the canonical entry point for the cryptWWDB workstream.
+This document maps the privacy-preserving wastewater epidemiology database framework cryptWWDB (Driver et al. — *Science of the Total Environment* 940:173315, 2024; NSF award 2115075) onto JACKPOT's integration surface as of development HEAD. cryptWWDB is a homomorphic-encryption-based framework that lets two or more municipalities share wastewater concentration and flow data through a third-party laboratory and a computation coordinator without revealing per-site values to one another. The framework matters to JACKPOT because the platform already commits to operator-agnostic federation and a privacy seam (AIS hooks) into which an MPC/HE backend can plug; cryptWWDB is the first concrete query type that exercises that seam end to end. This file resolves the dangling `docs/cryptwwdb_integration.md` reference from `todo.md` item **B-CWB-DOC-2** and was the entry point for the cryptWWDB workstream until the ADRs listed above. It is kept as reference for the framework summary and the seam mapping.
 
 ## cryptWWDB Framework Summary
 
