@@ -32,7 +32,10 @@ from backend.pipeline_schemas import RESULT_SCHEMAS
 
 URL = "/api/v1/pipelines/site-baseline"
 BACKEND = Path(__file__).resolve().parents[1] / "backend" / "backend"
-WRITE = re.compile(r"(INSERT INTO|UPDATE|DELETE FROM)\s+site_baseline_entries", re.IGNORECASE)
+# ``public.`` and any other schema qualification counts: the table is the table.
+WRITE = re.compile(
+    r"(INSERT INTO|UPDATE|DELETE FROM)\s+(?:\w+\.)?site_baseline_entries", re.IGNORECASE
+)
 
 
 @pytest.fixture
@@ -64,10 +67,10 @@ async def _remove(client, sample_id: str):
     return await client.delete(URL, params={"sample_id": sample_id})
 
 
-async def _baseline(client, site: str) -> list[str]:
-    response = await client.get(URL, params={"site": site})
+async def _baseline(client, site: str, **params) -> list[str]:
+    response = await client.get(URL, params={"site": site, **params})
     assert response.status_code == 200, response.text
-    return [s["sample_id"] for s in response.json()["data"]["samples"]]
+    return [s["sample_id"] for s in response.json()["data"]]
 
 
 def _audit(sample_id: str) -> list[dict]:
@@ -106,6 +109,9 @@ def other_lab():
         "DELETE FROM authz_capability_grants WHERE scope_ref = :s",
         {"s": lab_resource_scope(lab_id)},
     )
+    # A test that moves a sample into this lab would otherwise leave the row
+    # referencing it, and the delete below fails in teardown rather than in the test.
+    execute_write("UPDATE samples SET lab_id = 1 WHERE lab_id = :id", {"id": lab_id})
     execute_write("DELETE FROM labs WHERE id = :id", {"id": lab_id})
 
 
@@ -418,6 +424,84 @@ async def test_an_approval_waits_for_a_change_in_flight(client, approvable, chan
         assert member["unclassified_fraction"] == 0.9
 
 
+async def test_a_sample_moved_to_another_lab_mid_approval_is_refused(client, approvable, other_lab):
+    """The capability is held at a lab's scope, so the lab it was checked at is the
+    lab the entry may be filed under.
+
+    ``permits`` resolves the sample's scope on its own connection, so a transfer can
+    commit between the check and the insert. Without the ``lab_id`` test in the write
+    the entry lands under the lab the sample moved *to*, and a director of that lab
+    gets a baseline member no approver of theirs ever approved — the cross-tenant
+    write the module docstring exists to forbid.
+    """
+    site, run_id, sample_id = await approvable()
+    engine, _ = _get_engine()
+
+    with engine.connect() as other:
+        writing = other.begin()
+        other.execute(
+            text("UPDATE samples SET lab_id = :lab WHERE sample_id = :s"),
+            {"lab": other_lab, "s": sample_id},
+        )
+        approval = asyncio.create_task(_approve(client, sample_id, run_id))
+        done, _ = await asyncio.wait({approval}, timeout=1)
+        writing.commit()
+        response = await approval
+
+    assert not done, "the approval did not wait for the uncommitted write"
+    assert response.status_code == 409, response.text
+    assert "changed lab" in response.json()["error"]["message"]
+    assert site_baseline.members(site, None, lab_id=other_lab) == []
+    assert site_baseline.members(site, None, lab_id=1) == []
+
+
+async def test_an_approval_is_filed_under_the_samples_own_lab(
+    client, approvable, other_lab, monkeypatch
+):
+    """Stored from the row, not from the approver and not from a constant.
+
+    Every other sample in this file is lab 1, so a write that hardcoded 1 would pass
+    the whole suite. This is the one test that pins the column to ``s.lab_id``.
+    """
+    lab = other_lab
+    site, run_id, sample_id = await approvable()
+    execute_write(
+        "UPDATE samples SET lab_id = :lab WHERE sample_id = :s", {"lab": lab, "s": sample_id}
+    )
+    _member(monkeypatch, "Lab Director", lab_id=lab)
+
+    assert (await _approve(client, sample_id, run_id)).status_code == 201
+
+    [member] = site_baseline.members(site, None, lab_id=lab)
+    assert member["sample_id"] == sample_id
+    assert site_baseline.members(site, None, lab_id=1) == []
+
+
+async def test_an_entry_filed_under_another_lab_is_not_removable_here(
+    client, approvable, other_lab
+):
+    """``remove`` pins the entry's lab for the same reason ``approve`` pins the write's.
+
+    The entry's lab is diverged directly, not by moving the sample: moving the sample
+    fires the trigger, which ends the approval, and then the write finds no row
+    whether or not it pins the lab — a test written that way passes with the pin
+    removed and proves nothing. This is the state a transfer landing between the
+    check and the write leaves behind.
+    """
+    site, run_id, sample_id = await approvable()
+    assert (await _approve(client, sample_id, run_id)).status_code == 201
+    execute_write(
+        "UPDATE site_baseline_entries SET lab_id = :lab WHERE sample_pk = :pk",
+        {"lab": other_lab, "pk": _pk(sample_id)},
+    )
+
+    response = await _remove(client, sample_id)
+
+    assert response.status_code == 404, response.text
+    # Still standing, and still not this lab's to end.
+    assert site_baseline.members(site, None, lab_id=other_lab)[0]["sample_id"] == sample_id
+
+
 @pytest.mark.parametrize(
     "spoil",
     [
@@ -474,8 +558,11 @@ def test_every_writer_of_the_baseline_goes_through_the_approver_check():
     assert "site_baseline_entries" not in RESULT_SCHEMAS
 
     checked = {}
-    for node in ast.parse(modules["site_baseline.py"]).body:
-        if not isinstance(node, ast.FunctionDef):
+    # ``walk``, not ``.body``, and both function kinds: a writer added as an
+    # ``async def``, or as a method on a class, is the shape this guard exists to
+    # catch and is exactly what a top-level ``FunctionDef`` scan cannot see.
+    for node in ast.walk(ast.parse(modules["site_baseline.py"])):
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         source = ast.get_source_segment(modules["site_baseline.py"], node) or ""
         if WRITE.search(source):
@@ -483,6 +570,30 @@ def test_every_writer_of_the_baseline_goes_through_the_approver_check():
 
     # The canary: both writers are found, so an empty scan cannot pass.
     assert checked == {"approve": True, "remove": True}
+
+
+def test_the_writer_guard_sees_an_async_or_method_writer():
+    """Rule 74: the guard above is silent unless it can fire on the likely shapes.
+
+    Asserted through the same scan the guard runs, on sources that must be flagged.
+    A guard whose pattern has stopped matching anything reads exactly like a pass.
+    """
+    shapes = {
+        "async def": "async def bulk(user, sample_id, db):\n"
+        "    execute_write('INSERT INTO site_baseline_entries (x) VALUES (1)')\n",
+        "method": "class Writer:\n    def bulk(self, user, sample_id, db):\n"
+        "        execute_write('INSERT INTO site_baseline_entries (x) VALUES (1)')\n",
+        "schema-qualified": "def bulk(user, sample_id, db):\n"
+        "    execute_write('INSERT INTO public.site_baseline_entries (x) VALUES (1)')\n",
+    }
+    for name, source in shapes.items():
+        found = {
+            node.name
+            for node in ast.walk(ast.parse(source))
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+            and WRITE.search(ast.get_source_segment(source, node) or "")
+        }
+        assert found == {"bulk"}, f"the writer scan cannot see a {name} writer"
 
 
 def test_the_migration_issues_the_verb_to_lab_directors_at_their_lab():
@@ -504,14 +615,17 @@ def test_the_migration_issues_the_verb_to_lab_directors_at_their_lab():
     with engine.connect() as conn:
         trans = conn.begin()
         try:
-            directors = set(
-                conn.execute(
+            expected = {
+                (str(user_id), lab_resource_scope(lab_id), GRANT_SOURCE)
+                for user_id, lab_id in conn.execute(
                     text(
-                        "SELECT lm.user_id::text FROM lab_membership lm JOIN permission_groups pg "
-                        "ON pg.id = lm.permission_group_id WHERE pg.name = 'Lab Director'"
+                        "SELECT lm.user_id, lm.lab_id FROM lab_membership lm "
+                        "JOIN permission_groups pg ON pg.id = lm.permission_group_id "
+                        "WHERE pg.name = 'Lab Director'"
                     )
-                ).scalars()
-            )
+                ).all()
+            }
+            directors = {principal for principal, _, _ in expected}
             assert directors, "the seed has a Lab Director"
             conn.execute(
                 text(
@@ -525,5 +639,10 @@ def test_the_migration_issues_the_verb_to_lab_directors_at_their_lab():
             rows = conn.execute(text(held)).all()
         finally:
             trans.rollback()
-    assert {row[0] for row in rows} == directors
-    assert all(row[1] != scope_uri() and row[2] == GRANT_SOURCE for row in rows)
+    # The whole tuple, not the principal set: the grant landing at another lab's
+    # scope satisfies "the right directors hold it" while being the cross-tenant
+    # mistake this migration could actually make. Nothing else validates the
+    # migration's own scope assignment — the authz tests build grants through
+    # ``sync_membership_grants`` instead.
+    assert {(row[0], row[1], row[2]) for row in rows} == expected
+    assert all(row[1] != scope_uri() for row in rows), "never the instance root"

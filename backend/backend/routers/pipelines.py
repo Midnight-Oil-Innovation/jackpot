@@ -1265,9 +1265,18 @@ class BaselineApproval(BaseModel):
 def get_site_baseline(
     request: Request,
     site: str = Query(..., min_length=1),
+    page: int = Query(1, ge=1),
+    per_page: int = Query(50, ge=1, le=200),
     db=Depends(get_db_dep),  # noqa: B008
 ):
-    """The samples in a site's baseline that the caller may see (as ``/site-series``)."""
+    """The samples in a site's baseline that the caller may see (as ``/site-series``).
+
+    Paged after the visibility filter, not by the query: what a caller may see is a
+    per-run ``_result_access`` decision that no SQL predicate here can express, so
+    paging in the query would hand back short pages and a total counting rows the
+    caller is not shown. A baseline is tens of samples, so reading the site's
+    standing entries and slicing is the cheaper correctness.
+    """
     get_current_user(request)
     readable_in = _readable_samples(request, db)
     shown = [
@@ -1275,7 +1284,13 @@ def get_site_baseline(
         for member in site_baseline.listing(site, db)
         if member["sample_id"] in readable_in(member["run_id"])
     ]
-    return success(data={"site": site, "samples": jsonable_encoder(shown)})
+    start = (page - 1) * per_page
+    return success_list(
+        data=jsonable_encoder(shown[start : start + per_page]),
+        page=page,
+        per_page=per_page,
+        total=len(shown),
+    )
 
 
 @router.post("/site-baseline", status_code=201)
