@@ -109,8 +109,8 @@ async def test_launch_accepts_exactly_the_pipelines_the_catalog_lists(client, ca
         resp = await client.get(URL, params={"project_id": SEED_PROJECT_ID, "per_page": 200})
         listed = {p["id"] for p in resp.json()["data"]}
 
-        refused = set()
-        for cat_id, _ in rows.values():
+        outcome = {}
+        for label, (cat_id, _) in rows.items():
             resp = await client.post(
                 "/api/v1/pipelines/launch",
                 json={
@@ -119,12 +119,22 @@ async def test_launch_accepts_exactly_the_pipelines_the_catalog_lists(client, ca
                     "project_id": SEED_PROJECT_ID,
                 },
             )
-            # Every launch here fails; what differs is whether it got past the pipeline.
-            if resp.status_code == 404 and "Pipeline" in resp.text:
-                refused.add(cat_id)
+            # Every launch here is refused; which message says how far it got.
+            outcome[label] = (resp.status_code, resp.json()["error"]["message"], cat_id in listed)
 
-        ids = {cat_id for cat_id, _ in rows.values()}
-        assert refused == ids - listed
-        assert refused == {rows[k][0] for k in ("other_lab", "retired", "other_project")}
+        no_pipeline = [f"Pipeline {rows[k][0]} not found or inactive." for k in rows]
+        for label, (status, message, is_listed), absent in zip(
+            rows, outcome.values(), no_pipeline, strict=True
+        ):
+            assert status == 404, (label, status, message)
+            if is_listed:
+                assert message == "One or more samples do not exist.", (label, message)
+            else:
+                assert message == absent, (label, message)
+        assert {k for k, v in outcome.items() if not v[2]} == {
+            "other_lab",
+            "retired",
+            "other_project",
+        }
     finally:
         _cleanup_catalog_by_id(scoped)
