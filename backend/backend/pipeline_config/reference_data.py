@@ -18,10 +18,15 @@ from backend.pipeline_config.compatibility import _parse_compatibility_rules
 from backend.responses import error
 
 
+def reference_root() -> Path:
+    """The directory ``jackpot refdata`` installs into."""
+    return Path(get_settings().reference_data_dir).expanduser().resolve()
+
+
 def refuse_missing_reference_data(catalog: dict) -> JSONResponse | None:
     """The error response for a launch of ``catalog``, or None if it may queue."""
     required = _parse_compatibility_rules(catalog).get("required_databases") or []
-    root = Path(get_settings().reference_data_dir).expanduser().resolve()
+    root = reference_root()
     missing = [n for n in required if not jackpot_refdata.is_installed(n, root)]
     if not missing:
         return None

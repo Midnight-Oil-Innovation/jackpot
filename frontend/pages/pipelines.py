@@ -203,7 +203,11 @@ def _render_results(client, run: dict) -> None:
         if results.get("samples"):
             st.dataframe(
                 [
-                    {"sample_id": s["sample_id"], **(s["metrics"].get("multiqc") or {})}
+                    {
+                        "sample_id": s["sample_id"],
+                        **(s["metrics"].get("multiqc") or {}),
+                        **(s["metrics"].get("scrub") or {}),  # host read pairs removed
+                    }
                     for s in results["samples"]
                 ],
                 hide_index=True,

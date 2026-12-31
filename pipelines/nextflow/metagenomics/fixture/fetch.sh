@@ -46,13 +46,22 @@ while IFS=$'\t' read -r s run _ _ _ _ pairs dir _ _ want1 want2; do
     lines=$((pairs * 4))
     for mate in 1 2; do
         name="$series/${run}_R${mate}.fastq.gz"
-        # head closes the pipe early, so curl and gunzip "fail" by design. A real
-        # failure shows up as a short file.
-        { curl -sS --retry 5 --retry-connrefused "https://$dir/${run}_${mate}.fastq.gz" | gunzip -c || true; } 2>/dev/null |
-            head -n "$lines" | gzip -n >"$name.part"
-        got=$(gunzip -c "$name.part" | wc -l | tr -d ' ')
-        [[ "$got" == "$lines" ]] || { echo "$name: got $got of $lines lines; run again" >&2; exit 1; }
-        mv "$name.part" "$name"
+        # A file already here is checked, not fetched again.
+        for attempt in 1 2 3; do
+            [[ -f "$name" ]] && break
+            # head closes the pipe early, so curl and gunzip "fail" by design. A
+            # real failure (ENA drops connections) shows up as a short file.
+            { curl -sS --retry 5 --retry-connrefused "https://$dir/${run}_${mate}.fastq.gz" | gunzip -c || true; } 2>/dev/null |
+                head -n "$lines" | gzip -n >"$name.part"
+            got=$(gunzip -c "$name.part" | wc -l | tr -d ' ')
+            if [[ "$got" == "$lines" ]]; then
+                mv "$name.part" "$name"
+            else
+                echo "$name: got $got of $lines lines (attempt $attempt of 3)" >&2
+                rm -f "$name.part"
+            fi
+        done
+        [[ -f "$name" ]] || { echo "$name: could not be fetched; run again" >&2; exit 1; }
         sum=$(md5 "$name")
         if [[ -n "${FETCH_RECORD:-}" ]]; then
             printf '%s\t%s\n' "${run}_R${mate}" "$sum" >>"$FETCH_RECORD"

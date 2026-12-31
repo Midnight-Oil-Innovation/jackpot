@@ -7,10 +7,10 @@ them; the columns a later pipeline fills (assembly, host depletion, k-mer vector
 start empty. ``taxonomic_profile`` rows carry the sample's site and date so a
 series reads without a join.
 
-Revises 36cd267397a2, the isolate pipeline's catalog row, which was head.
+Revises 35d389b207f8, the scrubber pipeline's catalog row, which was head.
 
 Revision ID: 5693ba6ca836
-Revises: 36cd267397a2
+Revises: 35d389b207f8
 Create Date: 2026-12-30 17:40:00.000000
 
 """
@@ -21,7 +21,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "5693ba6ca836"  # pragma: allowlist secret
-down_revision: str | None = "36cd267397a2"  # pragma: allowlist secret
+down_revision: str | None = "35d389b207f8"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
