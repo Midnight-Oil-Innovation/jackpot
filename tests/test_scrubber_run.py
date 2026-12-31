@@ -1281,9 +1281,11 @@ async def test_only_a_removed_run_output_is_deleted_beyond_managed_storage(
     assert outside.is_file()
     assert sorted(record["storage_skipped"]) == sorted(unproven)
     assert (report["storage_skipped_count"], report["content_erased"]) == (len(unproven), False)
-    managed = f"file://{Path(get_settings().local_storage_root).resolve()}/"
-    beyond = {u for u in record["storage_deleted"] if not u.startswith(managed)}
-    assert beyond == {str(alias), *(f"file://{f}" for f in clean)}
+    # The oracle is what decided before: the storage delete, on the same disk state.
+    before = deletion._delete_storage_uri
+    widened = {u for u in record["storage_deleted"] if before(u) != "deleted"}
+    assert widened == {str(alias), *(f"file://{f}" for f in clean)}
+    assert {before(u) for u in record["storage_skipped"]} == {"skipped"}
 
 
 async def test_a_removed_run_output_another_sample_names_is_still_not_attested(
