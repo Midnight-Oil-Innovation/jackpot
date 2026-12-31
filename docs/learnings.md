@@ -4501,3 +4501,16 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 **Watch out for:**
 - Nothing in the schema enforces the pair. A composite foreign key `samples(project_id, lab_id)` to `projects(id, lab_id)` would hold for every writer, including `backend/scripts/seed_wastewater_demo.py` and test fixtures that INSERT directly; it was left out because it fails on any existing mismatched row.
 - Rows written before this fix are not audited. `SELECT s.id FROM samples s JOIN projects p ON p.id = s.project_id WHERE p.lab_id <> s.lab_id` finds them.
+
+---
+
+## Ingest authorizes the lab it writes — 2026-12-31
+**What was built:** `_require_sample_create` in `routers/ingest.py` now answers 422 for a `lab_id` that is missing or not an integer, and replaces the caller's spelling with the integer it authorized.
+**Key decisions:**
+- **Root cause: two parsers read one value.** The check parsed `lab_id` with Python's `int()` and skipped itself when that failed; the INSERT then handed the caller's raw value to PostgreSQL. `int("0x2")` raises, and PostgreSQL 16 reads `'0x2'` as 2, so a collaborator on one lab wrote a sample into another with no capability check run. `1.9` went the other way: `int()` truncates to 1, PostgreSQL rounds to 2.
+- **Unreadable is refused, not passed over.** The old fall-through assumed the validator or the NOT NULL constraint would reject a missing `lab_id`. The validator never looked at it, and "the check could not read it" was treated the same as "it is absent".
+- **The authorized integer is written back into the metadata.** The check and the INSERT can no longer disagree about a value, because the INSERT no longer sees the caller's spelling.
+- **Only an int or a string of ASCII digits is a lab id.** `int()` also accepts full-width digits, underscores and surrounding signs; none of those is something a form or a CSV cell needs.
+**Watch out for:**
+- This is the shape Rule 73 describes, with PostgreSQL as the second implementation: a value is checked in one language and interpreted in another. Any id taken from a request body and bound raw into SQL after a Python-side check has it. `project_id` is bound raw too, but both of its readers are PostgreSQL, so they agree.
+- A missing `lab_id` is now a 422 on every ingest path where it was an unhandled NOT NULL error.

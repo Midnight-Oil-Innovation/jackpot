@@ -378,29 +378,41 @@ def _insert_sample_files(
     return inserted
 
 
+_MAX_SERIAL = 2**31 - 1  # labs.id is SERIAL
+
+
 def _normalize_lab_id(value: object) -> int | None:
-    """The caller's ``lab_id`` as an int, or None when it is not one."""
-    try:
-        return int(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    """The caller's ``lab_id`` as an int, or None when it is not plainly one.
+
+    Only an int or a string of ASCII digits counts. ``int()`` is not the test:
+    it refuses ``"0x2"`` where PostgreSQL reads lab 2, and truncates ``1.9``
+    where PostgreSQL rounds to 2, so a value the two read differently would be
+    authorized as one lab and written to another.
+    """
+    if isinstance(value, str):
+        text = value.strip()
+        # Ten digits bounds the parse: int() raises past 4300 of them.
+        if not (text.isascii() and text.isdigit() and len(text) <= 10):
+            return None
+        value = int(text)
+    if isinstance(value, bool) or not isinstance(value, int):
         return None
+    return value if 0 < value <= _MAX_SERIAL else None
 
 
 def _require_sample_create(user: dict, metadata: dict) -> None:
     """Gate an ingest on ``sample:create`` at the target lab (M2-B2).
 
-    ``samples.lab_id`` is NOT NULL and comes from the caller's own metadata,
-    which until now nothing checked — an authenticated user could ingest into
-    any lab in the deployment. This closes that.
-
-    A missing ``lab_id`` falls through deliberately: ``validate_sample`` and
-    the NOT NULL constraint already reject it, and a 422 naming the missing
-    field is a better answer than a 403 on a scope that was never named.
+    ``samples.lab_id`` comes from the caller's own metadata. A ``lab_id`` that
+    is missing or not an integer is refused here, not passed over: a value this
+    check could not read once reached the INSERT unauthorized. The integer that
+    was authorized replaces the caller's spelling, so it is the one written.
     """
     lab_id = _normalize_lab_id(metadata.get("lab_id"))
     if lab_id is None:
-        return
+        raise HTTPException(status_code=422, detail="lab_id is required and must be an integer.")
     require_capability("sample:create")(user, lab_id=lab_id)
+    metadata["lab_id"] = lab_id
 
 
 def _ingest_one(
