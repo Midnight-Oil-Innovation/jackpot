@@ -4459,3 +4459,16 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - **Rule 73.** The three readings (`is False` in three places) and Nextflow's `toString() != 'false'` are the oracles. The shared form is asserted never more permissive than any, and where a value is accepted the backend and Nextflow must read it the same way. The differential found what the old code hid: the string `"false"` was on to every backend reading and off to Nextflow, so a run could be recorded as screened that never was. It is refused now.
 **Watch out for:**
 - Native (non-local) isolate runs complete through `pipeline_results_loader`, which has no screening step at all: they get no `screening_results` row, and the page says "has not been screened". Not changed here.
+
+---
+
+## Site baseline with approval (#470) — 2026-12-30
+**What was built:** `site_baseline_entries`, the `anomaly:approve_baseline` capability (Lab Lead preset), and `GET`/`POST`/`DELETE /api/v1/pipelines/site-baseline`.
+**Key decisions:**
+- An approval ends when what was approved changes: the sample's `sample_id`, `lab_id`, `wwtp_name` or `date_collected`, its archiving or deletion, or the run's `kmer_vector` or `unclassified_fraction`. Database triggers do it, with a `REMOVE_BASELINE_SAMPLE` audit row and no actor, because several things write those rows. A first version compared at read time, and review showed that a `sample:update` holder could PATCH the site away and back to take a sample out and re-admit it, unaudited.
+- A baseline belongs to a lab and a site. `wwtp_name` is free text, so two labs can write the same one.
+- `site_baseline.py` is the only module that writes entries and both writes call `_require_approver`; a source-reading test fails otherwise. The triggers only end approvals.
+**Watch out for:**
+- #471 reads the baseline through `site_baseline.members(site, db, lab_id=<the scored sample's lab>)` and nowhere else (`listing` is every lab's, for display). A feature it starts reading from a baseline row has to join `site_baseline_features_changed`, or a reload can change it under an approval.
+- A holder of `sample:update` can still end an approval by editing the sample. It cannot undo that.
+- A trigger ends only the approvals it can see, so `approve` share-locks the sample and then the run's row (the order a reload takes them). Without the locks, an approval racing an uncommitted change left an entry nothing would ever end.

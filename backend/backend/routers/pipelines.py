@@ -4,6 +4,10 @@ Pipelines router — launch, monitor, resume, BYOP skeleton, promotion.
 Implements:
   GET    /api/v1/pipelines/                                 — paginated runs list
   GET    /api/v1/pipelines/catalog                          — launchable pipelines
+  GET    /api/v1/pipelines/site-series                      — a site's samples over time
+  GET    /api/v1/pipelines/site-baseline                    — a site's baseline samples
+  POST   /api/v1/pipelines/site-baseline                    — approve a sample into it
+  DELETE /api/v1/pipelines/site-baseline                    — remove a sample from it
   POST   /api/v1/pipelines/launch                           — GCP Batch launch
   POST   /api/v1/pipelines/events                           — Nextflow weblog receiver
   GET    /api/v1/pipelines/{run_id}                         — run detail
@@ -20,16 +24,18 @@ from __future__ import annotations
 import hmac
 import json
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 
-from backend import detection_provenance, local_runner, screening
+from backend import detection_provenance, local_runner, screening, site_baseline
 from backend.audit import AuditActions, log_audit
 from backend.auth.guards import (
     get_current_user,
@@ -1229,6 +1235,11 @@ def get_site_series(
     that run's results would show this caller.
     """
     get_current_user(request)
+    return success(data=site_series(site, _readable_samples(request, db), db))
+
+
+def _readable_samples(request: Request, db) -> Callable[[str], frozenset[str]]:
+    """Which of a run's samples this caller may see: what its ``/results`` would show."""
     seen: dict[str, frozenset[str]] = {}
 
     def readable_in(run_id: str) -> frozenset[str]:
@@ -1237,7 +1248,70 @@ def get_site_series(
             seen[run_id] = frozenset() if isinstance(found, JSONResponse) else found[1].readable
         return seen[run_id]
 
-    return success(data=site_series(site, readable_in, db))
+    return readable_in
+
+
+# ── Site baseline ─────────────────────────────────────────────────────────────
+
+
+class BaselineApproval(BaseModel):
+    """What is being approved: a sample as one run read it. Nothing else is taken."""
+
+    sample_id: str
+    run_id: str
+
+
+@router.get("/site-baseline")
+def get_site_baseline(
+    request: Request,
+    site: str = Query(..., min_length=1),
+    page: int = Query(1, ge=1),
+    per_page: int = Query(50, ge=1, le=200),
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    """The samples in a site's baseline that the caller may see (as ``/site-series``).
+
+    Paged after the visibility filter, not by the query: what a caller may see is a
+    per-run ``_result_access`` decision that no SQL predicate here can express, so
+    paging in the query would hand back short pages and a total counting rows the
+    caller is not shown. A baseline is tens of samples, so reading the site's
+    standing entries and slicing is the cheaper correctness.
+    """
+    get_current_user(request)
+    readable_in = _readable_samples(request, db)
+    shown = [
+        member
+        for member in site_baseline.listing(site, db)
+        if member["sample_id"] in readable_in(member["run_id"])
+    ]
+    start = (page - 1) * per_page
+    return success_list(
+        data=jsonable_encoder(shown[start : start + per_page]),
+        page=page,
+        per_page=per_page,
+        total=len(shown),
+    )
+
+
+@router.post("/site-baseline", status_code=201)
+def approve_baseline_sample(
+    payload: BaselineApproval,
+    request: Request,
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    user = get_current_user(request)
+    entry = site_baseline.approve(user, payload.sample_id, payload.run_id, db)
+    return success(data=jsonable_encoder(entry), status_code=201)
+
+
+@router.delete("/site-baseline")
+def remove_baseline_sample(
+    request: Request,
+    sample_id: str = Query(..., min_length=1),
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    user = get_current_user(request)
+    return success(data=jsonable_encoder(site_baseline.remove(user, sample_id, db)))
 
 
 @router.get("/{run_id}")

@@ -16,6 +16,10 @@ class AuditActions:
     HARD_DELETE_SAMPLE = "HARD_DELETE_SAMPLE"
     OVERRIDE_PII_FLAG = "OVERRIDE_PII_FLAG"
 
+    # Site baseline (#470): which samples a collection site's scores are measured against
+    APPROVE_BASELINE_SAMPLE = "APPROVE_BASELINE_SAMPLE"
+    REMOVE_BASELINE_SAMPLE = "REMOVE_BASELINE_SAMPLE"
+
     # Scrub override
     REQUEST_SCRUB_SKIP = "REQUEST_SCRUB_SKIP"
     APPROVE_SCRUB_SKIP = "APPROVE_SCRUB_SKIP"

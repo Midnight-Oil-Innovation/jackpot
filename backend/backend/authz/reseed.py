@@ -181,6 +181,10 @@ PRESET_GRANTS: dict[str, list[str]] = {
         # reading it, which is the judgment §8.2 keeps inside the lab. It sits
         # next to sample:read_unscrubbed for the same reason.
         "sample:pii_override",
+        # #470. Which samples a site's anomaly scores are measured against. A
+        # poisoned baseline hides what it should flag, so this is a lab-scoped
+        # judgment in this preset alone, like the override above.
+        "anomaly:approve_baseline",
     ],
     "lab_member_rw": [
         # M2-B4. §8.2's note on this preset says a member "can run pipelines
