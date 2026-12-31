@@ -11,7 +11,7 @@ from collections import deque
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from time import monotonic
-from typing import IO
+from typing import IO, NamedTuple
 
 _CHUNK_BYTES = 1 << 20
 # Bounds memory on a file with no newlines. Far above any real read.
@@ -35,6 +35,11 @@ class SequenceTooLargeError(SequenceContentError):
     status_code = 413
 
 
+class FastqStats(NamedTuple):
+    reads: int
+    longest: int  # bases in the longest read
+
+
 def deadline_in(seconds: int) -> float:
     """The ``deadline`` to give ``check_sequence_file`` for every file of one request."""
     return monotonic() + seconds
@@ -49,8 +54,8 @@ def check_sequence_file(
     max_compression_ratio: int,
     max_reads: int,
     deadline: float,
-) -> int | None:
-    """Read the whole file; return its read count if ``file_type`` is FASTQ.
+) -> FastqStats | None:
+    """Read the whole file; return its read count and longest read if ``file_type`` is FASTQ.
 
     Every FASTQ record must be four lines. Other types are only decompressed,
     so the size and time limits still hold for them.
@@ -76,7 +81,7 @@ def check_sequence_file(
             out_of_time = f"{path.name} could not be checked within the time limit for an upload."
             chunks = _chunks(stream, limit, too_large, deadline, out_of_time)
             if file_type == "FASTQ":
-                return _count_fastq_reads(path.name, chunks, max_reads)
+                return _read_fastq(path.name, chunks, max_reads)
             deque(chunks, maxlen=0)
             return None
     except (EOFError, gzip.BadGzipFile, zlib.error) as exc:
@@ -96,9 +101,9 @@ def _chunks(
         yield chunk
 
 
-def _count_fastq_reads(name: str, chunks: Iterable[bytes], max_reads: int) -> int:
+def _read_fastq(name: str, chunks: Iterable[bytes], max_reads: int) -> FastqStats:
     too_many = f"{name} has more than {max_reads} reads, the upload limit."
-    count = 0
+    count = longest = 0
     # Chunks not yet checked, joined only once they can hold a whole record, so
     # a record spread over many chunks is not rescanned for each one.
     parts: list[bytes] = []
@@ -111,6 +116,7 @@ def _count_fastq_reads(name: str, chunks: Iterable[bytes], max_reads: int) -> in
             lines = b"".join(parts).replace(b"\r\n", b"\n").split(b"\n")
             end = (len(lines) - 1) // 4 * 4  # the last element is not a whole line yet
             count += _check_records(name, lines[:end], count)
+            longest = max(longest, max(map(len, lines[1:end:4]), default=0))
             if count > max_reads:
                 raise SequenceTooLargeError(too_many)
             rest = b"\n".join(lines[end:])
@@ -128,7 +134,7 @@ def _count_fastq_reads(name: str, chunks: Iterable[bytes], max_reads: int) -> in
     count += _check_records(name, lines, count)
     if count > max_reads:
         raise SequenceTooLargeError(too_many)
-    return count
+    return FastqStats(count, max(longest, max(map(len, lines[1::4]), default=0)))
 
 
 def _check_records(name: str, lines: list[bytes], seen: int) -> int:

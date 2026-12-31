@@ -82,7 +82,23 @@ def object_of(uri: str) -> tuple[str, str] | str:
     parsed = urlparse(uri)
     if parsed.scheme in _OBJECT_STORE_SCHEMES:
         return (parsed.netloc.lower(), parsed.path.lstrip("/"))
-    return uri
+    # Case is folded because some filesystems ignore it. Where they do not, two
+    # files can compare equal, which only keeps one that could have gone.
+    path = local_path_of(uri)
+    return uri if path is None else f"file://{path.casefold()}"
+
+
+def local_path_of(uri: str) -> str | None:
+    """The real file a local URI names, or None if it names no one file."""
+    parsed = urlparse(uri)
+    if (
+        parsed.scheme not in ("", "file")
+        or parsed.netloc.lower() not in ("", "localhost")
+        or (parsed.params or parsed.query or parsed.fragment)
+        or not parsed.path.startswith("/")
+    ):
+        return None
+    return os.path.realpath(parsed.path)
 
 
 def cheap_fingerprint(uri: str) -> tuple[int, str, str]:
@@ -247,6 +263,7 @@ __all__ = [
     "FINGERPRINT_CHUNK_SIZE",
     "canonical_uri",
     "cheap_fingerprint",
+    "local_path_of",
     "object_of",
     "uri_names",
 ]

@@ -455,7 +455,7 @@ async def compute_full_content_hash() -> dict[str, int]:
                 r["id"]: r
                 for r in execute_query(
                     """
-                    SELECT id, uri, alternate_uris, content_hash
+                    SELECT id, uri, alternate_uris, content_hash, sample_id_fk
                       FROM sample_files
                      WHERE id = ANY(:ids)
                      ORDER BY id
@@ -641,6 +641,8 @@ def _reconcile_collision(
             "survivor_id": survivor["id"],
             "merged_id": row["id"],
             "merged_uri": row["uri"],
+            # The row is gone, so this is what says its sample's bytes may remain.
+            "merged_sample_id": row.get("sample_id_fk"),
             "content_hash": digest,
         },
         db_conn=db,

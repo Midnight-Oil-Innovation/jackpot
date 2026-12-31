@@ -163,9 +163,9 @@ async def test_a_scrubbed_sample_has_a_vector_of_fixed_length_and_the_scrubbers_
         client,
         valid_human_sample,
         scrubber,
-        read_pairs_in=1000,
-        read_pairs_out=990,
-        read_pairs_removed=10,
+        reads_in=2000,  # Hostile counts reads: 1000 pairs
+        reads_out=1980,
+        reads_removed=20,
     )
 
     run_id = await _launch(client, sample_id, pipeline_id=_metagenomics())

@@ -37,8 +37,9 @@ from sqlalchemy import text
 from backend import detection_provenance, screening
 from backend.audit import AuditActions, log_audit
 from backend.database import execute_query, execute_write, get_db
-from backend.deletion import lock_live_samples
-from backend.ingest_files import register_file
+from backend.deletion import file_locations, lock_live_samples
+from backend.file_fingerprint import canonical_uri
+from backend.ingest_files import VALID_ROLES, register_file
 from backend.pipeline_results_loader import _infer_file_type
 from backend.pipeline_schemas import RESULT_SCHEMAS
 from backend.pipeline_schemas.detection_inputs import KMER_DIMENSIONS, KMER_K
@@ -101,32 +102,62 @@ def parse_multiqc(path: Path) -> dict[str, dict]:
     return samples
 
 
-_PAIR_COUNTS = ("read_pairs_in", "read_pairs_out", "read_pairs_removed")
+def parse_scrub_counts(path: Path, paired: bool, long_read: bool) -> dict:
+    """One sample's counts from Hostile's logs, refused unless they add up.
+
+    Hostile counts reads; a pair is two of them, and is counted as one pair here.
+    Long reads go through minimap2 and then bowtie2, one log each: minimap2 alone
+    leaves short human reads, so both must be there.
+    """
+    reports = json.loads(path.read_text())
+    expected = ["minimap2", "bowtie2"] if long_read else ["bowtie2"]
+    aligners = [str(r["aligner"]) for r in reports]
+    if aligners != expected:
+        raise ValueError(
+            f"{path.name} logs {'+'.join(aligners) or 'nothing'}; expected {'+'.join(expected)}"
+        )
+    keys = ("reads_in", "reads_out", "reads_removed")
+    per_count = 2 if paired else 1
+    passed_on = reports[0]["reads_in"]
+    for report in reports:
+        reads = [report[key] for key in keys]
+        if not all(type(n) is int and n >= 0 and n % per_count == 0 for n in reads) or (
+            reads[0] != reads[1] + reads[2] or reads[0] != passed_on
+        ):
+            raise ValueError(f"{path.name} has inconsistent read counts: {reads}")
+        passed_on = reads[1]
+    if paired:
+        keys = ("read_pairs_in", "read_pairs_out", "read_pairs_removed")
+    first_in = reports[0]["reads_in"]
+    reads = [first_in, passed_on, first_in - passed_on]
+    counts = {key: n // per_count for key, n in zip(keys, reads, strict=True)}
+    return counts | {
+        "tool": "hostile",
+        "tool_version": str(reports[0]["version"]),
+        "aligner": "+".join(aligners),
+    }
 
 
-def parse_scrub_counts(path: Path) -> dict:
-    """The scrubber's read-pair counts for one sample, refused unless they add up."""
-    data = json.loads(path.read_text())
-    counts = {key: data[key] for key in _PAIR_COUNTS}
-    if not all(type(n) is int and n >= 0 for n in counts.values()) or (
-        counts["read_pairs_in"] != counts["read_pairs_out"] + counts["read_pairs_removed"]
-    ):
-        raise ValueError(f"{path.name} has inconsistent read counts: {counts}")
-    return counts | {"tool": str(data["tool"]), "tool_version": str(data["tool_version"])}
+def _samplesheet_rows(run: dict) -> dict[str, dict]:
+    """``{sample: row}`` of the samplesheet the run was given."""
+    with (Path(run["work_dir"]).parent / "samplesheet.csv").open(newline="") as handle:
+        return {row["sample"]: row for row in csv.DictReader(handle)}
 
 
-def _adopt_scrubbed_reads(run: dict, sample_pk: int, sample_id: str, db) -> None:
+def _adopt_scrubbed_reads(run: dict, sample_pk: int, taken_row: dict, db) -> None:
     """Make the run's cleaned reads the sample's reads, and mark it scrubbed.
 
     The originals are archived, not deleted. Refused if the sample's files are
     no longer the ones the run read: those reads have not been through it.
     """
+    sample_id = taken_row["sample"]
+    paired = bool(taken_row["fastq_2"])
     clean = {}
-    for direction in ("R1", "R2"):
-        found = output_file(run, f"scrub/{sample_id}_{direction}.clean.fastq.gz")
+    for mate, suffix in (("R1", "_R1"), ("R2", "_R2")) if paired else (("R1", ".single"),):
+        found = output_file(run, f"scrub/{sample_id}{suffix}.clean.fastq.gz")
         if found is None:
-            raise FileNotFoundError(f"no scrubbed {direction} reads for sample {sample_id}")
-        clean[direction] = f"file://{found}"
+            raise FileNotFoundError(f"no scrubbed {mate} reads for sample {sample_id}")
+        clean[mate] = f"file://{found}"
 
     current = execute_query(
         "SELECT * FROM sample_files WHERE sample_id_fk = :id AND NOT is_archived FOR UPDATE",
@@ -134,18 +165,26 @@ def _adopt_scrubbed_reads(run: dict, sample_pk: int, sample_id: str, db) -> None
         conn=db,
     )
     held = {f["uri"].removeprefix("file://") for f in current}
+    before = execute_query(
+        "SELECT scrub_status, fastq_r1_uri, fastq_r2_uri FROM samples WHERE id = :id FOR UPDATE",
+        {"id": sample_pk},
+        conn=db,
+    )[0]
     if held != {uri.removeprefix("file://") for uri in clean.values()}:  # not loaded before
-        with (Path(run["work_dir"]).parent / "samplesheet.csv").open(newline="") as handle:
-            taken = {
-                row[column]
-                for row in csv.DictReader(handle)
-                if row["sample"] == sample_id
-                for column in ("fastq_1", "fastq_2")
-            }
-        if held != taken:
+        if held != {taken_row["fastq_1"], taken_row["fastq_2"]} - {""}:
             raise ValueError(
                 f"sample {sample_id}'s files have changed since the run read them; "
                 "run the scrubber again"
+            )
+        # Both columns are overwritten below. Reads that only a column names would
+        # stay on disk unscrubbed, where erasure no longer finds them.
+        named = {canonical_uri(u) for u in (before["fastq_r1_uri"], before["fastq_r2_uri"]) if u}
+        # What vacuum will erase: a promoted file keeps its other locations there.
+        own, _ = file_locations(sample_pk, db)
+        if named - {canonical_uri(u) for u in own}:
+            raise ValueError(
+                f"sample {sample_id} names a read file the run did not read; "
+                "it cannot be marked scrubbed"
             )
         execute_write(
             "UPDATE sample_files SET is_archived = TRUE "
@@ -153,14 +192,21 @@ def _adopt_scrubbed_reads(run: dict, sample_pk: int, sample_id: str, db) -> None
             {"id": sample_pk},
             conn=db,
         )
-        for direction, uri in clean.items():
+        for mate, uri in clean.items():
+            role, layout = mate, None
+            if not paired:  # the one file stays what it was
+                was = current[0]["read_direction"]
+                long_read = taken_row["read_type"] == "long_read"
+                role = was if was in VALID_ROLES else ("LONG_READ" if long_read else "R1")
+                layout = current[0]["library_layout"]
             file_id, _ = register_file(
                 uri,
                 "MANAGED",  # derived data is JACKPOT's (Rule 57)
                 sample_pk,
-                direction,
+                role,
                 conn=db,
                 ingest_method=current[0]["ingest_method"],
+                library_layout=layout,
             )
             execute_write(
                 "UPDATE sample_files SET scrub_status = 'COMPLETE' WHERE id = :id",
@@ -168,12 +214,11 @@ def _adopt_scrubbed_reads(run: dict, sample_pk: int, sample_id: str, db) -> None
                 conn=db,
             )
 
-    before = execute_query(
-        "SELECT scrub_status, fastq_r1_uri, fastq_r2_uri FROM samples WHERE id = :id FOR UPDATE",
-        {"id": sample_pk},
-        conn=db,
-    )[0]
-    after = {"scrub_status": "COMPLETE", "fastq_r1_uri": clean["R1"], "fastq_r2_uri": clean["R2"]}
+    after = {
+        "scrub_status": "COMPLETE",
+        "fastq_r1_uri": clean["R1"],
+        "fastq_r2_uri": clean.get("R2"),
+    }
     if before == after:
         return
     execute_write(
@@ -740,12 +785,17 @@ def _load(run_id: str, status: str, db) -> None:
         )
 
     multiqc = {} if scrubbing else parse_multiqc(root / MULTIQC_DATA)
-    reference = jackpot_refdata.CATALOG["human-chm13v2"].version
+    taken = _samplesheet_rows(run) if scrubbing else {}
     for sample_id in samples:
         if scrubbing:
-            counts = parse_scrub_counts(root / f"scrub/{sample_id}.scrub.json")
-            metrics = {"scrub": counts | {"reference": reference}}
-            _adopt_scrubbed_reads(run, live[sample_id], sample_id, db)
+            row = taken[sample_id]
+            counts = parse_scrub_counts(
+                root / f"scrub/{sample_id}.scrub.json",
+                paired=bool(row["fastq_2"]),
+                long_read=not row["fastq_2"] and row["read_type"] == "long_read",
+            )
+            metrics = {"scrub": counts | {"reference": jackpot_refdata.HOSTILE_INDEX}}
+            _adopt_scrubbed_reads(run, live[sample_id], row, db)
         elif sample_id in multiqc:
             metrics = {"multiqc": multiqc[sample_id]}
         else:

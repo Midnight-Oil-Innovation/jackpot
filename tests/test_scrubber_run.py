@@ -4,7 +4,7 @@ Seam: the HTTP API plus ``run_local_queue``, with a stub ``nextflow`` writing
 the scrubber's output layout. The last test is opt-in and removes a real human
 spike; it needs the human reference installed:
 
-    uv run jackpot refdata fetch human-chm13v2
+    uv run jackpot refdata fetch human-t2t-hla-argos985
     uv run pytest -m real_nextflow tests/test_scrubber_run.py --no-cov
 
 ``JACKPOT_REFERENCE_DATA_DIR`` names another reference directory.
@@ -15,15 +15,18 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import itertools
 import json
 import os
+import random
 import shutil
 import sys
 import tempfile
 import time
 import urllib.request
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 import jackpot_refdata
@@ -44,9 +47,12 @@ from test_local_pipeline_runner import (  # noqa: F401
 )
 from test_run_results import _tombstone
 
+from backend import deletion, jobs, local_runner
 from backend.config import get_settings
-from backend.database import execute_query, execute_write
-from backend.storage.factory import clear_cache
+from backend.database import execute_query, execute_write, get_db
+from backend.storage import StorageError
+from backend.storage.factory import clear_cache, get_storage_backend
+from backend.storage.settings import JackpotBucket, get_bucket_name
 
 # The human spike: the first 50,000 read pairs of public run ERR4279204 (Coriell
 # HG03743, 1000 Genomes, open access), renamed HUMANSPIKE_<n>. Fetched rather
@@ -65,7 +71,7 @@ SPIKE_SHA256 = dict(
         start=1,
     )
 )
-HUMAN_FASTA = "GCA_009914755.4_T2T-CHM13v2.0_genomic.fna.gz"
+INDEX = "human-t2t-hla-argos985"
 
 STUB_NEXTFLOW = f"""#!{sys.executable}
 import csv, gzip, json, sys
@@ -80,14 +86,23 @@ outdir = Path(params["outdir"])
 (outdir / "scrub").mkdir(parents=True)
 for row in rows:
     name = row["sample"]
-    for direction in ("R1", "R2"):
-        with gzip.open(outdir / "scrub" / f"{{name}}_{{direction}}.clean.fastq.gz", "wt") as out:
-            out.write(f"@{{name}}/{{direction}}\\nACGT\\n+\\nIIII\\n")
-    counts = dict(read_pairs_in=10, read_pairs_out=7, read_pairs_removed=3,
-                  tool="bowtie2", tool_version="2.5.5")
-    counts.update(params.get("stub_counts", {{}}))
+    paired = bool(row["fastq_2"])
+    for suffix in ("_R1", "_R2") if paired else (".single",):
+        with gzip.open(outdir / "scrub" / f"{{name}}{{suffix}}.clean.fastq.gz", "wt") as out:
+            out.write(f"@{{name}}{{suffix}}\\nACGT\\n+\\nIIII\\n")
+    # Hostile's log for 10 pairs, or 20 unpaired reads: it counts reads. Long
+    # reads go through both aligners, one after the other, and log twice.
+    runs = [("bowtie2", 20, 14)]
+    if row.get("read_type") == "long_read":
+        runs = [("minimap2", 20, 16), ("bowtie2", 16, 14)]
+    logs = []
+    for aligner, reads_in, reads_out in runs[: params.get("stub_runs", 2)]:
+        log = dict(version="2.0.2", aligner=aligner, index="{INDEX}", options=[],
+                   reads_in=reads_in, reads_out=reads_out, reads_removed=reads_in - reads_out)
+        log.update(params.get("stub_counts", {{}}))
+        logs.append(log)
     if not params.get("stub_no_counts"):
-        (outdir / "scrub" / f"{{name}}.scrub.json").write_text(json.dumps(counts))
+        (outdir / "scrub" / f"{{name}}.scrub.json").write_text(json.dumps(logs))
 (outdir / "received.json").write_text(json.dumps(
     {{"argv": args, "params": params, "samples": rows}}))
 sys.exit(int(params.get("stub_exit", 0)))
@@ -168,9 +183,10 @@ async def test_a_successful_scrubber_run_marks_the_sample_and_records_the_counts
         "read_pairs_in": 10,
         "read_pairs_out": 7,
         "read_pairs_removed": 3,
-        "tool": "bowtie2",
-        "tool_version": "2.5.5",
-        "reference": "GCA_009914755.4",
+        "tool": "hostile",
+        "tool_version": "2.0.2",
+        "aligner": "bowtie2",
+        "reference": INDEX,
     }
 
 
@@ -193,8 +209,9 @@ async def test_loading_a_scrubber_run_again_changes_nothing(
     [
         {"stub_exit": 3},
         {"stub_no_counts": True},
-        {"stub_counts": {"read_pairs_removed": 4}},  # 7 + 4 != 10
-        {"stub_counts": {"read_pairs_removed": "3"}},
+        {"stub_counts": {"reads_removed": 8}},  # 14 + 8 != 20
+        {"stub_counts": {"reads_removed": "6"}},
+        {"stub_counts": {"reads_out": 13, "reads_removed": 7}},  # half a pair
     ],
 )
 async def test_an_unsuccessful_scrubber_run_leaves_the_sample_unscrubbed(
@@ -239,8 +256,8 @@ async def test_reads_added_after_the_run_took_them_are_not_marked_clean(
         "VALUES (:s, :u, 'late.fastq.gz', 'FASTQ', 'UNPAIRED')",
         {"s": _pk(sample_id), "u": f"file:///srv/late/{sample_id}.fastq.gz"},
     )
-    counts = '{"read_pairs_in": 1, "read_pairs_out": 1, "read_pairs_removed": 0, '
-    counts += '"tool": "bowtie2", "tool_version": "2.5.5"}'
+    counts = '[{"reads_in": 2, "reads_out": 2, "reads_removed": 0, '
+    counts += '"version": "2.0.2", "aligner": "bowtie2"}]'
     (Path(run["result_uri"]) / "scrub" / f"{sample_id}.scrub.json").write_text(counts)
 
     response = await client.post(f"/api/v1/pipelines/{run_id}/load")
@@ -298,16 +315,16 @@ async def test_a_pipeline_that_requires_scrubbed_reads_waits_for_the_scrubber(
 async def test_a_launch_parameter_cannot_choose_the_reference(
     client, valid_human_sample, stub_nextflow, catalog, local_dirs
 ):
-    """An empty "reference" would remove nothing and still pass for a scrub."""
+    """An empty index would remove nothing and still pass for a scrub."""
     sample_id = await _upload(client, valid_human_sample)
     run_id = await _launch(
-        client, sample_id, pipeline_id=catalog("scrubber"), refdata=str(local_dirs / "mine")
+        client, sample_id, pipeline_id=catalog("scrubber"), hostile_index=str(local_dirs / "mine")
     )
 
     run = await _drive(client, run_id)
 
-    expected = Path(get_settings().reference_data_dir).expanduser().resolve()
-    assert _received(run)["params"]["refdata"] == str(expected)
+    expected = Path(get_settings().reference_data_dir).expanduser().resolve() / INDEX
+    assert _received(run)["params"]["hostile_index"] == str(expected)
 
 
 async def test_launch_is_refused_until_the_human_reference_is_installed(
@@ -316,7 +333,7 @@ async def test_launch_is_refused_until_the_human_reference_is_installed(
     monkeypatch.setenv("JACKPOT_REFERENCE_DATA_DIR", str(local_dirs / "refdata"))
     get_settings.cache_clear()
     sample_id = await _upload(client, valid_human_sample)
-    pipeline_id = catalog("scrubber", required_databases=["human-chm13v2"])
+    pipeline_id = catalog("scrubber", required_databases=[INDEX])
 
     response = await client.post(
         "/api/v1/pipelines/launch",
@@ -324,16 +341,20 @@ async def test_launch_is_refused_until_the_human_reference_is_installed(
     )
 
     assert response.status_code == 400, response.text
-    assert "fetch human-chm13v2" in response.json()["error"]["message"]
+    assert f"fetch {INDEX}" in response.json()["error"]["message"]
+
+
+def _install_index(directory: Path) -> Path:
+    directory.mkdir(parents=True)
+    for name in jackpot_refdata.CATALOG[INDEX].files:  # presence is all a launch checks
+        (directory / name).touch()
+    return directory
 
 
 async def test_the_shipped_catalog_row_runs_the_scrubber(
     client, valid_human_sample, stub_nextflow, local_dirs, monkeypatch
 ):
-    installed = local_dirs / "refdata" / "human-chm13v2"
-    installed.mkdir(parents=True)
-    for name in jackpot_refdata.CATALOG["human-chm13v2"].files:  # presence is all a launch checks
-        (installed / name).touch()
+    installed = _install_index(local_dirs / "refdata" / INDEX)
     monkeypatch.setenv("JACKPOT_REFERENCE_DATA_DIR", str(installed.parent))
     get_settings.cache_clear()
     [row] = execute_query(
@@ -346,6 +367,21 @@ async def test_the_shipped_catalog_row_runs_the_scrubber(
 
     assert run["status"] == "COMPLETED", run["log_tail"]
     assert (await _sample(client, sample_id))["scrub_status"] == "COMPLETE"
+
+
+async def test_hostile_cache_dir_names_where_the_index_is(
+    client, valid_human_sample, stub_nextflow, catalog, local_dirs, monkeypatch
+):
+    cache = _install_index(local_dirs / "hostile-cache")
+    monkeypatch.setenv("HOSTILE_CACHE_DIR", str(cache))
+    sample_id = await _upload(client, valid_human_sample)
+    pipeline_id = catalog("scrubber", required_databases=[INDEX])
+
+    run_id = await _launch(client, sample_id, pipeline_id=pipeline_id)
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "COMPLETED", run["log_tail"]
+    assert _received(run)["params"]["hostile_index"] == str(cache.resolve())
 
 
 async def test_vacuum_erases_the_scrubbed_reads_too(
@@ -367,6 +403,627 @@ async def test_vacuum_erases_the_scrubbed_reads_too(
     assert not any(path.exists() for path in scrubbed)
     report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
     assert report["run_outputs_not_found"] == []
+
+
+def _fastq(*lengths: int) -> bytes:
+    """A gzipped FASTQ with one read of each length."""
+    return gzip.compress(
+        "".join(f"@r{n}\n{'A' * k}\n+\n{'I' * k}\n" for n, k in enumerate(lengths)).encode(),
+        mtime=0,
+    )
+
+
+LONG_READS = _fastq(*[5000] * 7, 200)
+SHORT_READS = _fastq(*[150] * 8)
+
+
+async def _single(client, metadata: dict, platform: str, content: bytes | None = None) -> str:
+    """Upload a sample that is one read file, long reads if the platform makes them."""
+    if content is None:
+        content = LONG_READS if platform in ("Oxford_Nanopore", "PacBio") else SHORT_READS
+    sample_id = f"T468-{uuid.uuid4().hex[:8]}"
+    metadata = {k: v for k, v in metadata.items() if k != "fastq_r1_uri"}
+    metadata |= {"sample_id": sample_id, "sequencing_platform": platform}
+    response = await client.post(
+        "/api/v1/ingest/upload",
+        data={"metadata": json.dumps(metadata)},
+        files={"fastq_r1": (f"{sample_id}.fastq.gz", content)},
+    )
+    assert response.status_code == 201, response.text
+    return sample_id
+
+
+async def _pair(client, metadata: dict, platform: str, r1: bytes, r2: bytes) -> str:
+    sample_id = f"T468-{uuid.uuid4().hex[:8]}"
+    metadata = {k: v for k, v in metadata.items() if k != "fastq_r1_uri"}
+    metadata |= {"sample_id": sample_id, "sequencing_platform": platform}
+    response = await client.post(
+        "/api/v1/ingest/upload",
+        data={"metadata": json.dumps(metadata)},
+        files={
+            "fastq_r1": (f"{sample_id}_R1.fastq.gz", r1),
+            "fastq_r2": (f"{sample_id}_R2.fastq.gz", r2),
+        },
+    )
+    assert response.status_code == 201, response.text
+    return sample_id
+
+
+async def test_long_reads_need_both_aligners_in_the_log(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    """minimap2 alone leaves short human reads in a long-read file."""
+    sample_id = await _single(client, valid_human_sample, "Oxford_Nanopore")
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"), stub_runs=1)
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "FAILED"
+    assert "expected minimap2+bowtie2" in run["log_tail"]
+    assert (await _sample(client, sample_id))["scrub_status"] == "PENDING"
+
+
+async def _assert_scrub_refused(client, catalog, sample_id: str, reason: str) -> None:
+    before = await _sample(client, sample_id)
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "FAILED"
+    assert reason in run["log_tail"]
+    assert await _sample(client, sample_id) == before
+    assert before["scrub_status"] == "PENDING"
+
+
+@pytest.mark.parametrize(
+    "platform, content, reason",
+    [
+        ("Illumina", LONG_READS, "a read of 5000 bases"),
+        ("Illumina", _fastq(*[150] * 50, 5000), "a read of 5000 bases"),
+        ("Oxford_Nanopore", SHORT_READS, "no read is longer than 150 bases"),
+    ],
+    ids=[
+        "long-declared-short",
+        "one-long-among-short",
+        "short-declared-long",
+    ],
+)
+async def test_reads_that_contradict_the_platform_are_refused(
+    client, valid_human_sample, stub_nextflow, catalog, platform, content, reason
+):
+    """The platform is the submitter's claim; it must not choose the aligner unchecked."""
+    sample_id = await _single(client, valid_human_sample, platform, content)
+
+    await _assert_scrub_refused(client, catalog, sample_id, reason)
+
+
+@pytest.mark.parametrize(
+    "platform, content, reason",
+    [
+        ("Oxford_Nanopore", LONG_READS, "a pair of long reads"),
+        ("PacBio", SHORT_READS, "a pair of long reads"),
+        ("Illumina", LONG_READS, "a read of 5000 bases"),
+        ("Other", LONG_READS, "a read of 5000 bases"),
+    ],
+    ids=["ont-long", "pacbio-short-content", "long-declared-illumina", "long-declared-other"],
+)
+async def test_a_pair_of_long_reads_is_refused(
+    client, valid_human_sample, stub_nextflow, catalog, platform, content, reason
+):
+    """A pair goes to bowtie2, which is not for long reads."""
+    sample_id = await _pair(client, valid_human_sample, platform, SHORT_READS, content)
+
+    await _assert_scrub_refused(client, catalog, sample_id, reason)
+
+
+async def test_a_fastq_with_wrapped_lines_is_refused(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    """Wrapping hides how long a read is. A registered file has not been through the
+    upload's own format check."""
+    sample_id = await _single(client, valid_human_sample, "Illumina")
+    [file] = (await _sample(client, sample_id))["files"]
+    Path(file["uri"].removeprefix("file://")).write_bytes(
+        gzip.compress(b"@r\nACGT\nACGT\n+\nIIII\nIIII\n")
+    )
+
+    await _assert_scrub_refused(client, catalog, sample_id, "record 1:")
+
+
+async def test_a_short_pair_from_another_platform_is_still_scrubbed(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    sample_id = await _pair(client, valid_human_sample, "Other", SHORT_READS, SHORT_READS)
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+
+    assert (await _drive(client, run_id))["status"] == "COMPLETED"
+
+
+@pytest.mark.parametrize("paired", [True, False])
+async def test_a_read_file_the_run_did_not_read_refuses_the_scrub(
+    client, valid_human_sample, stub_nextflow, catalog, paired
+):
+    """Overwriting the column would leave unscrubbed reads that erasure cannot find."""
+    if paired:
+        sample_id = await _upload(client, valid_human_sample)
+    else:
+        sample_id = await _single(client, valid_human_sample, "Illumina")
+    other = f"file:///srv/elsewhere/{sample_id}_R2.fastq.gz"
+    execute_write(
+        "UPDATE samples SET fastq_r2_uri = :u WHERE id = :id", {"u": other, "id": _pk(sample_id)}
+    )
+
+    await _assert_scrub_refused(client, catalog, sample_id, "the run did not read")
+
+
+@pytest.mark.parametrize(
+    "platform, read_type, aligners",
+    [
+        ("Oxford_Nanopore", "long_read", "minimap2+bowtie2"),
+        ("PacBio", "long_read", "minimap2+bowtie2"),
+        ("Illumina", "short_read", "bowtie2"),
+    ],
+)
+async def test_a_single_file_sample_is_scrubbed(
+    client, valid_human_sample, stub_nextflow, catalog, platform, read_type, aligners
+):
+    sample_id = await _single(client, valid_human_sample, platform)
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "COMPLETED", run["log_tail"]
+    [row] = _received(run)["samples"]
+    assert (row["fastq_2"], row["read_type"]) == ("", read_type)
+    sample = await _sample(client, sample_id)
+    clean = f"file://{Path(run['result_uri']).resolve()}/scrub/{sample_id}.single.clean.fastq.gz"
+    assert sample["scrub_status"] == "COMPLETE"
+    assert (sample["fastq_r1_uri"], sample["fastq_r2_uri"]) == (clean, None)
+    [file] = sample["files"]
+    assert (file["uri"], file["scrub_status"]) == (clean, "COMPLETE")
+    [result] = (await _results(client, run_id))["samples"]
+    assert result["metrics"]["scrub"] == {
+        "reads_in": 20,
+        "reads_out": 14,
+        "reads_removed": 6,
+        "tool": "hostile",
+        "tool_version": "2.0.2",
+        "aligner": aligners,
+        "reference": INDEX,
+    }
+
+    # Loading again changes nothing, and erasure reaches the cleaned file.
+    assert (await client.post(f"/api/v1/pipelines/{run_id}/load")).status_code == 200
+    assert await _sample(client, sample_id) == sample
+    pk = _pk(sample_id)
+    await _tombstone(client, pk)
+    response = await client.post(
+        f"/api/v1/samples/{pk}/vacuum-now", json={"justification": "erasure"}
+    )
+    assert response.status_code == 200, response.text
+    assert not Path(clean.removeprefix("file://")).exists()
+    report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
+    assert report["run_outputs_not_found"] == []
+
+
+async def test_a_single_file_of_unknown_read_length_is_refused(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    """The wrong aligner would leave human reads behind and still say COMPLETE."""
+    sample_id = await _single(client, valid_human_sample, "Other")
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "FAILED"
+    assert "sequencing_platform" in run["log_tail"]
+    assert (await _sample(client, sample_id))["scrub_status"] == "PENDING"
+
+
+async def test_reads_beyond_the_pair_refuse_the_scrub(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    """A hybrid sample's long reads would otherwise sit beside the cleaned pair."""
+    sample_id = await _upload(client, valid_human_sample)
+    execute_write(
+        "INSERT INTO sample_files (sample_id_fk, uri, filename, file_type, read_direction) "
+        "VALUES (:s, :u, 'long.fastq.gz', 'FASTQ', 'UNPAIRED')",
+        {"s": _pk(sample_id), "u": f"file:///srv/long/{sample_id}.fastq.gz"},
+    )
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "FAILED"
+    assert "3 read files" in run["log_tail"]
+    assert (await _sample(client, sample_id))["scrub_status"] == "PENDING"
+
+
+async def test_other_pipelines_still_need_a_pair(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    sample_id = await _single(client, valid_human_sample, "Oxford_Nanopore")
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("plumbing"))
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "FAILED"
+    assert "exactly one R" in run["log_tail"]
+
+
+async def test_a_promoted_file_is_still_scrubbed(
+    client, valid_human_sample, stub_nextflow, catalog, tmp_path
+):
+    """Promotion moves ``sample_files.uri`` and keeps the old one on the row, while the
+    sample's own column goes on naming it: erasure can still find it there."""
+    sample_id = await _upload(client, valid_human_sample)
+    row = execute_query(
+        "SELECT id, uri FROM sample_files WHERE sample_id_fk = :s AND read_direction = 'R1'",
+        {"s": _pk(sample_id)},
+    )[0]
+    moved = tmp_path / "promoted_R1.fastq.gz"
+    shutil.copy(row["uri"].removeprefix("file://"), moved)
+    execute_write(
+        "UPDATE sample_files SET uri = :new, original_uri = :old WHERE id = :id",
+        {"new": f"file://{moved.resolve()}", "old": row["uri"], "id": row["id"]},
+    )
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "COMPLETED", run["log_tail"]
+
+
+def _stored_object(key: str) -> tuple[str, Callable[[], bool]]:
+    """Put an object in the local bucket store; ``(gs:// URI, does it still exist)``."""
+    backend = get_storage_backend(JackpotBucket.SEQUENCES)
+    backend.upload(key, io.BytesIO(SHORT_READS))
+    uri = f"gs://{get_bucket_name(JackpotBucket.SEQUENCES)}/{key}"
+    return uri, lambda: backend.exists(key)
+
+
+@pytest.mark.parametrize("shared", [False, True])
+async def test_vacuum_erases_every_location_of_the_original_reads(
+    client, valid_human_sample, stub_nextflow, catalog, shared
+):
+    """A promoted and deduplicated file keeps its other locations on its row; the scrub
+    archives that row, and erasure has to reach all of them."""
+    sample_id = await _upload(client, valid_human_sample)
+    pk = _pk(sample_id)
+    source, source_exists = _stored_object(f"incoming/{sample_id}_R1.fastq.gz")
+    alias, alias_exists = _stored_object(f"mirror/{sample_id}_R1.fastq.gz")
+    # As promotion to MANAGED leaves it: the row's uri has moved, the sample's
+    # column and the row's original_uri still name the source.
+    execute_write("UPDATE samples SET fastq_r1_uri = :u WHERE id = :id", {"u": source, "id": pk})
+    execute_write(
+        "UPDATE sample_files SET original_uri = :u, alternate_uris = ARRAY[CAST(:a AS TEXT)] "
+        "WHERE sample_id_fk = :id AND read_direction = 'R1'",
+        {"u": source, "a": alias, "id": pk},
+    )
+    if shared:
+        other = await _upload(client, valid_human_sample)
+        execute_write(
+            "UPDATE sample_files SET original_uri = :u "
+            "WHERE sample_id_fk = :id AND read_direction = 'R1'",
+            {"u": source, "id": _pk(other)},
+        )
+    run = await _drive(client, await _launch(client, sample_id, pipeline_id=catalog("scrubber")))
+    assert run["status"] == "COMPLETED", run["log_tail"]
+
+    await _tombstone(client, pk)
+    response = await client.post(
+        f"/api/v1/samples/{pk}/vacuum-now", json={"justification": "erasure"}
+    )
+
+    assert response.status_code == 200, response.text
+    assert (source_exists(), alias_exists()) == (shared, False)
+
+
+def _long_read_row(sample_pk: int, uri: str) -> dict:
+    return execute_write(
+        "INSERT INTO sample_files (sample_id_fk, uri, filename, file_type, read_direction) "
+        "VALUES (:s, :u, 'long.fastq.gz', 'FASTQ', 'LONG_READ') "
+        "RETURNING id, uri, alternate_uris, sample_id_fk",
+        {"s": sample_pk, "u": uri},
+    )[0]
+
+
+def _merge_by_content_hash(merged: dict, survivor: dict) -> None:
+    """What the hash job does when two rows hold the same bytes."""
+    with get_db() as db:
+        assert jobs._reconcile_collision(merged, "f" * 64, survivor, db)
+
+
+async def _vacuum(client, sample_pk: int) -> dict:
+    """Erase the sample and return its deletion report."""
+    await _tombstone(client, sample_pk)
+    response = await client.post(
+        f"/api/v1/samples/{sample_pk}/vacuum-now", json={"justification": "erasure"}
+    )
+    assert response.status_code == 200, response.text
+    report = await client.get(f"/api/v1/samples/{sample_pk}/deletion-report")
+    assert report.status_code == 200, report.text
+    return report.json()["data"]
+
+
+async def test_vacuum_leaves_a_location_merged_in_from_another_sample(
+    client, valid_human_sample, stub_nextflow
+):
+    """The hash merge puts another sample's location on the survivor's row and keeps
+    no record of whose it was. Deleting it would destroy that sample's reads."""
+    mine, theirs = [await _upload(client, valid_human_sample) for _ in range(2)]
+    pk = _pk(mine)
+    my_uri, my_exists = _stored_object(f"long/{mine}.fastq.gz")
+    my_original, original_exists = _stored_object(f"incoming/{mine}.fastq.gz")
+    their_uri, their_exists = _stored_object(f"long/{theirs}.fastq.gz")
+    survivor = _long_read_row(pk, my_uri)
+    execute_write(
+        "UPDATE sample_files SET original_uri = :u WHERE id = :id",
+        {"u": my_original, "id": survivor["id"]},
+    )
+    _merge_by_content_hash(_long_read_row(_pk(theirs), their_uri), survivor)
+
+    report = await _vacuum(client, pk)
+
+    assert (my_exists(), original_exists(), their_exists()) == (False, False, True)
+    assert (report["storage_not_proven_count"], report["content_erased"]) == (1, False)
+    # The location may be another sample's, so only the audit trail names it.
+    assert their_uri not in json.dumps(report)
+    [audit] = execute_query(
+        "SELECT metadata FROM audit_log WHERE action = 'HARD_DELETE_SAMPLE' "
+        "AND resource_type = 'sample' AND resource_id = :id",
+        {"id": str(pk)},
+    )
+    assert audit["metadata"]["storage_not_proven"] == [their_uri]
+
+
+async def test_a_column_does_not_prove_a_merged_in_location_is_the_samples_own(
+    client, valid_human_sample, stub_nextflow
+):
+    """A column can be written by the client, and its spelling need not match."""
+    mine, theirs = [await _upload(client, valid_human_sample) for _ in range(2)]
+    pk = _pk(mine)
+    their_uri, their_exists = _stored_object(f"long/{theirs}.fastq.gz")
+    survivor = _long_read_row(pk, _stored_object(f"long/{mine}.fastq.gz")[0])
+    _merge_by_content_hash(_long_read_row(_pk(theirs), their_uri), survivor)
+    execute_write(
+        "UPDATE samples SET raw_fastq_uri = :u WHERE id = :id",
+        {"u": their_uri.replace("gs://", "s3://"), "id": pk},
+    )
+
+    report = await _vacuum(client, pk)
+
+    assert their_exists()
+    assert report["content_erased"] is False
+
+
+async def test_a_client_cannot_aim_vacuum_at_another_samples_object(
+    client, valid_human_sample, stub_nextflow
+):
+    theirs = await _upload(client, valid_human_sample)
+    their_uri, their_exists = _stored_object(f"long/{theirs}.fastq.gz")
+    _long_read_row(_pk(theirs), their_uri)
+    supplied = {"raw_fastq_uri": their_uri, "consensus_fasta_uri": their_uri}
+    mine = await _upload(client, valid_human_sample | supplied)
+    pk = _pk(mine)
+    [row] = execute_query(
+        "SELECT raw_fastq_uri, consensus_fasta_uri FROM samples WHERE id = :id", {"id": pk}
+    )
+    assert row == {"raw_fastq_uri": None, "consensus_fasta_uri": None}
+    # A column written before ingest stopped taking it.
+    execute_write(
+        "UPDATE samples SET raw_fastq_uri = :u WHERE id = :id", {"u": their_uri, "id": pk}
+    )
+
+    report = await _vacuum(client, pk)
+
+    assert their_exists()
+    assert (report["storage_kept_shared_count"], report["content_erased"]) == (1, False)
+    assert their_uri not in json.dumps(report)
+
+
+async def test_bytes_still_there_are_never_attested_erased(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    """A failed delete leaves them; so does a retry that finds them shared by then."""
+    sample_id = await _upload(client, valid_human_sample)
+    pk = _pk(sample_id)
+    uri, exists = _stored_object(f"long/{sample_id}.fastq.gz")
+    _long_read_row(pk, uri)
+
+    def refuse(bucket, key):
+        raise StorageError("unavailable")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(deletion, "delete_file", refuse)
+        report = await _vacuum(client, pk)
+    assert (report["storage_delete_retry_pending"], report["content_erased"]) == (True, False)
+
+    other = await _upload(client, valid_human_sample)
+    _long_read_row(_pk(other), uri.replace("gs://", "s3://"))
+    with get_db() as db:
+        assert deletion.retry_failed_storage_deletes(db) >= 1
+    report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
+
+    assert exists()
+    assert report["storage_delete_retry_pending"] is False
+    assert (report["storage_kept_shared_count"], report["content_erased"]) == (1, False)
+
+
+async def test_a_sample_whose_row_was_merged_away_is_not_attested_erased(
+    client, valid_human_sample, stub_nextflow
+):
+    """The merge took the row that recorded where the sample's reads are."""
+    mine, theirs = [await _upload(client, valid_human_sample) for _ in range(2)]
+    pk = _pk(mine)
+    my_uri, my_exists = _stored_object(f"long/{mine}.fastq.gz")
+    survivor = _long_read_row(_pk(theirs), _stored_object(f"long/{theirs}.fastq.gz")[0])
+    _merge_by_content_hash(_long_read_row(pk, my_uri), survivor)
+
+    report = await _vacuum(client, pk)
+
+    assert my_exists()
+    assert (report["storage_merged_away_count"], report["content_erased"]) == (1, False)
+
+
+def _drop_audit_keys(action: str, resource_id: str, *keys: str) -> None:
+    """Make an audit row look as it did before those keys were recorded."""
+    execute_write(
+        "UPDATE audit_log SET metadata = metadata - CAST(:keys AS TEXT[]) "
+        "WHERE action = :a AND resource_id = :r",
+        {"keys": list(keys), "a": action, "r": resource_id},
+    )
+
+
+async def test_a_merge_that_recorded_no_owner_could_have_taken_this_samples_row(
+    client, valid_human_sample, stub_nextflow
+):
+    """Unrecorded is not none. A merge made before the sample existed cannot be its."""
+    earlier, theirs = [await _upload(client, valid_human_sample) for _ in range(2)]
+
+    def legacy_merge() -> None:
+        survivor = _long_read_row(_pk(theirs), _stored_object(f"long/{uuid.uuid4()}")[0])
+        merged = _long_read_row(_pk(earlier), _stored_object(f"long/{uuid.uuid4()}")[0])
+        _merge_by_content_hash(merged, survivor)
+        _drop_audit_keys(
+            "RECONCILE_SAMPLE_FILES_HASH_COLLISION", str(survivor["id"]), "merged_sample_id"
+        )
+
+    legacy_merge()
+    older, newer = earlier, await _upload(client, valid_human_sample)
+    before = await _vacuum(client, _pk(newer))
+    after = await _vacuum(client, _pk(older))
+
+    assert before["storage_merged_unattributed_count"] == 0
+    assert after["storage_merged_unattributed_count"] >= 1
+    assert after["content_erased"] is False
+
+
+@pytest.mark.parametrize("key", ["storage_kept_shared", "storage_skipped"])
+async def test_an_erasure_that_recorded_less_than_this_is_not_attested(
+    client, valid_human_sample, stub_nextflow, key
+):
+    pk = _pk(await _upload(client, valid_human_sample))
+    assert (await _vacuum(client, pk))["storage_unverified_delete_count"] == 0
+    _drop_audit_keys("HARD_DELETE_SAMPLE", str(pk), key)
+
+    report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
+
+    assert (report["storage_unverified_delete_count"], report["content_erased"]) == (1, False)
+
+
+def _staged_file(key: str) -> tuple[str, Path]:
+    """Put a file in managed local storage, as an upload does: ``(file:// URI, path)``."""
+    backend = get_storage_backend(JackpotBucket.SEQUENCES)
+    uri = backend.upload(key, io.BytesIO(SHORT_READS)).uri
+    return uri, Path(uri.removeprefix("file://"))
+
+
+async def test_vacuum_deletes_a_staged_local_file_and_records_what_it_cannot(
+    client, valid_human_sample, stub_nextflow, tmp_path
+):
+    """#482. Skipped is not deleted."""
+    sample_id = await _upload(client, valid_human_sample)
+    pk = _pk(sample_id)
+    staged_uri, staged = _staged_file(f"local/{sample_id}.fastq.gz")
+    outside = tmp_path / "outside.fastq.gz"
+    outside.write_bytes(SHORT_READS)
+    escape = staged.with_name(f"{sample_id}-escape.fastq.gz")
+    escape.symlink_to(outside)
+    for uri in (staged_uri, f"file://{escape}", "https://example.org/reads.fastq.gz"):
+        _long_read_row(pk, uri)
+
+    report = await _vacuum(client, pk)
+
+    assert (staged.exists(), outside.exists()) == (False, True)
+    assert (report["storage_skipped_count"], report["content_erased"]) == (2, False)
+
+
+async def test_vacuum_keeps_a_local_file_another_sample_names_differently(
+    client, valid_human_sample, stub_nextflow
+):
+    mine, theirs = [await _upload(client, valid_human_sample) for _ in range(2)]
+    uri, staged = _staged_file(f"local/{mine}.fastq.gz")
+    alias = staged.with_name(f"{theirs}-alias.fastq.gz")
+    alias.symlink_to(staged)
+    _long_read_row(_pk(mine), uri)
+    _long_read_row(_pk(theirs), str(alias))
+
+    report = await _vacuum(client, _pk(mine))
+
+    assert staged.exists()
+    assert (report["storage_kept_shared_count"], report["content_erased"]) == (1, False)
+
+
+async def test_a_column_naming_a_merged_in_location_refuses_the_scrub(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    """Vacuum will not delete it, so the scrub must not drop the last pointer to it."""
+    mine, theirs = [await _upload(client, valid_human_sample) for _ in range(2)]
+    their_uri, _ = _stored_object(f"long/{theirs}.fastq.gz")
+    survivor = execute_query(
+        "SELECT id, uri, alternate_uris FROM sample_files "
+        "WHERE sample_id_fk = :s AND read_direction = 'R2'",
+        {"s": _pk(mine)},
+    )[0]
+    _merge_by_content_hash(_long_read_row(_pk(theirs), their_uri), survivor)
+    execute_write(
+        "UPDATE samples SET fastq_r2_uri = :u WHERE id = :id", {"u": their_uri, "id": _pk(mine)}
+    )
+
+    await _assert_scrub_refused(client, catalog, mine, "the run did not read")
+
+
+@pytest.mark.parametrize(
+    "limit, value, content, reason",
+    [
+        ("MAX_UPLOAD_DECOMPRESSED_BYTES", "1000", SHORT_READS, "more than 1000 bytes"),
+        ("MAX_UPLOAD_READS", "5", SHORT_READS, "more than 5 reads"),
+        # One record with no end, far past what a read can be.
+        (
+            "MAX_UPLOAD_COMPRESSION_RATIO",
+            "30",
+            gzip.compress(b"A" * 40_000_000, mtime=0),
+            "expands",
+        ),
+    ],
+    ids=["too-many-bytes", "too-many-reads", "bomb"],
+)
+async def test_the_read_check_is_bounded(
+    client, valid_human_sample, stub_nextflow, catalog, monkeypatch, limit, value, content, reason
+):
+    """A registered file has passed no upload limit, and the runner reads all of it."""
+    sample_id = await _single(client, valid_human_sample, "Illumina")
+    [file] = (await _sample(client, sample_id))["files"]
+    Path(file["uri"].removeprefix("file://")).write_bytes(content)
+    monkeypatch.setenv(limit, value)
+    get_settings.cache_clear()
+
+    await _assert_scrub_refused(client, catalog, sample_id, reason)
+
+
+async def test_reading_the_files_blocks_neither_the_queue_nor_shutdown(
+    client, valid_human_sample, stub_nextflow, catalog, monkeypatch
+):
+    sample_id = await _single(client, valid_human_sample, "Illumina")
+    real = local_runner.check_sequence_file
+    held = []
+
+    def check(*args, **kwargs):
+        held.append(local_runner._mutex.locked())
+        if not held[-1]:
+            local_runner.shutdown()  # would deadlock if the mutex were held
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(local_runner, "check_sequence_file", check)
+    run_id = await _launch(client, sample_id, pipeline_id=catalog("scrubber"))
+
+    run = await _drive(client, run_id)
+
+    assert held == [False]
+    assert run["status"] == "FAILED"
+    assert "shut down" in run["log_tail"]
+    assert (await _sample(client, sample_id))["scrub_status"] == "PENDING"
 
 
 def _human_spike(mate: int) -> bytes:
@@ -402,8 +1059,8 @@ async def test_real_scrubber_removes_the_human_spike(
     reference = Path(
         os.environ.get("JACKPOT_REFERENCE_DATA_DIR", "~/.jackpot/refdata")
     ).expanduser()
-    if not (reference / "human-chm13v2" / HUMAN_FASTA).is_file():
-        pytest.skip("run `jackpot refdata fetch human-chm13v2` first")
+    if not jackpot_refdata.is_installed(INDEX, reference):
+        pytest.skip(f"run `jackpot refdata fetch {INDEX}` first")
     # Colima shares only $HOME with its containers, so tmp_path will not do.
     root = Path(tempfile.mkdtemp(prefix=".e2e-", dir=REPO_ROOT))
     try:
@@ -422,12 +1079,11 @@ async def test_real_scrubber_removes_the_human_spike(
             files=mixed,
         )
         assert response.status_code == 201, response.text
-        pipeline_id = catalog("scrubber", required_databases=["human-chm13v2"])
+        pipeline_id = catalog("scrubber", required_databases=[INDEX])
         started = time.monotonic()
         run_id = await _launch(client, sample_id, pipeline_id=pipeline_id)
 
-        # The first run on a machine also builds the index, which takes hours.
-        run = await _drive(client, run_id, timeout=4 * 3600)
+        run = await _drive(client, run_id, timeout=3600)
 
         print(f"scrubber run took {time.monotonic() - started:.0f}s")
         assert run["status"] == "COMPLETED", run["log_tail"]
@@ -451,6 +1107,98 @@ async def test_real_scrubber_removes_the_human_spike(
             assert counts["read_pairs_out"] == len(kept) == len(human) + len(ecoli)
         assert counts["read_pairs_in"] == SPIKE_PAIRS + 1000
         assert counts["read_pairs_removed"] == counts["read_pairs_in"] - counts["read_pairs_out"]
+    finally:
+        clear_cache()
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def _long_reads(reference: Path) -> bytes:
+    """50 human and 50 bacterial reads of 5 kb with 3% substitutions, as gzipped FASTQ.
+
+    Simulated from the human reference itself and the S. aureus contigs of the
+    screening fixtures: an end-to-end check of the long-read path, not a measure
+    of how much human sequence real long reads leave behind.
+    """
+    rng = random.Random(468)  # noqa: S311
+    size, count = 5000, 50
+    with gzip.open(reference, "rt") as handle:
+        next(handle)
+        # 10 Mb into the first chromosome, past the telomeric repeats.
+        lines = itertools.islice(handle, 10_000_000 // 80, None)
+        human = "".join(line.strip() for line in itertools.islice(lines, 2 * size * count // 40))
+    with gzip.open(REPO_ROOT / "tests" / "fixtures" / "commec" / "contigs.fa.gz", "rt") as handle:
+        contigs = ["".join(c.split("\n")[1:]) for c in handle.read().split(">")[1:]]
+    bacterial = "".join(c for c in contigs if len(c) >= size)
+    records = []
+    for label, genome in (("HUMANSPIKE", human), ("BACT", bacterial)):
+        for n in range(count):
+            start = rng.randrange(len(genome) - size)
+            read = "".join(
+                rng.choice("ACGT") if rng.random() < 0.03 else base
+                for base in genome[start : start + size].upper()
+            )
+            records.append(f"@{label}_{n}\n{read}\n+\n{'5' * size}\n")
+    return gzip.compress("".join(records).encode())
+
+
+@pytest.mark.real_nextflow
+async def test_real_scrubber_takes_long_and_single_end_reads(
+    client, valid_human_sample, catalog, monkeypatch
+):
+    reference = Path(
+        os.environ.get("JACKPOT_REFERENCE_DATA_DIR", "~/.jackpot/refdata")
+    ).expanduser()
+    if not jackpot_refdata.is_installed(INDEX, reference):
+        pytest.skip(f"run `jackpot refdata fetch {INDEX}` first")
+    root = Path(tempfile.mkdtemp(prefix=".e2e-", dir=REPO_ROOT))
+    try:
+        _use_local_dirs(monkeypatch, root)
+        monkeypatch.setenv("JACKPOT_REFERENCE_DATA_DIR", str(reference))
+        get_settings.cache_clear()
+        reads = {
+            # Short human reads among the long ones: minimap2 misses some of these.
+            "Oxford_Nanopore": _long_reads(reference / INDEX / f"{INDEX}.fa.gz")
+            + gzip.compress(
+                b"".join(gzip.decompress(_human_spike(1)).splitlines(keepends=True)[: 4 * 500])
+            ),
+            "Illumina": (FIXTURE / R1).read_bytes() + _human_spike(1),
+        }
+        ids = {}
+        for platform, content in reads.items():
+            sample_id = f"SINGLE-{uuid.uuid4().hex[:8]}"
+            metadata = {k: v for k, v in valid_human_sample.items() if k != "fastq_r1_uri"}
+            metadata |= {"sample_id": sample_id, "sequencing_platform": platform}
+            response = await client.post(
+                "/api/v1/ingest/upload",
+                data={"metadata": json.dumps(metadata)},
+                files={"fastq_r1": (f"{sample_id}.fastq.gz", content)},
+            )
+            assert response.status_code == 201, response.text
+            ids[platform] = sample_id
+        pipeline_id = catalog("scrubber", required_databases=[INDEX])
+        started = time.monotonic()
+        run_id = await _launch(client, *ids.values(), pipeline_id=pipeline_id)
+
+        # The first long read on a machine also builds the minimap2 index.
+        run = await _drive(client, run_id, timeout=3600)
+
+        print(f"scrubber run took {time.monotonic() - started:.0f}s")
+        assert run["status"] == "COMPLETED", run["log_tail"]
+        results = (await _results(client, run_id))["samples"]
+        counts = {r["sample_id"]: r["metrics"]["scrub"] for r in results}
+        for platform, sample_id in ids.items():
+            assert (await _sample(client, sample_id))["scrub_status"] == "COMPLETE"
+            kept = _names(Path(run["result_uri"]) / "scrub" / f"{sample_id}.single.clean.fastq.gz")
+            human = [n for n in kept if n.startswith("HUMANSPIKE_")]
+            print(platform, counts[sample_id], f"{len(human)} human reads left")
+            assert counts[sample_id]["reads_out"] == len(kept)
+        assert counts[ids["Oxford_Nanopore"]]["aligner"] == "minimap2+bowtie2"
+        assert counts[ids["Oxford_Nanopore"]]["reads_in"] == 600
+        # The 50 bacterial reads, and the few short human ones bowtie2 also misses.
+        assert 50 <= counts[ids["Oxford_Nanopore"]]["reads_out"] <= 55
+        assert counts[ids["Illumina"]]["aligner"] == "bowtie2"
+        assert counts[ids["Illumina"]]["reads_in"] == SPIKE_PAIRS + 1000
+        assert counts[ids["Illumina"]]["reads_removed"] >= SPIKE_PAIRS * 99 // 100
     finally:
         clear_cache()
         shutil.rmtree(root, ignore_errors=True)

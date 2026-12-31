@@ -135,8 +135,6 @@ _SAMPLE_COLUMNS: frozenset[str] = frozenset(
         "ingest_method",
         "fastq_r1_uri",
         "fastq_r2_uri",
-        "raw_fastq_uri",
-        "consensus_fasta_uri",
         "pi_name",
         "grant_number",
         "contact_other",
@@ -557,7 +555,7 @@ def _check_upload(path: Path, deadline: float) -> int | None:
             raise HTTPException(
                 status_code=400, detail=f"{path.name} is not a FASTQ or FASTA file."
             )
-        return check_sequence_file(
+        stats = check_sequence_file(
             path,
             file_type,
             compressed=is_gzip_name(path.name),
@@ -566,6 +564,7 @@ def _check_upload(path: Path, deadline: float) -> int | None:
             max_reads=settings.max_upload_reads,
             deadline=deadline,
         )
+        return stats.reads if stats else None
     except FileDetectorError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except SequenceContentError as exc:
@@ -1013,8 +1012,7 @@ def _build_sample_record(payload: "_RegisterRequest", user: dict, db: Any) -> tu
     record["ingest_method"] = "register"
     record.setdefault("sharing_level", "PRIVATE")
     record["fastq_r1_uri"] = fastq_r1_uri
-    if fastq_r2_uri is not None:
-        record["fastq_r2_uri"] = fastq_r2_uri
+    record["fastq_r2_uri"] = fastq_r2_uri  # from the files only, never the metadata
 
     return record, validation
 
