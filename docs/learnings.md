@@ -4489,3 +4489,15 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - **`result_reads` cannot import `site_baseline` at module level.** `site_baseline` reaches `deletion`, which imports this module's output helpers. The import is inside `_fit_per_lab` with that reason on it.
 - A sample that is itself an approved member of the baseline it is scored against is compared with a mean and a species set that include it, so it scores low by construction. The bounds stay leave-one-out either way; scoring a baseline member simply says little.
 - The real-fixture demonstration (criterion 5 on the Copenhagen series) is still only the opt-in `-m real_nextflow` test. What ships is the synthetic equivalent: a spike-shaped profile exceeds the composition bound and the approved series does not.
+
+---
+
+## Ingest refuses a project of another lab — 2026-12-31
+**What was built:** `_insert_sample` in `routers/ingest.py` now answers 422 when `project_id` is not a project of the sample's `lab_id`, on upload, register and CSV alike.
+**Key decisions:**
+- **Root cause.** `sample:create` is checked at `lab_id`, and `project_id` arrives in the same body with nothing tying the two together. #460's launch check trusts `samples.project_id` to say whose sample it is, so a writer to one lab could file a sample under another lab's project and have it count as theirs.
+- **The check sits at the INSERT, not beside the capability check.** `_require_sample_create` has three call sites; `_insert_sample` is the one function every sample-creating path goes through, the same reason the path-escape check lives there. The cost is that an upload is refused after its bytes are staged, as any validator refusal already is.
+- **A data-state check, not a permission check.** No `permit()` call was added or moved. An unknown project and another lab's project get the same 422, so the answer does not say which project ids exist.
+**Watch out for:**
+- Nothing in the schema enforces the pair. A composite foreign key `samples(project_id, lab_id)` to `projects(id, lab_id)` would hold for every writer, including `backend/scripts/seed_wastewater_demo.py` and test fixtures that INSERT directly; it was left out because it fails on any existing mismatched row.
+- Rows written before this fix are not audited. `SELECT s.id FROM samples s JOIN projects p ON p.id = s.project_id WHERE p.lab_id <> s.lab_id` finds them.
