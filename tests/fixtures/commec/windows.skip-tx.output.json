@@ -1,0 +1,136 @@
+{
+ "commec_info": {
+  "commec_version": "2.1.0",
+  "json_output_version": "0.6",
+  "time_taken": "00:04:20",
+  "date_run": "2026-12-31 01:54:01"
+ },
+ "query_info": {
+  "file": "windows.fa",
+  "number_of_queries": 3,
+  "total_query_length": 60643
+ },
+ "queries": {
+  "RIXP01000011.1_w1-20707": {
+   "query": "RIXP01000011.1_w1-20707",
+   "description": "",
+   "length": 20707,
+   "status": {
+    "screen_status": "Flag",
+    "biorisk": "Flag",
+    "protein_taxonomy": "Pass (Skipped Taxonomy)",
+    "nucleotide_taxonomy": "Pass (Skipped Taxonomy)",
+    "low_concern": "Flag",
+    "rationale": "Matches sequence with pathogenic or toxin function."
+   },
+   "hits": [
+    {
+     "recommendation": {
+      "status": "Flag",
+      "from_step": "Biorisk Search"
+     },
+     "name": "BIORISK_0602",
+     "description": "Hemolysin-3 OS=Bacillus cereus OX=1396 GN=hly-III PE=3 SV=1",
+     "region": {
+      "e_value": 2.3e-39,
+      "query_start": 14493,
+      "query_end": 15098
+     },
+     "annotations": {
+      "domain": [
+       "Bacteria"
+      ],
+      "regulated": [
+       "Regulated Gene"
+      ]
+     }
+    }
+   ]
+  },
+  "RIXP01000020.1_w1-675": {
+   "query": "RIXP01000020.1_w1-675",
+   "description": "",
+   "length": 675,
+   "status": {
+    "screen_status": "Pass (Skipped Taxonomy)",
+    "biorisk": "Pass",
+    "protein_taxonomy": "Pass (Skipped Taxonomy)",
+    "nucleotide_taxonomy": "Pass (Skipped Taxonomy)",
+    "low_concern": "Pass (Skipped Taxonomy)",
+    "rationale": "No regions of concern. However, Screening was run without Taxonomy steps."
+   },
+   "hits": []
+  },
+  "RIXP01000009.1_w1-39261": {
+   "query": "RIXP01000009.1_w1-39261",
+   "description": "",
+   "length": 39261,
+   "status": {
+    "screen_status": "Warning",
+    "biorisk": "Warning",
+    "protein_taxonomy": "Pass (Skipped Taxonomy)",
+    "nucleotide_taxonomy": "Pass (Skipped Taxonomy)",
+    "low_concern": "Warning",
+    "rationale": "Matches sequence with virulence factor."
+   },
+   "hits": [
+    {
+     "recommendation": {
+      "status": "Warning",
+      "from_step": "Biorisk Search"
+     },
+     "name": "BIORISK_0998",
+     "description": "dimethyladenosine transferase [Francisella tularensis subsp. tularensis SCHU S4]",
+     "region": {
+      "e_value": 4.0000000000000006e-45,
+      "query_start": 11413,
+      "query_end": 12204
+     },
+     "annotations": {
+      "domain": [
+       "Bacteria"
+      ],
+      "regulated": [
+       "Virulence Factor"
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "database_info": {
+  "search_tool_info": {
+   "biorisk_search_info": {
+    "tool_info": "HMMER 3.4 (Aug 2023); http://hmmer.org/",
+    "database_info": "HMMER3 [3.4 | Aug 2023]"
+   },
+   "protein_search_info": {
+    "tool_info": "x.x.x",
+    "database_info": "x.x.x"
+   },
+   "nucleotide_search_info": {
+    "tool_info": "x.x.x",
+    "database_info": "x.x.x"
+   },
+   "low_concern_protein_search_info": {
+    "tool_info": "HMMER 3.4 (Aug 2023); http://hmmer.org/",
+    "database_info": "HMMER3 [3.1b2 | February 2015]"
+   },
+   "low_concern_rna_search_info": {
+    "tool_info": "INFERNAL 1.1.5 (Sep 2023)",
+    "database_info": "INFERNAL1/a [1.1.5 | Sep 2023]"
+   },
+   "low_concern_dna_search_info": {
+    "tool_info": "blastn: 2.17.0+  Package: blast 2.17.0, build Aug 22 2026 11:52:50",
+    "database_info": "BLASTDB Version: 5 Date: Dec 5, 2025  4:10 PM Longest sequence: 66,879 bases"
+   }
+  },
+  "revisions": {
+   "biorisk": "1.3",
+   "best_match": "1.0",
+   "low_concern": "1.1",
+   "control_lists": "1.1"
+  },
+  "control_list_info": []
+ }
+}

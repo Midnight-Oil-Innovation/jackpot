@@ -41,6 +41,10 @@ _COMPOSITION_OUTPUTS = (
     f"bracken/{{0}}_{KRAKEN2_DATABASE}.bracken.tsv",
     "bracken/{0}.bracken.version",
 )
+# Not in _PUBLISHED: the screen may legitimately write nothing (its process is allowed to
+# fail), and a file that was never written is no reason to doubt an erasure. The row
+# stored in its place says the sample was not cleared.
+_SCREENING_OUTPUTS = ("screening/{0}/{0}.commec.json",)
 _SCRUB_OUTPUTS = (
     "scrub/{0}.scrub.json",
     "scrub/{0}_R1.clean.fastq.gz",
@@ -64,7 +68,12 @@ def output_owners(samples, pipeline: str | None = None) -> dict[str, str]:
     only the files that pipeline writes.
     """
     names = (
-        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS + _SPECIES_OUTPUTS + _COMPOSITION_OUTPUTS + _SCRUB_OUTPUTS
+        _READ_OUTPUTS
+        + _ASSEMBLY_OUTPUTS
+        + _SPECIES_OUTPUTS
+        + _COMPOSITION_OUTPUTS
+        + _SCRUB_OUTPUTS
+        + _SCREENING_OUTPUTS
         if pipeline is None
         else _PUBLISHED.get(pipeline, _READ_OUTPUTS)
     )
