@@ -404,6 +404,9 @@ _FILE_LOCATIONS = "ARRAY[uri, raw_uri, original_uri] || COALESCE(alternate_uris,
 def file_locations(sample_id: int, conn) -> tuple[set[str], set[str]]:
     """``(own, unproven)`` locations named by the sample's file rows.
 
+    No unproven location is the same object as an own one. A ``samples`` column
+    proves nothing either way: a client may have written it.
+
     The content-hash merge moves another sample's locations into the surviving
     row's ``alternate_uris`` and keeps no record of whose they were, so the
     aliases of a row that was ever a survivor are not shown to be this sample's.
@@ -431,7 +434,8 @@ def file_locations(sample_id: int, conn) -> tuple[set[str], set[str]]:
     for row in rows:
         own.update(u for u in row["own"] if u)
         (unproven if row["merged"] else own).update(row["aliases"])
-    return own, unproven - own
+    own_objects = {object_of(u) for u in own}
+    return own, {u for u in unproven if object_of(u) not in own_objects}
 
 
 def _named_elsewhere(uris: set[str], sample_id: int, conn) -> set[str]:
@@ -581,15 +585,20 @@ def vacuum_sample(
     uris = {sample[c] for c in CONTENT_URI_COLUMNS if sample.get(c)}
     own, unproven = file_locations(sample["id"], conn)
     uris |= own
-    unproven = sorted(unproven - uris)
-    if unproven:
+    unproven_objects = {object_of(u) for u in unproven}
+    held = {u for u in uris if object_of(u) in unproven_objects}  # named by a column
+    unproven = sorted(unproven | held)
+    uris -= held
+    # An object another sample still names must survive this sample's vacuum.
+    kept_shared = sorted(_named_elsewhere(uris, sample["id"], conn))
+    uris -= set(kept_shared)
+    if unproven or kept_shared:
         logger.warning(
-            "vacuum: sample %s: %d location(s) kept, not shown to be its own",
+            "vacuum: sample %s: kept %d location(s) not shown to be its own, %d shared",
             sample["id"],
             len(unproven),
+            len(kept_shared),
         )
-    # An object another sample still names must survive this sample's vacuum.
-    uris -= _named_elsewhere(uris, sample["id"], conn)
 
     sentinel_ts = datetime.now(UTC).isoformat()
     for table in RESULT_SCHEMAS:  # typed results are data about the sample too
@@ -654,6 +663,7 @@ def vacuum_sample(
             "storage_deleted": deleted,
             "storage_failed": failed,
             "storage_not_proven": unproven,
+            "storage_kept_shared": kept_shared,
             "run_outputs_removed": outputs_removed,
             "run_outputs_not_found": outputs_not_found,
         },
@@ -702,6 +712,7 @@ def retry_failed_storage_deletes(conn) -> int:
                 "trigger": "retry",
                 "storage_deleted": [u for u in pending if u not in still_failed],
                 "storage_failed": still_failed,
+                "storage_kept_shared": sorted(kept),
             },
             conn,
         )
@@ -740,7 +751,18 @@ def deletion_report(sample: dict, conn) -> dict:
         )
     ]
     not_found = [run_id for m in hard_deletes for run_id in m.get("run_outputs_not_found", [])]
-    not_proven = [uri for m in hard_deletes for uri in m.get("storage_not_proven", [])]
+    # Counts only: these may be other samples' locations. The audit rows name them.
+    not_proven, kept_shared = (
+        len({uri for m in hard_deletes for uri in m.get(key, [])})
+        for key in ("storage_not_proven", "storage_kept_shared")
+    )
+    merged_away = execute_query(
+        "SELECT COUNT(*) AS n FROM audit_log WHERE action = :a "
+        "AND metadata->>'merged_sample_id' = :id",
+        {"a": AuditActions.RECONCILE_SAMPLE_FILES_HASH_COLLISION, "id": str(sample["id"])},
+        conn=conn,
+    )[0]["n"]
+    retry_pending = sample.get("vacuum_retry_at") is not None
     previously_published = bool(
         sample.get("biosample_accession")
         or sample.get("sra_accession")
@@ -757,13 +779,14 @@ def deletion_report(sample: dict, conn) -> dict:
             sample["deletion_status"] == "VACUUMED"
             and all(not sample.get(c) for c in CONTENT_URI_COLUMNS)
             and file_count == 0
-            and not not_found
-            and not not_proven
+            and not (not_found or not_proven or kept_shared or merged_away or retry_pending)
         ),
         "run_outputs_not_found": not_found,
-        "storage_not_proven": not_proven,
+        "storage_not_proven_count": not_proven,
+        "storage_kept_shared_count": kept_shared,
+        "storage_merged_away_count": merged_away,
         "registered_file_count": file_count,
-        "storage_delete_retry_pending": sample.get("vacuum_retry_at") is not None,
+        "storage_delete_retry_pending": retry_pending,
         "previously_published": previously_published,
         "audit_trail": [
             {"action": t["action"], "actor_id": t["actor_id"], "at": str(t["timestamp"])}

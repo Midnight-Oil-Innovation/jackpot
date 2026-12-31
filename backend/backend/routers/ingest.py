@@ -135,8 +135,6 @@ _SAMPLE_COLUMNS: frozenset[str] = frozenset(
         "ingest_method",
         "fastq_r1_uri",
         "fastq_r2_uri",
-        "raw_fastq_uri",
-        "consensus_fasta_uri",
         "pi_name",
         "grant_number",
         "contact_other",

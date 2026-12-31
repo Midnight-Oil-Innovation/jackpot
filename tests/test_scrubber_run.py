@@ -47,9 +47,10 @@ from test_local_pipeline_runner import (  # noqa: F401
 )
 from test_run_results import _tombstone
 
-from backend import jobs, local_runner
+from backend import deletion, jobs, local_runner
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db
+from backend.storage import StorageError
 from backend.storage.factory import clear_cache, get_storage_backend
 from backend.storage.settings import JackpotBucket, get_bucket_name
 
@@ -721,7 +722,8 @@ async def test_vacuum_erases_every_location_of_the_original_reads(
 def _long_read_row(sample_pk: int, uri: str) -> dict:
     return execute_write(
         "INSERT INTO sample_files (sample_id_fk, uri, filename, file_type, read_direction) "
-        "VALUES (:s, :u, 'long.fastq.gz', 'FASTQ', 'LONG_READ') RETURNING id, uri, alternate_uris",
+        "VALUES (:s, :u, 'long.fastq.gz', 'FASTQ', 'LONG_READ') "
+        "RETURNING id, uri, alternate_uris, sample_id_fk",
         {"s": sample_pk, "u": uri},
     )[0]
 
@@ -730,6 +732,18 @@ def _merge_by_content_hash(merged: dict, survivor: dict) -> None:
     """What the hash job does when two rows hold the same bytes."""
     with get_db() as db:
         assert jobs._reconcile_collision(merged, "f" * 64, survivor, db)
+
+
+async def _vacuum(client, sample_pk: int) -> dict:
+    """Erase the sample and return its deletion report."""
+    await _tombstone(client, sample_pk)
+    response = await client.post(
+        f"/api/v1/samples/{sample_pk}/vacuum-now", json={"justification": "erasure"}
+    )
+    assert response.status_code == 200, response.text
+    report = await client.get(f"/api/v1/samples/{sample_pk}/deletion-report")
+    assert report.status_code == 200, report.text
+    return report.json()["data"]
 
 
 async def test_vacuum_leaves_a_location_merged_in_from_another_sample(
@@ -749,16 +763,107 @@ async def test_vacuum_leaves_a_location_merged_in_from_another_sample(
     )
     _merge_by_content_hash(_long_read_row(_pk(theirs), their_uri), survivor)
 
-    await _tombstone(client, pk)
-    response = await client.post(
-        f"/api/v1/samples/{pk}/vacuum-now", json={"justification": "erasure"}
+    report = await _vacuum(client, pk)
+
+    assert (my_exists(), original_exists(), their_exists()) == (False, False, True)
+    assert (report["storage_not_proven_count"], report["content_erased"]) == (1, False)
+    # The location may be another sample's, so only the audit trail names it.
+    assert their_uri not in json.dumps(report)
+    [audit] = execute_query(
+        "SELECT metadata FROM audit_log WHERE action = 'HARD_DELETE_SAMPLE' "
+        "AND resource_type = 'sample' AND resource_id = :id",
+        {"id": str(pk)},
+    )
+    assert audit["metadata"]["storage_not_proven"] == [their_uri]
+
+
+async def test_a_column_does_not_prove_a_merged_in_location_is_the_samples_own(
+    client, valid_human_sample, stub_nextflow
+):
+    """A column can be written by the client, and its spelling need not match."""
+    mine, theirs = [await _upload(client, valid_human_sample) for _ in range(2)]
+    pk = _pk(mine)
+    their_uri, their_exists = _stored_object(f"long/{theirs}.fastq.gz")
+    survivor = _long_read_row(pk, _stored_object(f"long/{mine}.fastq.gz")[0])
+    _merge_by_content_hash(_long_read_row(_pk(theirs), their_uri), survivor)
+    execute_write(
+        "UPDATE samples SET raw_fastq_uri = :u WHERE id = :id",
+        {"u": their_uri.replace("gs://", "s3://"), "id": pk},
     )
 
-    assert response.status_code == 200, response.text
-    assert (my_exists(), original_exists(), their_exists()) == (False, False, True)
-    report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
-    assert report["storage_not_proven"] == [their_uri]
+    report = await _vacuum(client, pk)
+
+    assert their_exists()
     assert report["content_erased"] is False
+
+
+async def test_a_client_cannot_aim_vacuum_at_another_samples_object(
+    client, valid_human_sample, stub_nextflow
+):
+    theirs = await _upload(client, valid_human_sample)
+    their_uri, their_exists = _stored_object(f"long/{theirs}.fastq.gz")
+    _long_read_row(_pk(theirs), their_uri)
+    supplied = {"raw_fastq_uri": their_uri, "consensus_fasta_uri": their_uri}
+    mine = await _upload(client, valid_human_sample | supplied)
+    pk = _pk(mine)
+    [row] = execute_query(
+        "SELECT raw_fastq_uri, consensus_fasta_uri FROM samples WHERE id = :id", {"id": pk}
+    )
+    assert row == {"raw_fastq_uri": None, "consensus_fasta_uri": None}
+    # A column written before ingest stopped taking it.
+    execute_write(
+        "UPDATE samples SET raw_fastq_uri = :u WHERE id = :id", {"u": their_uri, "id": pk}
+    )
+
+    report = await _vacuum(client, pk)
+
+    assert their_exists()
+    assert (report["storage_kept_shared_count"], report["content_erased"]) == (1, False)
+    assert their_uri not in json.dumps(report)
+
+
+async def test_bytes_still_there_are_never_attested_erased(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    """A failed delete leaves them; so does a retry that finds them shared by then."""
+    sample_id = await _upload(client, valid_human_sample)
+    pk = _pk(sample_id)
+    uri, exists = _stored_object(f"long/{sample_id}.fastq.gz")
+    _long_read_row(pk, uri)
+
+    def refuse(bucket, key):
+        raise StorageError("unavailable")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(deletion, "delete_file", refuse)
+        report = await _vacuum(client, pk)
+    assert (report["storage_delete_retry_pending"], report["content_erased"]) == (True, False)
+
+    other = await _upload(client, valid_human_sample)
+    _long_read_row(_pk(other), uri.replace("gs://", "s3://"))
+    with get_db() as db:
+        assert deletion.retry_failed_storage_deletes(db) >= 1
+    report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
+
+    assert exists()
+    assert report["storage_delete_retry_pending"] is False
+    assert (report["storage_kept_shared_count"], report["content_erased"]) == (1, False)
+
+
+async def test_a_sample_whose_row_was_merged_away_is_not_attested_erased(
+    client, valid_human_sample, stub_nextflow
+):
+    """The merge took the row that recorded where the sample's reads are."""
+    mine, theirs = [await _upload(client, valid_human_sample) for _ in range(2)]
+    pk = _pk(mine)
+    my_uri, my_exists = _stored_object(f"long/{mine}.fastq.gz")
+    survivor = _long_read_row(_pk(theirs), _stored_object(f"long/{theirs}.fastq.gz")[0])
+    _merge_by_content_hash(_long_read_row(pk, my_uri), survivor)
+
+    report = await _vacuum(client, pk)
+
+    assert my_exists()
+    assert (report["storage_merged_away_count"], report["content_erased"]) == (1, False)
 
 
 async def test_a_column_naming_a_merged_in_location_refuses_the_scrub(
