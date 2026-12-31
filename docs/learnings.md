@@ -4304,8 +4304,8 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - The bowtie2 index is built by the first run into the reference directory (`storeDir`). Nothing downloads. Measured: the build takes 65 minutes and 5.5 GB resident on 4 CPUs, so it needs a VM above 6 GB once; scrubbing itself peaks near 3.6 GB.
 - Alignment is local (`--very-sensitive-local`). On 50,000 real human pairs, 0.21% stayed; end-to-end left 0.64%. It also removed 4 of 1,000 *E. coli* pairs on short chance matches.
 **Watch out for:**
-- A new pipeline that publishes per-sample files adds them to `result_reads.SAMPLE_OUTPUTS`, or vacuum and output access treat the files as run-wide.
-- No catalog row is seeded for the scrubber yet; it needs a migration.
+- A new pipeline that publishes per-sample files adds them to `result_reads._PUBLISHED`, under its directory name, or vacuum and output access treat the files as run-wide.
+- The `jackpot-scrubber` catalog row does not require scrub itself. Requiring it is a per-row `required_scrub`; no shipped row sets it.
 - The cleaned reads live in the run's output directory. Deleting that directory deletes the sample's reads.
 
 ## Isolate assembly and its metrics (#463) — 2026-12-30

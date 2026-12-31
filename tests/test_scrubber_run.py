@@ -26,6 +26,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+import jackpot_refdata
 import pytest
 from test_local_pipeline_runner import (  # noqa: F401
     FIXTURE,
@@ -324,6 +325,27 @@ async def test_launch_is_refused_until_the_human_reference_is_installed(
 
     assert response.status_code == 400, response.text
     assert "fetch human-chm13v2" in response.json()["error"]["message"]
+
+
+async def test_the_shipped_catalog_row_runs_the_scrubber(
+    client, valid_human_sample, stub_nextflow, local_dirs, monkeypatch
+):
+    installed = local_dirs / "refdata" / "human-chm13v2"
+    installed.mkdir(parents=True)
+    for name in jackpot_refdata.CATALOG["human-chm13v2"].files:  # presence is all a launch checks
+        (installed / name).touch()
+    monkeypatch.setenv("JACKPOT_REFERENCE_DATA_DIR", str(installed.parent))
+    get_settings.cache_clear()
+    [row] = execute_query(
+        "SELECT id FROM pipeline_catalog WHERE pipeline_name = 'jackpot-scrubber'"
+    )
+    sample_id = await _upload(client, valid_human_sample)
+
+    run_id = await _launch(client, sample_id, pipeline_id=row["id"])
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "COMPLETED", run["log_tail"]
+    assert (await _sample(client, sample_id))["scrub_status"] == "COMPLETE"
 
 
 async def test_vacuum_erases_the_scrubbed_reads_too(
