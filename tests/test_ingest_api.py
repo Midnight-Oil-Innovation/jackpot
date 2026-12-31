@@ -611,3 +611,61 @@ async def test_string_detail_http_exception_uses_envelope(client, mock_storage):
     assert body["success"] is False
     assert "Unknown sequencing lab" in body["error"]["message"]
     _cleanup_sample(sid)
+
+
+@pytest.mark.asyncio
+async def test_upload_refuses_leading_underscore_sample_id(client, mock_storage):
+    """The samplesheet refuses such a name, so the sample could never be launched."""
+    resp = await client.post(
+        "/api/v1/ingest/upload",
+        data={"metadata": json.dumps(_base_metadata("_foo"))},
+        files={"fastq_r1": ("_foo_R1.fastq.gz", FASTQ_GZ, "application/gzip")},
+    )
+    assert resp.status_code == 422, resp.text
+    assert "may not start with '_' or '-'" in resp.json()["error"]["message"]
+    assert not execute_query("SELECT 1 FROM samples WHERE sample_id = '_foo'")
+
+
+@pytest.mark.asyncio
+async def test_csv_ingest_refuses_leading_underscore_sample_id(client, mock_storage):
+    """CSV rows skip upload's early check and are refused at the insert."""
+    csv_content = (
+        "sample_id,organism_name,source_type,date_collected,"
+        "collection_location_country,collection_location_state,"
+        "sequencing_platform,sequencing_lab,type_of_experiment,"
+        "library_preparation_method,nucleic_acid_extraction_method,"
+        "sequencing_protocol,collection_facility,"
+        "external_case_id,biospecimen_type,reason_for_collection,host_disease,"
+        "date_sequenced,purpose_for_collection,lab_id,project_id,files\n"
+        "_foo,Severe acute respiratory syndrome coronavirus 2,Human,"
+        "2026-01-15,United States,California,Illumina,"
+        "Example Sequencing Lab,WGS,ARTIC,QIAamp DSP Viral RNA,"
+        "https://www.protocols.io/view/artic-v4-1,Example Hospital,"
+        "CASE-2026-001,nasopharyngeal_swab,clinical,covid-19,"
+        "2026-01-17,clinical,1,1,_foo_R1.fastq.gz\n"
+    )
+    resp = await client.post(
+        "/api/v1/ingest/csv",
+        files={"file": ("batch.csv", csv_content.encode(), "text/csv")},
+    )
+    assert resp.status_code == 200, resp.text
+    errors = resp.json()["data"]["errors"]
+    assert "may not start with '_' or '-'" in errors[0]["detail"]
+    assert not execute_query("SELECT 1 FROM samples WHERE sample_id = '_foo'")
+
+
+@pytest.mark.asyncio
+async def test_upload_allows_inner_underscore_id_and_leading_underscore_filename(
+    client, mock_storage
+):
+    """Only the sample_id rule is narrow; a file may still start with '_'."""
+    sid = "foo_bar"
+    _cleanup_sample(sid)
+    resp = await client.post(
+        "/api/v1/ingest/upload",
+        data={"metadata": json.dumps(_base_metadata(sid))},
+        files={"fastq_r1": ("_R1.fastq.gz", FASTQ_GZ, "application/gzip")},
+    )
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["data"]["fastq_r1_uri"].endswith("/_R1.fastq.gz")
+    _cleanup_sample(sid)

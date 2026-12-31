@@ -24,11 +24,13 @@ from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db_dep
 from backend.epiweek import compute_epiweeks
 from backend.file_detector import (
+    SAMPLE_ID_RULE,
     FileDetectorError,
     detect_files,
     get_convenience_uris,
     is_gzip_name,
     is_safe_path_component,
+    is_safe_sample_id,
     validate_file_type,
 )
 from backend.file_fingerprint import canonical_uri, cheap_fingerprint
@@ -247,16 +249,21 @@ def _coerce_types(payload: dict) -> dict:
     return out
 
 
-def _require_safe_name(value: object, label: str) -> None:
+def _require_safe_filename(value: object) -> None:
     """422 unless ``value`` can be used as one component of a file path."""
     if not is_safe_path_component(value):
         raise HTTPException(
             status_code=422,
             detail=(
-                f"Unsafe {label} {value!r}. Use up to 255 letters, digits, '.', '_' or '-', "
+                f"Unsafe filename {value!r}. Use up to 255 letters, digits, '.', '_' or '-', "
                 "starting with a letter, digit or '_'."
             ),
         )
+
+
+def _require_safe_sample_id(value: object) -> None:
+    if not is_safe_sample_id(value):
+        raise HTTPException(status_code=422, detail=f"Unsafe sample_id {value!r}. {SAMPLE_ID_RULE}")
 
 
 def _insert_sample(payload: dict, conn) -> dict:
@@ -269,7 +276,7 @@ def _insert_sample(payload: dict, conn) -> dict:
     if "sample_id" not in filtered:
         raise HTTPException(status_code=422, detail="sample_id is required.")
     # Every path that creates a sample comes through here (upload, csv, register).
-    _require_safe_name(filtered["sample_id"], "sample_id")
+    _require_safe_sample_id(filtered["sample_id"])
     placeholders = [f":{c}" for c in cols]
     query = (
         f"INSERT INTO samples ({', '.join(cols)}) VALUES ({', '.join(placeholders)}) RETURNING *"
@@ -626,7 +633,7 @@ async def upload(
     sample_id = meta.get("sample_id")
     if not sample_id:
         raise HTTPException(status_code=422, detail="metadata.sample_id is required.")
-    _require_safe_name(sample_id, "sample_id")
+    _require_safe_sample_id(sample_id)
 
     # Before any byte is staged: an unauthorized ingest should not leave
     # files in object storage.
@@ -639,7 +646,7 @@ async def upload(
     # All names and sizes are checked before the first byte is copied anywhere.
     max_bytes = get_settings().max_upload_file_bytes
     for up in uploads:
-        _require_safe_name(up.filename, "filename")
+        _require_safe_filename(up.filename)
         if (up.size or 0) > max_bytes:
             raise HTTPException(
                 status_code=413,

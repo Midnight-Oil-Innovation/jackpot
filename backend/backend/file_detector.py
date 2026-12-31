@@ -68,11 +68,30 @@ _MAX_PATH_COMPONENT = 255
 
 
 def is_safe_path_component(name: object) -> bool:
-    """True when a client-supplied filename or sample_id may be put in a path."""
+    """True when a client-supplied filename may be put in a path."""
     return (
         isinstance(name, str)
         and len(name) <= _MAX_PATH_COMPONENT
         and _SAFE_PATH_COMPONENT.fullmatch(name) is not None
+    )
+
+
+SAMPLE_ID_RULE = (
+    "Use up to 255 letters, digits, '.', '_' or '-', starting with a letter or digit "
+    "(it may not start with '_' or '-')."
+)
+
+
+def is_safe_sample_id(sample_id: object) -> bool:
+    """A safe path component that also does not start with '_'.
+
+    The sample name reaches the samplesheet and from there pipeline shell text,
+    so ingest and the local runner both use this.
+    """
+    return (
+        isinstance(sample_id, str)
+        and not sample_id.startswith("_")
+        and is_safe_path_component(sample_id)
     )
 
 

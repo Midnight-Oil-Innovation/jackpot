@@ -4221,7 +4221,7 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 ## Browser upload of a FASTQ pair (#453) — 2026-12-30
 **What was built:** the upload page sends every field the API and the `samples` table need, and `/upload` streams files from disk with names checked first.
 **Key decisions:**
-- One rule, `file_detector.is_safe_path_component`, refuses (422) rather than rewrites a filename or `sample_id`; `_insert_sample` applies it, so upload, CSV and register all get it.
+- `file_detector.is_safe_path_component` (filenames) and `is_safe_sample_id` (the same, minus a leading `_`) refuse (422) rather than rewrite; `_insert_sample` applies the second, so upload, CSV and register all get it. A samples PATCH that changes `sample_id` and the local runner's samplesheet use the same `is_safe_sample_id`.
 - The staging key carries a per-request segment: a repeat `sample_id` fails only at INSERT, after staging, and used to overwrite the first sample's files.
 - Page choices and required fields are repeated in `frontend/pages/upload.py` (the UI image ships without `backend`); `tests/test_upload_page.py` replays the page's payload against the API so drift fails.
 **Watch out for:**
