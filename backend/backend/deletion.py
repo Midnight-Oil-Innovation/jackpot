@@ -25,7 +25,6 @@ import logging
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import urlparse
 
 from fastapi import HTTPException
 
@@ -383,12 +382,14 @@ def _restore_dataset_memberships(sample: dict, conn) -> None:
 
 def _delete_storage_uri(uri: str) -> bool:
     """Delete a bucket-style object. Non-bucket URIs are logged and skipped."""
-    parsed = urlparse(uri)
-    if parsed.scheme not in ("gs", "s3", "minio"):
+    # The same reading as the guard above, so what survives and what is
+    # deleted can never be two different objects.
+    target = object_of(uri)
+    if isinstance(target, str):
         logger.info("vacuum: skipping non-bucket URI %s", uri)
         return True
     try:
-        delete_file(parsed.netloc, parsed.path.lstrip("/"))
+        delete_file(*target)
         return True
     except StorageError:
         logger.exception("vacuum: storage delete failed for %s", uri)
