@@ -4418,3 +4418,14 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - The spike is not independent of ERR3562870.
 - `detection_inputs.collection_site_key` and `collection_date` are snapshots from load time. A baseline or scorer (#470, #471) must read the site from `samples` (as `site_series` does), not from that column.
 - A vector is accepted only from `jackpot-metagenomics` runs that recorded the sample as scrubbed; any other run, or no record, is refused.
+
+---
+
+## Screening parameter: one reading, every writer (review of the switch) — 2026-12-31
+**What was built:** `screening.validated` and `screening.enabled` are the only reading of the `screening` launch parameter; launch, resume, the reference-data gate and the result loader all use them.
+**Key decisions:**
+- **Resume was a second writer.** `POST /{run_id}/resume` merges `parameters` into the new run and reached neither the 422 on a non-boolean nor the `SCREENING_DISABLED_AT_LAUNCH` audit row, so the control that exists to find every run that skipped screening could be bypassed. Both request models now validate; a resume that turns screening off when the run it resumes had it on writes the row (before true, after false, `resumed_from` in metadata). A resume that only inherits "off" does not, since that launch has its own row. A test lists every `INSERT INTO pipeline_runs` and fails on a third.
+- **The loader trusts the disk before the parameter.** The first version replaced a real commec result with "not screened" whenever the stored parameter said off, so a FLAGGED run reloaded after a flip lost its finding. Now the stored result is always read; "switched off" is the row only when there is no result and the parameter says off. Forbidding a change to `screening` on resume was the alternative; it would not have covered `POST /load` on a changed row, and this does.
+- **Rule 73.** The three readings (`is False` in three places) and Nextflow's `toString() != 'false'` are the oracles. The shared form is asserted never more permissive than any, and where a value is accepted the backend and Nextflow must read it the same way. The differential found what the old code hid: the string `"false"` was on to every backend reading and off to Nextflow, so a run could be recorded as screened that never was. It is refused now.
+**Watch out for:**
+- Native (non-local) isolate runs complete through `pipeline_results_loader`, which has no screening step at all: they get no `screening_results` row, and the page says "has not been screened". Not changed here.

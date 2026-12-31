@@ -165,6 +165,23 @@ def summarize(result: dict, contigs: dict[str, int]) -> dict:
 SWITCHED_OFF = "screening was switched off at launch (screening=false), so nothing was screened"
 
 
+def validated(parameters: dict | None) -> dict | None:
+    """``parameters`` unchanged, if ``screening`` is absent or a real boolean.
+
+    Anything else ("false", 0, null) is refused rather than guessed at: Nextflow reads
+    the string "false" as off where :func:`enabled` reads it as on. Every path that
+    writes ``pipeline_runs.parameters`` calls this, so no stored run can disagree.
+    """
+    if parameters and "screening" in parameters and not isinstance(parameters["screening"], bool):
+        raise ValueError("the screening parameter must be true or false")
+    return parameters
+
+
+def enabled(parameters: dict | None) -> bool:
+    """False only for ``screening`` exactly ``false``; a launcher that says nothing screens."""
+    return (parameters or {}).get("screening") is not False
+
+
 def not_screened(reason: str) -> dict:
     """The row for a sample whose result is missing or unreadable."""
     return {

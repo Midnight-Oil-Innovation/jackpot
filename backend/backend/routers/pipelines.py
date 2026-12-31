@@ -29,7 +29,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 
-from backend import detection_provenance, local_runner
+from backend import detection_provenance, local_runner, screening
 from backend.audit import AuditActions, log_audit
 from backend.auth.guards import (
     get_current_user,
@@ -323,14 +323,7 @@ class LaunchRequest(BaseModel):
     # the actor + value (see SLURM_LAUNCH_ACCOUNT_OVERRIDE).
     launch_account: str | None = None
 
-    @field_validator("parameters")
-    @classmethod
-    def _screening_is_a_boolean(cls, parameters: dict[str, Any]) -> dict[str, Any]:
-        # Screening is on unless this is exactly false, so "false", 0 or null must
-        # not be left to be read as one or the other downstream.
-        if "screening" in parameters and not isinstance(parameters["screening"], bool):
-            raise ValueError("the screening parameter must be true or false")
-        return parameters
+    _screening_is_a_boolean = field_validator("parameters")(screening.validated)
 
 
 def _refuse_outside_project(sample_pks: list[int], project_id: int, db: Any) -> Any:
@@ -797,6 +790,35 @@ def _persist_run_row(
     return insert_rows[0]
 
 
+def _log_screening_disabled(
+    user: dict,
+    run_id: str,
+    lab_id: int | None,
+    project_id: int | None,
+    pipeline_name: str,
+    db: Any,
+    **metadata: Any,
+) -> None:
+    """The audit row for a run that will not screen its contigs, written by every path
+    that can start one (launch, resume). Screening is on by default, so the row records
+    that default as `before`, as SLURM_LAUNCH_ACCOUNT_OVERRIDE records the profile's."""
+    log_audit(
+        action=AuditActions.SCREENING_DISABLED_AT_LAUNCH,
+        actor_id=user["id"],
+        resource_type="pipeline_run",
+        resource_id=run_id,
+        before={"screening": True},
+        after={"screening": False},
+        metadata={
+            "lab_id": lab_id,
+            "project_id": project_id,
+            "pipeline_name": pipeline_name,
+            **metadata,
+        },
+        db_conn=db,
+    )
+
+
 def _log_launch_audit(
     user: dict,
     run_id: str,
@@ -853,22 +875,9 @@ def _log_launch_audit(
             db_conn=db,
         )
 
-    # Screening is on by default; a launch that turns it off is recorded the same
-    # way as the launch_account override below, with the default as `before`.
-    if payload.parameters.get("screening") is False:
-        log_audit(
-            action=AuditActions.SCREENING_DISABLED_AT_LAUNCH,
-            actor_id=user["id"],
-            resource_type="pipeline_run",
-            resource_id=run_id,
-            before={"screening": True},
-            after={"screening": False},
-            metadata={
-                "lab_id": lab_id,
-                "project_id": payload.project_id,
-                "pipeline_name": catalog["pipeline_name"],
-            },
-            db_conn=db,
+    if not screening.enabled(payload.parameters):
+        _log_screening_disabled(
+            user, run_id, lab_id, payload.project_id, catalog["pipeline_name"], db
         )
 
     # P0h H-3: separate audit row for launch_account overrides so a
@@ -1482,6 +1491,8 @@ def list_pipeline_events(
 class ResumeRequest(BaseModel):
     parameters: dict[str, Any] | None = None
 
+    _screening_is_a_boolean = field_validator("parameters")(screening.validated)
+
 
 @router.post("/{run_id}/resume", status_code=201)
 def resume_pipeline(
@@ -1607,6 +1618,19 @@ def resume_pipeline(
         result_uri=result_uri,
         resume=True,
     )
+
+    # A resume that turns screening off is a launch that does, whatever the run it
+    # resumes did. One that merely inherits "off" is not a new switch-off.
+    if screening.enabled(previous.get("parameters")) and not screening.enabled(merged_params):
+        _log_screening_disabled(
+            user,
+            new_id,
+            previous.get("lab_id"),
+            previous.get("project_id"),
+            previous["pipeline_name"],
+            db,
+            resumed_from=run_id,
+        )
 
     log_audit(
         action=AuditActions.RESUME_PIPELINE_RUN,
