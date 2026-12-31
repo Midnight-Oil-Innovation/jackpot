@@ -30,12 +30,13 @@ from fastapi import HTTPException
 
 from backend.audit import AuditActions, log_audit
 from backend.authz.reseed import sync_sample_access_grants
+from backend.config import get_settings
 from backend.database import execute_query, execute_write
 from backend.federation.deletion_propagation import enqueue_deletion_events
-from backend.file_fingerprint import object_of
+from backend.file_fingerprint import local_path_of, object_of
 from backend.notifications import create_notification
 from backend.pipeline_schemas import RESULT_SCHEMAS
-from backend.result_reads import output_dir, output_owners
+from backend.result_reads import output_dir, output_owners, outputs_missing
 from backend.storage import StorageError, delete_file
 
 logger = logging.getLogger(__name__)
@@ -380,20 +381,71 @@ def _restore_dataset_memberships(sample: dict, conn) -> None:
         )
 
 
-def _delete_storage_uri(uri: str) -> bool:
-    """Delete a bucket-style object. Non-bucket URIs are logged and skipped."""
-    # The same reading as the guard above, so what survives and what is
-    # deleted can never be two different objects.
+def _delete_storage_uri(uri: str) -> str:
+    """Delete what ``uri`` names; ``"deleted"``, ``"failed"`` or ``"skipped"``.
+
+    Bucket objects, and files inside managed local storage once symlinks are
+    resolved. Anything else is not ours to delete, and is never reported as gone.
+    """
     target = object_of(uri)
-    if isinstance(target, str):
-        logger.info("vacuum: skipping non-bucket URI %s", uri)
-        return True
     try:
-        delete_file(*target)
-        return True
-    except StorageError:
+        if not isinstance(target, str):
+            delete_file(*target)
+            return "deleted"
+        path, root = local_path_of(uri), get_settings().local_storage_root
+        if path and root:
+            managed = Path(root).expanduser().resolve()
+            if Path(path) != managed and Path(path).is_relative_to(managed):
+                Path(path).unlink(missing_ok=True)
+                Path(f"{path}.jackpot-meta").unlink(missing_ok=True)
+                return "deleted"
+    except (StorageError, OSError):
         logger.exception("vacuum: storage delete failed for %s", uri)
-        return False
+        return "failed"
+    logger.warning("vacuum: not deleted, outside managed storage: %s", uri)
+    return "skipped"
+
+
+# Every column of a file row that names bytes. Any of them keeps an object that
+# another sample shares; which of them vacuum erases is file_locations().
+_FILE_LOCATIONS = "ARRAY[uri, raw_uri, original_uri] || COALESCE(alternate_uris, ARRAY[]::TEXT[])"
+
+
+def file_locations(sample_id: int, conn) -> tuple[set[str], set[str]]:
+    """``(own, unproven)`` locations named by the sample's file rows.
+
+    No unproven location is the same object as an own one. A ``samples`` column
+    proves nothing either way: a client may have written it.
+
+    The content-hash merge moves another sample's locations into the surviving
+    row's ``alternate_uris`` and keeps no record of whose they were, so the
+    aliases of a row that was ever a survivor are not shown to be this sample's.
+    Failing to delete can be put right later; deleting cannot.
+
+    ponytail: recording the sample per location (a migration) is what would let
+    a merged row's own aliases be erased too.
+    """
+    rows = execute_query(
+        """
+        SELECT ARRAY[f.uri, f.raw_uri, f.original_uri] AS own,
+               COALESCE(f.alternate_uris, ARRAY[]::TEXT[]) AS aliases,
+               EXISTS (
+                   SELECT 1 FROM audit_log a
+                   WHERE a.action = :merge AND a.resource_type = 'sample_files'
+                     AND a.resource_id = f.id::text
+               ) AS merged
+        FROM sample_files f
+        WHERE f.sample_id_fk = :id
+        """,
+        {"id": sample_id, "merge": AuditActions.RECONCILE_SAMPLE_FILES_HASH_COLLISION},
+        conn=conn,
+    )
+    own, unproven = set(), set()
+    for row in rows:
+        own.update(u for u in row["own"] if u)
+        (unproven if row["merged"] else own).update(row["aliases"])
+    own_objects = {object_of(u) for u in own}
+    return own, {u for u in unproven if object_of(u) not in own_objects}
 
 
 def _named_elsewhere(uris: set[str], sample_id: int, conn) -> set[str]:
@@ -401,13 +453,16 @@ def _named_elsewhere(uris: set[str], sample_id: int, conn) -> set[str]:
     targets = {u: object_of(u) for u in uris}
     if not targets:
         return set()
-    # strpos narrows the rows; object_of decides.
-    needles = [t[1] if isinstance(t, tuple) else t for t in targets.values()]
+    # strpos narrows the rows; object_of decides. A local file has too many
+    # spellings to search for, so it matches every row.
+    needles = [
+        t[1] if isinstance(t, tuple) else "" if t.startswith("file://") else t
+        for t in targets.values()
+    ]
     rows = execute_query(
         f"""
         SELECT r.u FROM (
-            SELECT sample_id_fk AS sid,
-                   unnest(ARRAY[uri, raw_uri] || COALESCE(alternate_uris, ARRAY[]::TEXT[])) AS u
+            SELECT sample_id_fk AS sid, unnest({_FILE_LOCATIONS}) AS u
               FROM sample_files
             UNION ALL
             SELECT id, unnest(ARRAY[{", ".join(CONTENT_URI_COLUMNS)}]) FROM samples
@@ -500,9 +555,12 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str]]:
             started = published or run["input_scrub_status"] is not None
             gone = not (root and root.is_dir() and Path(run["work_dir"]).parent.is_dir())
             pipeline = local_runner.pipeline_of(run["pipeline_catalog_id"], conn) or ""
-            written = output_owners([sample["sample_id"]], pipeline)
-            expected = [root / name for name in written] if root else []
-            missing = started and (gone or published and not all(f.is_file() for f in expected))
+            missing = started and (
+                root is None  # implies gone; spelled out for the type checker
+                or gone
+                or published
+                and outputs_missing(root, sample["sample_id"], pipeline)
+            )
             (unaccounted if missing else cleared).append(run["run_id"])
             for file in files:
                 file.unlink(missing_ok=True)
@@ -539,15 +597,22 @@ def vacuum_sample(
         )
     outputs_removed, outputs_not_found = _remove_run_outputs(sample, conn)
     uris = {sample[c] for c in CONTENT_URI_COLUMNS if sample.get(c)}
-    file_rows = execute_query(
-        "SELECT uri, raw_uri FROM sample_files WHERE sample_id_fk = :id",
-        {"id": sample["id"]},
-        conn=conn,
-    )
-    for fr in file_rows:
-        uris.update(u for u in (fr["uri"], fr.get("raw_uri")) if u)
+    own, unproven = file_locations(sample["id"], conn)
+    uris |= own
+    unproven_objects = {object_of(u) for u in unproven}
+    held = {u for u in uris if object_of(u) in unproven_objects}  # named by a column
+    unproven = sorted(unproven | held)
+    uris -= held
     # An object another sample still names must survive this sample's vacuum.
-    uris -= _named_elsewhere(uris, sample["id"], conn)
+    kept_shared = sorted(_named_elsewhere(uris, sample["id"], conn))
+    uris -= set(kept_shared)
+    if unproven or kept_shared:
+        logger.warning(
+            "vacuum: sample %s: kept %d location(s) not shown to be its own, %d shared",
+            sample["id"],
+            len(unproven),
+            len(kept_shared),
+        )
 
     sentinel_ts = datetime.now(UTC).isoformat()
     for table in RESULT_SCHEMAS:  # typed results are data about the sample too
@@ -592,9 +657,11 @@ def vacuum_sample(
         conn,
     )
 
-    deleted, failed = [], []
-    for uri in sorted(uris):
-        (deleted if _delete_storage_uri(uri) else failed).append(uri)
+    outcomes = {uri: _delete_storage_uri(uri) for uri in sorted(uris)}
+    deleted, failed, skipped = (
+        [u for u, o in outcomes.items() if o == outcome]
+        for outcome in ("deleted", "failed", "skipped")
+    )
     if failed:
         execute_write(
             "UPDATE samples SET vacuum_retry_at = NOW() WHERE id = :id RETURNING id",
@@ -611,6 +678,9 @@ def vacuum_sample(
             "trigger": trigger,
             "storage_deleted": deleted,
             "storage_failed": failed,
+            "storage_skipped": skipped,
+            "storage_not_proven": unproven,
+            "storage_kept_shared": kept_shared,
             "run_outputs_removed": outputs_removed,
             "run_outputs_not_found": outputs_not_found,
         },
@@ -641,7 +711,8 @@ def retry_failed_storage_deletes(conn) -> int:
         # Another sample may have registered the object since the failure.
         kept = _named_elsewhere(set(pending), r["id"], conn)
         pending = [u for u in pending if u not in kept]
-        still_failed = [u for u in pending if not _delete_storage_uri(u)]
+        outcomes = {u: _delete_storage_uri(u) for u in pending}
+        still_failed = [u for u in pending if outcomes[u] == "failed"]
         if not still_failed:
             execute_write(
                 "UPDATE samples SET vacuum_retry_at = NULL WHERE id = :id RETURNING id",
@@ -657,8 +728,10 @@ def retry_failed_storage_deletes(conn) -> int:
             None,
             {
                 "trigger": "retry",
-                "storage_deleted": [u for u in pending if u not in still_failed],
+                "storage_deleted": [u for u in pending if outcomes[u] == "deleted"],
                 "storage_failed": still_failed,
+                "storage_skipped": [u for u in pending if outcomes[u] == "skipped"],
+                "storage_kept_shared": sorted(kept),
             },
             conn,
         )
@@ -687,16 +760,39 @@ def deletion_report(sample: dict, conn) -> dict:
         {"id": sample["id"]},
         conn=conn,
     )
-    not_found = [
-        run_id
+    hard_deletes = [
+        row["metadata"] or {}
         for row in execute_query(
             "SELECT metadata FROM audit_log WHERE action = :a AND resource_type = 'sample' "
             "AND resource_id = :rid ORDER BY id",
             {"a": AuditActions.HARD_DELETE_SAMPLE, "rid": str(sample["id"])},
             conn=conn,
         )
-        for run_id in (row["metadata"] or {}).get("run_outputs_not_found", [])
     ]
+    not_found = [run_id for m in hard_deletes for run_id in m.get("run_outputs_not_found", [])]
+    # Counts only: these may be other samples' locations. The audit rows name them.
+    not_proven, kept_shared, skipped = (
+        len({uri for m in hard_deletes for uri in m.get(key, [])})
+        for key in ("storage_not_proven", "storage_kept_shared", "storage_skipped")
+    )
+    # A row without the key did not look, which is not the same as finding none.
+    unverified = sum(
+        not {"storage_kept_shared", "storage_skipped"} <= m.keys() for m in hard_deletes
+    )
+    merges = execute_query(
+        "SELECT metadata->>'merged_sample_id' AS owner FROM audit_log WHERE action = :a "
+        "AND (metadata->>'merged_sample_id' = :id OR "
+        "(metadata->>'merged_sample_id' IS NULL AND \"timestamp\" >= :created))",
+        {
+            "a": AuditActions.RECONCILE_SAMPLE_FILES_HASH_COLLISION,
+            "id": str(sample["id"]),
+            "created": sample["ingest_timestamp"],
+        },
+        conn=conn,
+    )
+    merged_away = sum(m["owner"] is not None for m in merges)
+    unattributed = len(merges) - merged_away
+    retry_pending = sample.get("vacuum_retry_at") is not None
     previously_published = bool(
         sample.get("biosample_accession")
         or sample.get("sra_accession")
@@ -713,11 +809,19 @@ def deletion_report(sample: dict, conn) -> dict:
             sample["deletion_status"] == "VACUUMED"
             and all(not sample.get(c) for c in CONTENT_URI_COLUMNS)
             and file_count == 0
-            and not not_found
+            and bool(hard_deletes)
+            and not (not_found or retry_pending or unverified)
+            and not (not_proven or kept_shared or skipped or merged_away or unattributed)
         ),
         "run_outputs_not_found": not_found,
+        "storage_not_proven_count": not_proven,
+        "storage_kept_shared_count": kept_shared,
+        "storage_merged_away_count": merged_away,
+        "storage_merged_unattributed_count": unattributed,
+        "storage_skipped_count": skipped,
+        "storage_unverified_delete_count": unverified,
         "registered_file_count": file_count,
-        "storage_delete_retry_pending": sample.get("vacuum_retry_at") is not None,
+        "storage_delete_retry_pending": retry_pending,
         "previously_published": previously_published,
         "audit_trail": [
             {"action": t["action"], "actor_id": t["actor_id"], "at": str(t["timestamp"])}

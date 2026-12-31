@@ -4,6 +4,8 @@ The catalog is swapped for tiny entries and pytest-httpx serves local bytes at
 their URLs, so checksums, extraction and the HTTPS check all run for real.
 """
 
+import dataclasses
+import gzip
 import hashlib
 import io
 import shutil
@@ -60,7 +62,7 @@ def test_list_shows_each_database_with_size_and_installed_state(catalog, refdata
 def test_list_of_the_shipped_catalog_names_the_first_entries(refdata):
     out = refdata("list").output
 
-    for name in ("kraken2-standard-8gb", "mlst", "amrfinderplus", "human-chm13v2"):
+    for name in ("kraken2-standard-8gb", "mlst", "amrfinderplus", "human-t2t-hla-argos985"):
         assert name in out
 
 
@@ -201,6 +203,18 @@ def test_fetch_refuses_an_archive_member_that_could_leave_the_directory(
     assert not list(tmp_path.rglob("escaped"))
 
 
+def test_fetch_extracts_an_uncompressed_tar(catalog, refdata, root, httpx_mock):
+    """Hostile publishes its indexes as plain ``.tar``."""
+    blob = gzip.decompress(tar_gz(("hash.k2d", b"index")))
+    archive_entry(catalog, blob, {"hash.k2d": sha(b"index")})
+    httpx_mock.add_response(url=ARCHIVE_URL, content=blob)
+
+    result = refdata("fetch", "idx")
+
+    assert result.exit_code == 0, result.output
+    assert (root / "idx" / "hash.k2d").read_bytes() == b"index"
+
+
 def test_fetch_refuses_an_archive_without_the_expected_files(catalog, refdata, root, httpx_mock):
     blob = tar_gz(("readme", b"x"))
     archive_entry(catalog, blob, {"hash.k2d": sha(b"index")})
@@ -304,6 +318,44 @@ def test_verify_with_nothing_installed_says_so(catalog, refdata):
 
     assert result.exit_code == 0
     assert "No databases are installed" in result.output
+
+
+# ── a Hostile index: an operator's mirror and Hostile's own cache directory ─
+
+
+def test_the_shipped_hostile_index_can_come_from_a_mirror_and_is_still_pinned(
+    refdata, root, httpx_mock, monkeypatch
+):
+    monkeypatch.setenv("HOSTILE_REPOSITORY_URL", "https://mirror.example.org/hostile/")
+    url = "https://mirror.example.org/hostile/human-t2t-hla-argos985.tar"
+    httpx_mock.add_response(url=url, content=b"not the index")
+
+    result = refdata("fetch", "human-t2t-hla-argos985")
+
+    assert result.exit_code != 0
+    assert f"Checksum mismatch for {url}" in result.output
+    assert list(root.iterdir()) == []
+
+
+def test_fetch_into_a_hostile_cache_keeps_the_other_indexes(
+    catalog, refdata, root, tmp_path, httpx_mock, monkeypatch
+):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "mouse.1.bt2").write_bytes(b"mine")
+    blob = tar_gz(("human.1.bt2", b"index"))
+    archive_entry(catalog, blob, {"human.1.bt2": sha(b"index")})
+    catalog["idx"] = dataclasses.replace(catalog["idx"], dir_env="HOSTILE_CACHE_DIR")
+    monkeypatch.setenv("HOSTILE_CACHE_DIR", str(cache))
+    httpx_mock.add_response(url=ARCHIVE_URL, content=blob, is_reusable=True)
+
+    first = refdata("fetch", "idx")
+    forced = refdata("fetch", "--force", "idx")
+
+    assert first.exit_code == 0 and forced.exit_code == 0, forced.output
+    assert sorted(p.name for p in cache.iterdir()) == ["human.1.bt2", "mouse.1.bt2"]
+    assert not (root / "idx").exists()
+    assert refdata("verify", "idx").exit_code == 0
 
 
 # ── choosing databases during `jackpot init configure` ─────────────────────

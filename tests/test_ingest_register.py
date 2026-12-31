@@ -246,3 +246,26 @@ async def test_register_validation_error_on_metadata(client, fastq_files):
     assert body["success"] is False
     assert "organism_name" in str(body["error"])
     _cleanup_sample(sid)
+
+
+@pytest.mark.asyncio
+async def test_register_drops_read_uris_that_no_file_backs(client, fastq_files):
+    """A column naming a file that is not the sample's would outlive it."""
+    r1, r2 = fastq_files
+    sid = "REG-URI-001"
+    _cleanup_sample(sid)
+    metadata = _base_metadata(sid) | {
+        "fastq_r1_uri": f"file://{r2}",
+        "fastq_r2_uri": f"file://{r2}",
+    }
+    resp = await client.post(
+        "/api/v1/ingest/register",
+        json={"sample_metadata": metadata, "files": [{"role": "R1", "uri": f"file://{r1}"}]},
+    )
+
+    assert resp.status_code == 201, resp.text
+    [row] = execute_query(
+        "SELECT fastq_r1_uri, fastq_r2_uri FROM samples WHERE sample_id = :s", {"s": sid}
+    )
+    assert row == {"fastq_r1_uri": f"file://{r1}", "fastq_r2_uri": None}
+    _cleanup_sample(sid)

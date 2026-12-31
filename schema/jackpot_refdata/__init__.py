@@ -3,17 +3,20 @@
 Shared by ``jackpot refdata``, which fetches, and the launch check, which only
 looks. Nothing in this package touches the network.
 
-A database lives in ``<reference data dir>/<name>/``. Changing a version means
-changing its URL and checksums together.
+A database lives in ``<reference data dir>/<name>/``; :func:`directory` is the
+one place that says where. Changing a version means changing its URL and
+checksums together.
 """
 
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from jackpot_refdata import commec as _commec
+from jackpot_refdata import hostile as _hostile
 from jackpot_refdata.amrfinderplus import CHECKSUMS as _AMRFINDERPLUS
 
 DIR_ENV_VAR = "JACKPOT_REFERENCE_DATA_DIR"
@@ -24,7 +27,7 @@ DEFAULT_DIR = "~/.jackpot/refdata"
 class Download:
     url: str
     checksum: str  # "<hashlib algorithm>:<hex>" of the downloaded bytes
-    archive: bool = False  # a .tar.gz or .tar.zst to extract
+    archive: bool = False  # a tar archive to extract
     strip: int = 0  # leading path components dropped on extraction
     dest: str = ""  # subdirectory of the database an archive is extracted into
     # Text of ``<dest>/manifest.json``, written after extraction, for a tool whose own
@@ -45,6 +48,11 @@ class Database:
     # Checksums of files that come out of an archive. A key ending in "/" is a
     # directory, digested as a whole.
     archive_files: dict[str, str] = field(default_factory=dict)
+    # Environment variables an operator may set: the base URL of their own copy
+    # of the downloads, and the directory the database lives in. The checksums
+    # hold wherever it comes from.
+    mirror_env: str | None = None
+    dir_env: str | None = None
 
     @property
     def files(self) -> dict[str, str]:
@@ -60,9 +68,13 @@ _AMR_URL = (
     "database/4.2/2026-10-29.1/"
 )
 _COMMEC_URL = "https://databases.commec.io/{0}/{1}/{0}.tar.zst"
-_HUMAN_URL = (
-    "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/009/914/755/GCA_009914755.4_T2T-CHM13v2.0/"
-    "GCA_009914755.4_T2T-CHM13v2.0_genomic.fna.gz"
+# Hostile's human index: T2T-CHM13v2.0 and IPD-IMGT/HLA, with the regions that
+# match 150-mers of 985 FDA-ARGOS bacterial genomes masked. The repository is the
+# one Hostile 2.0.2 names by default; the checksum is the one its manifest.json
+# lists. HOSTILE_REPOSITORY_URL and HOSTILE_CACHE_DIR are Hostile's own names.
+HOSTILE_INDEX = _hostile.INDEX
+_HOSTILE_URL = (
+    "https://objectstorage.uk-london-1.oraclecloud.com/n/lrbvkel2wjot/b/human-genome-bucket/o/"
 )
 
 CATALOG: dict[str, Database] = {
@@ -131,17 +143,33 @@ CATALOG: dict[str, Database] = {
         ),
         archive_files=_commec.FILES,
     ),
-    # Checksum is NCBI's (md5checksums.txt).
-    "human-chm13v2": Database(
-        title="Human reference genome T2T-CHM13v2.0",
-        version="GCA_009914755.4",
-        size_bytes=932_696_125,
-        downloads=(Download(_HUMAN_URL, "md5:9280657210e4161147cbe13b022225b9"),),
+    HOSTILE_INDEX: Database(
+        title="Hostile human index (T2T-CHM13v2.0 + HLA, masked against 985 ARGOS bacteria)",
+        version="2023-07",
+        size_bytes=5_534_390_915,
+        downloads=(
+            Download(
+                f"{_HOSTILE_URL}{HOSTILE_INDEX}.tar",
+                _hostile.BOWTIE2_ARCHIVE,
+                archive=True,
+            ),
+            Download(f"{_HOSTILE_URL}{HOSTILE_INDEX}.fa.gz", _hostile.MINIMAP2_FASTA),
+        ),
+        archive_files=_hostile.FILES,
+        mirror_env="HOSTILE_REPOSITORY_URL",
+        dir_env="HOSTILE_CACHE_DIR",
     ),
 }
+
+
+def directory(name: str, root: str | Path) -> Path:
+    """Where database ``name`` lives: under ``root`` unless its ``dir_env`` is set."""
+    entry = CATALOG.get(name)
+    override = os.environ.get(entry.dir_env) if entry and entry.dir_env else None
+    return Path(override).expanduser().resolve() if override else Path(root) / name
 
 
 def is_installed(name: str, root: str | Path) -> bool:
     """Presence only: checksums are ``jackpot refdata verify``'s job."""
     entry = CATALOG.get(name)
-    return entry is not None and all((Path(root) / name / f).exists() for f in entry.files)
+    return entry is not None and all((directory(name, root) / f).exists() for f in entry.files)

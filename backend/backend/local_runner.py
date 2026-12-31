@@ -48,11 +48,14 @@ import threading
 from pathlib import Path
 from typing import IO, Any
 
+import jackpot_refdata
+
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db
-from backend.file_detector import SAMPLE_ID_RULE, is_safe_sample_id
+from backend.file_detector import SAMPLE_ID_RULE, is_gzip_name, is_safe_sample_id
 from backend.pipeline_config.reference_data import reference_root
 from backend.result_loading import load_run
+from backend.sequence_content import check_sequence_file, deadline_in
 from backend.services.launchers import LaunchSpec
 from backend.services.launchers.nextflow_launcher import launcher
 
@@ -75,6 +78,7 @@ _child: tuple[str, subprocess.Popen, Path] | None = None
 _child_lock: IO[bytes] | None = None
 # The tick runs in a worker thread and shutdown on the event loop.
 _mutex = threading.Lock()
+_shutdowns = 0  # so a run being started when the API stops does not outlive it
 
 
 def _resolve_pipeline(pipeline_uri: str | None) -> Path | None:
@@ -120,8 +124,27 @@ def prepare_run(run_id: str, profile: Any) -> tuple[str, str, str]:
 
 def run_local_queue() -> None:
     """Scheduler job: finish the run in progress, then start the next one."""
+    global _child, _child_lock
     with _mutex:
-        _tick()
+        claimed = _tick()
+        seen = _shutdowns
+    if claimed is None:
+        return
+    # Starting a run reads all of its read files, so it holds no mutex. The run
+    # is RUNNING and locked, so nothing else claims or fails it meanwhile.
+    run, lock = claimed
+    try:
+        process = _start(run, lock.fileno())
+    except Exception as exc:  # noqa: BLE001 — a claimed run must not stay RUNNING
+        logger.exception("local_runner: could not start run %s", run["run_id"])
+        _fail(run["run_id"], f"Could not start the run: {exc}")
+        lock.close()
+        return
+    with _mutex:
+        _child = (run["run_id"], process, Path(run["work_dir"]).parent)
+        _child_lock = lock
+        if seen != _shutdowns:
+            _end_child()
 
 
 def shutdown() -> None:
@@ -130,17 +153,21 @@ def shutdown() -> None:
     Left running it could never complete, because only the process that started
     it sees its exit status, and it would hold up the queue until it ended.
     """
+    global _shutdowns
     with _mutex:
-        if _child is None:
-            return
-        run_id, process, run_dir = _child
-        if process.poll() is None:
-            _stop(process)
-            _fail(
-                run_id,
-                f"The API shut down while this run was in progress.\n{_log_tail(run_dir)}",
-            )
-        _tick(claim=False)  # records an exit that beat us, and releases the lock
+        _shutdowns += 1
+        _end_child()
+
+
+def _end_child() -> None:
+    """Stop the run in progress and record it as failed. The caller holds ``_mutex``."""
+    if _child is None:
+        return
+    run_id, process, run_dir = _child
+    if process.poll() is None:
+        _stop(process)
+        _fail(run_id, f"The API shut down while this run was in progress.\n{_log_tail(run_dir)}")
+    _tick(claim=False)  # records an exit that beat us, and releases the lock
 
 
 def _stop(process: subprocess.Popen) -> None:
@@ -152,13 +179,14 @@ def _stop(process: subprocess.Popen) -> None:
         process.wait()
 
 
-def _tick(claim: bool = True) -> None:
+def _tick(claim: bool = True) -> tuple[dict, IO[bytes]] | None:
+    """Record a finished run; return the next one claimed, for the caller to start."""
     global _child, _child_lock
     if _child is not None:
         run_id, process, run_dir = _child
         code = process.poll()
         if code is None:
-            return
+            return None
         if code == 0:
             load_run(run_id)  # completes the run only if its results load
         else:
@@ -168,18 +196,7 @@ def _tick(claim: bool = True) -> None:
             _child_lock.close()  # only now: the outcome is recorded
 
     _fail_abandoned()
-    claimed = _claim_next() if claim else None
-    if claimed is None:
-        return
-    run, lock = claimed
-    try:
-        process = _start(run, lock.fileno())
-        _child = (run["run_id"], process, Path(run["work_dir"]).parent)
-        _child_lock = lock
-    except Exception as exc:  # noqa: BLE001 — a claimed run must not stay RUNNING
-        logger.exception("local_runner: could not start run %s", run["run_id"])
-        _fail(run["run_id"], f"Could not start the run: {exc}")
-        lock.close()
+    return _claim_next() if claim else None
 
 
 def _lock(run_dir: Path) -> IO[bytes]:
@@ -268,7 +285,9 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         raise ValueError("the catalog entry no longer names a pipeline in this repo")
 
     samplesheet = run_dir / "samplesheet.csv"
-    scrubbed = _write_samplesheet(samplesheet, run["sample_ids"])
+    scrubbed = _write_samplesheet(
+        samplesheet, run["sample_ids"], single_ok=pipeline.name == "scrubber"
+    )
     # Access to the outputs is decided on what the pipeline read, not on what the
     # sample says later.
     execute_write(
@@ -282,6 +301,9 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         "input": str(samplesheet),
         "outdir": run["result_uri"],
         "refdata": str(reference_root()),
+        "hostile_index": str(
+            jackpot_refdata.directory(jackpot_refdata.HOSTILE_INDEX, reference_root())
+        ),
     }
     params.write_text(json.dumps((run["parameters"] or {}) | fixed))
 
@@ -314,17 +336,82 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         )
 
 
-def _write_samplesheet(path: Path, sample_pks: list[int]) -> dict[str, str]:
-    """One ``sample,fastq_1,fastq_2,scrubbed`` row per sample, from its file references.
+# What the sequencing platform says about read length. "Other" says nothing.
+_READ_TYPES = {
+    "Illumina": "short_read",
+    "Ion_Torrent": "short_read",
+    "Oxford_Nanopore": "long_read",
+    "PacBio": "long_read",
+}
+
+
+# No short-read platform reaches this, merged mates included.
+_LONGEST_SHORT_READ = 1000
+# 2x300 is the longest Illumina read. A file with nothing longer is not long-read data.
+_LONGEST_ILLUMINA_READ = 301
+
+
+def _longest_read(path: str) -> int:
+    """The longest read of a FASTQ, read in full under the upload limits.
+
+    In full because the first records could be arranged to say anything, and
+    bounded because a registered file has passed no upload check.
+    """
+    settings = get_settings()
+    stats = check_sequence_file(
+        Path(path),
+        "FASTQ",
+        compressed=is_gzip_name(path),
+        max_decompressed_bytes=settings.max_upload_decompressed_bytes,
+        max_compression_ratio=settings.max_upload_compression_ratio,
+        max_reads=settings.max_upload_reads,
+        deadline=deadline_in(settings.upload_check_timeout_seconds),
+    )
+    return stats.longest if stats else 0  # a FASTQ always has them
+
+
+def _check_read_type(sample_id: str, read_type: str, paths: list[str]) -> None:
+    """Refuse reads that are not what their aligner takes.
+
+    ``read_type`` comes from the platform the submitter declared, and the wrong
+    aligner leaves human reads in a sample that is then marked COMPLETE.
+    """
+    if read_type == "long_read" and len(paths) > 1:
+        raise ValueError(
+            f"sample {sample_id} is a pair of long reads by its sequencing_platform; "
+            "the scrubber takes long reads as one file"
+        )
+    for path in paths:
+        longest = _longest_read(path)
+        if read_type == "long_read" and longest <= _LONGEST_ILLUMINA_READ:
+            raise ValueError(
+                f"sample {sample_id} is long reads by its sequencing_platform, but no read "
+                f"is longer than {longest} bases"
+            )
+        if read_type != "long_read" and longest > _LONGEST_SHORT_READ:
+            raise ValueError(
+                f"sample {sample_id} has a read of {longest} bases, which is not short-read data; "
+                "check its sequencing_platform"
+            )
+
+
+def _write_samplesheet(path: Path, sample_pks: list[int], single_ok: bool) -> dict[str, str]:
+    """One ``sample,fastq_1,fastq_2,read_type,scrubbed`` row per sample, from its files.
 
     ``scrubbed`` is ``true`` when the scrubber has cleaned the reads in the row, and is
     how a pipeline knows it may keep something derived from them.
+
+    A sample is one R1/R2 pair. With ``single_ok`` it may instead be one FASTQ of
+    any direction, written with an empty ``fastq_2``; its platform must then say
+    whether the reads are long, and no file may be left out of the row. The reads
+    themselves must agree with the platform (:func:`_check_read_type`).
 
     Returns ``{sample pk: scrub_status}`` as the reads were taken.
     """
     rows = execute_query(
         """
-        SELECT s.id, s.sample_id, s.scrub_status, f.uri, f.read_direction
+        SELECT s.id, s.sample_id, s.scrub_status, s.sequencing_platform,
+               f.uri, f.read_direction, f.file_type
         FROM samples s
         LEFT JOIN sample_files f
           ON f.sample_id_fk = s.id
@@ -343,10 +430,27 @@ def _write_samplesheet(path: Path, sample_pks: list[int]) -> dict[str, str]:
 
     with path.open("w", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["sample", "fastq_1", "fastq_2", "scrubbed"])
+        writer.writerow(["sample", "fastq_1", "fastq_2", "read_type", "scrubbed"])
         for sample_id, files in samples.items():
             if not is_safe_sample_id(sample_id):
                 raise ValueError(f"unsafe sample id {sample_id!r}. {SAMPLE_ID_RULE}")
+            read_type = _READ_TYPES.get(files[0]["sequencing_platform"], "")
+            scrubbed = str(files[0]["scrub_status"] == "COMPLETE").lower()
+            if single_ok and len(files) == 1 and files[0]["file_type"] == "FASTQ":
+                if not read_type:
+                    raise ValueError(
+                        f"sample {sample_id} has one read file and its sequencing_platform "
+                        "does not say whether the reads are long or short"
+                    )
+                only = _local_path(files[0]["uri"])
+                _check_read_type(sample_id, read_type, [only])
+                writer.writerow([sample_id, only, "", read_type, scrubbed])
+                continue
+            if single_ok and len(files) > 2:
+                raise ValueError(
+                    f"sample {sample_id} has {len(files)} read files; the scrubber takes "
+                    "one R1/R2 pair or one file"
+                )
             reads = []
             for direction in ("R1", "R2"):
                 uris = [f["uri"] for f in files if f["read_direction"] == direction]
@@ -356,8 +460,9 @@ def _write_samplesheet(path: Path, sample_pks: list[int]) -> dict[str, str]:
                         f"sample {sample_id} needs exactly one {direction} file, found {len(uris)}"
                     )
                 reads.append(_local_path(uris[0]))
-            scrubbed = str(files[0]["scrub_status"] == "COMPLETE").lower()
-            writer.writerow([sample_id, *reads, scrubbed])
+            if single_ok:
+                _check_read_type(sample_id, read_type, reads)
+            writer.writerow([sample_id, *reads, read_type, scrubbed])
     return {str(row["id"]): row["scrub_status"] for row in rows}
 
 

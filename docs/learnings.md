@@ -4391,6 +4391,36 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 
 ---
 
+## Scrubber on Hostile (human-t2t-hla-argos985) — 2026-12-30
+**What was built:** the scrubber pipeline runs `hostile clean` against a pinned index that `jackpot refdata` fetches, and the loader reads the counts from Hostile's own log.
+**Key decisions:**
+- `--very-sensitive-local` is passed to Hostile. Its default end-to-end preset left 551 of 50,000 spiked human pairs (1.1%) and lost no *E. coli*.
+- The switch did not move either number on the spike fixture: 103 human pairs left (0.21%) and 4 of 1,000 *E. coli* lost, identical read names to bowtie2 against the plain genome. None of the 103 aligns to any of the 19,184 HLA alleles in the index, and the four lost *E. coli* pairs are not in the masked regions.
+- `argos985` masks the human reference where it matches bacterial 150-mers. It does not add microbial decoys.
+- The pinned SHA-256 is the authority, not the repository's `manifest.json`: `HOSTILE_REPOSITORY_URL` changes where the bytes come from, not which bytes are accepted. A mirror needs the files, over HTTPS; `jackpot` does not read its manifest.
+- `HOSTILE_CACHE_DIR` must be set for both `jackpot refdata` and the API process. Files are moved into it one by one, so other Hostile indexes there survive.
+**Watch out for:**
+- Hostile counts reads, not pairs, and reads its counts from process substitutions it does not wait for. The process script checks both numbers against the files.
+- Hostile publishes plain `.tar`; the fake archives in tests were all gzip, and only the real fetch showed that extraction refused it.
+
+## Long-read and single-end scrubbing — 2026-12-30
+**What was built:** the scrubber takes a one-file sample: minimap2 then bowtie2 for Oxford Nanopore and PacBio, bowtie2 for Illumina and Ion Torrent.
+**Key decisions:**
+- The samplesheet is `sample,fastq_1,fastq_2,read_type`; a one-file sample has an empty `fastq_2`. `read_type` comes from `samples.sequencing_platform`. `Other` is refused as a single file: the wrong aligner leaves human reads behind and still says `COMPLETE`.
+- Long reads get both aligners over every read, not a length or proportion threshold. minimap2 alone left 6.7% of 150 bp human reads at 1% error; bowtie2 local left 0.0%. The table is in `pipelines/nextflow/scrubber/main.nf`. The loader refuses a long-read log that does not show both.
+- The platform is the submitter's claim, so the runner reads every file first, with the upload's own bounded parser (`check_sequence_file`): a short-read platform (or a pair) with a read over 1000 bases is refused, as is a long-read platform with no read over 301, or a pair of long reads. 1000 is where bowtie2 local still left no more than at 301 bases.
+- Reading holds no `_mutex`; a run whose start overlaps API shutdown is stopped and failed.
+- Only the scrubber admits a one-file sample. The file is selected by count, not `read_direction`, which is NULL for an uploaded long-read file.
+- A one-file sample's counts are `reads_in`, `reads_out`, `reads_removed`; a pair's stay `read_pairs_*`.
+- The loader refuses to mark a sample scrubbed if `fastq_r1_uri` or `fastq_r2_uri` names a file no file row records. Vacuum deletes what a file row records as the sample's own (`uri`, `raw_uri`, `original_uri`, `alternate_uris`); before, it read only the first two. The content-hash merge moves another sample's locations into the survivor's `alternate_uris`, so the aliases of a row that was ever a merge survivor (by its audit entry) are kept and reported as `storage_not_proven` in the deletion report. Recording the sample per location needs a migration.
+- A `samples` URI column is no proof of ownership: vacuum keeps a column that names an unproven object, and ingest no longer takes `raw_fastq_uri` or `consensus_fasta_uri` from the client. The deletion report gives counts (`storage_not_proven_count`, `storage_kept_shared_count`, `storage_merged_away_count`), never the locations, and `content_erased` is false while any is non-zero or a delete is pending. A merge that recorded no owner counts against every sample that existed then, and a hard-delete row without the newer keys is unverified: unrecorded is not none. Vacuum now deletes a `file://` object inside `local_storage_root` once symlinks are resolved (the #482 case); anything else is listed as skipped and also blocks the attestation. `/register` no longer takes either column from the metadata.
+**Watch out for:**
+- Building the minimap2 index was OOM-killed in a 12 GiB Colima VM. The real long-read test passed with a `.mmi` built on the host (`mappy`, same index format).
+- bowtie2 on long reads is slow (about 0.1 Mbp/s on 4 threads for bacterial reads). Splitting by length (bowtie2 only under about 2000 bases) would cut it, at up to 0.3% of 10%-error human reads of 2000 bases.
+- The removal table is from reads simulated from the reference itself; real long reads are not measured.
+- A scrub reads each file under the upload limits (`max_upload_reads`, `max_upload_decompressed_bytes`, `upload_check_timeout_seconds`), so a registered file beyond them is refused.
+- Vacuum still skips `file://` URIs (#482), so originals on local disk survive erasure.
+
 ## Screening is switchable at launch — 2026-12-30
 **What was built:** the isolate pipeline takes `--screening` (default true); a launch with `"parameters": {"screening": false}` skips commec, and the backend stores and audits that.
 **Key decisions:**

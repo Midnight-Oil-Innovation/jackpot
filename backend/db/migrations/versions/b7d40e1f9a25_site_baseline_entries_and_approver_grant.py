@@ -15,7 +15,7 @@ same shape as ``cab9f75533cb``. The group, verb and source are literals so the
 migration produces the same rows whatever the preset later says.
 
 Revision ID: b7d40e1f9a25
-Revises: 64ed2dc8e9fc
+Revises: 6e592e328aec
 Create Date: 2026-12-30
 """
 
@@ -27,7 +27,7 @@ from sqlalchemy import text
 from backend.authz.scope import lab_scope_sql
 
 revision: str = "b7d40e1f9a25"  # pragma: allowlist secret
-down_revision: str | None = "64ed2dc8e9fc"  # pragma: allowlist secret
+down_revision: str | None = "6e592e328aec"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
