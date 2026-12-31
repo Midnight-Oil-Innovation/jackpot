@@ -72,8 +72,12 @@ spread above is what the database gives, not a statement about the mix.
   anomaly. `tests/test_metagenomics_fixture.py` fails if a later sample is added.
 - **One run per sample.** ENA holds a second run (SRR319...) of each library; it is the same
   sample.
-- **Human reads are not masked.** 0.7% to 2.2% of pairs in those checks, from a catchment of
-  about 4 million people. Host-deplete before storing anything derived from the reads.
+- **Human reads are not masked.** 0.7% to 2.2% of pairs in the 50,000-pair checks; 0.5% in
+  the 1,000,000-pair cut of SRR31712310 measured here (4,901 of 977,320 pairs that survived
+  trimming went to Homo sapiens, 6,221 after Bracken). The catchment is about 4 million
+  people. Host-deplete before storing anything derived from the reads.
+- **Measured:** SRR31712310 (2023-12-03), 1,000,000 pairs: 81.0% of pairs unclassified.
+  The 50,000-pair check of the same run gave 78.2%, so these figures move with the cut.
 - **Cut:** the first 1,000,000 pairs of runs of 0.7 to 1.4 billion pairs: one tile.
 - **Licence:** the data paper is CC BY-NC-ND 4.0. SecureBio states no data licence for the
   sequences. This is why the reads are fetched and not committed.
@@ -93,8 +97,9 @@ data-sovereignty claims rule out. Do not use it.
 
 Checked directly: every run's listing, instrument, date and md5 on the ENA portal; the
 population and sampling statements and the licences, in the full text of the two papers;
-the mock community and ERR3562861 measurements above, by running this pipeline.
+the mock community, ERR3562861 and SRR31712310 measurements above, by running this pipeline.
 
 Carried over from earlier recon and not repeated: the Los Angeles unclassified and human
-percentages (50,000-pair checks of six runs), the description of CASPER, and the
+percentages for the other runs (50,000-pair checks of six runs), including the rise across
+the platform change, the description of CASPER, and the
 Copenhagen site-to-run mapping, which rests on matching the paper's coordinates to ENA's.

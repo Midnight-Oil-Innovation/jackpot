@@ -25,7 +25,9 @@
 #     --data-urlencode fields=run_accession,sample_accession,study_accession,instrument_model,library_layout,library_strategy,library_source,library_selection,read_count,fastq_bytes,fastq_md5,fastq_ftp,collection_date,location \
 #     --data-urlencode format=tsv
 #
-# ENA's FTP drops parallel connections, so this fetches serially with retries.
+# ENA's FTP drops parallel connections, and sometimes stalls one, so this fetches
+# serially, gives up on a transfer that stays under 10 kB/s for 30 s, and tries each
+# file three times.
 #
 # FETCH_RECORD=<file> appends the cut md5s to <file> instead of checking them,
 # for the maintainer who changes a series.
@@ -51,7 +53,7 @@ while IFS=$'\t' read -r s run _ _ _ _ pairs dir _ _ want1 want2; do
             [[ -f "$name" ]] && break
             # head closes the pipe early, so curl and gunzip "fail" by design. A
             # real failure (ENA drops connections) shows up as a short file.
-            { curl -sS --retry 5 --retry-connrefused "https://$dir/${run}_${mate}.fastq.gz" | gunzip -c || true; } 2>/dev/null |
+            { curl -sS --retry 5 --retry-connrefused --speed-time 30 --speed-limit 10000 "https://$dir/${run}_${mate}.fastq.gz" | gunzip -c || true; } 2>/dev/null |
                 head -n "$lines" | gzip -n >"$name.part"
             got=$(gunzip -c "$name.part" | wc -l | tr -d ' ')
             if [[ "$got" == "$lines" ]]; then
