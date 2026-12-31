@@ -12,8 +12,9 @@ in the same transaction, so nothing reads the originals under that status.
 The parsers are written here because the backend may not import from
 ``pipelines/`` (Rules 46 and 54). The read pipelines report through MultiQC,
 the isolate pipeline adds, per sample, a QUAST report, the Kraken2 and Bracken
-reports, an ``mlst`` call and the raw AMRFinderPlus table, and the scrubber writes
-read-pair counts of its own. The AMRFinderPlus table is read directly:
+reports, an ``mlst`` call and the raw AMRFinderPlus table, the metagenomics
+pipeline a Kraken2 report and a Bracken table, and the scrubber writes read-pair
+counts of its own. The AMRFinderPlus table is read directly:
 hAMRonization drops the virulence genes and the ``INTERNAL_STOP`` rows this loader
 exists to keep.
 """
@@ -21,6 +22,7 @@ exists to keep.
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 import logging
 import re
@@ -30,7 +32,9 @@ from pathlib import Path
 from typing import Any
 
 import jackpot_refdata
+from sqlalchemy import text
 
+from backend import screening
 from backend.audit import AuditActions, log_audit
 from backend.database import execute_query, execute_write, get_db
 from backend.deletion import lock_live_samples
@@ -38,6 +42,7 @@ from backend.ingest_files import register_file
 from backend.pipeline_results_loader import _infer_file_type
 from backend.pipeline_schemas import RESULT_SCHEMAS
 from backend.result_reads import (
+    KRAKEN2_DATABASE,
     MULTIQC_REPORT,
     output_dir,
     output_file,
@@ -52,10 +57,25 @@ LOAD_FAILED = "Loading results failed: "
 
 MULTIQC_DATA = "multiqc/multiqc_data/multiqc_data.json"
 
-# The database the isolate pipeline classifies with.
-_KRAKEN2_DATABASE = "kraken2-standard-8gb"
-
 _MLST_ALLELE = re.compile(r"^(?P<locus>[^()\s]+)\((?P<allele>.*)\)$")
+
+# Bracken's taxonomy_lvl codes, as the taxprofiler parser names them.
+_BRACKEN_RANKS = {
+    "D": "domain",
+    "P": "phylum",
+    "C": "class",
+    "O": "order",
+    "F": "family",
+    "G": "genus",
+    "S": "species",
+}
+_BRACKEN_COLUMNS = {"name", "taxonomy_id", "taxonomy_lvl", "new_est_reads", "fraction_total_reads"}
+# detection_inputs columns that hold JSON.
+_JSONB = {"tool_versions", "database_versions", "kmer_vector"}
+# An Illumina read name: instrument:run:flowcell:lane:tile:x:y, then for
+# CASAVA 1.8 and later " 1:N:0:<index>".
+_READ_BATCH = re.compile(r"(?:^|[\s@])([^\s:@]+:\d+:[^\s:]+):\d+:\d+:\d+:\d+")
+_READ_INDEX = re.compile(r"\s[12]:[YN]:\d+:([ACGTN+]+)\b")
 
 # Row label in QUAST's report.tsv -> assembly_qc column. "# N's per 100 kbp" is
 # left out on purpose: it is a rate, and n_count is a number of bases.
@@ -310,6 +330,145 @@ def _upsert(table: str, run_id: str, row: dict, key: tuple[str, ...], db) -> Non
     )
 
 
+def parse_kraken2_report(path: Path) -> tuple[int, float]:
+    """``(read pairs classified or not, share left unclassified)`` of a Kraken2 report.
+
+    The report counts a pair once. No unclassified line means none were.
+    """
+    unclassified = classified = 0
+    for line in path.read_text().splitlines():
+        fields = line.split("\t")
+        if len(fields) < 6:
+            continue
+        if fields[3] == "U":
+            unclassified = int(fields[1])
+        elif fields[3] == "R":
+            classified = int(fields[1])
+    total = unclassified + classified
+    if not total:
+        raise ValueError(f"{path.name} reports no reads")
+    return total, unclassified / total
+
+
+def parse_bracken(path: Path) -> list[dict]:
+    """``taxonomic_profile`` fields of each taxon of a Bracken table."""
+    with path.open(newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        if missing := _BRACKEN_COLUMNS - set(reader.fieldnames or ()):
+            raise ValueError(f"{path.name} has no column {', '.join(sorted(missing))}")
+        return [
+            {
+                "taxon_id": row["taxonomy_id"],
+                "taxon_name": row["name"],
+                "rank": _BRACKEN_RANKS.get(row["taxonomy_lvl"], row["taxonomy_lvl"]),
+                "abundance_percent": round(float(row["fraction_total_reads"]) * 100, 4),
+                "read_count": int(float(row["new_est_reads"])),
+            }
+            for row in reader
+        ]
+
+
+def read_name_fields(reads: Path | None) -> tuple[str | None, str | None]:
+    """``(batch, library index)`` from the first read name of a FASTQ, else Nones.
+
+    The batch is instrument:run:flowcell. Reads that were renamed on their way
+    into a public archive may carry neither.
+    """
+    if reads is None:
+        return None, None
+    try:
+        with gzip.open(reads, "rt") as handle:
+            name = handle.readline()
+    except (OSError, EOFError, UnicodeDecodeError):
+        return None, None
+    batch, index = _READ_BATCH.search(name), _READ_INDEX.search(name)
+    return (batch.group(1) if batch else None), (index.group(1) if index else None)
+
+
+def _load_composition(run: dict, sample_id: str, db) -> None:
+    stem = f"{sample_id}_{KRAKEN2_DATABASE}"
+    report = _required_output(run, f"kraken2/{stem}.kraken2.report.txt")
+    table = _required_output(run, f"bracken/{stem}.bracken.tsv")
+    versions = {
+        tool: _required_output(run, f"{tool}/{sample_id}.{tool}.version").read_text().strip()
+        for tool in ("kraken2", "bracken")
+    }
+    total, unclassified = parse_kraken2_report(report)
+    [sample] = execute_query(
+        "SELECT wwtp_name, date_collected, sequencing_instrument, sequencing_platform "
+        "FROM samples WHERE sample_id = :sample_id",
+        {"sample_id": sample_id},
+        conn=db,
+    )
+    site = {"collection_site_key": sample["wwtp_name"], "collection_date": sample["date_collected"]}
+
+    taxa = [
+        RESULT_SCHEMAS["taxonomic_profile"]
+        .model_validate(
+            {
+                **taxon,
+                **site,
+                "sample_id": sample_id,
+                "reference_database": KRAKEN2_DATABASE,
+                "tool_name": "bracken",
+                "tool_version": versions["bracken"],
+            }
+        )
+        .model_dump()
+        for taxon in parse_bracken(table)
+    ]
+    # Delete first: a taxon the table no longer lists must not survive a reload.
+    execute_write(
+        "DELETE FROM taxonomic_profile "
+        "WHERE run_id = :run_id AND sample_id = :sample_id AND tool_name = 'bracken'",
+        {"run_id": run["run_id"], "sample_id": sample_id},
+        conn=db,
+    )
+    if taxa:
+        columns = ["run_id", *taxa[0]]
+        db.execute(
+            text(
+                f"INSERT INTO taxonomic_profile ({', '.join(columns)}) "  # noqa: S608 — schema field names
+                f"VALUES ({', '.join(f':{c}' for c in columns)})"
+            ),
+            [{"run_id": run["run_id"], **taxon} for taxon in taxa],
+        )
+
+    batch, index = read_name_fields(output_file(run, f"fastp/{sample_id}_R1.trimmed.fastq.gz"))
+    inputs = (
+        RESULT_SCHEMAS["detection_inputs"]
+        .model_validate(
+            {
+                **site,
+                "sample_id": sample_id,
+                "total_reads": total,
+                "unclassified_fraction": unclassified,
+                "platform": sample["sequencing_instrument"] or sample["sequencing_platform"],
+                "batch": batch,
+                "library_index": index,
+                "tool_versions": versions,
+                "database_versions": {
+                    KRAKEN2_DATABASE: jackpot_refdata.CATALOG[KRAKEN2_DATABASE].version
+                },
+            }
+        )
+        .model_dump()
+    )
+    columns = ["run_id", *inputs]
+    values = [f"CAST(:{c} AS JSONB)" if c in _JSONB else f":{c}" for c in columns]
+    execute_write(
+        f"INSERT INTO detection_inputs ({', '.join(columns)}) "  # noqa: S608 — schema field names
+        f"VALUES ({', '.join(values)}) "
+        "ON CONFLICT (run_id, sample_id) DO UPDATE SET "
+        + ", ".join(f"{c} = EXCLUDED.{c}" for c in inputs),
+        {
+            "run_id": run["run_id"],
+            **{k: json.dumps(v) if k in _JSONB and v is not None else v for k, v in inputs.items()},
+        },
+        conn=db,
+    )
+
+
 def _tool_output(run: dict, tool: str, sample_id: str) -> tuple[Path, dict]:
     """A tool's table for one sample and the versions the pipeline recorded beside it."""
     table = _required_output(run, f"{tool}/{sample_id}.tsv")
@@ -366,7 +525,7 @@ def _load_species(run: dict, sample_id: str, db) -> None:
     """
     kraken = parse_kraken_report(_required_output(run, f"kraken2/{sample_id}_report.txt"))
     bracken = parse_kraken_report(_required_output(run, f"bracken/{sample_id}_report.txt"))
-    database = f"{_KRAKEN2_DATABASE} {jackpot_refdata.CATALOG[_KRAKEN2_DATABASE].version}"
+    database = f"{KRAKEN2_DATABASE} {jackpot_refdata.CATALOG[KRAKEN2_DATABASE].version}"
     genus, species = top_genus_and_species(bracken)
     for taxon in (genus, species):
         # tool_version stays empty: the report does not say which Bracken wrote it.
@@ -413,6 +572,33 @@ def _load_assembly(run: dict, sample_id: str, db) -> None:
         },
         ("run_id", "sample_id"),
         db,
+    )
+
+
+_SCREENING_JSON = ("stages", "flags", "database_revisions")
+
+
+def _load_screening(run: dict, sample_id: str, db) -> None:
+    """Store what commec made of the contigs. Never raises: screening informs, it does not
+    gate, so a missing or unreadable result is stored as an incomplete screen and the run
+    completes with everything else it produced."""
+    row = screening.row(
+        sample_id,
+        screening.read(
+            output_file(run, f"screening/{sample_id}/{sample_id}.commec.json"),
+            output_file(run, f"assembly/{sample_id}/shovill/{sample_id}.contigs.fa"),
+        ),
+    )
+    row = {k: (json.dumps(v) if k in _SCREENING_JSON else v) for k, v in row.items()}
+    columns = ["run_id", *row]
+    placeholders = [f"CAST(:{c} AS JSONB)" if c in _SCREENING_JSON else f":{c}" for c in columns]
+    execute_write(
+        f"INSERT INTO screening_results ({', '.join(columns)}) "  # noqa: S608 — schema field names
+        f"VALUES ({', '.join(placeholders)}) "
+        "ON CONFLICT (run_id, sample_id) DO UPDATE SET "
+        + ", ".join(f"{c} = EXCLUDED.{c}" for c in row),
+        {"run_id": run["run_id"], **row},
+        conn=db,
     )
 
 
@@ -526,6 +712,9 @@ def _load(run_id: str, status: str, db) -> None:
             _load_species(run, sample_id, db)
             _load_typing(run, sample_id, db)
             _load_genes(run, sample_id, db)
+            _load_screening(run, sample_id, db)
+        elif run["pipeline_name"] == "jackpot-metagenomics":
+            _load_composition(run, sample_id, db)
 
     execute_write(
         """

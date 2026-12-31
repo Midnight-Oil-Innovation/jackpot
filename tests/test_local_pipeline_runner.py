@@ -38,6 +38,8 @@ R1 = "SRR2584863_R1.fastq.gz"
 R2 = "SRR2584863_R2.fastq.gz"
 # A real QUAST report, shared with the parser tests in pipelines/.
 QUAST_REPORT = REPO_ROOT / "pipelines/tests/fixtures/bactopia/assembly/AZ-BACT-001/quast/report.tsv"
+# Contigs and the commec result for them, from one real run (see fixtures/commec/README.md).
+COMMEC_FIXTURES = REPO_ROOT / "tests" / "fixtures" / "commec"
 
 # Real Kraken2 and Bracken reports on 20,000 read pairs of the isolate fixture.
 ISOLATE_REPORTS = REPO_ROOT / "tests" / "fixtures" / "isolate"
@@ -48,10 +50,15 @@ BRACKEN_REPORT = ISOLATE_REPORTS / "SRR7706409.bracken.report.txt"
 # SAMN09847863, the isolate of pipelines/nextflow/isolate/fixture/fetch.sh.
 ISOLATE_FIXTURES = REPO_ROOT / "tests/fixtures/isolate"
 
+# Real Kraken2 and Bracken output for 250,000 pairs of a mock community
+# (pipelines/nextflow/metagenomics/fixture, series "mock"), and the versions that
+# printed.
+METAGENOMICS = REPO_ROOT / "pipelines/tests/fixtures/metagenomics"
+
 # Writes what it was handed into the output directory, so a test can read it
 # back through the run's result_uri.
 STUB_NEXTFLOW = f"""#!{sys.executable}
-import csv, json, os, signal, sys, time
+import csv, gzip, json, os, signal, sys, time
 from pathlib import Path
 
 args = sys.argv[1:]
@@ -92,14 +99,25 @@ reported = rows[:-1] if params.get("stub_drop_last") else rows
 ))
 if Path(value("run")).name == "isolate":
     report = Path({str(QUAST_REPORT)!r}).read_text()
+    # stub_commec names a canned commec result; its contigs are the ones it screened.
+    canned = params.get("stub_commec")
+    contigs = (
+        Path({str(COMMEC_FIXTURES)!r}) / "contigs.fa.gz" if canned else None
+    )
+    fasta = gzip.open(contigs, "rt").read() if canned else ">contig00001\\nACGT\\n"
     for row in rows[:-1] if params.get("stub_drop_quast") else rows:
         sample = row["sample"]
         for tool, name, text in (
-            ("shovill", sample + ".contigs.fa", ">contig00001\\nACGT\\n"),
+            ("shovill", sample + ".contigs.fa", fasta),
             ("quast", "report.tsv", report),
         ):
             (outdir / "assembly" / sample / tool).mkdir(parents=True)
             (outdir / "assembly" / sample / tool / name).write_text(text)
+        if canned:
+            (outdir / "screening" / sample).mkdir(parents=True)
+            (outdir / "screening" / sample / (sample + ".commec.json")).write_text(
+                Path(canned).read_text()
+            )
     # Real tool output for NCBI's assembly of the fixture isolate.
     tools = (("mlst", "2.35.0", "2025-12-29"), ("amrfinderplus", "4.2.7", "2026-10-29.1"))
     for tool, version, database in tools:
@@ -123,6 +141,26 @@ if Path(value("run")).name == "isolate":
         for row in rows:
             if not params.get("stub_drop_" + tool):
                 (outdir / tool / (row["sample"] + "_report.txt")).write_text(text)
+if Path(value("run")).name == "metagenomics":
+    import gzip
+    fixture = Path({str(METAGENOMICS)!r})
+    db = "kraken2-standard-8gb"
+    for row in rows:
+        sample = row["sample"]
+        for tool, name, source in (
+            ("kraken2", sample + "_" + db + ".kraken2.report.txt", "mock.kraken2.report.txt"),
+            ("kraken2", sample + ".kraken2.version", "kraken2.version"),
+            ("bracken", sample + "_" + db + ".bracken.tsv", "mock.bracken.tsv"),
+            ("bracken", sample + ".bracken.version", "bracken.version"),
+        ):
+            if params.get("stub_drop_bracken") and row is rows[-1] and tool == "bracken":
+                continue
+            (outdir / tool).mkdir(exist_ok=True)
+            (outdir / tool / name).write_text((fixture / source).read_text())
+        # An Illumina read name, with the sample's library index at the end.
+        with gzip.open(outdir / "fastp" / (sample + "_R1.trimmed.fastq.gz"), "wt") as handle:
+            name = "@SRR1.1 A00850:354:H33MVDSXC:4:1101:2808:1000 1:N:0:ATCACG"
+            handle.write(name + "\\nACGT\\n+\\nFFFF\\n")
 (outdir / "received.json").write_text(json.dumps(
     {{"argv": args, "params": params, "samples": rows,
       "config": Path(value("-c")).read_text()}}

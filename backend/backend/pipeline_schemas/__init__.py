@@ -14,9 +14,11 @@ class from this dict to validate incoming payloads.
 
 from .amr import AMRResult
 from .assembly_qc import AssemblyQC
+from .detection_inputs import DetectionInputs
 from .mag_qc import MAGQC
 from .nextclade import NextcladeResult
 from .pangolin import PangolinResult
+from .screening_results import ScreeningResult
 from .taxonomic_profile import TaxonomicProfile
 from .tb_typing import TBTypingResult
 from .typing_result import TypingResult
@@ -31,16 +33,20 @@ RESULT_SCHEMAS: dict[str, type] = {
     "assembly_qc": AssemblyQC,
     "mag_qc": MAGQC,
     "taxonomic_profile": TaxonomicProfile,
+    "detection_inputs": DetectionInputs,
     "wastewater_lineage_abundance": WastewaterLineageAbundance,
+    "screening_results": ScreeningResult,
 }
 
 __all__ = [
     "RESULT_SCHEMAS",
     "AMRResult",
     "AssemblyQC",
+    "DetectionInputs",
     "MAGQC",
     "NextcladeResult",
     "PangolinResult",
+    "ScreeningResult",
     "TaxonomicProfile",
     "TBTypingResult",
     "TypingResult",

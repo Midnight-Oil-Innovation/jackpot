@@ -1,13 +1,14 @@
 // JACKPOT bacterial isolate pipeline: read trimming (fastp), assembly (Shovill),
 // assembly metrics (QUAST), species and contamination (Kraken2, Bracken), MLST,
-// AMRFinderPlus and a MultiQC report on the reads.
+// AMRFinderPlus, screening of the contigs for sequences of concern (commec) and a
+// MultiQC report on the reads.
 //
 //   --input      CSV samplesheet with the columns sample,fastq_1,fastq_2
 //   --outdir     where fastp/, assembly/<sample>/, kraken2/, bracken/, mlst/,
-//                amrfinderplus/ and multiqc/ are written
+//                amrfinderplus/, screening/<sample>/ and multiqc/ are written
 //   --min_length fastp --length_required
 //   --refdata    the `jackpot refdata` directory; needs kraken2-standard-8gb,
-//                mlst and amrfinderplus, which are read, never written and never
+//                mlst, amrfinderplus and commec, which are read, never written and never
 //                downloaded
 //   --kraken2_memory_mapping
 //                read Kraken2's 7.5 GB table from disk, for a container VM that
@@ -33,6 +34,7 @@ params.min_length = 15
 params.kraken2_memory_mapping = false
 
 include { samplesheet; FASTP; MULTIQC } from '../modules/reads'
+include { SCREENING } from '../modules/screening'
 
 // Shovill and QUAST are published for amd64 only.
 def amd64() {
@@ -239,5 +241,6 @@ workflow {
     BRACKEN(KRAKEN2.out.join(lengths), db)
     MLST(SHOVILL.out, refdb('mlst'))
     AMRFINDERPLUS(SHOVILL.out, refdb('amrfinderplus'))
+    SCREENING(SHOVILL.out)
     MULTIQC(FASTP.out.json.collect())
 }

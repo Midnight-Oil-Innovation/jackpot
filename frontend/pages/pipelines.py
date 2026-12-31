@@ -145,6 +145,116 @@ def _render_overview(run: dict) -> None:
         st.warning("Run failed — use the **Resume** button to retry from last checkpoint.")
 
 
+TOP_TAXA = 10
+
+
+def _render_composition(typed: dict) -> None:
+    """Each sample's most abundant taxa and its unclassified fraction."""
+    profile = typed.get("taxonomic_profile")
+    if not profile:
+        return
+    unclassified = {
+        i["sample_id"]: i["unclassified_fraction"] for i in typed.get("detection_inputs", [])
+    }
+    st.subheader("Composition")
+    for sample_id in sorted({r["sample_id"] for r in profile}):
+        top = sorted(
+            (r for r in profile if r["sample_id"] == sample_id),
+            key=lambda r: r["abundance_percent"] or 0,
+            reverse=True,
+        )[:TOP_TAXA]
+        rows = [
+            {
+                "Taxon": t["taxon_name"],
+                "Reads": t["read_count"],
+                "Abundance (%)": t["abundance_percent"],
+            }
+            for t in top
+        ]
+        if unclassified.get(sample_id) is not None:
+            st.metric(f"Unclassified reads, {sample_id}", f"{unclassified[sample_id]:.1%}")
+        st.bar_chart(rows, x="Taxon", y="Abundance (%)")
+        st.dataframe(rows, hide_index=True)
+    st.caption(
+        "Bracken species estimates. Abundance is a share of the reads Bracken placed, "
+        "so the unclassified reads are not in it."
+    )
+
+
+_SCREENING_STAGES = {
+    "biorisk": "Biorisk search",
+    "protein_taxonomy": "Protein taxonomy search",
+    "nucleotide_taxonomy": "Nucleotide taxonomy search",
+    "low_concern": "Low-concern search (clears earlier flags)",
+}
+
+
+def _render_screening(results: dict, run: dict) -> None:
+    """What commec made of the contigs, and which of its stages ran.
+
+    Only a screen that ran every stage over every contig is shown as clear. Anything
+    less says so, and says it is not cleared: a missing result must not read as a pass.
+    """
+    if run.get("pipeline_name") != "jackpot-isolate":
+        return
+    rows = (results.get("typed") or {}).get("screening_results") or []
+    if not rows:
+        if run.get("status") == "COMPLETED":
+            st.info("This run has not been screened: no screening result was recorded for it.")
+        elif run.get("status") in ("QUEUED", "RUNNING"):
+            st.caption(
+                "Screening results appear when the run completes. "
+                "A flag is not final until then: the last stage can clear earlier ones."
+            )
+        return
+    st.subheader("Screening for sequences of concern")
+    for row in rows:
+        sample, total = row["sample_id"], row["windows_screened"]
+        if row["outcome"] == "FLAGGED":
+            st.warning(f"{sample}: {row['windows_flagged']} of {total} windows were flagged.")
+            if not row["complete"]:
+                # st.text: the reason quotes commec's own stage statuses, never markdown.
+                st.text(f"The screen is also incomplete: {row['reason']}")
+        elif row["outcome"] == "NO_FLAGS":
+            st.success(f"{sample}: No flags. Every stage ran over every contig.")
+        else:
+            st.error(f"{sample}: Not cleared.")
+            st.text(row["reason"])
+        st.dataframe(
+            [
+                {
+                    "Stage": label,
+                    "Windows by result": ", ".join(
+                        f"{status} {count}" for status, count in row["stages"].get(key, {}).items()
+                    )
+                    or "did not run",
+                }
+                for key, label in _SCREENING_STAGES.items()
+            ],
+            hide_index=True,
+        )
+        if row["flags"]:
+            st.dataframe(
+                [
+                    {
+                        "Contig": f["contig"],
+                        "From (bp)": f["start"],
+                        "To (bp)": f["end"],
+                        "Result": f["status"],
+                        "Detail": f["rationale"],
+                    }
+                    for f in row["flags"]
+                ],
+                hide_index=True,
+            )
+        versions = ", ".join(f"{k} {v}" for k, v in (row.get("database_revisions") or {}).items())
+        st.text(f"{row['tool_name']} {row.get('tool_version') or ''}; databases: {versions}")
+    st.caption(
+        "Screening informs and never blocks a run or hides data. A flag is a reason to look, "
+        "not a finding, and a screen that is not complete clears nothing."
+    )
+
+
 def _render_results(client, run: dict) -> None:
     """Loaded results, MultiQC report and output downloads, all via the API.
 
@@ -263,6 +373,9 @@ def _render_results(client, run: dict) -> None:
             )
             database = (genes[0]["reference_database"] or "").removeprefix("AMRFinderPlus ")
             st.text(f"AMRFinderPlus {genes[0]['tool_version']}, database {database}.")
+        if not classified:  # an isolate run has its species table above
+            _render_composition(typed)
+        _render_screening(results, run)
         if results.get("has_multiqc"):
             st.subheader("MultiQC report")
             key = (base, run.get("completed_at"))

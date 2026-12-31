@@ -132,3 +132,6 @@ claude-security-guidance-*/
 
 # Isolate fixture reads, fetched by pipelines/nextflow/isolate/fixture/fetch.sh
 pipelines/nextflow/isolate/fixture/*.fastq.gz
+
+# Metagenomics fixture reads, fetched by pipelines/nextflow/metagenomics/fixture/fetch.sh
+pipelines/nextflow/metagenomics/fixture/*/

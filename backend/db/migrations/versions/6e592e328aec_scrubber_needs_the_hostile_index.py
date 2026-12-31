@@ -4,7 +4,7 @@ The scrubber aligns with Hostile against its human-t2t-hla-argos985 index, so a
 launch is refused until that is installed, not the plain human FASTA.
 
 Revision ID: 6e592e328aec
-Revises: d5aaf1a7fde9
+Revises: 64ed2dc8e9fc
 Create Date: 2026-12-30 20:13:29.056846
 
 """
@@ -15,7 +15,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "6e592e328aec"  # pragma: allowlist secret
-down_revision: str | None = "d5aaf1a7fde9"  # pragma: allowlist secret
+down_revision: str | None = "64ed2dc8e9fc"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

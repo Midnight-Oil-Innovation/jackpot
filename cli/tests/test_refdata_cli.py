@@ -8,6 +8,8 @@ import dataclasses
 import gzip
 import hashlib
 import io
+import shutil
+import subprocess
 import tarfile
 
 import jackpot_refdata
@@ -419,3 +421,140 @@ def test_init_refuses_the_committed_ci_instance_before_offering_downloads(
     assert "Critical Rule 56" in result.output
     assert not (tmp_path / "instances" / "ci").exists()
     assert not root.exists()
+
+
+# ── .tar.zst archives, unpacked into a subdirectory (commec, ticket #469) ───────
+
+needs_zstd = pytest.mark.skipif(shutil.which("zstd") is None, reason="zstd is not installed")
+PART_URL = "https://refs.example.org/part-{}.tar.zst"
+
+
+def tar_zst(*members: tuple[str, bytes]) -> bytes:
+    plain = io.BytesIO()
+    with tarfile.open(fileobj=plain, mode="w") as tar:
+        for name, data in members:
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    return subprocess.run(
+        ["zstd", "-c"], input=plain.getvalue(), capture_output=True, check=True
+    ).stdout
+
+
+def two_part_entry(catalog, blobs: dict[str, bytes]) -> None:
+    downloads = tuple(
+        Download(PART_URL.format(part), sha(blob), archive=True, dest=part, manifest=f"{part}!")
+        for part, blob in blobs.items()
+    )
+    files = {f"{part}/index.idx": sha(b"idx") for part in blobs}
+    files |= {f"{part}/manifest.json": sha(f"{part}!".encode()) for part in blobs}
+    catalog["multi"] = Database("Multi", "v1", 1, downloads, archive_files=files)
+
+
+@needs_zstd
+def test_fetch_unpacks_zstd_archives_into_their_subdirectories_and_writes_manifests(
+    catalog, refdata, root, httpx_mock
+):
+    blobs = {"one": tar_zst(("./index.idx", b"idx")), "two": tar_zst(("./index.idx", b"idx"))}
+    two_part_entry(catalog, blobs)
+    for part, blob in blobs.items():
+        httpx_mock.add_response(url=PART_URL.format(part), content=blob)
+
+    result = refdata("fetch", "multi")
+
+    assert result.exit_code == 0, result.output
+    assert (root / "multi" / "one" / "index.idx").read_bytes() == b"idx"
+    assert (root / "multi" / "two" / "manifest.json").read_text() == "two!"
+    assert jackpot_refdata.is_installed("multi", root)
+
+
+@needs_zstd
+def test_fetch_refuses_a_zstd_archive_member_that_could_leave_the_directory(
+    catalog, refdata, root, tmp_path, httpx_mock
+):
+    blobs = {"one": tar_zst(("../../escaped", b"x"))}
+    two_part_entry(catalog, blobs)
+    httpx_mock.add_response(url=PART_URL.format("one"), content=blobs["one"])
+
+    result = refdata("fetch", "multi")
+
+    assert result.exit_code != 0
+    assert "unsafe archive" in result.output.lower()
+    assert list(root.iterdir()) == []
+    assert not list(tmp_path.rglob("escaped"))
+
+
+@needs_zstd
+def test_fetch_refuses_a_zstd_stream_that_is_not_zstd(catalog, refdata, root, httpx_mock):
+    junk = b"not zstd at all"
+    catalog["multi"] = Database(
+        "Multi",
+        "v1",
+        1,
+        (Download(PART_URL.format("one"), sha(junk), archive=True, dest="one"),),
+        archive_files={"one/index.idx": sha(b"idx")},
+    )
+    httpx_mock.add_response(url=PART_URL.format("one"), content=junk)
+
+    result = refdata("fetch", "multi")
+
+    assert result.exit_code != 0
+    assert list(root.iterdir()) == []
+
+
+def test_fetch_says_how_to_install_zstd_when_it_is_missing(
+    catalog, refdata, root, httpx_mock, monkeypatch
+):
+    blob = b"whatever"
+    catalog["multi"] = Database(
+        "Multi",
+        "v1",
+        1,
+        (Download(PART_URL.format("one"), sha(blob), archive=True, dest="one"),),
+        archive_files={"one/index.idx": sha(b"idx")},
+    )
+    httpx_mock.add_response(url=PART_URL.format("one"), content=blob)
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+
+    result = refdata("fetch", "multi")
+
+    assert result.exit_code != 0
+    assert "zstd" in result.output and "install" in result.output.lower()
+    assert list(root.iterdir()) == []
+
+
+def test_shipped_commec_entry_asserts_every_index_it_needs_and_pins_its_downloads():
+    entry = jackpot_refdata.CATALOG["commec"]
+
+    assert len(entry.downloads) == 4
+    for download in entry.downloads:
+        assert download.url.startswith("https://databases.commec.io/")
+        assert download.checksum.startswith("sha256:") and len(download.checksum) == 71
+        assert download.archive and download.url.endswith(".tar.zst")
+        assert download.manifest
+    # The search tools read these indexes; a directory without them is not installed.
+    for name in (
+        "biorisk/biorisk.hmm.h3i",
+        "best_match/protein/prot.pal",
+        "best_match/nucleotide/nucl.nal",
+        "low_concern/protein/low_concern.hmm.h3i",
+        "low_concern/dna/low_concern.fasta.nin",
+        "low_concern/rna/low_concern.cm.i1i",
+        "control_lists/region_definitions.json",
+    ):
+        assert name in entry.files, name
+
+
+def test_commec_is_not_installed_until_every_one_of_its_files_is_there(tmp_path):
+    entry = jackpot_refdata.CATALOG["commec"]
+    for name in entry.files:
+        path = tmp_path / "commec" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not name.endswith("/"):
+            path.write_bytes(b"")
+
+    assert jackpot_refdata.is_installed("commec", tmp_path)
+
+    (tmp_path / "commec" / "best_match" / "protein" / "prot.pal").unlink()
+
+    assert not jackpot_refdata.is_installed("commec", tmp_path)

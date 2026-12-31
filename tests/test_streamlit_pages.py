@@ -673,3 +673,151 @@ def test_tool_reported_versions_are_never_rendered_as_markdown(stubbed_streamlit
         name for name, args, _ in stubbed_streamlit.calls if args and hostile in str(args[0])
     ]
     assert showing == ["text", "text"]
+
+
+def test_run_results_show_top_taxa_and_the_unclassified_fraction(stubbed_streamlit, fake_client):
+    page = _reload_page("frontend.pages.pipelines")
+    taxa = [
+        {"sample_id": "S1", "taxon_name": f"Species {n}", "abundance_percent": n, "read_count": n}
+        for n in range(1, 15)
+    ]
+    fake_client.canned = {
+        ("GET", "/api/v1/pipelines/jp-1/results"): {
+            "typed": {
+                "taxonomic_profile": taxa + [{**taxa[0], "sample_id": "S2"}],
+                "detection_inputs": [
+                    {"sample_id": "S1", "unclassified_fraction": 0.1277},
+                    {"sample_id": "S2", "unclassified_fraction": 0.5},
+                ],
+            }
+        }
+    }
+
+    page._render_results(fake_client, {"run_id": "jp-1", "status": "COMPLETED"})
+
+    calls = stubbed_streamlit.calls
+    [s1, s2] = [rows for name, (rows, *_), _ in calls if name == "dataframe"]
+    # Ten most abundant first; the second sample has its own table.
+    assert [r["Taxon"] for r in s1] == [f"Species {n}" for n in range(14, 4, -1)]
+    assert s1[0] == {"Taxon": "Species 14", "Reads": 14, "Abundance (%)": 14}
+    assert [r["Taxon"] for r in s2] == ["Species 1"]
+    assert [a for name, a, _ in calls if name == "metric"] == [
+        ("Unclassified reads, S1", "12.8%"),
+        ("Unclassified reads, S2", "50.0%"),
+    ]
+    assert [kw["x"] for name, _, kw in calls if name == "bar_chart"] == ["Taxon", "Taxon"]
+
+
+# ── screening of contigs (ticket #469) ──
+
+
+def _screening_row(**row):
+    return {
+        "sample_id": "S1",
+        "outcome": "NO_FLAGS",
+        "complete": True,
+        "reason": None,
+        "windows_screened": 41,
+        "windows_flagged": 0,
+        "stages": {"biorisk": {"Pass": 41}},
+        "flags": [],
+        "database_revisions": {"biorisk": "1.3"},
+        "tool_name": "commec",
+        "tool_version": "2.1.0",
+    } | row
+
+
+def _shown(stubbed_streamlit, *names: str) -> str:
+    """Text of every call to the named st functions, in one lowercase string."""
+    return " ".join(
+        str(args[0]) for name, args, _ in stubbed_streamlit.calls if name in names and args
+    ).lower()
+
+
+def _render_screening(stubbed_streamlit, fake_client, rows, run=None):
+    page = _reload_page("frontend.pages.pipelines")
+    typed = {"screening_results": rows} if rows else {}
+    fake_client.canned = {("GET", "/api/v1/pipelines/jp-1/results"): {"typed": typed}}
+    stubbed_streamlit.calls.clear()
+    page._render_results(
+        fake_client,
+        {"run_id": "jp-1", "status": "COMPLETED", "pipeline_name": "jackpot-isolate"} | (run or {}),
+    )
+
+
+def test_a_complete_screen_with_no_flags_says_every_stage_ran(stubbed_streamlit, fake_client):
+    _render_screening(stubbed_streamlit, fake_client, [_screening_row()])
+
+    assert "no flags" in _shown(stubbed_streamlit, "success")
+    assert "every stage" in _shown(stubbed_streamlit, "success")
+    assert not _shown(stubbed_streamlit, "error", "warning")
+
+
+def test_an_incomplete_screen_is_never_shown_as_clear(stubbed_streamlit, fake_client):
+    row = _screening_row(
+        outcome="INCOMPLETE",
+        complete=False,
+        reason="6 of 41 windows were not screened (Skip (too long))",
+    )
+
+    _render_screening(stubbed_streamlit, fake_client, [row])
+
+    assert "not cleared" in _shown(stubbed_streamlit, "error")
+    assert "6 of 41 windows were not screened" in _shown(stubbed_streamlit, "text")
+    assert not _shown(stubbed_streamlit, "success")
+    assert "no flags" not in _shown(stubbed_streamlit, "success", "info", "caption", "markdown")
+
+
+def test_flags_are_listed_with_where_they_are_and_what_raised_them(stubbed_streamlit, fake_client):
+    flag = {
+        "contig": "contig00007",
+        "start": 1,
+        "end": 39261,
+        "status": "Warning",
+        "stages": {"biorisk": "Warning"},
+        "rationale": "Matches virulence factor",
+        "hits": [],
+    }
+    row = _screening_row(outcome="FLAGGED", windows_flagged=1, flags=[flag])
+
+    _render_screening(stubbed_streamlit, fake_client, [row])
+
+    assert "1 of 41" in _shown(stubbed_streamlit, "warning")
+    tables = [args[0] for name, args, _ in stubbed_streamlit.calls if name == "dataframe"]
+    assert any(
+        r.get("Contig") == "contig00007" and "Warning" in r.values() for t in tables for r in t
+    )
+    assert "never block" in _shown(stubbed_streamlit, "caption")
+
+
+def test_a_finished_isolate_run_with_no_screening_row_says_it_was_not_screened(
+    stubbed_streamlit, fake_client
+):
+    _render_screening(stubbed_streamlit, fake_client, [])
+
+    assert "not been screened" in _shown(stubbed_streamlit, "info", "warning", "error")
+
+
+def test_flags_are_not_shown_as_final_before_the_run_completes(stubbed_streamlit, fake_client):
+    _render_screening(stubbed_streamlit, fake_client, [], run={"status": "RUNNING"})
+
+    assert "not final" in _shown(stubbed_streamlit, "caption", "info")
+    assert not _shown(stubbed_streamlit, "success", "error")
+
+
+def test_what_commec_reported_is_never_rendered_as_markdown(stubbed_streamlit, fake_client):
+    hostile = "![x](http://example.invalid/x) **bold**"
+    row = _screening_row(
+        outcome="INCOMPLETE",
+        complete=False,
+        reason=f"1 of 41 windows did not finish every stage: {hostile} (1)",
+        tool_version=hostile,
+        database_revisions={"biorisk": hostile},
+    )
+
+    _render_screening(stubbed_streamlit, fake_client, [row])
+
+    showing = [
+        name for name, args, _ in stubbed_streamlit.calls if args and hostile in str(args[0])
+    ]
+    assert showing == ["text", "text"]
