@@ -47,9 +47,9 @@ from test_local_pipeline_runner import (  # noqa: F401
 )
 from test_run_results import _tombstone
 
-from backend import local_runner
+from backend import jobs, local_runner
 from backend.config import get_settings
-from backend.database import execute_query, execute_write
+from backend.database import execute_query, execute_write, get_db
 from backend.storage.factory import clear_cache, get_storage_backend
 from backend.storage.settings import JackpotBucket, get_bucket_name
 
@@ -716,6 +716,68 @@ async def test_vacuum_erases_every_location_of_the_original_reads(
 
     assert response.status_code == 200, response.text
     assert (source_exists(), alias_exists()) == (shared, False)
+
+
+def _long_read_row(sample_pk: int, uri: str) -> dict:
+    return execute_write(
+        "INSERT INTO sample_files (sample_id_fk, uri, filename, file_type, read_direction) "
+        "VALUES (:s, :u, 'long.fastq.gz', 'FASTQ', 'LONG_READ') RETURNING id, uri, alternate_uris",
+        {"s": sample_pk, "u": uri},
+    )[0]
+
+
+def _merge_by_content_hash(merged: dict, survivor: dict) -> None:
+    """What the hash job does when two rows hold the same bytes."""
+    with get_db() as db:
+        assert jobs._reconcile_collision(merged, "f" * 64, survivor, db)
+
+
+async def test_vacuum_leaves_a_location_merged_in_from_another_sample(
+    client, valid_human_sample, stub_nextflow
+):
+    """The hash merge puts another sample's location on the survivor's row and keeps
+    no record of whose it was. Deleting it would destroy that sample's reads."""
+    mine, theirs = [await _upload(client, valid_human_sample) for _ in range(2)]
+    pk = _pk(mine)
+    my_uri, my_exists = _stored_object(f"long/{mine}.fastq.gz")
+    my_original, original_exists = _stored_object(f"incoming/{mine}.fastq.gz")
+    their_uri, their_exists = _stored_object(f"long/{theirs}.fastq.gz")
+    survivor = _long_read_row(pk, my_uri)
+    execute_write(
+        "UPDATE sample_files SET original_uri = :u WHERE id = :id",
+        {"u": my_original, "id": survivor["id"]},
+    )
+    _merge_by_content_hash(_long_read_row(_pk(theirs), their_uri), survivor)
+
+    await _tombstone(client, pk)
+    response = await client.post(
+        f"/api/v1/samples/{pk}/vacuum-now", json={"justification": "erasure"}
+    )
+
+    assert response.status_code == 200, response.text
+    assert (my_exists(), original_exists(), their_exists()) == (False, False, True)
+    report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
+    assert report["storage_not_proven"] == [their_uri]
+    assert report["content_erased"] is False
+
+
+async def test_a_column_naming_a_merged_in_location_refuses_the_scrub(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    """Vacuum will not delete it, so the scrub must not drop the last pointer to it."""
+    mine, theirs = [await _upload(client, valid_human_sample) for _ in range(2)]
+    their_uri, _ = _stored_object(f"long/{theirs}.fastq.gz")
+    survivor = execute_query(
+        "SELECT id, uri, alternate_uris FROM sample_files "
+        "WHERE sample_id_fk = :s AND read_direction = 'R2'",
+        {"s": _pk(mine)},
+    )[0]
+    _merge_by_content_hash(_long_read_row(_pk(theirs), their_uri), survivor)
+    execute_write(
+        "UPDATE samples SET fastq_r2_uri = :u WHERE id = :id", {"u": their_uri, "id": _pk(mine)}
+    )
+
+    await _assert_scrub_refused(client, catalog, mine, "the run did not read")
 
 
 @pytest.mark.parametrize(

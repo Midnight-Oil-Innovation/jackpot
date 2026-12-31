@@ -396,9 +396,42 @@ def _delete_storage_uri(uri: str) -> bool:
         return False
 
 
-# Every column of a file row that names its bytes: what vacuum erases, and what
-# keeps an object another sample shares.
+# Every column of a file row that names bytes. Any of them keeps an object that
+# another sample shares; which of them vacuum erases is file_locations().
 _FILE_LOCATIONS = "ARRAY[uri, raw_uri, original_uri] || COALESCE(alternate_uris, ARRAY[]::TEXT[])"
+
+
+def file_locations(sample_id: int, conn) -> tuple[set[str], set[str]]:
+    """``(own, unproven)`` locations named by the sample's file rows.
+
+    The content-hash merge moves another sample's locations into the surviving
+    row's ``alternate_uris`` and keeps no record of whose they were, so the
+    aliases of a row that was ever a survivor are not shown to be this sample's.
+    Failing to delete can be put right later; deleting cannot.
+
+    ponytail: recording the sample per location (a migration) is what would let
+    a merged row's own aliases be erased too.
+    """
+    rows = execute_query(
+        """
+        SELECT ARRAY[f.uri, f.raw_uri, f.original_uri] AS own,
+               COALESCE(f.alternate_uris, ARRAY[]::TEXT[]) AS aliases,
+               EXISTS (
+                   SELECT 1 FROM audit_log a
+                   WHERE a.action = :merge AND a.resource_type = 'sample_files'
+                     AND a.resource_id = f.id::text
+               ) AS merged
+        FROM sample_files f
+        WHERE f.sample_id_fk = :id
+        """,
+        {"id": sample_id, "merge": AuditActions.RECONCILE_SAMPLE_FILES_HASH_COLLISION},
+        conn=conn,
+    )
+    own, unproven = set(), set()
+    for row in rows:
+        own.update(u for u in row["own"] if u)
+        (unproven if row["merged"] else own).update(row["aliases"])
+    return own, unproven - own
 
 
 def _named_elsewhere(uris: set[str], sample_id: int, conn) -> set[str]:
@@ -546,13 +579,15 @@ def vacuum_sample(
         )
     outputs_removed, outputs_not_found = _remove_run_outputs(sample, conn)
     uris = {sample[c] for c in CONTENT_URI_COLUMNS if sample.get(c)}
-    file_rows = execute_query(
-        f"SELECT unnest({_FILE_LOCATIONS}) AS u FROM sample_files "  # noqa: S608
-        "WHERE sample_id_fk = :id",
-        {"id": sample["id"]},
-        conn=conn,
-    )
-    uris.update(fr["u"] for fr in file_rows if fr["u"])
+    own, unproven = file_locations(sample["id"], conn)
+    uris |= own
+    unproven = sorted(unproven - uris)
+    if unproven:
+        logger.warning(
+            "vacuum: sample %s: %d location(s) kept, not shown to be its own",
+            sample["id"],
+            len(unproven),
+        )
     # An object another sample still names must survive this sample's vacuum.
     uris -= _named_elsewhere(uris, sample["id"], conn)
 
@@ -618,6 +653,7 @@ def vacuum_sample(
             "trigger": trigger,
             "storage_deleted": deleted,
             "storage_failed": failed,
+            "storage_not_proven": unproven,
             "run_outputs_removed": outputs_removed,
             "run_outputs_not_found": outputs_not_found,
         },
@@ -694,16 +730,17 @@ def deletion_report(sample: dict, conn) -> dict:
         {"id": sample["id"]},
         conn=conn,
     )
-    not_found = [
-        run_id
+    hard_deletes = [
+        row["metadata"] or {}
         for row in execute_query(
             "SELECT metadata FROM audit_log WHERE action = :a AND resource_type = 'sample' "
             "AND resource_id = :rid ORDER BY id",
             {"a": AuditActions.HARD_DELETE_SAMPLE, "rid": str(sample["id"])},
             conn=conn,
         )
-        for run_id in (row["metadata"] or {}).get("run_outputs_not_found", [])
     ]
+    not_found = [run_id for m in hard_deletes for run_id in m.get("run_outputs_not_found", [])]
+    not_proven = [uri for m in hard_deletes for uri in m.get("storage_not_proven", [])]
     previously_published = bool(
         sample.get("biosample_accession")
         or sample.get("sra_accession")
@@ -721,8 +758,10 @@ def deletion_report(sample: dict, conn) -> dict:
             and all(not sample.get(c) for c in CONTENT_URI_COLUMNS)
             and file_count == 0
             and not not_found
+            and not not_proven
         ),
         "run_outputs_not_found": not_found,
+        "storage_not_proven": not_proven,
         "registered_file_count": file_count,
         "storage_delete_retry_pending": sample.get("vacuum_retry_at") is not None,
         "previously_published": previously_published,

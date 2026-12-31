@@ -4412,7 +4412,7 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - Reading holds no `_mutex`; a run whose start overlaps API shutdown is stopped and failed.
 - Only the scrubber admits a one-file sample. The file is selected by count, not `read_direction`, which is NULL for an uploaded long-read file.
 - A one-file sample's counts are `reads_in`, `reads_out`, `reads_removed`; a pair's stay `read_pairs_*`.
-- The loader refuses to mark a sample scrubbed if `fastq_r1_uri` or `fastq_r2_uri` names a file no file row records. Vacuum deletes every location a file row records (`uri`, `raw_uri`, `original_uri`, `alternate_uris`); before, it read only the first two. `/register` no longer takes either column from the metadata.
+- The loader refuses to mark a sample scrubbed if `fastq_r1_uri` or `fastq_r2_uri` names a file no file row records. Vacuum deletes what a file row records as the sample's own (`uri`, `raw_uri`, `original_uri`, `alternate_uris`); before, it read only the first two. The content-hash merge moves another sample's locations into the survivor's `alternate_uris`, so the aliases of a row that was ever a merge survivor (by its audit entry) are kept and reported as `storage_not_proven` in the deletion report. Recording the sample per location needs a migration. `/register` no longer takes either column from the metadata.
 **Watch out for:**
 - Building the minimap2 index was OOM-killed in a 12 GiB Colima VM. The real long-read test passed with a `.mmi` built on the host (`mappy`, same index format).
 - bowtie2 on long reads is slow (about 0.1 Mbp/s on 4 threads for bacterial reads). Splitting by length (bowtie2 only under about 2000 bases) would cut it, at up to 0.3% of 10%-error human reads of 2000 bases.
