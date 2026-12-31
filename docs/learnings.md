@@ -4552,3 +4552,17 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - This is the fourth time a check on one writer was missing on its sibling (`PATCH /samples/{id}`, `register_pipeline_result`, resume's screening switch, and this). When a route starts work that another route also starts, grep for what the other one asks first.
 - A sample deleted since the run was launched has no row left to check and is passed over, as it was before.
 - The test's caller holds `pipeline:run` at the project by a hand-issued grant and nothing else. No preset produces that today; it is the smallest principal that separates the two checks.
+
+---
+
+## Download treats unscrubbed reads as pre-scrub reads — 2026-12-31
+**What was built:** `GET /api/v1/samples/{id}/download` now requires `sample:read_unscrubbed` for `fastq_r1` and `fastq_r2` unless the sample's `scrub_status` is `COMPLETE` or `SKIPPED`. `raw_fastq` still requires it always.
+**Key decisions:**
+- **Root cause.** The narrower check was attached to a file type, `raw_fastq`, not to what the file contains. `fastq_r1_uri` and `fastq_r2_uri` hold the uploaded reads until a scrubber run replaces them (`result_loading.py` rewrites both when it sets `COMPLETE`), so before that they are the same pre-scrub content under a different name, and `sample:read_detail` alone served them.
+- **Maintainer decision (2026-12-31):** download requires `sample:read_unscrubbed` for these two file types on samples not yet scrubbed. The cost was named and accepted: a Lab Member or Lab Reader cannot download a sample's FASTQ until it is scrubbed or excused.
+- **The same rule the run-outputs route applies, from one constant.** `SCRUB_CLEARED` moved to `validator.py`, beside `compute_scrub_status`, and both routes read it. Anything not in it counts as not cleared, including a status nobody has thought of.
+- **Download reads the sample's current status; run outputs read the status recorded at launch.** Both are right: download serves the sample's current files, a run's outputs derive from what the run took in.
+**Watch out for:**
+- `SKIPPED` clears the gate. For a Lab Director override that is the point of the override; for the validator's auto-skips it rests on those reads holding no human sequence.
+- `consensus_fasta` and `assembly` are untouched. They are derived, but from whatever reads existed at the time.
+- `sample:read_unscrubbed` is in the Lab Lead preset only. The instance administrator does not hold it.

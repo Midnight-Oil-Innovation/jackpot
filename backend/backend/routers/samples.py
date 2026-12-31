@@ -19,6 +19,7 @@ from backend.pagination import paginate
 from backend.responses import success, success_list
 from backend.storage import StorageError, generate_presigned_url
 from backend.validator import (
+    SCRUB_CLEARED,
     compute_quality_status,
     compute_surveillance_relevant,
     validate_sample,
@@ -706,7 +707,14 @@ def download_sample(
     # admitting it to *pre-scrub* content while barring it from post-scrub
     # detail is incoherent. An operator who needs raw reads holds Lab Lead at
     # the lab, which is where the data actually lives.
-    if file_type == "raw_fastq":
+    #
+    # fastq_r1 and fastq_r2 hold the uploaded reads until a scrubber run
+    # replaces them, so until the sample is scrubbed or excused they are
+    # pre-scrub reads too — the rule the run-outputs route applies.
+    pre_scrub = file_type == "raw_fastq" or (
+        file_type in ("fastq_r1", "fastq_r2") and sample.get("scrub_status") not in SCRUB_CLEARED
+    )
+    if pre_scrub:
         require_capability("sample:read_unscrubbed")(user, sample_id=sample_id)
 
     uri = sample.get(column_map[file_type])

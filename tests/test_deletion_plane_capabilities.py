@@ -341,3 +341,84 @@ async def test_lab_lead_cannot_vacuum(client, principals, monkeypatch):
     )
     assert resp.status_code == 403, resp.text
     _cleanup("SLICE2-VAC-LEAD")
+
+
+# ── the convenience reads are pre-scrub reads until the sample is scrubbed ──
+#
+# ``fastq_r1_uri`` and ``fastq_r2_uri`` hold the uploaded reads until a scrubber
+# run replaces them, so until then they are what ``raw_fastq`` is.
+
+_NOT_CLEARED = ["PENDING", "IN_PROGRESS", "FAILED", "anything-else"]
+_CLEARED = ["COMPLETE", "SKIPPED"]
+
+
+def _reads_sample(sid: str, scrub_status: str) -> dict:
+    return _mk_sample(
+        sid,
+        scrub_status=scrub_status,
+        fastq_r2_uri=f"gs://jackpot-sequences/{sid}/R2.fastq.gz",
+    )
+
+
+@pytest.fixture
+def signed(monkeypatch):
+    monkeypatch.setattr(
+        "backend.routers.samples.generate_presigned_url",
+        lambda bucket, key, ttl_seconds=3600: f"https://example.com/{bucket}/{key}",
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("file_type", ["fastq_r1", "fastq_r2"])
+@pytest.mark.parametrize("scrub_status", _NOT_CLEARED)
+async def test_lab_reader_cannot_download_reads_not_yet_scrubbed(
+    client, principals, monkeypatch, signed, file_type, scrub_status
+):
+    s = _reads_sample("SCRUB-DL-RO", scrub_status)
+    _act_as(LAB_READER, monkeypatch)
+    assert (await client.get(f"/api/v1/samples/{s['id']}")).status_code == 200
+    resp = await client.get(f"/api/v1/samples/{s['id']}/download?file_type={file_type}")
+    assert resp.status_code == 403, resp.text
+    assert "sample:read_unscrubbed" in resp.text
+    _cleanup("SCRUB-DL-RO")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("file_type", ["fastq_r1", "fastq_r2"])
+@pytest.mark.parametrize("scrub_status", _CLEARED)
+async def test_lab_reader_downloads_reads_once_scrubbed_or_excused(
+    client, principals, monkeypatch, signed, file_type, scrub_status
+):
+    s = _reads_sample("SCRUB-DL-OK", scrub_status)
+    _act_as(LAB_READER, monkeypatch)
+    resp = await client.get(f"/api/v1/samples/{s['id']}/download?file_type={file_type}")
+    assert resp.status_code == 200, resp.text
+    _cleanup("SCRUB-DL-OK")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("file_type", ["fastq_r1", "fastq_r2"])
+async def test_lab_lead_downloads_reads_not_yet_scrubbed(
+    client, principals, monkeypatch, signed, file_type
+):
+    s = _reads_sample("SCRUB-DL-LEAD", "PENDING")
+    _act_as(LAB_LEAD, monkeypatch)
+    resp = await client.get(f"/api/v1/samples/{s['id']}/download?file_type={file_type}")
+    assert resp.status_code == 200, resp.text
+    _cleanup("SCRUB-DL-LEAD")
+
+
+@pytest.mark.asyncio
+async def test_lab_reader_cannot_download_raw_fastq_even_once_scrubbed(
+    client, principals, monkeypatch, signed
+):
+    """``raw_fastq`` is the original whatever happened since."""
+    s = _mk_sample(
+        "SCRUB-DL-RAW",
+        scrub_status="COMPLETE",
+        raw_fastq_uri="gs://jackpot-sequences/raw/R1.fastq.gz",
+    )
+    _act_as(LAB_READER, monkeypatch)
+    resp = await client.get(f"/api/v1/samples/{s['id']}/download?file_type=raw_fastq")
+    assert resp.status_code == 403, resp.text
+    _cleanup("SCRUB-DL-RAW")

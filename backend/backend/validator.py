@@ -655,6 +655,10 @@ def validate_sample(data: dict) -> ValidationResult:
     )
 
 
+# Reads that were scrubbed, or excused from scrubbing, are not pre-scrub reads.
+SCRUB_CLEARED = ("COMPLETE", "SKIPPED")
+
+
 def compute_scrub_status(uri_map: dict[str, str] | list[str]) -> str:
     """
     Determine the scrub_status for a sample based on the file types

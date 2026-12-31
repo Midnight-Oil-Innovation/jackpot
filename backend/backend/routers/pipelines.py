@@ -82,6 +82,7 @@ from backend.result_reads import (
     run_results,
     site_series,
 )
+from backend.validator import SCRUB_CLEARED
 
 logger = logging.getLogger(__name__)
 
@@ -1362,10 +1363,6 @@ def get_pipeline_run(
 # ── Results, report and outputs ───────────────────────────────────────────────
 
 
-# Reads that were scrubbed, or excused from scrubbing, are not pre-scrub reads.
-_SCRUB_CLEARED = ("COMPLETE", "SKIPPED")
-
-
 def _result_access(run_id: str, request: Request, db) -> tuple[dict, SampleAccess] | JSONResponse:
     """The run and what the caller may see of it, else the refusal to return.
 
@@ -1395,7 +1392,7 @@ def _result_access(run_id: str, request: Request, db) -> tuple[dict, SampleAcces
     reads = [
         row
         for row in readable
-        if at_run.get(str(row["id"])) in _SCRUB_CLEARED
+        if at_run.get(str(row["id"])) in SCRUB_CLEARED
         or permits(user, "sample:read_unscrubbed", sample_id=row["id"])
     ]
     return run, SampleAccess(
