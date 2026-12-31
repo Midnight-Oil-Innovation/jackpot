@@ -85,6 +85,14 @@ from datetime import date
 #: specificity implies.
 MIN_MEMBERS = 8
 
+#: What a score claims, in the words a reader is shown. Here rather than in the
+#: API or the page because those two would otherwise each hold a copy, and a claim
+#: limit that drifts between the thing that computes the score and the thing that
+#: displays it is worse than none: whichever copy is read is not the one the code
+#: was written against. Every surface echoes this string. ADR-0020 §"The claim is
+#: limited" is what it summarises.
+CLAIM_LIMIT = "Flags samples unusual for their site. Does not detect unknown pathogens."
+
 UNCLASSIFIED = "unclassified"
 KMER_DISTANCE = "kmer_distance"
 NOVEL_TAXON = "novel_taxon"
