@@ -28,7 +28,7 @@ def spans(length: int) -> list[tuple[int, int]]:
     while True:
         end = min(start + WINDOW, length)
         # The last window is moved back to full size, never a short tail.
-        out.append((max(end - WINDOW, 0), end))
+        out.append((end - WINDOW, end))
         if end == length:
             return out
         start = end - OVERLAP

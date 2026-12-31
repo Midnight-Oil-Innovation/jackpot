@@ -55,6 +55,7 @@ from backend.config import get_settings
 from backend.database import execute_query, execute_write, reset_engine
 from backend.storage.factory import clear_cache
 
+FULL = json.loads((COMMEC_FIXTURES / "windows.full.output.json").read_text())
 SKIPPED_TX = json.loads((COMMEC_FIXTURES / "windows.skip-tx.output.json").read_text())
 FLAGGED_WINDOWS = {"RIXP01000011.1_w1-20707", "RIXP01000009.1_w1-39261"}
 STAGES = ("biorisk", "protein_taxonomy", "nucleotide_taxonomy", "low_concern")
@@ -116,6 +117,22 @@ async def test_a_complete_screen_with_no_flags_says_so_and_what_ran(
         "control_lists": "1.1",
     }
     assert (row["tool_name"], row["tool_version"]) == ("commec", "2.1.0")
+
+
+async def test_a_real_full_screen_is_stored_as_flagged_and_complete(
+    client, valid_human_sample, stub_nextflow, tmp_path
+):
+    """Every stage ran over every window: the flags are findings, not a partial screen."""
+    _, row = await screened(client, valid_human_sample, write(tmp_path, FULL))
+
+    assert (row["outcome"], row["complete"], row["reason"]) == ("FLAGGED", True, None)
+    assert (row["windows_screened"], row["windows_flagged"]) == (3, 2)
+    assert row["stages"]["nucleotide_taxonomy"] == {"Pass": 3}
+    assert row["stages"]["protein_taxonomy"] == {"Flag": 2, "Pass": 1}
+    assert {f["contig"] for f in row["flags"]} == {"RIXP01000009.1", "RIXP01000011.1"}
+    # Hits cleared by the low-concern stage are kept, marked as cleared, beside the ones that stand.
+    statuses = {h["status"] for f in row["flags"] for h in f["hits"]}
+    assert {"Flag", "Warning", "Flag (Cleared)"} <= statuses
 
 
 async def test_a_flag_is_stored_against_its_contig_with_positions_on_the_contig(

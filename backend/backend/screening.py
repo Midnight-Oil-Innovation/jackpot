@@ -33,7 +33,6 @@ TOOL = "commec"
 _FINISHED = frozenset({"Pass", "Flag", "Warning", "Flag (Cleared)", "Warning (Cleared)"})
 _FLAGS = frozenset({"Flag", "Warning"})
 _STAGES = ("biorisk", "protein_taxonomy", "nucleotide_taxonomy", "low_concern")
-_UNNAMED = "unnamed window"
 _WINDOW = re.compile(r"^(?P<contig>.+)_w(?P<start>\d+)-(?P<end>\d+)$")
 # ponytail: a window keeps its first 50 hits; the rest are in the raw file. Raise if that bites.
 _MAX_HITS = 50
@@ -85,7 +84,7 @@ def _uncovered(length: int, spans: list[tuple[int, int]]) -> int:
         if end >= start:
             covered += end - start + 1
             reach = end
-    return length - min(covered, length)
+    return max(length - covered, 0)
 
 
 def summarize(result: dict, contigs: dict[str, int]) -> dict:
@@ -93,7 +92,7 @@ def summarize(result: dict, contigs: dict[str, int]) -> dict:
     queries = result.get("queries") or {}
     stages = {stage: Counter() for stage in _STAGES}
     finished: dict[str, list[tuple[int, int]]] = {}
-    flags, flagged, unfinished = [], 0, Counter()
+    flags, flagged, bad_windows, unfinished = [], 0, 0, Counter()
 
     for name, query in queries.items():
         status = query.get("status") or {}
@@ -104,11 +103,11 @@ def summarize(result: dict, contigs: dict[str, int]) -> dict:
         contig, start, end = (
             (window["contig"], int(window["start"]), int(window["end"])) if window else (name, 0, 0)
         )
-        if all(value in _FINISHED for value in by_stage.values()) and window:
+        done = all(value in _FINISHED for value in by_stage.values())
+        if done and window:
             finished.setdefault(contig, []).append((start, end))
-        else:
-            unfinished.update(v for v in by_stage.values() if v not in _FINISHED)
-            unfinished[_UNNAMED] += 0 if window else 1
+        unfinished.update(v for v in by_stage.values() if v not in _FINISHED)
+        bad_windows += not done
         is_flagged = any(value in _FLAGS for value in by_stage.values())
         flagged += is_flagged
         overall = status.get("screen_status", "-")
@@ -131,15 +130,13 @@ def summarize(result: dict, contigs: dict[str, int]) -> dict:
         problems.append("commec reported on no windows")
     if not contigs:
         problems.append("the run has no contigs to check the screen against")
-    bad_windows = sum(1 for q in queries.values() if _unfinished(q))
     if bad_windows:
-        which = ", ".join(f"{k} ({v})" for k, v in unfinished.items() if v and k != _UNNAMED)
+        which = ", ".join(f"{k} ({v})" for k, v in unfinished.items())
         problems.append(
             f"{bad_windows} of {len(queries)} windows did not finish every stage"
             + (f": {which}" if which else "")
         )
-    short = {c: _uncovered(n, finished.get(c, [])) for c, n in contigs.items()}
-    short = {c: bases for c, bases in short.items() if bases}
+    short = {c: u for c, n in contigs.items() if (u := _uncovered(n, finished.get(c, [])))}
     if short:
         problems.append(
             f"{len(short)} of {len(contigs)} contigs ({sum(short.values()):,} bp) are not covered "
@@ -163,11 +160,6 @@ def summarize(result: dict, contigs: dict[str, int]) -> dict:
     }
 
 
-def _unfinished(query: dict) -> bool:
-    status = query.get("status") or {}
-    return not all(status.get(stage, "-") in _FINISHED for stage in _STAGES)
-
-
 def not_screened(reason: str) -> dict:
     """The row for a sample whose result is missing or unreadable."""
     return {
@@ -181,15 +173,13 @@ def not_screened(reason: str) -> dict:
 def read(result_file: Path | None, contigs_file: Path | None) -> dict:
     """The validated row fields for one sample; never raises for bad screening input."""
     if result_file is None:
-        fields = not_screened("screening produced no result file, so nothing was screened")
-    elif contigs_file is None:
-        fields = not_screened("the run has no contigs to check the screen against")
-    else:
-        try:
-            fields = summarize(json.loads(result_file.read_text()), contig_lengths(contigs_file))
-        except (OSError, ValueError, TypeError, AttributeError, KeyError) as exc:
-            fields = not_screened(f"the screening result could not be read ({type(exc).__name__})")
-    return fields
+        return not_screened("screening produced no result file, so nothing was screened")
+    if contigs_file is None:
+        return not_screened("the run has no contigs to check the screen against")
+    try:
+        return summarize(json.loads(result_file.read_text()), contig_lengths(contigs_file))
+    except (OSError, ValueError, TypeError, AttributeError, KeyError) as exc:
+        return not_screened(f"the screening result could not be read ({type(exc).__name__})")
 
 
 def row(sample_id: str, fields: dict) -> dict:

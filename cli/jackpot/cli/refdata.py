@@ -62,6 +62,7 @@ def _open_tar(archive: Path) -> Iterator[tarfile.TarFile]:
     with subprocess.Popen(  # noqa: S603  # nosec B603
         ["zstd", "-dc", "--", str(archive)], stdout=subprocess.PIPE, stderr=subprocess.PIPE
     ) as proc:
+        assert proc.stdout is not None and proc.stderr is not None  # both are PIPE
         try:
             with tarfile.open(fileobj=proc.stdout, mode="r|") as tar:
                 yield tar
