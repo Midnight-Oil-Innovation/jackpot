@@ -38,6 +38,10 @@ R1 = "SRR2584863_R1.fastq.gz"
 R2 = "SRR2584863_R2.fastq.gz"
 # A real QUAST report, shared with the parser tests in pipelines/.
 QUAST_REPORT = REPO_ROOT / "pipelines/tests/fixtures/bactopia/assembly/AZ-BACT-001/quast/report.tsv"
+# Real Kraken2 and Bracken output for 250,000 pairs of a mock community
+# (pipelines/nextflow/metagenomics/fixture, series "mock"), and the versions that
+# printed.
+METAGENOMICS = REPO_ROOT / "pipelines/tests/fixtures/metagenomics"
 
 # Writes what it was handed into the output directory, so a test can read it
 # back through the run's result_uri.
@@ -91,6 +95,26 @@ if Path(value("run")).name == "isolate":
         ):
             (outdir / "assembly" / sample / tool).mkdir(parents=True)
             (outdir / "assembly" / sample / tool / name).write_text(text)
+if Path(value("run")).name == "metagenomics":
+    import gzip
+    fixture = Path({str(METAGENOMICS)!r})
+    db = "kraken2-standard-8gb"
+    for row in rows:
+        sample = row["sample"]
+        for tool, name, source in (
+            ("kraken2", sample + "_" + db + ".kraken2.report.txt", "mock.kraken2.report.txt"),
+            ("kraken2", sample + ".kraken2.version", "kraken2.version"),
+            ("bracken", sample + "_" + db + ".bracken.tsv", "mock.bracken.tsv"),
+            ("bracken", sample + ".bracken.version", "bracken.version"),
+        ):
+            if params.get("stub_drop_bracken") and row is rows[-1] and tool == "bracken":
+                continue
+            (outdir / tool).mkdir(exist_ok=True)
+            (outdir / tool / name).write_text((fixture / source).read_text())
+        # An Illumina read name, with the sample's library index at the end.
+        with gzip.open(outdir / "fastp" / (sample + "_R1.trimmed.fastq.gz"), "wt") as handle:
+            name = "@SRR1.1 A00850:354:H33MVDSXC:4:1101:2808:1000 1:N:0:ATCACG"
+            handle.write(name + "\\nACGT\\n+\\nFFFF\\n")
 (outdir / "received.json").write_text(json.dumps(
     {{"argv": args, "params": params, "samples": rows,
       "config": Path(value("-c")).read_text()}}

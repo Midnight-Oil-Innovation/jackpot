@@ -1,0 +1,667 @@
+ 12.77	31709	31709	U	0	unclassified
+ 87.23	216601	1444	R	1	root
+ 86.65	215150	39	R1	131567	  cellular organisms
+ 86.62	215075	4032	D	2	    Bacteria
+ 48.82	121228	142	K	1783272	      Bacillati
+ 48.75	121054	35	P	1239	        Bacillota
+ 48.73	121012	939	C	91061	          Bacilli
+ 28.89	71744	337	O	1385	            Caryophanales
+ 10.37	25751	76	F	186817	              Bacillaceae
+ 10.34	25667	7593	G	1386	                Bacillus
+  7.26	18024	2301	G1	653685	                  Bacillus subtilis group
+  6.27	15581	15575	S	96241	                    Bacillus spizizenii
+  0.00	4	4	S1	703612	                      Bacillus spizizenii ATCC 6633 = JCM 2499
+  0.00	1	1	S1	655816	                      Bacillus spizizenii str. W23
+  0.00	1	1	S1	1052585	                      Bacillus spizizenii TU-B-10
+  0.02	47	46	S	1423	                    Bacillus subtilis
+  0.00	1	1	S1	135461	                      Bacillus subtilis subsp. subtilis
+  0.02	44	44	S	483913	                    Bacillus inaquosorum
+  0.01	22	22	S	227866	                    Bacillus tequilensis
+  0.00	11	11	S	72361	                    Bacillus vallismortis
+  0.00	9	9	S	1452	                    Bacillus atrophaeus
+  0.00	4	0	G2	653388	                    Bacillus mojavensis subgroup
+  0.00	3	3	S	260554	                      Bacillus halotolerans
+  0.00	1	1	S	72360	                      Bacillus mojavensis
+  0.00	3	0	G2	1938374	                    Bacillus amyloliquefaciens group
+  0.00	2	2	S	492670	                      Bacillus velezensis
+  0.00	1	0	S	1390	                      Bacillus amyloliquefaciens
+  0.00	1	1	S1	692420	                        Bacillus amyloliquefaciens DSM 7 = ATCC 23350
+  0.00	2	2	S	2054641	                    Bacillus stercoris
+  0.01	19	19	S	2487276	                  Bacillus cabrialesii
+  0.01	17	17	S	2715209	                  Bacillus rugosus
+  0.00	9	1	G1	86661	                  Bacillus cereus group
+  0.00	5	0	S	1396	                    Bacillus cereus
+  0.00	5	5	S1	526969	                      Bacillus cereus m1550
+  0.00	3	2	S	1392	                    Bacillus anthracis
+  0.00	1	1	S1	1452727	                      Bacillus anthracis str. Turkey32
+  0.00	4	0	G1	185979	                  unclassified Bacillus (in: firmicutes)
+  0.00	1	1	S	3366583	                    Bacillus sp. SG20033
+  0.00	1	1	S	1071078	                    Bacillus sp. NSP9.1
+  0.00	1	1	S	2954675	                    Bacillus sp. FSL K6-1003
+  0.00	1	1	S	2954588	                    Bacillus sp. FSL R5-0560
+  0.00	1	1	S	561879	                  Bacillus safensis
+  0.00	2	2	G	2675232	                Neobacillus
+  0.00	2	1	G	2800373	                Priestia
+  0.00	1	1	S	412384	                  Priestia aryabhattai
+  0.00	1	0	G	2785518	                Radiobacillus
+  0.00	1	1	S	2594883	                  Radiobacillus deserti
+  0.00	1	0	G	2837506	                Niallia
+  0.00	1	1	S	1737571	                  Niallia oryzisoli
+  0.00	1	0	G	175304	                Lentibacillus
+  0.00	1	1	S	2911514	                  Lentibacillus daqui
+  0.00	1	1	G	2893057	                Shouchella
+  9.74	24173	54	F	186820	              Listeriaceae
+  9.71	24119	23211	G	1637	                Listeria
+  0.32	799	783	S	1639	                  Listeria monocytogenes
+  0.00	5	1	S1	2065118	                    Listeria monocytogenes serotype 4b
+  0.00	2	2	S2	568819	                      Listeria monocytogenes serotype 4b str. CLIP 80459
+  0.00	2	2	S2	1196161	                      Listeria monocytogenes serotype 4b str. 81-0861
+  0.00	4	4	S1	863767	                    Listeria monocytogenes serotype 7 str. SLCC2482
+  0.00	3	3	S1	879089	                    Listeria monocytogenes SLCC2540
+  0.00	2	2	S1	393119	                    Listeria monocytogenes FSL J1-208
+  0.00	1	1	S1	563174	                    Listeria monocytogenes L99
+  0.00	1	1	S1	879090	                    Listeria monocytogenes SLCC7179
+  0.02	57	57	S	1642	                  Listeria innocua
+  0.01	20	20	S	2713501	                  Listeria swaminathanii
+  0.01	15	15	S	1643	                  Listeria welshimeri
+  0.01	13	9	S	1640	                  Listeria seeligeri
+  0.00	4	4	S1	702453	                    Listeria seeligeri FSL N1-067
+  0.00	4	4	S	1638	                  Listeria ivanovii
+  8.65	21477	450	F	90964	              Staphylococcaceae
+  8.47	21024	17961	G	1279	                Staphylococcus
+  1.20	2970	2958	S	1280	                  Staphylococcus aureus
+  0.00	8	8	S1	869816	                    Staphylococcus aureus subsp. aureus JKD6159
+  0.00	2	2	S1	1028799	                    Staphylococcus aureus subsp. aureus VC40
+  0.00	2	2	S1	1392476	                    Staphylococcus aureus subsp. aureus 6850
+  0.01	22	22	S	1286	                  Staphylococcus simulans
+  0.01	18	18	S	985762	                  Staphylococcus agnetis
+  0.01	13	13	S	985002	                  Staphylococcus argenteus
+  0.00	11	11	S	1654388	                  Staphylococcus schweitzeri
+  0.00	6	6	S	2044912	                  Staphylococcus debuckii
+  0.00	5	5	S	308354	                  Staphylococcus simiae
+  0.00	3	3	S	29378	                  Staphylococcus arlettae
+  0.00	3	3	S	1276936	                  Staphylococcus petrasii
+  0.00	3	3	S	46127	                  Staphylococcus felis
+  0.00	2	2	S	1282	                  Staphylococcus epidermidis
+  0.00	1	1	S	1292	                  Staphylococcus warneri
+  0.00	1	1	S	586733	                  Staphylococcus devriesei
+  0.00	1	1	S	522262	                  Staphylococcus rostri
+  0.00	1	0	G1	2815305	                  Staphylococcus intermedius group
+  0.00	1	1	S	283734	                    Staphylococcus pseudintermedius
+  0.00	1	1	S	29379	                  Staphylococcus auricularis
+  0.00	1	1	S	61015	                  Staphylococcus succinus
+  0.00	1	1	S	45972	                  Staphylococcus pasteuri
+  0.00	2	0	G	3076173	                Macrococcoides
+  0.00	2	2	S	69966	                  Macrococcoides caseolyticum
+  0.00	1	0	G	2803850	                Mammaliicoccus
+  0.00	1	1	S	1296	                  Mammaliicoccus sciuri
+  0.00	3	0	F	186818	              Caryophanaceae
+  0.00	2	0	G	1569	                Sporosarcina
+  0.00	2	0	G1	2647733	                  unclassified Sporosarcina
+  0.00	1	1	S	3680440	                    Sporosarcina sp. QA0331
+  0.00	1	1	S	2921554	                    Sporosarcina sp. FSL K6-1522
+  0.00	1	0	G	160795	                Ureibacillus
+  0.00	1	0	G1	2638520	                  unclassified Ureibacillus
+  0.00	1	1	S	2954684	                    Ureibacillus sp. FSL K6-8385
+  0.00	2	0	F	3120669	              Anoxybacillaceae
+  0.00	2	1	G	129337	                Geobacillus
+  0.00	1	0	S	33940	                  Geobacillus thermodenitrificans
+  0.00	1	1	S1	420246	                    Geobacillus thermodenitrificans NG80-2
+  0.00	1	0	F	186822	              Paenibacillaceae
+  0.00	1	0	G	44249	                Paenibacillus
+  0.00	1	0	G1	185978	                  unclassified Paenibacillus
+  0.00	1	1	S	867076	                    Paenibacillus sp. IHB B 3084
+ 19.46	48329	729	O	186826	            Lactobacillales
+  9.93	24658	24	F	81852	              Enterococcaceae
+  9.92	24633	23358	G	1350	                Enterococcus
+  0.49	1213	1202	S	1351	                  Enterococcus faecalis
+  0.00	5	5	S1	1206105	                    Enterococcus faecalis D32
+  0.00	2	2	S1	936153	                    Enterococcus faecalis 62
+  0.00	2	2	S1	565651	                    Enterococcus faecalis ARO1/DG
+  0.00	1	1	S1	474186	                    Enterococcus faecalis OG1RF
+  0.00	1	1	S1	1201292	                    Enterococcus faecalis ATCC 29212
+  0.02	43	6	G1	2608891	                  unclassified Enterococcus
+  0.00	5	5	S	2774924	                    Enterococcus sp. AZ037
+  0.00	4	4	S	3695798	                    Enterococcus sp. AMC1086
+  0.00	4	4	S	2774835	                    Enterococcus sp. MSG3310
+  0.00	3	3	S	2774964	                    Enterococcus sp. DIV1202
+  0.00	3	3	S	3695799	                    Enterococcus sp. AMC1157
+  0.00	3	3	S	2774900	                    Enterococcus sp. DIV0015
+  0.00	3	3	S	2774905	                    Enterococcus sp. DIV1217
+  0.00	3	3	S	2774765	                    Enterococcus sp. DIV2315
+  0.00	2	2	S	3695803	                    Enterococcus sp. AMC2644
+  0.00	2	2	S	2774738	                    Enterococcus sp. AZ120
+  0.00	1	1	S	2774729	                    Enterococcus sp. AZ104
+  0.00	1	1	S	2775020	                    Enterococcus sp. DIV0836a
+  0.00	1	1	S	2774963	                    Enterococcus sp. AZ175
+  0.00	1	1	S	2774712	                    Enterococcus sp. DIV0294
+  0.00	1	1	S	3695795	                    Enterococcus sp. AAFC-DPL-5146
+  0.00	5	5	S	1834192	                  Candidatus Enterococcus dunnyi
+  0.00	4	4	S	44008	                  Enterococcus cecorum
+  0.00	4	4	S	71452	                  Enterococcus raffinosus
+  0.00	2	2	S	1352	                  Enterococcus faecium
+  0.00	1	1	S	53345	                  Enterococcus durans
+  0.00	1	1	S	1834167	                  Candidatus Enterococcus lemimoniae
+  0.00	1	1	S	118060	                  Enterococcus rotai
+  0.00	1	1	S	2230878	                  Candidatus Enterococcus mangumiae
+  0.00	1	0	G	33969	                Melissococcus
+  0.00	1	1	S	33970	                  Melissococcus plutonius
+  9.24	22935	987	F	33958	              Lactobacillaceae
+  8.83	21932	121	G	2742598	                Limosilactobacillus
+  8.78	21811	21809	S	1613	                  Limosilactobacillus fermentum
+  0.00	1	1	S1	767453	                    Limosilactobacillus fermentum F-6
+  0.00	1	1	S1	1381124	                    Limosilactobacillus fermentum 3872
+  0.00	4	0	G	2767879	                Companilactobacillus
+  0.00	3	3	S	1612	                  Companilactobacillus farciminis
+  0.00	1	1	S	83526	                  Companilactobacillus paralimentarius
+  0.00	3	0	G	2767842	                Lactiplantibacillus
+  0.00	3	2	S	1590	                  Lactiplantibacillus plantarum
+  0.00	1	1	S1	337330	                    Lactiplantibacillus plantarum subsp. plantarum
+  0.00	2	0	G	2759736	                Lacticaseibacillus
+  0.00	2	2	S	1597	                  Lacticaseibacillus paracasei
+  0.00	1	0	G	2767885	                Latilactobacillus
+  0.00	1	1	S	1599	                  Latilactobacillus sakei
+  0.00	1	1	G	1578	                Lactobacillus
+  0.00	1	0	G	2767887	                Ligilactobacillus
+  0.00	1	1	S	1624	                  Ligilactobacillus salivarius
+  0.00	1	1	G	559173	                Fructobacillus
+  0.00	1	0	G	2767874	                Acetilactobacillus
+  0.00	1	1	S	1720083	                  Acetilactobacillus jinshanensis
+  0.00	1	0	G	2930384	                Periweissella
+  0.00	1	1	S	2506420	                  Periweissella cryptocerci
+  0.00	1	0	G	2767893	                Lentilactobacillus
+  0.00	1	1	S	33962	                  Lentilactobacillus kefiri
+  0.00	5	0	F	186828	              Carnobacteriaceae
+  0.00	4	0	G	2747	                Carnobacterium
+  0.00	3	3	S	545534	                  Carnobacterium jeotgali
+  0.00	1	1	S	174587	                  Carnobacterium viridans
+  0.00	1	0	G	191769	                Marinilactibacillus
+  0.00	1	0	G1	2632303	                  unclassified Marinilactibacillus
+  0.00	1	1	S	1911586	                    Marinilactibacillus sp. 15R
+  0.00	1	0	F	1300	              Streptococcaceae
+  0.00	1	0	G	1301	                Streptococcus
+  0.00	1	1	S	2781599	                  Streptococcus oriscaviae
+  0.00	1	0	F	186827	              Aerococcaceae
+  0.00	1	0	G	2761542	                Fundicoccus
+  0.00	1	1	S	2969821	                  Fundicoccus culcitae
+  0.00	6	0	C	186801	          Clostridia
+  0.00	3	0	O	186802	            Eubacteriales
+  0.00	3	0	F	31979	              Clostridiaceae
+  0.00	3	0	G	1485	                Clostridium
+  0.00	2	2	S	1534	                  Clostridium kluyveri
+  0.00	1	1	S	1561	                  Clostridium baratii
+  0.00	2	0	O	3085636	            Lachnospirales
+  0.00	2	0	F	186803	              Lachnospiraceae
+  0.00	1	0	G	2316020	                Mediterraneibacter
+  0.00	1	1	S	33039	                  Mediterraneibacter torques
+  0.00	1	0	G	1663717	                Herbinix
+  0.00	1	1	S	1679721	                  Herbinix luporum
+  0.00	1	0	O	53433	            Halanaerobiales
+  0.00	1	0	F	53434	              Halobacteroidaceae
+  0.00	1	0	G	28186	                Acetohalobium
+  0.00	1	0	S	28187	                  Acetohalobium arabaticum
+  0.00	1	1	S1	574087	                    Acetohalobium arabaticum DSM 5501
+  0.00	1	0	C	909932	          Negativicutes
+  0.00	1	0	O	1843488	            Acidaminococcales
+  0.00	1	0	F	909930	              Acidaminococcaceae
+  0.00	1	0	G	33024	                Phascolarctobacterium
+  0.00	1	0	G1	2639160	                  unclassified Phascolarctobacterium
+  0.00	1	1	S	2823317	                    Phascolarctobacterium sp. Marseille-Q4147
+  0.01	23	0	P	201174	        Actinomycetota
+  0.01	23	0	C	1760	          Actinomycetes
+  0.00	9	0	O	85011	            Kitasatosporales
+  0.00	9	1	F	2062	              Streptomycetaceae
+  0.00	7	0	G	1883	                Streptomyces
+  0.00	2	0	G1	2593676	                  unclassified Streptomyces
+  0.00	1	1	S	3469805	                    Streptomyces sp. JNUCC 63
+  0.00	1	1	S	376149	                    Streptomyces sp. NL15-2K
+  0.00	1	1	S	249567	                  Streptomyces decoyicus
+  0.00	1	1	S	67304	                  Streptomyces griseorubiginosus
+  0.00	1	1	S	68246	                  Streptomyces olivoreticuli
+  0.00	1	0	S	33903	                  Streptomyces avermitilis
+  0.00	1	1	S1	227882	                    Streptomyces avermitilis MA-4680 = NBRC 14893
+  0.00	1	0	G1	89304	                  environmental samples
+  0.00	1	1	S	1795815	                    Streptomyces sp. enrichment culture
+  0.00	1	0	G	2063	                Kitasatospora
+  0.00	1	1	G1	2633591	                  unclassified Kitasatospora
+  0.00	7	0	O	85007	            Mycobacteriales
+  0.00	6	0	F	1762	              Mycobacteriaceae
+  0.00	6	0	G	1763	                Mycobacterium
+  0.00	6	0	G1	77643	                  Mycobacterium tuberculosis complex
+  0.00	6	6	S	78331	                    Mycobacterium canetti
+  0.00	1	0	F	85025	              Nocardiaceae
+  0.00	1	0	G	1817	                Nocardia
+  0.00	1	0	G1	2637762	                  unclassified Nocardia
+  0.00	1	1	S	2975990	                    Nocardia sp. NBC_00403
+  0.00	3	0	O	85006	            Micrococcales
+  0.00	2	0	F	1268	              Micrococcaceae
+  0.00	2	1	G	1663	                Arthrobacter
+  0.00	1	0	G1	235627	                  unclassified Arthrobacter
+  0.00	1	1	S	2937807	                    Arthrobacter sp. D1-17
+  0.00	1	0	F	145360	              Sanguibacteraceae
+  0.00	1	0	G	60919	                Sanguibacter
+  0.00	1	1	S	3030830	                  Sanguibacter biliveldensis
+  0.00	2	0	O	85010	            Pseudonocardiales
+  0.00	2	0	F	2070	              Pseudonocardiaceae
+  0.00	1	0	G	2071	                Saccharothrix
+  0.00	1	0	G1	2593673	                  unclassified Saccharothrix
+  0.00	1	1	S	3691931	                    Saccharothrix sp. NBAS 001
+  0.00	1	0	G	40566	                Actinosynnema
+  0.00	1	0	G1	2637065	                  unclassified Actinosynnema
+  0.00	1	1	S	3239916	                    Actinosynnema sp. CA-299493
+  0.00	1	0	O	85008	            Micromonosporales
+  0.00	1	0	F	28056	              Micromonosporaceae
+  0.00	1	0	G	1865	                Actinoplanes
+  0.00	1	0	G1	2626549	                  unclassified Actinoplanes
+  0.00	1	1	S	3239899	                    Actinoplanes sp. CA-051413
+  0.00	1	0	O	1643682	            Geodermatophilales
+  0.00	1	0	F	85030	              Geodermatophilaceae
+  0.00	1	0	G	1860	                Geodermatophilus
+  0.00	1	0	G1	2637632	                  unclassified Geodermatophilus
+  0.00	1	1	S	3423417	                    Geodermatophilus sp. URMC 65
+  0.00	8	0	K1	1798711	        Cyanobacteriota/Melainabacteria group
+  0.00	8	0	P	1117	          Cyanobacteriota
+  0.00	8	1	C	3028117	            Cyanophyceae
+  0.00	3	1	O	1161	              Nostocales
+  0.00	2	0	F	1162	                Nostocaceae
+  0.00	2	0	G	1177	                  Nostoc
+  0.00	1	1	S	446679	                    Nostoc sphaeroides
+  0.00	1	0	G1	2593658	                    unclassified Nostoc
+  0.00	1	0	G2	3123326	                      Nostoc cyanobionts
+  0.00	1	1	S	1618022	                        Nostoc sp. 'Lobaria pulmonaria (5183) cyanobiont'
+  0.00	3	0	O	1890424	              Synechococcales
+  0.00	3	0	F	2881426	                Prochlorococcaceae
+  0.00	2	0	G	1218	                  Prochlorococcus
+  0.00	2	0	G1	2627481	                    unclassified Prochlorococcus
+  0.00	2	2	S	1501268	                      Prochlorococcus sp. MIT 0604
+  0.00	1	0	G	167375	                  Cyanobium
+  0.00	1	0	G1	2627006	                    unclassified Cyanobium
+  0.00	1	1	S	2137202	                      Cyanobium sp. ULC065
+  0.00	1	0	C1	1301283	              Oscillatoriophycideae
+  0.00	1	1	O	1150	                Oscillatoriales
+  0.00	1	0	P	544448	        Mycoplasmatota
+  0.00	1	0	C	31969	          Mollicutes
+  0.00	1	0	O	2085	            Mycoplasmatales
+  0.00	1	0	F	2092	              Mycoplasmataceae
+  0.00	1	0	G	2093	                Mycoplasma
+  0.00	1	0	G1	2683645	                  unclassified Mycoplasma
+  0.00	1	1	S	3440865	                    Mycoplasma sp. 6243
+ 36.17	89815	141	K	3379134	      Pseudomonadati
+ 36.11	89666	894	P	1224	        Pseudomonadota
+ 35.74	88756	693	C	1236	          Gammaproteobacteria
+ 21.97	54555	954	O	91347	            Enterobacterales
+ 21.58	53591	25814	F	543	              Enterobacteriaceae
+ 10.40	25827	21680	G	590	                Salmonella
+  1.66	4132	3891	S	28901	                  Salmonella enterica
+  0.09	227	108	S1	59201	                    Salmonella enterica subsp. enterica
+  0.01	20	14	S2	90371	                      Salmonella enterica subsp. enterica serovar Typhimurium
+  0.00	2	2	S3	1454644	                        Salmonella enterica subsp. enterica serovar Typhimurium str. CDC 2009K-1640
+  0.00	2	2	S3	1454630	                        Salmonella enterica subsp. enterica serovar Typhimurium str. USDA-ARS-USMARC-1808
+  0.00	1	1	S3	568709	                        Salmonella enterica subsp. enterica serovar Typhimurium str. DT2
+  0.00	1	1	S3	1454647	                        Salmonella enterica subsp. enterica serovar Typhimurium str. USDA-ARS-USMARC-1810
+  0.01	20	19	S2	149539	                      Salmonella enterica subsp. enterica serovar Enteritidis
+  0.00	1	1	S3	1412618	                        Salmonella enterica subsp. enterica serovar Enteritidis str. EC20120929
+  0.00	8	4	S2	108619	                      Salmonella enterica subsp. enterica serovar Newport
+  0.00	3	3	S3	1454620	                        Salmonella enterica subsp. enterica serovar Newport str. USDA-ARS-USMARC-1927
+  0.00	1	1	S3	997339	                        Salmonella enterica subsp. enterica serovar Newport str. WA_14882
+  0.00	6	6	S2	28150	                      Salmonella enterica subsp. enterica serovar Senftenberg
+  0.00	6	6	S2	57045	                      Salmonella enterica subsp. enterica serovar Paratyphi B
+  0.00	4	4	S2	58095	                      Salmonella enterica subsp. enterica serovar Agona
+  0.00	4	4	S2	90370	                      Salmonella enterica subsp. enterica serovar Typhi
+  0.00	3	3	S2	1962641	                      Salmonella enterica subsp. enterica serovar Birkenhead
+  0.00	3	3	S2	340190	                      Salmonella enterica subsp. enterica serovar Schwarzengrund
+  0.00	3	0	S2	1151172	                      Salmonella enterica subsp. enterica serovar Abaetetuba
+  0.00	3	3	S3	1208611	                        Salmonella enterica subsp. enterica serovar Abaetetuba str. ATCC 35640
+  0.00	3	3	S2	192955	                      Salmonella enterica subsp. enterica serovar Kentucky
+  0.00	3	3	S2	595	                      Salmonella enterica subsp. enterica serovar Infantis
+  0.00	2	2	S2	2564559	                      Salmonella enterica subsp. enterica serovar Ipeko
+  0.00	2	2	S2	54388	                      Salmonella enterica subsp. enterica serovar Paratyphi A
+  0.00	2	0	S2	57046	                      Salmonella enterica subsp. enterica serovar Paratyphi C
+  0.00	2	2	S3	476213	                        Salmonella enterica subsp. enterica serovar Paratyphi C str. RKS4594
+  0.00	2	2	S2	58712	                      Salmonella enterica subsp. enterica serovar Anatum
+  0.00	2	2	S2	98360	                      Salmonella enterica subsp. enterica serovar Dublin
+  0.00	2	1	S2	119912	                      Salmonella enterica subsp. enterica serovar Choleraesuis
+  0.00	1	1	S3	904139	                        Salmonella enterica subsp. enterica serovar Choleraesuis str. SCSA50
+  0.00	2	0	S2	1242081	                      Salmonella enterica subsp. enterica serovar Hillingdon
+  0.00	2	2	S3	1242096	                        Salmonella enterica subsp. enterica serovar Hillingdon str. N1529-D3
+  0.00	2	0	S2	1242085	                      Salmonella enterica subsp. enterica serovar Macclesfield
+  0.00	2	2	S3	1242107	                        Salmonella enterica subsp. enterica serovar Macclesfield str. S-1643
+  0.00	2	2	S2	487004	                      Salmonella enterica subsp. enterica serovar Uganda
+  0.00	1	1	S2	2500154	                      Salmonella enterica subsp. enterica serovar Moero
+  0.00	1	1	S2	216804	                      Salmonella enterica subsp. enterica serovar Liverpool
+  0.00	1	1	S2	1160769	                      Salmonella enterica subsp. enterica serovar Worthington
+  0.00	1	1	S2	2021403	                      Salmonella enterica subsp. enterica serovar Adjame
+  0.00	1	0	S2	363569	                      Salmonella enterica subsp. enterica serovar Javiana
+  0.00	1	1	S3	1267753	                        Salmonella enterica subsp. enterica serovar Javiana str. CFSAN001992
+  0.00	1	0	S2	1242082	                      Salmonella enterica subsp. enterica serovar India
+  0.00	1	1	S3	1242098	                        Salmonella enterica subsp. enterica serovar India str. SA20085604
+  0.00	1	1	S2	82689	                      Salmonella enterica subsp. enterica serovar Muenster
+  0.00	1	0	S2	192954	                      Salmonella enterica subsp. enterica serovar Mbandaka
+  0.00	1	1	S3	984237	                        Salmonella enterica subsp. enterica serovar Mbandaka str. ATCC 51958
+  0.00	1	1	S2	58101	                      Salmonella enterica subsp. enterica serovar Waycross
+  0.00	1	1	S2	57743	                      Salmonella enterica subsp. enterica serovar Weltevreden
+  0.00	1	1	S2	2583588	                      Salmonella enterica subsp. enterica serovar 1,4,[5],12:i:-
+  0.00	1	1	S2	605	                      Salmonella enterica subsp. enterica serovar Pullorum
+  0.00	1	1	S2	611	                      Salmonella enterica subsp. enterica serovar Heidelberg
+  0.00	1	1	S2	28142	                      Salmonella enterica subsp. enterica serovar Berta
+  0.00	1	1	S2	486994	                      Salmonella enterica subsp. enterica serovar Hvittingfoss
+  0.00	1	0	S2	29482	                      Salmonella enterica subsp. enterica serovar Abony
+  0.00	1	1	S3	1029983	                        Salmonella enterica subsp. enterica serovar Abony str. 0014
+  0.00	1	1	S2	1077085	                      Salmonella enterica subsp. enterica serovar Fresno
+  0.00	1	1	S2	1151001	                      Salmonella enterica subsp. enterica serovar Napoli
+  0.01	13	0	S1	59202	                    Salmonella enterica subsp. salamae
+  0.00	9	0	S2	1243601	                      Salmonella enterica subsp. salamae serovar 55:k:z39
+  0.00	9	9	S3	1243602	                        Salmonella enterica subsp. salamae serovar 55:k:z39 str. 1315K
+  0.00	2	2	S2	1710356	                      Salmonella enterica subsp. salamae serovar 57:z29:z42
+  0.00	2	2	S2	2500152	                      Salmonella enterica subsp. salamae serovar 42:r:-
+  0.00	1	0	S1	59204	                    Salmonella enterica subsp. diarizonae
+  0.00	1	0	S2	1243615	                      Salmonella enterica subsp. diarizonae serovar 65:c:z
+  0.00	1	1	S3	1243616	                        Salmonella enterica subsp. diarizonae serovar 65:c:z str. SA20044251
+  0.00	10	9	S	54736	                  Salmonella bongori
+  0.00	1	1	S1	1197719	                    Salmonella bongori N268-08
+  0.00	5	0	G1	2614656	                  unclassified Salmonella
+  0.00	3	3	S	3030529	                    Salmonella sp. SA14318
+  0.00	1	1	S	2725417	                    Salmonella sp. SCFS4
+  0.00	1	1	S	3344879	                    Salmonella sp. HY31
+  0.76	1878	392	G	561	                Escherichia
+  0.59	1458	1448	S	562	                  Escherichia coli
+  0.00	3	3	S1	1329907	                    Escherichia coli APEC IMT5155
+  0.00	3	3	S1	83334	                    Escherichia coli O157:H7
+  0.00	2	2	S1	1055536	                    Escherichia coli O103
+  0.00	1	1	S1	2848144	                    Escherichia coli O158:H23
+  0.00	1	1	S1	930406	                    Escherichia coli O157:H16
+  0.00	8	8	S	208962	                  Escherichia albertii
+  0.00	7	7	S	564	                  Escherichia fergusonii
+  0.00	6	6	S	2608867	                  Escherichia ruysiae
+  0.00	4	4	S	1499973	                  Escherichia marmotae
+  0.00	3	0	G1	2608889	                  unclassified Escherichia
+  0.00	3	3	S	2044467	                    Escherichia sp. E4742
+  0.01	16	2	G	570	                Klebsiella
+  0.00	8	2	G1	3390273	                  Klebsiella pneumoniae complex
+  0.00	5	5	S	573	                    Klebsiella pneumoniae
+  0.00	1	1	S	244366	                    Klebsiella variicola
+  0.00	3	3	S	575	                  Klebsiella planticola
+  0.00	3	0	G1	2608929	                  unclassified Klebsiella
+  0.00	3	3	S	2799495	                    Klebsiella sp. XY-1
+  0.01	16	0	G	620	                Shigella
+  0.00	8	8	S	623	                  Shigella flexneri
+  0.00	4	4	S	622	                  Shigella dysenteriae
+  0.00	3	3	S	621	                  Shigella boydii
+  0.00	1	1	S	624	                  Shigella sonnei
+  0.01	14	6	G	544	                Citrobacter
+  0.00	5	0	G1	1344959	                  Citrobacter freundii complex
+  0.00	5	5	S	67827	                    Citrobacter werkmanii
+  0.00	1	0	S	35703	                  Citrobacter amalonaticus
+  0.00	1	1	S1	1261127	                    Citrobacter amalonaticus Y19
+  0.00	1	1	S	67824	                  Citrobacter farmeri
+  0.00	1	1	S	1914243	                  Citrobacter europaeus
+  0.00	9	3	G	547	                Enterobacter
+  0.00	4	0	G1	354276	                  Enterobacter cloacae complex
+  0.00	3	3	S	158836	                    Enterobacter hormaechei
+  0.00	1	1	S	550	                    Enterobacter cloacae
+  0.00	2	2	G1	2608935	                  unclassified Enterobacter
+  0.00	3	3	G	83654	                Leclercia
+  0.00	2	0	G	1335483	                Shimwellia
+  0.00	2	2	S	563	                  Shimwellia blattae
+  0.00	2	0	G	447792	                Phytobacter
+  0.00	2	2	S	1972431	                  Phytobacter ursingii
+  0.00	2	0	G	2726810	                Scandinavium
+  0.00	2	2	S	1851514	                  Scandinavium goeteborgense
+  0.00	2	2	G	158483	                Cedecea
+  0.00	2	0	G	579	                Kluyvera
+  0.00	1	1	S	580	                  Kluyvera cryocrescens
+  0.00	1	1	S	2725494	                  Kluyvera sichuanensis
+  0.00	1	0	G	158851	                Trabulsiella
+  0.00	1	1	S	379893	                  Trabulsiella odontotermitis
+  0.00	1	0	G	2303321	                Superficieibacter
+  0.00	1	0	G1	2645744	                  unclassified Superficieibacter
+  0.00	1	1	S	3376142	                    Superficieibacter sp. BNK-5
+  0.00	1	0	G	451512	                Mangrovibacter
+  0.00	1	1	S	1691903	                  Mangrovibacter phragmitis
+  0.00	1	0	F1	191675	                Enterobacteriaceae incertae sedis
+  0.00	1	0	F2	84563	                  ant, tsetse, mealybug, aphid, etc. endosymbionts
+  0.00	1	0	G	1906659	                    Candidatus Hoaglandella
+  0.00	1	1	S	1778263	                      Candidatus Hoaglandella endobia
+  0.00	3	0	F	1903410	              Pectobacteriaceae
+  0.00	2	0	G	1082702	                Lonsdalea
+  0.00	2	2	S	1172565	                  Lonsdalea populi
+  0.00	1	0	G	204037	                Dickeya
+  0.00	1	1	S	1778540	                  Dickeya fangzhongdai
+  0.00	3	0	F	1903411	              Yersiniaceae
+  0.00	2	1	G	613	                Serratia
+  0.00	1	0	G1	2647522	                  unclassified Serratia (in: enterobacteria)
+  0.00	1	1	S	3591425	                    Serratia sp. K1WW1
+  0.00	1	0	G	34037	                Rahnella
+  0.00	1	1	S	574964	                  Rahnella variigena
+  0.00	3	0	F	1903414	              Morganellaceae
+  0.00	1	0	G	581	                Morganella
+  0.00	1	1	S	582	                  Morganella morganii
+  0.00	1	0	G	626	                Xenorhabdus
+  0.00	1	1	S	628	                  Xenorhabdus nematophila
+  0.00	1	1	G	29487	                Photorhabdus
+  0.00	1	1	F	1903412	              Hafniaceae
+ 13.49	33489	10	O	72274	            Pseudomonadales
+ 13.48	33479	896	F	135621	              Pseudomonadaceae
+ 13.12	32581	28028	G	286	                Pseudomonas
+  1.81	4506	212	G1	136841	                  Pseudomonas aeruginosa group
+  1.73	4288	4282	S	287	                    Pseudomonas aeruginosa
+  0.00	3	3	S1	798130	                      Pseudomonas aeruginosa 39016
+  0.00	1	0	S1	208964	                      Pseudomonas aeruginosa PAO1
+  0.00	1	1	S2	1147787	                        Pseudomonas aeruginosa PAO1H2O
+  0.00	1	1	S1	1280938	                      Pseudomonas aeruginosa B136-33
+  0.00	1	1	S1	1415629	                      Pseudomonas aeruginosa MTB-1
+  0.00	3	3	S	53408	                    Pseudomonas citronellolis
+  0.00	3	2	S	2994495	                    Pseudomonas paraeruginosa
+  0.00	1	1	S1	381754	                      Pseudomonas paraeruginosa PA7
+  0.01	33	4	G1	196821	                  unclassified Pseudomonas
+  0.01	16	16	S	2892442	                    Pseudomonas sp. CIP-10
+  0.00	1	1	S	3040605	                    Pseudomonas sp. nanlin1
+  0.00	1	1	S	3464708	                    Pseudomonas sp. ASL3
+  0.00	1	1	S	2883205	                    Pseudomonas sp. L5B5
+  0.00	1	1	S	3711736	                    Pseudomonas sp. B12(2026)
+  0.00	1	1	S	2748080	                    Pseudomonas sp. ABC1
+  0.00	1	1	S	2545800	                    Pseudomonas sp. FDAARGOS_761
+  0.00	1	1	S	3242255	                    Pseudomonas sp. LBUM1658
+  0.00	1	1	S	2811422	                    Pseudomonas sp. PDNC002
+  0.00	1	1	S	3096605	                    Pseudomonas sp. AN-1
+  0.00	1	1	S	1259581	                    Pseudomonas sp. Hz4
+  0.00	1	1	S	2774459	                    Pseudomonas sp. IzPS59
+  0.00	1	1	S	2974552	                    Pseudomonas sp. GCEP-101
+  0.00	1	1	S	1294143	                    Pseudomonas sp. ATCC 13867
+  0.00	3	0	G1	136843	                  Pseudomonas fluorescens group
+  0.00	1	1	S	47883	                    Pseudomonas synxantha
+  0.00	1	1	S	76758	                    Pseudomonas orientalis
+  0.00	1	1	S	76760	                    Pseudomonas rhodesiae
+  0.00	1	1	S	1499686	                  Pseudomonas saudiphocaensis
+  0.00	1	1	S	2961896	                  Pseudomonas nunensis
+  0.00	1	1	S	3133144	                  Pseudomonas vesperimontis
+  0.00	1	1	S	157783	                  Pseudomonas cremoricolorata
+  0.00	1	1	G1	136849	                  Pseudomonas syringae group
+  0.00	1	0	G1	136845	                  Pseudomonas putida group
+  0.00	1	1	S	303	                    Pseudomonas putida
+  0.00	1	1	S	2842346	                  Pseudomonas siliginis
+  0.00	1	1	S	515393	                  Pseudomonas yamanorum
+  0.00	1	1	S	2912055	                  Pseudomonas oligotrophica
+  0.00	1	1	S	237609	                  Pseudomonas alkylphenolica
+  0.00	1	1	S	2726956	                  Pseudomonas berkeleyensis
+  0.00	1	0	G	2901164	                Stutzerimonas
+  0.00	1	0	G1	136846	                  Stutzerimonas stutzeri group
+  0.00	1	1	S	2968969	                    Stutzerimonas frequens
+  0.00	1	0	G	3236652	                Aquipseudomonas
+  0.00	1	1	S	2731681	                  Aquipseudomonas campi
+  0.00	8	0	O	135622	            Alteromonadales
+  0.00	6	0	F	267890	              Shewanellaceae
+  0.00	6	0	G	22	                Shewanella
+  0.00	6	6	S	1028752	                  Shewanella aestuarii
+  0.00	1	0	F	267888	              Pseudoalteromonadaceae
+  0.00	1	0	G	53246	                Pseudoalteromonas
+  0.00	1	0	S	247523	                  Pseudoalteromonas aliena
+  0.00	1	1	S1	1314866	                    Pseudoalteromonas aliena SW19
+  0.00	1	0	F	267893	              Idiomarinaceae
+  0.00	1	0	G	2800384	                Pseudidiomarina
+  0.00	1	1	S	1940690	                  Pseudidiomarina andamanensis
+  0.00	2	0	O	2887326	            Moraxellales
+  0.00	2	0	F	468	              Moraxellaceae
+  0.00	2	0	G	469	                Acinetobacter
+  0.00	2	1	G1	909768	                  Acinetobacter calcoaceticus/baumannii complex
+  0.00	1	1	S	471	                    Acinetobacter calcoaceticus
+  0.00	2	0	O	135624	            Aeromonadales
+  0.00	2	0	F	84642	              Aeromonadaceae
+  0.00	2	1	G	642	                Aeromonas
+  0.00	1	1	S	948519	                  Aeromonas rivipollensis
+  0.00	2	0	O	135623	            Vibrionales
+  0.00	2	0	F	641	              Vibrionaceae
+  0.00	2	1	G	662	                Vibrio
+  0.00	1	0	G1	717610	                  Vibrio harveyi group
+  0.00	1	1	S	670	                    Vibrio parahaemolyticus
+  0.00	2	0	O	135614	            Lysobacterales
+  0.00	2	0	F	1775411	              Rhodanobacteraceae
+  0.00	1	0	G	75309	                Rhodanobacter
+  0.00	1	1	S	666685	                  Rhodanobacter denitrificans
+  0.00	1	0	G	231454	                Dyella
+  0.00	1	1	S	3069105	                  Dyella aluminiiresistens
+  0.00	2	0	O	118969	            Legionellales
+  0.00	2	0	F	444	              Legionellaceae
+  0.00	2	0	G	445	                Legionella
+  0.00	1	0	S	96230	                  Legionella fallonii
+  0.00	1	1	S1	1212491	                    Legionella fallonii LLAP-10
+  0.00	1	1	S	28084	                  Legionella cherrii
+  0.00	1	0	O	135619	            Oceanospirillales
+  0.00	1	0	F	28256	              Halomonadaceae
+  0.00	1	0	G	2745	                Halomonas
+  0.00	1	1	G1	2609666	                  unclassified Halomonas
+  0.00	11	0	C	28216	          Betaproteobacteria
+  0.00	10	0	O	80840	            Burkholderiales
+  0.00	3	0	F	75682	              Oxalobacteraceae
+  0.00	3	0	F1	2895353	                Telluria group
+  0.00	2	0	G	75654	                  Duganella
+  0.00	2	2	S	2728021	                    Duganella dendranthematis
+  0.00	1	0	G	1522432	                  Pseudoduganella
+  0.00	1	1	S	321985	                    Pseudoduganella lutea
+  0.00	3	0	F	80864	              Comamonadaceae
+  0.00	1	0	G	12916	                Acidovorax
+  0.00	1	0	G1	2684926	                  unclassified Acidovorax
+  0.00	1	1	S	2714923	                    Acidovorax sp. HDW3
+  0.00	1	0	G	283	                Comamonas
+  0.00	1	1	S	379895	                  Comamonas odontotermitis
+  0.00	1	0	G	352450	                Simplicispira
+  0.00	1	1	S	2109915	                  Simplicispira suum
+  0.00	2	0	F	119060	              Burkholderiaceae
+  0.00	1	0	G	48736	                Ralstonia
+  0.00	1	1	G1	3116862	                  Ralstonia solanacearum species complex
+  0.00	1	0	G	93217	                Pandoraea
+  0.00	1	1	S	2508289	                  Pandoraea commovens
+  0.00	1	1	F	506	              Alcaligenaceae
+  0.00	1	0	F	2975441	              Sphaerotilaceae
+  0.00	1	0	G	316612	                Methylibium
+  0.00	1	0	G1	2633235	                  unclassified Methylibium
+  0.00	1	1	S	2082386	                    Methylibium sp. Pch-M
+  0.00	1	0	O	206389	            Rhodocyclales
+  0.00	1	1	F	2008795	              Azonexaceae
+  0.00	5	0	C	28211	          Alphaproteobacteria
+  0.00	3	0	O	356	            Hyphomicrobiales
+  0.00	2	0	F	119045	              Methylobacteriaceae
+  0.00	1	0	G	407	                Methylobacterium
+  0.00	1	0	G1	2615210	                  unclassified Methylobacterium
+  0.00	1	1	S	2202826	                    Methylobacterium sp. 17Sr1-1
+  0.00	1	1	G	186650	                Microvirga
+  0.00	1	0	F	118882	              Brucellaceae
+  0.00	1	0	F1	2826938	                Brucella/Ochrobactrum group
+  0.00	1	0	G	234	                  Brucella
+  0.00	1	0	G1	3703990	                    Brucella melitensis group
+  0.00	1	1	S	29459	                      Brucella melitensis
+  0.00	2	0	O	204455	            Rhodobacterales
+  0.00	2	0	F	31989	              Paracoccaceae
+  0.00	2	0	G	265	                Paracoccus
+  0.00	1	1	S	34007	                  Paracoccus versutus
+  0.00	1	1	S	364199	                  Paracoccus homiensis
+  0.00	5	0	K1	1783270	        FCB group
+  0.00	5	0	K2	68336	          Bacteroidota/Chlorobiota group
+  0.00	5	0	P	976	            Bacteroidota
+  0.00	3	0	C	117743	              Flavobacteriia
+  0.00	3	0	O	200644	                Flavobacteriales
+  0.00	3	0	F	49546	                  Flavobacteriaceae
+  0.00	1	0	G	52959	                    Polaribacter
+  0.00	1	1	S	2738844	                      Polaribacter pectinis
+  0.00	1	0	G	237	                    Flavobacterium
+  0.00	1	1	S	687844	                      Flavobacterium ginsenosidimutans
+  0.00	1	1	G	286104	                    Winogradskyella
+  0.00	2	0	C	200643	              Bacteroidia
+  0.00	2	0	O	171549	                Bacteroidales
+  0.00	1	0	F	815	                  Bacteroidaceae
+  0.00	1	0	G	909656	                    Phocaeicola
+  0.00	1	1	S	821	                      Phocaeicola vulgatus
+  0.00	1	0	F	171552	                  Prevotellaceae
+  0.00	1	0	G	2974251	                    Segatella
+  0.00	1	1	S	165179	                      Segatella copri
+  0.00	1	0	P	2818505	        Myxococcota
+  0.00	1	0	C	32015	          Myxococcia
+  0.00	1	0	O	29	            Myxococcales
+  0.00	1	0	O1	80811	              Cystobacterineae
+  0.00	1	0	F	31	                Myxococcaceae
+  0.00	1	0	G	3434272	                  Pseudomyxococcus
+  0.00	1	1	S	3115648	                    Pseudomyxococcus flavus
+  0.00	1	0	K1	1783257	        PVC group
+  0.00	1	0	P	204428	          Chlamydiota
+  0.00	1	0	C	204429	            Chlamydiia
+  0.00	1	0	O	51291	              Chlamydiales
+  0.00	1	0	F	809	                Chlamydiaceae
+  0.00	1	0	G	2822114	                  Chlamydiifrater
+  0.00	1	1	S	2681469	                    Chlamydiifrater phoenicopteri
+  0.00	1	0	P	200930	        Deferribacterota
+  0.00	1	0	C	68337	          Deferribacteres
+  0.00	1	0	O	191393	            Deferribacterales
+  0.00	1	0	F	2930104	              Deferrivibrionaceae
+  0.00	1	0	G	2930105	                Deferrivibrio
+  0.00	1	1	S	2782161	                  Deferrivibrio metallireducens
+  0.01	33	0	D	2759	    Eukaryota
+  0.01	33	0	D1	33154	      Opisthokonta
+  0.01	33	0	K	33208	        Metazoa
+  0.01	33	0	K1	6072	          Eumetazoa
+  0.01	33	0	K2	33213	            Bilateria
+  0.01	33	0	K3	33511	              Deuterostomia
+  0.01	33	0	P	7711	                Chordata
+  0.01	33	0	P1	89593	                  Craniata
+  0.01	33	0	P2	7742	                    Vertebrata
+  0.01	33	0	P3	7776	                      Gnathostomata
+  0.01	33	0	P4	117570	                        Teleostomi
+  0.01	33	0	P5	117571	                          Euteleostomi
+  0.01	33	0	P6	8287	                            Sarcopterygii
+  0.01	33	0	P7	1338369	                              Dipnotetrapodomorpha
+  0.01	33	0	P8	32523	                                Tetrapoda
+  0.01	33	0	P9	32524	                                  Amniota
+  0.01	33	0	C	40674	                                    Mammalia
+  0.01	33	0	C1	32525	                                      Theria
+  0.01	33	0	C2	9347	                                        Eutheria
+  0.01	33	0	C3	1437010	                                          Boreoeutheria
+  0.01	33	0	C4	314146	                                            Euarchontoglires
+  0.01	33	0	O	9443	                                              Primates
+  0.01	33	0	O1	376913	                                                Haplorrhini
+  0.01	33	0	O2	314293	                                                  Simiiformes
+  0.01	33	0	O3	9526	                                                    Catarrhini
+  0.01	33	0	O4	314295	                                                      Hominoidea
+  0.01	33	0	F	9604	                                                        Hominidae
+  0.01	33	0	F1	207598	                                                          Homininae
+  0.01	33	0	G	9605	                                                            Homo
+  0.01	33	33	S	9606	                                                              Homo sapiens
+  0.00	3	0	D	2157	    Archaea
+  0.00	3	0	K	3366610	      Methanobacteriati
+  0.00	3	0	P	28890	        Methanobacteriota
+  0.00	3	0	P1	2290931	          Stenosarchaea group
+  0.00	2	0	C	183963	            Halobacteria
+  0.00	2	0	O	2235	              Halobacteriales
+  0.00	1	0	F	1644061	                Natrialbaceae
+  0.00	1	0	G	121871	                  Haloterrigena
+  0.00	1	1	S	3132747	                    Haloterrigena salinisoli
+  0.00	1	0	F	1963268	                Haloarculaceae
+  0.00	1	0	G	2237	                  Haloarcula
+  0.00	1	0	G1	2624677	                    unclassified Haloarcula
+  0.00	1	1	S	3470773	                      Haloarcula sp. MBLA0138
+  0.00	1	0	C	224756	            Methanomicrobia
+  0.00	1	0	O	94695	              Methanosarcinales
+  0.00	1	0	F	2206	                Methanosarcinaceae
+  0.00	1	0	G	2207	                  Methanosarcina
+  0.00	1	0	S	2208	                    Methanosarcina barkeri
+  0.00	1	1	S1	1434107	                      Methanosarcina barkeri 3
+  0.00	7	0	R1	2787854	  other entries
+  0.00	7	7	R2	28384	    other sequences

@@ -533,3 +533,36 @@ def test_run_results_show_assembly_size_contigs_n50_and_gc(stubbed_streamlit, fa
             "GC (%)": 32.63,
         }
     ]
+
+
+def test_run_results_show_top_taxa_and_the_unclassified_fraction(stubbed_streamlit, fake_client):
+    page = _reload_page("frontend.pages.pipelines")
+    taxa = [
+        {"sample_id": "S1", "taxon_name": f"Species {n}", "abundance_percent": n, "read_count": n}
+        for n in range(1, 15)
+    ]
+    fake_client.canned = {
+        ("GET", "/api/v1/pipelines/jp-1/results"): {
+            "typed": {
+                "taxonomic_profile": taxa + [{**taxa[0], "sample_id": "S2"}],
+                "detection_inputs": [
+                    {"sample_id": "S1", "unclassified_fraction": 0.1277},
+                    {"sample_id": "S2", "unclassified_fraction": 0.5},
+                ],
+            }
+        }
+    }
+
+    page._render_results(fake_client, {"run_id": "jp-1", "status": "COMPLETED"})
+
+    calls = stubbed_streamlit.calls
+    [s1, s2] = [rows for name, (rows, *_), _ in calls if name == "dataframe"]
+    # Ten most abundant first; the second sample has its own table.
+    assert [r["Taxon"] for r in s1] == [f"Species {n}" for n in range(14, 4, -1)]
+    assert s1[0] == {"Taxon": "Species 14", "Reads": 14, "Abundance (%)": 14}
+    assert [r["Taxon"] for r in s2] == ["Species 1"]
+    assert [a for name, a, _ in calls if name == "metric"] == [
+        ("Unclassified reads, S1", "12.8%"),
+        ("Unclassified reads, S2", "50.0%"),
+    ]
+    assert [kw["x"] for name, _, kw in calls if name == "bar_chart"] == ["Taxon", "Taxon"]

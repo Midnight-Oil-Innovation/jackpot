@@ -77,6 +77,7 @@ FILE_TYPE_PATTERNS: list[tuple[str, str]] = [
     ("multiqc_data.json", "multiqc_data"),
     (".kraken2.report.txt", "taxonomy_report"),
     (".bracken.txt", "abundance_report"),
+    (".bracken.tsv", "abundance_report"),
     ("iridanext.output.json.gz", "pipeline_manifest"),
 ]
 

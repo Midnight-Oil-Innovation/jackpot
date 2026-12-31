@@ -266,10 +266,17 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         {"s": json.dumps(scrubbed), "id": run["id"]},
     )
     params = run_dir / "params.json"
-    # input and outdir go last: a launch parameter must not redirect either.
+    # input, outdir and refdata go last: a launch parameter must not redirect
+    # any of them. refdata is where the databases a pipeline reads are installed.
+    reference_data = Path(get_settings().reference_data_dir).expanduser().resolve()
     params.write_text(
         json.dumps(
-            (run["parameters"] or {}) | {"input": str(samplesheet), "outdir": run["result_uri"]}
+            (run["parameters"] or {})
+            | {
+                "input": str(samplesheet),
+                "outdir": run["result_uri"],
+                "refdata": str(reference_data),
+            }
         )
     )
 

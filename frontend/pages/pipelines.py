@@ -145,6 +145,42 @@ def _render_overview(run: dict) -> None:
         st.warning("Run failed — use the **Resume** button to retry from last checkpoint.")
 
 
+TOP_TAXA = 10
+
+
+def _render_composition(typed: dict) -> None:
+    """Each sample's most abundant taxa and its unclassified fraction."""
+    profile = typed.get("taxonomic_profile")
+    if not profile:
+        return
+    unclassified = {
+        i["sample_id"]: i["unclassified_fraction"] for i in typed.get("detection_inputs", [])
+    }
+    st.subheader("Composition")
+    for sample_id in sorted({r["sample_id"] for r in profile}):
+        top = sorted(
+            (r for r in profile if r["sample_id"] == sample_id),
+            key=lambda r: r["abundance_percent"] or 0,
+            reverse=True,
+        )[:TOP_TAXA]
+        rows = [
+            {
+                "Taxon": t["taxon_name"],
+                "Reads": t["read_count"],
+                "Abundance (%)": t["abundance_percent"],
+            }
+            for t in top
+        ]
+        if unclassified.get(sample_id) is not None:
+            st.metric(f"Unclassified reads, {sample_id}", f"{unclassified[sample_id]:.1%}")
+        st.bar_chart(rows, x="Taxon", y="Abundance (%)")
+        st.dataframe(rows, hide_index=True)
+    st.caption(
+        "Bracken species estimates. Abundance is a share of the reads Bracken placed, "
+        "so the unclassified reads are not in it."
+    )
+
+
 def _render_results(client, run: dict) -> None:
     """Loaded results, MultiQC report and output downloads, all via the API.
 
@@ -172,8 +208,8 @@ def _render_results(client, run: dict) -> None:
                 ],
                 hide_index=True,
             )
-        assembly = (results.get("typed") or {}).get("assembly_qc")
-        if assembly:
+        typed = results.get("typed") or {}
+        if assembly := typed.get("assembly_qc"):
             st.subheader("Assembly")
             st.dataframe(
                 [
@@ -189,6 +225,7 @@ def _render_results(client, run: dict) -> None:
                 hide_index=True,
             )
             st.caption("QUAST figures, over contigs of 500 bp or more.")
+        _render_composition(typed)
         if results.get("has_multiqc"):
             st.subheader("MultiQC report")
             key = (base, run.get("completed_at"))

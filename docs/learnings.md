@@ -4305,3 +4305,21 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - Vacuum now deletes the sample's typed result rows.
 - Shovill and QUAST are amd64 only. With Rosetta the fixture run (150,000 pairs) takes about four minutes and Shovill used about 1.5 GiB (sampled), far below the 8 GB its floor demands.
 - Fixture: `pipelines/nextflow/isolate/fixture/fetch.sh`; the reads are not committed.
+
+---
+
+## Metagenomics: composition of one sample (#466) — 2026-12-30
+**What was built:** the `jackpot-metagenomics` pipeline (fastp, Kraken2, Bracken, MultiQC), loading of its Bracken table into `taxonomic_profile` and of its measurements into a new `detection_inputs` table, a composition chart with top taxa and the unclassified fraction on the run's results, and fetch scripts for three fixture series.
+**Key decisions:**
+- One migration (`5693ba6ca836`, off `36cd267397a2`): the catalog row, `collection_site_key` and `collection_date` on `taxonomic_profile` (one row per sample per taxon, with site and date), and `detection_inputs` with one row per run and sample. The columns a later ticket owns (contig N50, fraction assembled, host-depleted counts, k-mer vector) exist and stay NULL.
+- The site key is `samples.wwtp_name`; the date is `date_collected`. Both are copied when the run loads, so a series reads without a join. They are what the sample said at load time.
+- `unclassified_fraction` is the Kraken2 `U` line over `U` plus root, in read pairs. Nothing is defined as `100 - top species`: the standard-8 database calls a pure isolate at 10% species and 87% genus.
+- Batch (instrument:run:flowcell) and library index come from the first read name of the trimmed R1. ENA's FASTQ keeps the instrument and flowcell but not the index, so the index is NULL for the fixtures.
+- The runner now passes `refdata` (the reference data directory) to every pipeline, after the launch parameters like `input` and `outdir`, so a launch cannot point a pipeline at another directory. The catalog row's `required_databases` makes the launch refuse until `jackpot refdata fetch kraken2-standard-8gb` has run.
+- Kraken2 and Bracken reports are not "statistics" to `SampleAccess`: they need read access to the sample, like its FASTQ. The tables the page shows are served by the typed rows. This adds no permission check.
+**Watch out for:**
+- `bracken -v` prints `v3.0.1` from the image tagged 3.1. The recorded version is what the tool says.
+- The Kraken2 index is 7.45 GiB and is read into memory: the process is declared 10 GB, one at a time. `--memory_mapping true` is the way to run in a smaller VM.
+- The Bracken image is arm64-only on Wave and amd64-only on biocontainers, so the pipeline picks by `os.arch`.
+- The Los Angeles series is RNA-seq (a metatranscriptome) and carries unmasked human reads (0.7 to 2.2% of pairs). Host-deplete before keeping anything derived from them.
+- Fixtures: `pipelines/nextflow/metagenomics/fixture/` (`fetch.sh`, `series.tsv`, `README.md`); the reads are not committed.

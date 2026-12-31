@@ -24,8 +24,20 @@ _READ_OUTPUTS = (
     "fastp/{0}_R2.trimmed.fastq.gz",
 )
 _ASSEMBLY_OUTPUTS = ("assembly/{0}/shovill/{0}.contigs.fa", "assembly/{0}/quast/report.tsv")
+# The Kraken2 database the metagenomics pipeline classifies against, which is
+# part of the file names. No underscore: the taxprofiler parsers cut at the last.
+KRAKEN2_DATABASE = "kraken2-standard-8gb"
+_COMPOSITION_OUTPUTS = (
+    f"kraken2/{{0}}_{KRAKEN2_DATABASE}.kraken2.report.txt",
+    "kraken2/{0}.kraken2.version",
+    f"bracken/{{0}}_{KRAKEN2_DATABASE}.bracken.tsv",
+    "bracken/{0}.bracken.version",
+)
 # What an in-repo pipeline publishes for each sample, if more than the reads.
-_PUBLISHED = {"jackpot-isolate": _READ_OUTPUTS + _ASSEMBLY_OUTPUTS}
+_PUBLISHED = {
+    "jackpot-isolate": _READ_OUTPUTS + _ASSEMBLY_OUTPUTS,
+    "jackpot-metagenomics": _READ_OUTPUTS + _COMPOSITION_OUTPUTS,
+}
 
 
 def output_owners(samples, pipeline_name: str | None = None) -> dict[str, str]:
@@ -37,7 +49,7 @@ def output_owners(samples, pipeline_name: str | None = None) -> dict[str, str]:
     it, only the files that pipeline writes.
     """
     names = (
-        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS
+        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS + _COMPOSITION_OUTPUTS
         if pipeline_name is None
         else _PUBLISHED.get(pipeline_name, _READ_OUTPUTS)
     )
