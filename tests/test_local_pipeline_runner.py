@@ -39,6 +39,11 @@ R2 = "SRR2584863_R2.fastq.gz"
 # A real QUAST report, shared with the parser tests in pipelines/.
 QUAST_REPORT = REPO_ROOT / "pipelines/tests/fixtures/bactopia/assembly/AZ-BACT-001/quast/report.tsv"
 
+# Real Kraken2 and Bracken reports on 20,000 read pairs of the isolate fixture.
+ISOLATE_REPORTS = REPO_ROOT / "tests" / "fixtures" / "isolate"
+KRAKEN2_REPORT = ISOLATE_REPORTS / "SRR7706409.kraken2.report.txt"
+BRACKEN_REPORT = ISOLATE_REPORTS / "SRR7706409.bracken.report.txt"
+
 # Writes what it was handed into the output directory, so a test can read it
 # back through the run's result_uri.
 STUB_NEXTFLOW = f"""#!{sys.executable}
@@ -91,6 +96,17 @@ if Path(value("run")).name == "isolate":
         ):
             (outdir / "assembly" / sample / tool).mkdir(parents=True)
             (outdir / "assembly" / sample / tool / name).write_text(text)
+if Path(value("run")).name == "isolate":
+    reports = {{
+        "kraken2": Path({str(KRAKEN2_REPORT)!r}).read_text(),
+        "bracken": params.get("stub_bracken_report")
+        or Path({str(BRACKEN_REPORT)!r}).read_text(),
+    }}
+    for tool, text in reports.items():
+        (outdir / tool).mkdir()
+        for row in rows:
+            if not params.get("stub_drop_" + tool):
+                (outdir / tool / (row["sample"] + "_report.txt")).write_text(text)
 (outdir / "received.json").write_text(json.dumps(
     {{"argv": args, "params": params, "samples": rows,
       "config": Path(value("-c")).read_text()}}

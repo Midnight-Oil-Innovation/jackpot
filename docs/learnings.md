@@ -4305,3 +4305,20 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - Vacuum now deletes the sample's typed result rows.
 - Shovill and QUAST are amd64 only. With Rosetta the fixture run (150,000 pairs) takes about four minutes and Shovill used about 1.5 GiB (sampled), far below the 8 GB its floor demands.
 - Fixture: `pipelines/nextflow/isolate/fixture/fetch.sh`; the reads are not committed.
+
+---
+
+## Isolate species and contamination (#464) — 2026-12-30
+
+**What was built:** Kraken2 and Bracken steps in `jackpot-isolate`, a species call and contamination estimate loaded and shown, and a launch refused when `kraken2-standard-8gb` is not installed.
+
+**Key decisions:**
+- Contamination is the share of Bracken's reads outside the top genus, and the species is the largest one inside that genus. `100 - top species` on the raw Kraken2 report calls the pure S. aureus fixture about 90% contaminated: most reads stop above species. Kraken2's own genus share (87%) still leaves reads that stopped above genus looking foreign; Bracken redistributes them.
+- Species and genus go in `taxonomic_profile`; `contamination_percent` and `unclassified_percent` go in the sample's metrics. No schema change, only a data migration adding the required database.
+- The runner passes `refdata_dir` to the pipeline after the launch parameters, so a parameter cannot make a container mount another directory.
+- Kraken2 runs after the assemblies, because its 7.5 GiB table and Shovill do not fit a 12 GiB VM together. `--kraken2_memory_mapping true` is for a smaller one.
+
+**Watch out for:**
+- Close genera (Escherichia and Shigella) count as contamination of each other.
+- A dominant organism with no genus in the NCBI taxonomy is passed over.
+- Bracken exits nonzero when no read can be placed at species level, which fails the whole run.

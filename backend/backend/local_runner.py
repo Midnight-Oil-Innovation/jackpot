@@ -51,6 +51,7 @@ from typing import IO, Any
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db
 from backend.file_detector import SAMPLE_ID_RULE, is_safe_sample_id
+from backend.pipeline_config.reference_data import reference_root
 from backend.result_loading import load_run
 from backend.services.launchers import LaunchSpec
 from backend.services.launchers.nextflow_launcher import launcher
@@ -266,12 +267,13 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         {"s": json.dumps(scrubbed), "id": run["id"]},
     )
     params = run_dir / "params.json"
-    # input and outdir go last: a launch parameter must not redirect either.
-    params.write_text(
-        json.dumps(
-            (run["parameters"] or {}) | {"input": str(samplesheet), "outdir": run["result_uri"]}
-        )
-    )
+    # These go last: a launch parameter must not redirect any of them.
+    fixed = {
+        "input": str(samplesheet),
+        "outdir": run["result_uri"],
+        "refdata_dir": str(reference_root()),
+    }
+    params.write_text(json.dumps((run["parameters"] or {}) | fixed))
 
     command = launcher.build_command(
         LaunchSpec(

@@ -24,8 +24,9 @@ _READ_OUTPUTS = (
     "fastp/{0}_R2.trimmed.fastq.gz",
 )
 _ASSEMBLY_OUTPUTS = ("assembly/{0}/shovill/{0}.contigs.fa", "assembly/{0}/quast/report.tsv")
+_SPECIES_OUTPUTS = ("kraken2/{0}_report.txt", "bracken/{0}_report.txt")
 # What an in-repo pipeline publishes for each sample, if more than the reads.
-_PUBLISHED = {"jackpot-isolate": _READ_OUTPUTS + _ASSEMBLY_OUTPUTS}
+_PUBLISHED = {"jackpot-isolate": _READ_OUTPUTS + _ASSEMBLY_OUTPUTS + _SPECIES_OUTPUTS}
 
 
 def output_owners(samples, pipeline_name: str | None = None) -> dict[str, str]:
@@ -37,7 +38,7 @@ def output_owners(samples, pipeline_name: str | None = None) -> dict[str, str]:
     it, only the files that pipeline writes.
     """
     names = (
-        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS
+        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS + _SPECIES_OUTPUTS
         if pipeline_name is None
         else _PUBLISHED.get(pipeline_name, _READ_OUTPUTS)
     )
