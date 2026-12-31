@@ -24,6 +24,10 @@ _READ_OUTPUTS = (
     "fastp/{0}_R2.trimmed.fastq.gz",
 )
 _ASSEMBLY_OUTPUTS = ("assembly/{0}/shovill/{0}.contigs.fa", "assembly/{0}/quast/report.tsv")
+# Not in _PUBLISHED: the screen may legitimately write nothing (its process is allowed to
+# fail), and a file that was never written is no reason to doubt an erasure. The row
+# stored in its place says the sample was not cleared.
+_SCREENING_OUTPUTS = ("screening/{0}/{0}.commec.json",)
 # What an in-repo pipeline publishes for each sample, if more than the reads.
 _PUBLISHED = {"jackpot-isolate": _READ_OUTPUTS + _ASSEMBLY_OUTPUTS}
 
@@ -37,7 +41,7 @@ def output_owners(samples, pipeline_name: str | None = None) -> dict[str, str]:
     it, only the files that pipeline writes.
     """
     names = (
-        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS
+        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS + _SCREENING_OUTPUTS
         if pipeline_name is None
         else _PUBLISHED.get(pipeline_name, _READ_OUTPUTS)
     )

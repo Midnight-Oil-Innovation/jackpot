@@ -16,6 +16,7 @@ import json
 import logging
 from pathlib import Path
 
+from backend import screening
 from backend.database import execute_query, execute_write, get_db
 from backend.deletion import lock_live_samples
 from backend.pipeline_results_loader import _infer_file_type
@@ -88,6 +89,33 @@ def _load_assembly(run: dict, sample_id: str, db) -> None:
     execute_write(
         f"INSERT INTO assembly_qc ({', '.join(columns)}) "  # noqa: S608 — schema field names
         f"VALUES ({', '.join(f':{c}' for c in columns)}) "
+        "ON CONFLICT (run_id, sample_id) DO UPDATE SET "
+        + ", ".join(f"{c} = EXCLUDED.{c}" for c in row),
+        {"run_id": run["run_id"], **row},
+        conn=db,
+    )
+
+
+_SCREENING_JSON = ("stages", "flags", "database_revisions")
+
+
+def _load_screening(run: dict, sample_id: str, db) -> None:
+    """Store what commec made of the contigs. Never raises: screening informs, it does not
+    gate, so a missing or unreadable result is stored as an incomplete screen and the run
+    completes with everything else it produced."""
+    row = screening.row(
+        sample_id,
+        screening.read(
+            output_file(run, f"screening/{sample_id}/{sample_id}.commec.json"),
+            output_file(run, f"assembly/{sample_id}/shovill/{sample_id}.contigs.fa"),
+        ),
+    )
+    row = {k: (json.dumps(v) if k in _SCREENING_JSON else v) for k, v in row.items()}
+    columns = ["run_id", *row]
+    placeholders = [f"CAST(:{c} AS JSONB)" if c in _SCREENING_JSON else f":{c}" for c in columns]
+    execute_write(
+        f"INSERT INTO screening_results ({', '.join(columns)}) "  # noqa: S608 — schema field names
+        f"VALUES ({', '.join(placeholders)}) "
         "ON CONFLICT (run_id, sample_id) DO UPDATE SET "
         + ", ".join(f"{c} = EXCLUDED.{c}" for c in row),
         {"run_id": run["run_id"], **row},
@@ -189,6 +217,7 @@ def _load(run_id: str, status: str, db) -> None:
         )
         if run["pipeline_name"] == "jackpot-isolate":
             _load_assembly(run, sample_id, db)
+            _load_screening(run, sample_id, db)
 
     execute_write(
         """

@@ -267,9 +267,16 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
     )
     params = run_dir / "params.json"
     # input and outdir go last: a launch parameter must not redirect either.
+    refdata_dir = Path(get_settings().reference_data_dir).expanduser().resolve()
     params.write_text(
         json.dumps(
-            (run["parameters"] or {}) | {"input": str(samplesheet), "outdir": run["result_uri"]}
+            (run["parameters"] or {})
+            | {
+                "input": str(samplesheet),
+                "outdir": run["result_uri"],
+                # Where `jackpot refdata` keeps the databases; nothing is fetched during a run.
+                "refdata_dir": str(refdata_dir),
+            }
         )
     )
 

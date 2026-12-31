@@ -1,8 +1,10 @@
 // JACKPOT bacterial isolate pipeline: read trimming (fastp), assembly (Shovill),
-// assembly metrics (QUAST) and a MultiQC report on the reads.
+// assembly metrics (QUAST), screening of the contigs for sequences of concern
+// (commec) and a MultiQC report on the reads.
 //
 // --input      CSV samplesheet with columns sample,fastq_1,fastq_2
-// --outdir     where fastp/, assembly/<sample>/ and multiqc/ are written
+// --outdir     where fastp/, assembly/<sample>/, screening/<sample>/ and multiqc/ are written
+// --refdata_dir the `jackpot refdata` directory: commec/ in it holds the screening databases
 // --min_length fastp --length_required
 //
 // The assembly/ layout is the one pipelines/bactopia/parsers/assembly.py reads.
@@ -16,6 +18,7 @@ params.outdir = null
 params.min_length = 15
 
 include { samplesheet; FASTP; MULTIQC } from '../modules/reads'
+include { SCREENING } from '../modules/screening'
 
 // Shovill and QUAST are published for amd64 only.
 def amd64() {
@@ -75,5 +78,6 @@ workflow {
     FASTP(samplesheet(params.input))
     SHOVILL(FASTP.out.reads)
     QUAST(SHOVILL.out)
+    SCREENING(SHOVILL.out)
     MULTIQC(FASTP.out.json.collect())
 }

@@ -533,3 +533,101 @@ def test_run_results_show_assembly_size_contigs_n50_and_gc(stubbed_streamlit, fa
             "GC (%)": 32.63,
         }
     ]
+
+
+# ── screening of contigs (ticket #469) ──────────────────────────────────────
+
+
+def _screening_row(**row):
+    return {
+        "sample_id": "S1",
+        "outcome": "NO_FLAGS",
+        "complete": True,
+        "reason": None,
+        "windows_screened": 41,
+        "windows_flagged": 0,
+        "stages": {"biorisk": {"Pass": 41}},
+        "flags": [],
+        "database_revisions": {"biorisk": "1.3"},
+        "tool_name": "commec",
+        "tool_version": "2.1.0",
+    } | row
+
+
+def _shown(stubbed_streamlit, *names: str) -> str:
+    """Text of every call to the named st functions, in one lowercase string."""
+    return " ".join(
+        str(args[0]) for name, args, _ in stubbed_streamlit.calls if name in names and args
+    ).lower()
+
+
+def _render_screening(stubbed_streamlit, fake_client, rows, run=None):
+    page = _reload_page("frontend.pages.pipelines")
+    typed = {"screening_results": rows} if rows else {}
+    fake_client.canned = {("GET", "/api/v1/pipelines/jp-1/results"): {"typed": typed}}
+    stubbed_streamlit.calls.clear()
+    page._render_results(
+        fake_client,
+        {"run_id": "jp-1", "status": "COMPLETED", "pipeline_name": "jackpot-isolate"} | (run or {}),
+    )
+
+
+def test_a_complete_screen_with_no_flags_says_every_stage_ran(stubbed_streamlit, fake_client):
+    _render_screening(stubbed_streamlit, fake_client, [_screening_row()])
+
+    assert "no flags" in _shown(stubbed_streamlit, "success")
+    assert "every stage" in _shown(stubbed_streamlit, "success")
+    assert not _shown(stubbed_streamlit, "error", "warning")
+
+
+def test_an_incomplete_screen_is_never_shown_as_clear(stubbed_streamlit, fake_client):
+    row = _screening_row(
+        outcome="INCOMPLETE",
+        complete=False,
+        reason="6 of 41 windows were not screened (Skip (too long))",
+    )
+
+    _render_screening(stubbed_streamlit, fake_client, [row])
+
+    shown = _shown(stubbed_streamlit, "error")
+    assert "not cleared" in shown
+    assert "6 of 41 windows were not screened" in shown
+    assert not _shown(stubbed_streamlit, "success")
+    assert "no flags" not in _shown(stubbed_streamlit, "success", "info", "caption", "markdown")
+
+
+def test_flags_are_listed_with_where_they_are_and_what_raised_them(stubbed_streamlit, fake_client):
+    flag = {
+        "contig": "contig00007",
+        "start": 1,
+        "end": 39261,
+        "status": "Warning",
+        "stages": {"biorisk": "Warning"},
+        "rationale": "Matches virulence factor",
+        "hits": [],
+    }
+    row = _screening_row(outcome="FLAGGED", windows_flagged=1, flags=[flag])
+
+    _render_screening(stubbed_streamlit, fake_client, [row])
+
+    assert "1 of 41" in _shown(stubbed_streamlit, "warning")
+    tables = [args[0] for name, args, _ in stubbed_streamlit.calls if name == "dataframe"]
+    assert any(
+        r.get("Contig") == "contig00007" and "Warning" in r.values() for t in tables for r in t
+    )
+    assert "never block" in _shown(stubbed_streamlit, "caption")
+
+
+def test_a_finished_isolate_run_with_no_screening_row_says_it_was_not_screened(
+    stubbed_streamlit, fake_client
+):
+    _render_screening(stubbed_streamlit, fake_client, [])
+
+    assert "not been screened" in _shown(stubbed_streamlit, "info", "warning", "error")
+
+
+def test_flags_are_not_shown_as_final_before_the_run_completes(stubbed_streamlit, fake_client):
+    _render_screening(stubbed_streamlit, fake_client, [], run={"status": "RUNNING"})
+
+    assert "not final" in _shown(stubbed_streamlit, "caption", "info")
+    assert not _shown(stubbed_streamlit, "success", "error")

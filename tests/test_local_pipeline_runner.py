@@ -38,11 +38,13 @@ R1 = "SRR2584863_R1.fastq.gz"
 R2 = "SRR2584863_R2.fastq.gz"
 # A real QUAST report, shared with the parser tests in pipelines/.
 QUAST_REPORT = REPO_ROOT / "pipelines/tests/fixtures/bactopia/assembly/AZ-BACT-001/quast/report.tsv"
+# Contigs and the commec result for them, from one real run (see fixtures/commec/README.md).
+COMMEC_FIXTURES = REPO_ROOT / "tests" / "fixtures" / "commec"
 
 # Writes what it was handed into the output directory, so a test can read it
 # back through the run's result_uri.
 STUB_NEXTFLOW = f"""#!{sys.executable}
-import csv, json, os, signal, sys, time
+import csv, gzip, json, os, signal, sys, time
 from pathlib import Path
 
 args = sys.argv[1:]
@@ -83,14 +85,25 @@ reported = rows[:-1] if params.get("stub_drop_last") else rows
 ))
 if Path(value("run")).name == "isolate":
     report = Path({str(QUAST_REPORT)!r}).read_text()
+    # stub_commec names a canned commec result; its contigs are the ones it screened.
+    canned = params.get("stub_commec")
+    contigs = (
+        Path({str(COMMEC_FIXTURES)!r}) / "contigs.fa.gz" if canned else None
+    )
+    fasta = gzip.open(contigs, "rt").read() if canned else ">contig00001\\nACGT\\n"
     for row in rows[:-1] if params.get("stub_drop_quast") else rows:
         sample = row["sample"]
         for tool, name, text in (
-            ("shovill", sample + ".contigs.fa", ">contig00001\\nACGT\\n"),
+            ("shovill", sample + ".contigs.fa", fasta),
             ("quast", "report.tsv", report),
         ):
             (outdir / "assembly" / sample / tool).mkdir(parents=True)
             (outdir / "assembly" / sample / tool / name).write_text(text)
+        if canned:
+            (outdir / "screening" / sample).mkdir(parents=True)
+            (outdir / "screening" / sample / (sample + ".commec.json")).write_text(
+                Path(canned).read_text()
+            )
 (outdir / "received.json").write_text(json.dumps(
     {{"argv": args, "params": params, "samples": rows,
       "config": Path(value("-c")).read_text()}}

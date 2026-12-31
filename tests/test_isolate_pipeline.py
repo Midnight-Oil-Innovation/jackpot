@@ -17,6 +17,7 @@ import time
 import uuid
 from pathlib import Path
 
+import jackpot_refdata
 import pytest
 from test_local_pipeline_runner import (  # noqa: F401
     REPO_ROOT,
@@ -38,10 +39,35 @@ from test_run_results import (
     _vacuum,
 )
 
+from backend.config import get_settings
 from backend.database import execute_query
 from backend.storage.factory import clear_cache
 
 FIXTURE = REPO_ROOT / "pipelines" / "nextflow" / "isolate" / "fixture"
+
+
+def install_commec(root: Path) -> None:
+    """A reference data directory in which ``commec`` counts as installed.
+
+    The isolate pipeline screens its contigs, so a launch is refused until the
+    databases are there; only the real_nextflow test uses the real ones.
+    """
+    for name in jackpot_refdata.CATALOG["commec"].files:
+        path = root / "commec" / name
+        if name.endswith("/"):
+            path.mkdir(parents=True, exist_ok=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"")
+
+
+@pytest.fixture(autouse=True)
+def commec_installed(request, monkeypatch, tmp_path):
+    if request.node.get_closest_marker("real_nextflow"):
+        return
+    install_commec(tmp_path / "refdata")
+    monkeypatch.setenv("JACKPOT_REFERENCE_DATA_DIR", str(tmp_path / "refdata"))
+    get_settings.cache_clear()
 
 
 def _isolate() -> int:

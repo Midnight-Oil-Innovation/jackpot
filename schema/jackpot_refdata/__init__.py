@@ -9,9 +9,11 @@ changing its URL and checksums together.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from jackpot_refdata import commec as _commec
 from jackpot_refdata.amrfinderplus import CHECKSUMS as _AMRFINDERPLUS
 
 DIR_ENV_VAR = "JACKPOT_REFERENCE_DATA_DIR"
@@ -22,8 +24,12 @@ DEFAULT_DIR = "~/.jackpot/refdata"
 class Download:
     url: str
     checksum: str  # "<hashlib algorithm>:<hex>" of the downloaded bytes
-    archive: bool = False  # a .tar.gz to extract
+    archive: bool = False  # a .tar.gz or .tar.zst to extract
     strip: int = 0  # leading path components dropped on extraction
+    dest: str = ""  # subdirectory of the database an archive is extracted into
+    # Text of ``<dest>/manifest.json``, written after extraction, for a tool whose own
+    # setup command would have written it (commec reads its databases' revisions from it).
+    manifest: str = ""
 
     @property
     def filename(self) -> str:
@@ -53,6 +59,7 @@ _AMR_URL = (
     "https://ftp.ncbi.nlm.nih.gov/pathogen/Antimicrobial_resistance/AMRFinderPlus/"
     "database/4.2/2026-10-29.1/"
 )
+_COMMEC_URL = "https://databases.commec.io/{0}/{1}/{0}.tar.zst"
 _HUMAN_URL = (
     "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/009/914/755/GCA_009914755.4_T2T-CHM13v2.0/"
     "GCA_009914755.4_T2T-CHM13v2.0_genomic.fna.gz"
@@ -102,6 +109,27 @@ CATALOG: dict[str, Database] = {
         version="4.2/2026-10-29.1",
         size_bytes=131_944_511,
         downloads=tuple(Download(_AMR_URL + name, c) for name, c in _AMRFINDERPLUS.items()),
+    ),
+    # commec's four databases, in the layout `commec screen -d` reads. All four or none:
+    # the screen is only complete if every stage had its database. They ship prebuilt
+    # (BLAST and HMMER indexes included), so there is no index step to forget; the
+    # index files are still listed, so is_installed asserts them rather than a directory.
+    # 7.1 GB to download, 39 GB on disk (measured 2026-12-30).
+    "commec": Database(
+        title="commec screening databases (biorisk, best match, low concern, control lists)",
+        version=", ".join(f"{n} {r}" for n, (r, _) in _commec.ARCHIVES.items()),
+        size_bytes=7_116_098_984,
+        downloads=tuple(
+            Download(
+                _COMMEC_URL.format(name, revision),
+                f"sha256:{checksum}",
+                archive=True,
+                dest=name,
+                manifest=json.dumps({"component": name, "revision": revision}, indent=2),
+            )
+            for name, (revision, checksum) in _commec.ARCHIVES.items()
+        ),
+        archive_files=_commec.FILES,
     ),
     # Checksum is NCBI's (md5checksums.txt).
     "human-chm13v2": Database(

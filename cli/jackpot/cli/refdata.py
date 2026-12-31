@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import shutil
+import subprocess  # nosec B404 — fixed-argv zstd, no shell
 import tarfile
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
 
 import click
@@ -44,14 +47,39 @@ def _download(client: httpx.Client, download: jackpot_refdata.Download, dest: Pa
         )
 
 
+@contextlib.contextmanager
+def _open_tar(archive: Path) -> Iterator[tarfile.TarFile]:
+    """The archive as a tar stream. Python 3.12 has no zstd, so ``zstd`` unpacks it."""
+    if archive.suffix != ".zst":
+        with tarfile.open(archive, "r:gz") as tar:
+            yield tar
+        return
+    if shutil.which("zstd") is None:
+        raise click.ClickException(
+            f"Unpacking {archive.name} needs the zstd program. "
+            "Install it (brew install zstd, apt install zstd) and fetch again."
+        )
+    with subprocess.Popen(  # noqa: S603  # nosec B603
+        ["zstd", "-dc", "--", str(archive)], stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    ) as proc:
+        try:
+            with tarfile.open(fileobj=proc.stdout, mode="r|") as tar:
+                yield tar
+        finally:
+            proc.stdout.close()
+        if proc.wait() != 0:
+            reason = proc.stderr.read().decode(errors="replace")
+            raise click.ClickException(f"zstd could not unpack {archive.name}: {reason}")
+
+
 def _extract(archive: Path, dest: Path, strip: int) -> None:
-    """Extract a .tar.gz into ``dest``.
+    """Extract a .tar.gz or .tar.zst into ``dest``.
 
     The whole archive is refused over one absolute or ``..`` name, or one member
     that is not a plain file or directory: the catalog's archives need no links,
     and a link is how a later member gets written somewhere else.
     """
-    with tarfile.open(archive, "r:gz") as tar:
+    with _open_tar(archive) as tar:
         for member in tar:
             parts = PurePosixPath(member.name).parts
             if (
@@ -94,8 +122,12 @@ def _install(name: str, entry: jackpot_refdata.Database, root: Path) -> None:
                 dest = (Path(staging) if download.archive else content) / download.filename
                 _download(client, download, dest)
                 if download.archive:
-                    _extract(dest, content, download.strip)
+                    target = content / download.dest
+                    target.mkdir(parents=True, exist_ok=True)
+                    _extract(dest, target, download.strip)
                     dest.unlink()
+                    if download.manifest:
+                        (target / "manifest.json").write_text(download.manifest)
         missing = [f for f in entry.files if not (content / f).exists()]
         if missing:
             raise click.ClickException(
