@@ -102,6 +102,9 @@ All catalog gaps were resolved in the M2 pre-cutover review (see
 | POST | `/api/v1/pipelines/custom` | `pipeline:register_custom` | Lab | `require_capability("pipeline:register_custom")` |
 | POST | `/api/v1/pipelines/{catalog_id}/promote` | `pipeline:promote` | Lab or Instance | `require_capability("pipeline:promote")` — lab scope for lab-tier target, instance scope for global tier |
 | POST | `/api/v1/pipelines/{run_id}/results/{result_type}` | `pipeline:write_results` | Project | SERVICE-authenticated: same per-run token check, `INVALID_TOKEN` 401. **M2-B6** adds the `permit()` call; the query now selects `project_id` because that is what the SERVICE principal is scoped to |
+| GET | `/api/v1/pipelines/site-baseline` | `sample:read_detail` | Sample | #470. No check of its own: each member is shown only if its run's `/results` would show the caller that sample (`_result_access`: `pipeline:read` at the run's project and `sample:read_detail` at the sample), which is `require_capability` asked through `permits` |
+| POST | `/api/v1/pipelines/site-baseline` | `anomaly:approve_baseline` | Sample | #470. `require_capability` asked through `permits` in `site_baseline._require_approver` (an unknown sample is refused like a forbidden one); the scope is the stored sample's, and the body names only the sample and run |
+| DELETE | `/api/v1/pipelines/site-baseline` | `anomaly:approve_baseline` | Sample | #470. `require_capability`, the same check as approval |
 | POST | `/api/v1/profiles/` | — | Instance | AUTH-ONLY BY DESIGN — creates the caller's own USER profile (not an execution profile) |
 | GET | `/api/v1/profiles/me` | — | Instance | AUTH-ONLY BY DESIGN — caller's own USER profile |
 | GET | `/api/v1/profiles/{user_id}` | `user:manage` | Org | self, OR `permits("user:manage")` (M2-B5). Self is not a capability — §3.1's scope tree has no user level (§4.7) |

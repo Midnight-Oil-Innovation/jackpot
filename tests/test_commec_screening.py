@@ -522,7 +522,7 @@ def test_the_migration_round_trips(test_db_url):
     assert execute_query("SELECT to_regclass('screening_results') AS t")[0]["t"]
     scrubber_requirement = execute_query(SCRUBBER_RULES)
 
-    _alembic(test_db_url, "downgrade", "-1")
+    _alembic(test_db_url, "downgrade", "5693ba6ca836")  # below screening_results
     assert not execute_query("SELECT to_regclass('screening_results') AS t")[0]["t"]
     assert "commec" not in _required_databases()
 
