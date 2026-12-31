@@ -417,16 +417,18 @@ async def test_real_scrubber_removes_the_human_spike(
         for direction, carrier in (("R1", R1), ("R2", R2)):
             clean = Path(run["result_uri"]) / "scrub" / f"{sample_id}_{direction}.clean.fastq.gz"
             kept = _names(clean)
-            human = [n for n in kept if n.startswith("HUMANSPIKE_")]
-            assert len(human) == counts["read_pairs_out"] - 1000
-            # Every E. coli pair survives: removing everything would not pass.
-            assert set(kept) - set(human) == set(_names(FIXTURE / carrier))
-        survivors = counts["read_pairs_out"] - 1000
-        print(f"human pairs left: {survivors} of {SPIKE_PAIRS}")
+            human = {n for n in kept if n.startswith("HUMANSPIKE_")}
+            ecoli = set(kept) - human
+            print(f"{direction}: {len(human)} human pairs left, {1000 - len(ecoli)} E. coli lost")
+            # Real reads: a few do not align to the reference at all.
+            assert len(human) <= SPIKE_PAIRS // 200
+            # And the rest of the sample survives: removing everything would not
+            # pass. A short chance match can take a pair with it.
+            assert ecoli <= set(_names(FIXTURE / carrier))
+            assert len(ecoli) >= 990
+            assert counts["read_pairs_out"] == len(kept) == len(human) + len(ecoli)
         assert counts["read_pairs_in"] == SPIKE_PAIRS + 1000
-        assert counts["read_pairs_removed"] == SPIKE_PAIRS - survivors
-        # Real reads: a few do not align to the reference at all.
-        assert survivors <= SPIKE_PAIRS // 100
+        assert counts["read_pairs_removed"] == counts["read_pairs_in"] - counts["read_pairs_out"]
     finally:
         clear_cache()
         shutil.rmtree(root, ignore_errors=True)

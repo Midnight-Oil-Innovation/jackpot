@@ -4301,7 +4301,8 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - It refuses if the sample's files are not the ones named in the run's samplesheet.
 - The weblog receiver answers 409 for a local run: the launcher holds the run's token and could otherwise complete a run that failed.
 - `refdata` reaches the pipeline from the runner, after launch parameters, so a launch cannot point the scrub at another reference.
-- The bowtie2 index is built by the first run into the reference directory (`storeDir`), with fixed low-memory settings. Nothing downloads.
+- The bowtie2 index is built by the first run into the reference directory (`storeDir`). Nothing downloads. Measured: the build takes 65 minutes and 5.5 GB resident on 4 CPUs, so it needs a VM above 6 GB once; scrubbing itself peaks near 3.6 GB.
+- Alignment is local (`--very-sensitive-local`). On 50,000 real human pairs, 0.21% stayed; end-to-end left 0.64%. It also removed 4 of 1,000 *E. coli* pairs on short chance matches.
 **Watch out for:**
 - A new pipeline that publishes per-sample files adds them to `result_reads.SAMPLE_OUTPUTS`, or vacuum and output access treat the files as run-wide.
 - No catalog row is seeded for the scrubber yet; it needs a migration.
