@@ -216,6 +216,8 @@ def run_results(run: dict, access: SampleAccess, db) -> dict:
 
 # The species a site's series shows by name; the rest are summed.
 SITE_SERIES_TAXA = 10
+# The one pipeline whose rows make a series: it is in-repo, so the numbers are ours.
+SITE_SERIES_PIPELINE = "jackpot-metagenomics"
 
 
 def site_series(
@@ -229,21 +231,25 @@ def site_series(
     column of one, that the run's own results would not. It adds no access of its own.
     The k-mer vector is left out: it is for the scoring, not for reading.
 
+    The site and date are the sample's (``samples``), never what a result row says: a
+    run reporting another site's key cannot put its sample into that site's series.
+
     ``taxa`` are the ``top`` species with the highest mean abundance across the
     samples shown, and each sample's ``abundance`` has all of them (0.0 where Bracken
     did not list one). ``other_percent`` is every other species Bracken listed.
     """
     candidates = execute_query(
         """
-        SELECT d.run_id, d.sample_id, d.collection_date, d.total_reads,
+        SELECT d.run_id, d.sample_id, s.date_collected AS collection_date, d.total_reads,
                d.unclassified_fraction, d.platform, d.batch,
                d.host_reads_removed, d.host_depleted_reads
         FROM detection_inputs d
         JOIN pipeline_runs r ON r.run_id = d.run_id
-        WHERE d.collection_site_key = :site AND r.status = 'COMPLETED'
+        JOIN samples s ON s.sample_id = d.sample_id
+        WHERE s.wwtp_name = :site AND r.status = 'COMPLETED' AND r.pipeline_name = :pipeline
         ORDER BY r.completed_at DESC, d.id DESC
         """,
-        {"site": site},
+        {"site": site, "pipeline": SITE_SERIES_PIPELINE},
         conn=db,
     )
     newest: dict[str, dict] = {}

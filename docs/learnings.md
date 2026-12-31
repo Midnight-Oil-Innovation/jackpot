@@ -4402,3 +4402,17 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 **Watch out for:**
 - The audit row is written for any launch that passes `screening=false`, including pipelines that do not screen (the parameter is inert there).
 - `parameters.screening` is also in `pipeline_runs.parameters`, so a run's own record says it too.
+
+---
+
+## Wastewater site over time (#467) — 2026-12-30
+**What was built:** a k-mer vector per scrubbed sample, host counts, optional MEGAHIT assembly (`assemble`, default off), `GET /api/v1/pipelines/site-series`, a "Wastewater site over time" page, and the spiked Copenhagen sample.
+**Key decisions:**
+- The vector is k=6, canonical, 2,080 dimensions, relative frequencies (sum 1, N windows skipped), from the trimmed reads of a sample whose `scrub_status` is COMPLETE. The runner marks those rows `scrubbed`; the loader keeps a vector only if `pipeline_runs.input_scrub_status` says COMPLETE for that sample. Nothing names the aligner.
+- Two writers can store a vector: the local loader and `POST /{run_id}/results/detection_inputs`. Both go through `backend/detection_provenance.py`, and a missing scrub record counts as not scrubbed. A source-reading test fails on a third writer (a security review found the route unguarded).
+- The site view reads site and date from `samples`, never from the result row, and only from `jackpot-metagenomics` runs; the registration route overwrites the body's site and date on every table that has them. #470 and #471 build baselines on this series, so the provenance of the key matters more than the page.
+- The site view adds no permission check: it asks `_result_access` per run, as `/results` does.
+**Watch out for:**
+- The 6-mer vector does not separate the 2% *V. cholerae* spike from the baseline samples (Hellinger 0.015 against a baseline spread of 0.009 to 0.055). Bracken composition does. See the fixture README's measurements.
+- `kmer/`, `megahit/` outputs are optional: they are in `output_owners(None)` for erasure but not in `_PUBLISHED`.
+- The spike is not independent of ERR3562870.

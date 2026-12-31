@@ -33,24 +33,24 @@ def reverse_complement(sequence: str) -> str:
     return sequence.translate(_COMPLEMENT)[::-1]
 
 
-def canonical_kmers(k: int = K) -> list[str]:
+def canonical_kmers() -> list[str]:
     """Every canonical k-mer, sorted. Its length is the vector's length."""
-    kmers = ("".join(letters) for letters in itertools.product("ACGT", repeat=k))
+    kmers = ("".join(letters) for letters in itertools.product("ACGT", repeat=K))
     return sorted({min(kmer, reverse_complement(kmer)) for kmer in kmers})
 
 
-def count_kmers(paths: list[str], k: int = K) -> Counter:
+def count_kmers(paths: list[str]) -> Counter:
     """Counts of the k-mers of every read in the FASTQ files, as read."""
     counts: Counter = Counter()
     for path in paths:
         with gzip.open(path, "rt") as handle:
             for line in itertools.islice(handle, 1, None, 4):
                 sequence = line.strip().upper()
-                counts.update([sequence[i : i + k] for i in range(len(sequence) - k + 1)])
+                counts.update([sequence[i : i + K] for i in range(len(sequence) - K + 1)])
     return counts
 
 
-def vector(counts: Counter, k: int = K) -> tuple[list[float], int]:
+def vector(counts: Counter) -> tuple[list[float], int]:
     """``(frequencies, k-mers counted)``, canonical k-mers in lexicographic order."""
     folded: Counter = Counter()
     for kmer, n in counts.items():
@@ -60,7 +60,7 @@ def vector(counts: Counter, k: int = K) -> tuple[list[float], int]:
     total = sum(folded.values())
     if not total:
         raise ValueError("no k-mers: the reads hold no window of six unambiguous bases")
-    return [folded[kmer] / total for kmer in canonical_kmers(k)], total
+    return [folded[kmer] / total for kmer in canonical_kmers()], total
 
 
 def main(argv: list[str]) -> int:

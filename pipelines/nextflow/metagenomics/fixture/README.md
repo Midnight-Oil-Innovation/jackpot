@@ -102,15 +102,35 @@ last baseline sample. The build is deterministic (seed 467); its docstring is th
   probability its quality character gives, and the replaced pair's headers and quality strings
   are kept, so nothing in the file's format marks the pair.
 - **Why this organism:** cholera is the textbook wastewater target and Denmark has none in
-  quantity. Measured on the ten baseline samples, see below.
+  quantity. Absent from every baseline sample measured, see below.
 - **Not independent of the baseline.** The spiked sample is ERR3562870 plus the spike, so a
   baseline that contains ERR3562870 contains its twin. Score the spike against the first nine
   samples, or know that the spike is being compared with a copy of itself that is 2% different.
-- **What it should and should not do:** *V. cholerae* should be a clear step in Bracken's
-  composition for this sample and in none of the ten; the unclassified fraction should move
-  little (the spike pairs classify well); the k-mer vector should move further from the nine
-  baseline vectors than any baseline sample does. The unspiked series should raise none of
-  these. The measurements are below.
+- **What it does and does not do** (measured, below): *V. cholerae* is a clear step in Bracken's
+  composition for this sample and in none of the baseline samples. The unclassified fraction
+  moves little. **The 6-mer vector alone does not separate it:** at 2.0% the spiked sample is
+  no further from the baseline mean than the baseline samples are from each other. Anything
+  that scores this sample from the vector alone will miss it; #471 should score composition
+  too, or use a stronger spike.
+
+### Measurements
+
+Real runs of this pipeline on the full 1,000,000-pair files (colima, arm64):
+
+| Sample | Unclassified | *V. cholerae* reads (Bracken) | Top species |
+|---|---|---|---|
+| ERR3562861 | 62.8% | none | *Pseudolactococcus raffinolactis* 7.2% |
+| ERR3562862 | 59.3% | none | *Acidovorax temperans* 6.3% |
+| COPENHAGEN-SPIKE | 66.7% | 20,918 (6.9% of classified) | *Vibrio cholerae* 6.9% |
+
+The k-mer vector, on the eight baseline samples ERR3562861 to 868 (computed from raw reads for
+this check only, nothing stored; ERR3562869 and 870 were not re-fetched). Hellinger distance of
+each to the mean of the other seven: median 0.015, range 0.009 to 0.055 (ERR3562865 is the
+outlier). The spiked sample to the mean of the eight: 0.015. Mixing *V. cholerae* 6-mer
+frequencies into ERR3562868 at 0.5, 1, 2, 5, 10 and 20% gives 0.019, 0.020, 0.020, 0.023, 0.028
+and 0.040: even a fifth of the reads stays inside the baseline's own spread. Composition is the
+signal at 6-mer resolution; a longer k would raise the dimension (k = 8 is 32,896) and is a
+decision for the detection tickets, not made here.
 
 ## What each sample stores for the detection work
 
@@ -124,8 +144,9 @@ last baseline sample. The build is deterministic (seed 467); its docstring is th
   1,000,000 and 2,000,000 pairs of one library give the same vector up to sampling noise.
   Computed by `bin/kmer_vector.py` from the fastp-trimmed reads, and **only for a sample whose
   `scrub_status` is COMPLETE**: the runner marks those rows `scrubbed` in the samplesheet, the
-  pipeline computes the vector for those and no others, and the loader refuses to store one for
-  a run whose input was not scrubbed. The reads are the scrubber's output, whichever aligner it
+  pipeline computes the vector for those and no others, and the loader stores one only if the run recorded the sample's reads as scrubbed. The
+  registration route refuses a vector on the same test, and a missing record counts as not
+  scrubbed (`backend/detection_provenance.py`, one function for both writers). The reads are the scrubber's output, whichever aligner it
   used; nothing here depends on which.
 - **Host counts** (`host_reads_removed`, `host_depleted_reads`): the read pairs the scrubber
   removed and kept for the sample, from its latest completed scrubber run.

@@ -34,7 +34,7 @@ from typing import Any
 import jackpot_refdata
 from sqlalchemy import text
 
-from backend import screening
+from backend import detection_provenance, screening
 from backend.audit import AuditActions, log_audit
 from backend.database import execute_query, execute_write, get_db
 from backend.deletion import lock_live_samples
@@ -375,15 +375,6 @@ def read_name_fields(reads: Path | None) -> tuple[str | None, str | None]:
     return (batch.group(1) if batch else None), (index.group(1) if index else None)
 
 
-def _reads_were_scrubbed(run: dict, sample_pk: int) -> bool:
-    """Were the reads this run took in the scrubber's output?
-
-    Decided on what the runner recorded when it read the sample's files, not on the
-    sample's status now. Nothing derived from reads is kept unless this is true.
-    """
-    return (run["input_scrub_status"] or {}).get(str(sample_pk)) == "COMPLETE"
-
-
 def _kmer_vector(run: dict, sample_pk: int, sample_id: str) -> list[float] | None:
     """The sample's k-mer vector, if its reads were host-depleted, else None.
 
@@ -392,7 +383,7 @@ def _kmer_vector(run: dict, sample_pk: int, sample_id: str) -> list[float] | Non
     the pipeline wrote. The pipeline is told which samples are scrubbed (the
     samplesheet) and must have written one for each of them.
     """
-    if not _reads_were_scrubbed(run, sample_pk):
+    if not detection_provenance.reads_were_scrubbed(run, sample_pk):
         return None
     data = json.loads(_required_output(run, f"kmer/{sample_id}.kmer.json").read_text())
     if data["k"] != KMER_K:
@@ -450,12 +441,12 @@ def _load_composition(run: dict, sample_id: str, db) -> None:
     }
     total, unclassified = parse_kraken2_report(report)
     [sample] = execute_query(
-        "SELECT id, wwtp_name, date_collected, sequencing_instrument, sequencing_platform "
+        "SELECT id, sequencing_instrument, sequencing_platform "
         "FROM samples WHERE sample_id = :sample_id",
         {"sample_id": sample_id},
         conn=db,
     )
-    site = {"collection_site_key": sample["wwtp_name"], "collection_date": sample["date_collected"]}
+    site = detection_provenance.sample_site(sample_id, db)
 
     taxa = [
         RESULT_SCHEMAS["taxonomic_profile"]
@@ -491,11 +482,10 @@ def _load_composition(run: dict, sample_id: str, db) -> None:
 
     batch, index = read_name_fields(output_file(run, f"fastp/{sample_id}_R1.trimmed.fastq.gz"))
     kmer_vector = _kmer_vector(run, sample["id"], sample_id)
+    host = {}
     if kmer_vector is not None:
         versions["kmer_vector"] = f"k={KMER_K}, canonical, {KMER_DIMENSIONS} dimensions"
         host = _host_counts(sample_id, db)
-    else:
-        host = {}
     assembly, assembler = _assembly_figures(run, sample_id)
     versions |= assembler
     inputs = (

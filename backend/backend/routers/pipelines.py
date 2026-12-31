@@ -29,7 +29,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 
-from backend import local_runner
+from backend import detection_provenance, local_runner
 from backend.audit import AuditActions, log_audit
 from backend.auth.guards import (
     get_current_user,
@@ -1896,7 +1896,8 @@ def register_pipeline_result(
 
     rows = execute_query(
         """
-        SELECT run_id, project_id, pipeline_token, pipeline_name, pipeline_version
+        SELECT run_id, project_id, pipeline_token, pipeline_name, pipeline_version,
+               input_scrub_status
         FROM pipeline_runs
         WHERE run_id = :run_id
         """,
@@ -1935,12 +1936,20 @@ def register_pipeline_result(
     record["run_id"] = run_id  # URL is authoritative
 
     # The token speaks for the run, not for whichever sample the body names.
-    if sample_pk_in_run(run_id, validated.sample_id, db) is None:
+    sample_pk = sample_pk_in_run(run_id, validated.sample_id, db)
+    if sample_pk is None:
         return error(
             "SAMPLE_NOT_IN_RUN",
             f"Sample {validated.sample_id} is not in run {run_id}.",
             status_code=422,
         )
+    # The sample's own site and date, and no vector from reads the run did not scrub.
+    try:
+        record = detection_provenance.vetted(
+            result_type, record, run, sample_pk, validated.sample_id, db
+        )
+    except detection_provenance.NotScrubbedError as exc:
+        return error("KMER_VECTOR_NEEDS_SCRUBBED_READS", str(exc), status_code=422)
 
     cols, placeholders, params = _split_jsonb_fields(record)
     insert_sql = (
