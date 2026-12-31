@@ -34,7 +34,7 @@ from test_metagenomics_pipeline import DATABASE, _metagenomics, reference_data  
 from test_run_results import _grant, _make_user, _pk
 from test_site_series import _scrubbed_sample, scrubber, stub_nextflow  # noqa: F401
 
-from backend import result_loading, site_baseline
+from backend import deletion, result_loading, site_baseline
 from backend.authz.principal import lab_resource_scope, sample_resource
 from backend.authz.reseed import GRANT_SOURCE, sync_membership_grants
 from backend.authz.scope import scope_uri
@@ -441,6 +441,48 @@ async def test_the_snapshot_is_the_species_composition_the_run_stored(client, ap
     assert member["species_percent"] == pytest.approx(PROFILE)
 
 
+async def test_vacuuming_a_sample_erases_the_composition_it_was_approved_with(client, approvable):
+    """Erasure reaches the snapshot, which is a copy of the sample's own profile.
+
+    The approval row stays: it is the record of who admitted the sample, and the
+    trigger has already ended it by the time vacuum runs. What vacuum must not
+    leave behind is the species composition copied off the sample.
+    """
+    site, run_id, sample_id = await approvable()
+    assert (await _approve(client, sample_id, run_id)).status_code == 201
+    pk = _pk(sample_id)
+    assert site_baseline.members(site, None, lab_id=1)[0]["species_percent"]
+
+    # Vacuum only takes a tombstoned sample, and the check constraint wants the
+    # request timestamp with it.
+    execute_write(
+        "UPDATE samples SET deletion_status = 'TOMBSTONED', "
+        "deletion_requested_at = NOW(), tombstoned_at = NOW() WHERE id = :id RETURNING id",
+        {"id": pk},
+    )
+    [sample] = execute_query("SELECT * FROM samples WHERE id = :id", {"id": pk})
+    deletion.vacuum_sample(sample, None, None, trigger="scheduled")
+
+    [stored] = execute_query(
+        "SELECT species_percent, removed_at FROM site_baseline_entries WHERE sample_pk = :pk",
+        {"pk": pk},
+    )
+    assert stored["species_percent"] == {}
+    assert stored["removed_at"] is not None, "the trigger ended it on VACUUMED"
+
+
+async def test_the_approval_echo_does_not_carry_the_snapshot(client, approvable):
+    """The write's echo is for the caller, and the snapshot is for the fit."""
+    _, run_id, sample_id = await approvable()
+
+    approved = await _approve(client, sample_id, run_id)
+    removed = await _remove(client, sample_id)
+
+    assert approved.status_code == 201, approved.text
+    assert "species_percent" not in approved.json()["data"]
+    assert "species_percent" not in removed.json()["data"]
+
+
 async def test_a_run_that_stored_no_species_profile_cannot_be_approved(client, approvable):
     """An approval of a run with no composition would be an approval of nothing.
 
@@ -756,8 +798,15 @@ def test_every_writer_of_the_baseline_goes_through_the_approver_check():
         if WRITE.search(source):
             checked[node.name] = "_require_approver(user, sample_id, db)" in source
 
-    # The canary: both writers are found, so an empty scan cannot pass.
-    assert checked == {"approve": True, "remove": True}
+    # The canary: every writer is found, so an empty scan cannot pass.
+    #
+    # ``erase_snapshot`` is the one writer that does not take the approver check,
+    # and it is named here rather than skipped so that adding a second such
+    # exception is a decision someone makes in this file. It is called by
+    # ``deletion.vacuum_sample`` to clear a vacuumed sample's stored composition;
+    # it changes nobody's membership, and by then the approval is already ended by
+    # the trigger that fires on VACUUMED.
+    assert checked == {"approve": True, "remove": True, "erase_snapshot": False}
 
 
 def test_the_writer_guard_sees_an_async_or_method_writer():

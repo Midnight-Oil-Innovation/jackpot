@@ -100,6 +100,21 @@ def approve(user: dict, sample_id: str, run_id: str, db) -> dict:
     # before row, the order a reload takes them in.
     if not lock_live_samples([sample_pk], db):
         raise HTTPException(status_code=404, detail="Sample not found.")
+    # The run's features row is locked in a statement of its own, so the INSERT
+    # below takes its snapshot after any reload in flight has committed. Holding
+    # the lock inside the INSERT instead leaves the taxonomic_profile aggregate to
+    # EvalPlanQual's recheck, which re-reads the locked row and is not a thing to
+    # rest the composition's snapshot on: the entry could then be filed with the
+    # features the reload wrote and the composition it replaced.
+    execute_query(
+        """
+        SELECT 1 FROM detection_inputs d JOIN samples s ON s.sample_id = d.sample_id
+        WHERE d.run_id = :run_id AND s.id = :pk
+        FOR SHARE OF d
+        """,
+        {"run_id": run_id, "pk": sample_pk},
+        conn=db,
+    )
     # The sample_ids test is there because detection_inputs names its sample by a
     # string a PATCH can change.
     # ``species_percent`` is snapshotted rather than read back through the run,
@@ -182,6 +197,30 @@ def remove(user: dict, sample_id: str, db) -> dict:
         raise HTTPException(status_code=404, detail="Sample is not in a baseline.")
     _audit(AuditActions.REMOVE_BASELINE_SAMPLE, user, rows[0], db)
     return rows[0]
+
+
+def erase_snapshot(sample_pk: int, db) -> None:
+    """Clear the stored composition on every entry of a sample, ended or standing.
+
+    Called by ``deletion.vacuum_sample``, which erases the sample's typed results
+    for the same reason: the snapshot is a copy of that sample's species
+    composition, so leaving it behind leaves taxonomic data about a vacuumed
+    sample in the database. The row itself stays, because an approval and its
+    removal are the audit record of who admitted the sample to a baseline, and
+    erasure is not supposed to erase that.
+
+    The one writer of this table that does not go through ``_require_approver``,
+    because vacuum is the platform completing a deletion a Lab Director already
+    approved, not a change to who is in a baseline. The approval is already ended
+    by then: ``b7d40e1f9a25``'s trigger fires on VACUUMED. Named as the exception
+    in ``test_every_writer_of_the_baseline_goes_through_the_approver_check``.
+    """
+    execute_write(
+        "UPDATE site_baseline_entries SET species_percent = '{}'::jsonb "
+        "WHERE sample_pk = :pk RETURNING id",
+        {"pk": sample_pk},
+        conn=db,
+    )
 
 
 def members(site: str, db, *, lab_id: int) -> list[dict]:
