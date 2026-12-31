@@ -1,4 +1,4 @@
-"""Ticket #467 — a collection site's samples are run and read over time.
+"""Ticket #467: a collection site's samples are run and read over time.
 
 Seam: the HTTP API, with a stub ``nextflow`` on PATH. It hands the scrubber's and
 the isolate/metagenomics stubs of the earlier tickets the run they are for, and
@@ -11,7 +11,7 @@ fixture/README.md`` says how to fetch it.
     uv run pytest -m real_nextflow tests/test_site_series.py --no-cov -s
 """
 
-# ruff: noqa: F811 — the fixtures imported below are used as arguments
+# ruff: noqa: F811 - the fixtures imported below are used as arguments
 from __future__ import annotations
 
 import csv
@@ -33,7 +33,7 @@ import test_scrubber_run
 from test_local_pipeline_runner import (  # noqa: F401
     FIXTURE as UPLOAD_FIXTURE,
 )
-from test_local_pipeline_runner import (  # noqa: F401 — fixtures, used by name
+from test_local_pipeline_runner import (  # noqa: F401 - fixtures, used by name
     R1,
     R2,
     REPO_ROOT,

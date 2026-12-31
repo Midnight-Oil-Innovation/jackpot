@@ -121,7 +121,7 @@ def records(path: Path):
 
 
 def md5_of_text(path: Path) -> str:
-    digest = hashlib.md5()  # noqa: S324 — a checksum, not a secret
+    digest = hashlib.md5()  # noqa: S324 - a checksum, not a secret
     with gzip.open(path, "rb") as handle:
         while chunk := handle.read(1 << 20):
             digest.update(chunk)

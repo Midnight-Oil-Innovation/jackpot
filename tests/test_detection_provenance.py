@@ -1,4 +1,4 @@
-"""Ticket #467, security review — where a stored vector and a site key come from.
+"""Ticket #467, security review: where a stored vector and a site key come from.
 
 Two things must not depend on who wrote the row:
 
@@ -14,7 +14,7 @@ Seam: the HTTP API (registration route, site view), with the stub ``nextflow`` o
 ``test_site_series`` for the loader. One test reads the source for writers.
 """
 
-# ruff: noqa: F811 — the fixtures imported below are used as arguments
+# ruff: noqa: F811 - the fixtures imported below are used as arguments
 from __future__ import annotations
 
 import json
@@ -123,7 +123,7 @@ async def test_registering_a_vector_for_reads_not_known_scrubbed_is_refused(clie
     response = await _register(client, run_id, token, sample_id, kmer_vector=VECTOR)
 
     assert response.status_code == 422
-    assert response.json()["error"]["code"] == "KMER_VECTOR_NEEDS_SCRUBBED_READS"
+    assert response.json()["error"]["code"] == "KMER_VECTOR_REFUSED"
     assert _stored(run_id) == []
 
 
@@ -134,6 +134,19 @@ async def test_a_row_without_a_vector_needs_no_scrub_record(client, seeded):
 
     assert response.status_code == 201, response.text
     assert _stored(run_id)[0]["kmer_vector"] is None
+
+
+async def test_only_the_metagenomics_pipeline_may_register_a_vector(client, seeded):
+    run_id, token, sample_id = seeded("COMPLETE")
+    execute_write(
+        "UPDATE pipeline_runs SET pipeline_name = 'jackpot-sc2' WHERE run_id = :r", {"r": run_id}
+    )
+
+    response = await _register(client, run_id, token, sample_id, kmer_vector=VECTOR)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "KMER_VECTOR_REFUSED"
+    assert _stored(run_id) == []
 
 
 @pytest.mark.parametrize(
@@ -215,10 +228,13 @@ def test_every_writer_of_detection_inputs_goes_through_the_provenance_check():
     writers = {
         path.relative_to(BACKEND).as_posix()
         for path in BACKEND.rglob("*.py")
-        if re.search(r"INSERT INTO (detection_inputs|\{)", path.read_text())
+        if re.search(r"INSERT INTO (detection_inputs|\{)|UPDATE detection_inputs", path.read_text())
     }
 
     # The canary: the two writers that exist are found, so an empty scan cannot pass.
     assert writers == {"result_loading.py", "routers/pipelines.py"}
     for name in writers:
-        assert "detection_provenance" in (BACKEND / name).read_text(), name
+        used = re.findall(
+            r"detection_provenance\.(vetted|reads_were_scrubbed)", (BACKEND / name).read_text()
+        )
+        assert used, f"{name} writes detection rows without asking detection_provenance"

@@ -4416,3 +4416,5 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - The 6-mer vector does not separate the 2% *V. cholerae* spike from the baseline samples (Hellinger 0.015 against a baseline spread of 0.009 to 0.055). Bracken composition does. See the fixture README's measurements.
 - `kmer/`, `megahit/` outputs are optional: they are in `output_owners(None)` for erasure but not in `_PUBLISHED`.
 - The spike is not independent of ERR3562870.
+- `detection_inputs.collection_site_key` and `collection_date` are snapshots from load time. A baseline or scorer (#470, #471) must read the site from `samples` (as `site_series` does), not from that column.
+- A vector is accepted only from `jackpot-metagenomics` runs that recorded the sample as scrubbed; any other run, or no record, is refused.

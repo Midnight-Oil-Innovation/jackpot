@@ -14,6 +14,7 @@ from pathlib import Path
 
 from fastapi.encoders import jsonable_encoder
 
+from backend import detection_provenance
 from backend.database import execute_query
 from backend.pipeline_schemas import RESULT_SCHEMAS
 
@@ -216,8 +217,6 @@ def run_results(run: dict, access: SampleAccess, db) -> dict:
 
 # The species a site's series shows by name; the rest are summed.
 SITE_SERIES_TAXA = 10
-# The one pipeline whose rows make a series: it is in-repo, so the numbers are ours.
-SITE_SERIES_PIPELINE = "jackpot-metagenomics"
 
 
 def site_series(
@@ -249,7 +248,7 @@ def site_series(
         WHERE s.wwtp_name = :site AND r.status = 'COMPLETED' AND r.pipeline_name = :pipeline
         ORDER BY r.completed_at DESC, d.id DESC
         """,
-        {"site": site, "pipeline": SITE_SERIES_PIPELINE},
+        {"site": site, "pipeline": detection_provenance.METAGENOMICS_PIPELINE},
         conn=db,
     )
     newest: dict[str, dict] = {}

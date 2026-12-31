@@ -17,8 +17,11 @@ from __future__ import annotations
 from backend.database import execute_query
 from backend.pipeline_schemas import RESULT_SCHEMAS
 
+# The in-repo pipeline that computes the vector and whose runs make a site's series.
+METAGENOMICS_PIPELINE = "jackpot-metagenomics"
 
-class NotScrubbedError(ValueError):
+
+class VectorRefusedError(ValueError):
     """A k-mer vector was offered for a sample whose reads were not host-depleted."""
 
 
@@ -46,7 +49,7 @@ def sample_site(sample_id: str, db) -> dict:
 
 
 def vetted(result_type: str, record: dict, run: dict, sample_pk: int, sample_id: str, db) -> dict:
-    """``record`` as a result row of ``result_type`` may be stored, or ``NotScrubbedError``.
+    """``record`` as a result row of ``result_type`` may be stored, or ``VectorRefusedError``.
 
     On every result table that has a site, the site and date become the sample's,
     whatever the body said. A k-mer vector is refused unless the sample's reads were
@@ -55,9 +58,15 @@ def vetted(result_type: str, record: dict, run: dict, sample_pk: int, sample_id:
     record = dict(record)
     if "collection_site_key" in RESULT_SCHEMAS[result_type].model_fields:
         record |= sample_site(sample_id, db)
-    if record.get("kmer_vector") is not None and not reads_were_scrubbed(run, sample_pk):
-        raise NotScrubbedError(
-            "a k-mer vector is kept only for reads the scrubber had cleaned; "
-            f"run {run['run_id']} did not record sample {sample_pk} as scrubbed"
-        )
+    if record.get("kmer_vector") is not None:
+        if run.get("pipeline_name") != METAGENOMICS_PIPELINE:
+            raise VectorRefusedError(
+                f"only {METAGENOMICS_PIPELINE} computes a k-mer vector, "
+                f"not {run.get('pipeline_name')}"
+            )
+        if not reads_were_scrubbed(run, sample_pk):
+            raise VectorRefusedError(
+                "a k-mer vector is kept only for reads the scrubber had cleaned; "
+                f"run {run['run_id']} did not record sample {sample_pk} as scrubbed"
+            )
     return record

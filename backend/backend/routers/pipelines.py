@@ -1948,8 +1948,8 @@ def register_pipeline_result(
         record = detection_provenance.vetted(
             result_type, record, run, sample_pk, validated.sample_id, db
         )
-    except detection_provenance.NotScrubbedError as exc:
-        return error("KMER_VECTOR_NEEDS_SCRUBBED_READS", str(exc), status_code=422)
+    except detection_provenance.VectorRefusedError as exc:
+        return error("KMER_VECTOR_REFUSED", str(exc), status_code=422)
 
     cols, placeholders, params = _split_jsonb_fields(record)
     insert_sql = (

@@ -1,4 +1,4 @@
-"""Ticket #467 — a sample's k-mer frequency vector has one fixed length and ignores depth.
+"""Ticket #467: a sample's k-mer frequency vector has one fixed length and ignores depth.
 
 Seam: the command the metagenomics pipeline runs, ``bin/kmer_vector.py R1 R2 OUT``,
 which reads two FASTQ files and writes the vector as JSON. The tests build tiny FASTQ
@@ -52,7 +52,7 @@ def _fastq(path: Path, reads: list[str]) -> Path:
 def _vector(tmp_path: Path, r1: list[str], r2: list[str] | None = None) -> dict:
     out = tmp_path / "kmer.json"
     out.unlink(missing_ok=True)
-    result = subprocess.run(  # noqa: S603 — fixed argv in a test
+    result = subprocess.run(  # noqa: S603 - fixed argv in a test
         [
             sys.executable,
             "-I",
@@ -121,7 +121,7 @@ def test_a_window_with_an_ambiguous_base_is_not_counted(tmp_path):
 
 def test_reads_with_no_countable_window_are_refused(tmp_path):
     out = tmp_path / "kmer.json"
-    result = subprocess.run(  # noqa: S603 — fixed argv in a test
+    result = subprocess.run(  # noqa: S603 - fixed argv in a test
         [
             sys.executable,
             "-I",
