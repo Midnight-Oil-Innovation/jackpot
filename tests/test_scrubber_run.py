@@ -4,7 +4,7 @@ Seam: the HTTP API plus ``run_local_queue``, with a stub ``nextflow`` writing
 the scrubber's output layout. The last test is opt-in and removes a real human
 spike; it needs the human reference installed:
 
-    uv run jackpot refdata fetch human-chm13v2
+    uv run jackpot refdata fetch human-t2t-hla-argos985
     uv run pytest -m real_nextflow tests/test_scrubber_run.py --no-cov
 
 ``JACKPOT_REFERENCE_DATA_DIR`` names another reference directory.
@@ -65,7 +65,7 @@ SPIKE_SHA256 = dict(
         start=1,
     )
 )
-HUMAN_FASTA = "GCA_009914755.4_T2T-CHM13v2.0_genomic.fna.gz"
+INDEX = "human-t2t-hla-argos985"
 
 STUB_NEXTFLOW = f"""#!{sys.executable}
 import csv, gzip, json, sys
@@ -83,11 +83,13 @@ for row in rows:
     for direction in ("R1", "R2"):
         with gzip.open(outdir / "scrub" / f"{{name}}_{{direction}}.clean.fastq.gz", "wt") as out:
             out.write(f"@{{name}}/{{direction}}\\nACGT\\n+\\nIIII\\n")
-    counts = dict(read_pairs_in=10, read_pairs_out=7, read_pairs_removed=3,
-                  tool="bowtie2", tool_version="2.5.5")
-    counts.update(params.get("stub_counts", {{}}))
+    # Hostile's log for 10 pairs: it counts reads, both mates.
+    log = dict(version="2.0.2", aligner="bowtie2", index="{INDEX}", options=[],
+               fastq1_in_name="in_R1.fastq.gz", fastq2_in_name="in_R2.fastq.gz",
+               reads_in=20, reads_out=14, reads_removed=6, reads_removed_proportion=0.3)
+    log.update(params.get("stub_counts", {{}}))
     if not params.get("stub_no_counts"):
-        (outdir / "scrub" / f"{{name}}.scrub.json").write_text(json.dumps(counts))
+        (outdir / "scrub" / f"{{name}}.scrub.json").write_text(json.dumps([log]))
 (outdir / "received.json").write_text(json.dumps(
     {{"argv": args, "params": params, "samples": rows}}))
 sys.exit(int(params.get("stub_exit", 0)))
@@ -168,9 +170,10 @@ async def test_a_successful_scrubber_run_marks_the_sample_and_records_the_counts
         "read_pairs_in": 10,
         "read_pairs_out": 7,
         "read_pairs_removed": 3,
-        "tool": "bowtie2",
-        "tool_version": "2.5.5",
-        "reference": "GCA_009914755.4",
+        "tool": "hostile",
+        "tool_version": "2.0.2",
+        "aligner": "bowtie2",
+        "reference": INDEX,
     }
 
 
@@ -193,8 +196,9 @@ async def test_loading_a_scrubber_run_again_changes_nothing(
     [
         {"stub_exit": 3},
         {"stub_no_counts": True},
-        {"stub_counts": {"read_pairs_removed": 4}},  # 7 + 4 != 10
-        {"stub_counts": {"read_pairs_removed": "3"}},
+        {"stub_counts": {"reads_removed": 8}},  # 14 + 8 != 20
+        {"stub_counts": {"reads_removed": "6"}},
+        {"stub_counts": {"reads_out": 13, "reads_removed": 7}},  # half a pair
     ],
 )
 async def test_an_unsuccessful_scrubber_run_leaves_the_sample_unscrubbed(
@@ -239,8 +243,8 @@ async def test_reads_added_after_the_run_took_them_are_not_marked_clean(
         "VALUES (:s, :u, 'late.fastq.gz', 'FASTQ', 'UNPAIRED')",
         {"s": _pk(sample_id), "u": f"file:///srv/late/{sample_id}.fastq.gz"},
     )
-    counts = '{"read_pairs_in": 1, "read_pairs_out": 1, "read_pairs_removed": 0, '
-    counts += '"tool": "bowtie2", "tool_version": "2.5.5"}'
+    counts = '[{"reads_in": 2, "reads_out": 2, "reads_removed": 0, '
+    counts += '"version": "2.0.2", "aligner": "bowtie2"}]'
     (Path(run["result_uri"]) / "scrub" / f"{sample_id}.scrub.json").write_text(counts)
 
     response = await client.post(f"/api/v1/pipelines/{run_id}/load")
@@ -298,16 +302,16 @@ async def test_a_pipeline_that_requires_scrubbed_reads_waits_for_the_scrubber(
 async def test_a_launch_parameter_cannot_choose_the_reference(
     client, valid_human_sample, stub_nextflow, catalog, local_dirs
 ):
-    """An empty "reference" would remove nothing and still pass for a scrub."""
+    """An empty index would remove nothing and still pass for a scrub."""
     sample_id = await _upload(client, valid_human_sample)
     run_id = await _launch(
-        client, sample_id, pipeline_id=catalog("scrubber"), refdata=str(local_dirs / "mine")
+        client, sample_id, pipeline_id=catalog("scrubber"), hostile_index=str(local_dirs / "mine")
     )
 
     run = await _drive(client, run_id)
 
-    expected = Path(get_settings().reference_data_dir).expanduser().resolve()
-    assert _received(run)["params"]["refdata"] == str(expected)
+    expected = Path(get_settings().reference_data_dir).expanduser().resolve() / INDEX
+    assert _received(run)["params"]["hostile_index"] == str(expected)
 
 
 async def test_launch_is_refused_until_the_human_reference_is_installed(
@@ -316,7 +320,7 @@ async def test_launch_is_refused_until_the_human_reference_is_installed(
     monkeypatch.setenv("JACKPOT_REFERENCE_DATA_DIR", str(local_dirs / "refdata"))
     get_settings.cache_clear()
     sample_id = await _upload(client, valid_human_sample)
-    pipeline_id = catalog("scrubber", required_databases=["human-chm13v2"])
+    pipeline_id = catalog("scrubber", required_databases=[INDEX])
 
     response = await client.post(
         "/api/v1/pipelines/launch",
@@ -324,16 +328,20 @@ async def test_launch_is_refused_until_the_human_reference_is_installed(
     )
 
     assert response.status_code == 400, response.text
-    assert "fetch human-chm13v2" in response.json()["error"]["message"]
+    assert f"fetch {INDEX}" in response.json()["error"]["message"]
+
+
+def _install_index(directory: Path) -> Path:
+    directory.mkdir(parents=True)
+    for name in jackpot_refdata.CATALOG[INDEX].files:  # presence is all a launch checks
+        (directory / name).touch()
+    return directory
 
 
 async def test_the_shipped_catalog_row_runs_the_scrubber(
     client, valid_human_sample, stub_nextflow, local_dirs, monkeypatch
 ):
-    installed = local_dirs / "refdata" / "human-chm13v2"
-    installed.mkdir(parents=True)
-    for name in jackpot_refdata.CATALOG["human-chm13v2"].files:  # presence is all a launch checks
-        (installed / name).touch()
+    installed = _install_index(local_dirs / "refdata" / INDEX)
     monkeypatch.setenv("JACKPOT_REFERENCE_DATA_DIR", str(installed.parent))
     get_settings.cache_clear()
     [row] = execute_query(
@@ -346,6 +354,21 @@ async def test_the_shipped_catalog_row_runs_the_scrubber(
 
     assert run["status"] == "COMPLETED", run["log_tail"]
     assert (await _sample(client, sample_id))["scrub_status"] == "COMPLETE"
+
+
+async def test_hostile_cache_dir_names_where_the_index_is(
+    client, valid_human_sample, stub_nextflow, catalog, local_dirs, monkeypatch
+):
+    cache = _install_index(local_dirs / "hostile-cache")
+    monkeypatch.setenv("HOSTILE_CACHE_DIR", str(cache))
+    sample_id = await _upload(client, valid_human_sample)
+    pipeline_id = catalog("scrubber", required_databases=[INDEX])
+
+    run_id = await _launch(client, sample_id, pipeline_id=pipeline_id)
+    run = await _drive(client, run_id)
+
+    assert run["status"] == "COMPLETED", run["log_tail"]
+    assert _received(run)["params"]["hostile_index"] == str(cache.resolve())
 
 
 async def test_vacuum_erases_the_scrubbed_reads_too(
@@ -402,8 +425,8 @@ async def test_real_scrubber_removes_the_human_spike(
     reference = Path(
         os.environ.get("JACKPOT_REFERENCE_DATA_DIR", "~/.jackpot/refdata")
     ).expanduser()
-    if not (reference / "human-chm13v2" / HUMAN_FASTA).is_file():
-        pytest.skip("run `jackpot refdata fetch human-chm13v2` first")
+    if not jackpot_refdata.is_installed(INDEX, reference):
+        pytest.skip(f"run `jackpot refdata fetch {INDEX}` first")
     # Colima shares only $HOME with its containers, so tmp_path will not do.
     root = Path(tempfile.mkdtemp(prefix=".e2e-", dir=REPO_ROOT))
     try:
@@ -422,12 +445,11 @@ async def test_real_scrubber_removes_the_human_spike(
             files=mixed,
         )
         assert response.status_code == 201, response.text
-        pipeline_id = catalog("scrubber", required_databases=["human-chm13v2"])
+        pipeline_id = catalog("scrubber", required_databases=[INDEX])
         started = time.monotonic()
         run_id = await _launch(client, sample_id, pipeline_id=pipeline_id)
 
-        # The first run on a machine also builds the index, which takes hours.
-        run = await _drive(client, run_id, timeout=4 * 3600)
+        run = await _drive(client, run_id, timeout=3600)
 
         print(f"scrubber run took {time.monotonic() - started:.0f}s")
         assert run["status"] == "COMPLETED", run["log_tail"]

@@ -48,6 +48,8 @@ import threading
 from pathlib import Path
 from typing import IO, Any
 
+import jackpot_refdata
+
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db
 from backend.file_detector import SAMPLE_ID_RULE, is_safe_sample_id
@@ -282,6 +284,9 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         "input": str(samplesheet),
         "outdir": run["result_uri"],
         "refdata": str(reference_root()),
+        "hostile_index": str(
+            jackpot_refdata.directory(jackpot_refdata.HOSTILE_INDEX, reference_root())
+        ),
     }
     params.write_text(json.dumps((run["parameters"] or {}) | fixed))
 

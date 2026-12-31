@@ -80,18 +80,29 @@ def parse_multiqc(path: Path) -> dict[str, dict]:
     return samples
 
 
-_PAIR_COUNTS = ("read_pairs_in", "read_pairs_out", "read_pairs_removed")
-
-
 def parse_scrub_counts(path: Path) -> dict:
-    """The scrubber's read-pair counts for one sample, refused unless they add up."""
-    data = json.loads(path.read_text())
-    counts = {key: data[key] for key in _PAIR_COUNTS}
-    if not all(type(n) is int and n >= 0 for n in counts.values()) or (
-        counts["read_pairs_in"] != counts["read_pairs_out"] + counts["read_pairs_removed"]
+    """One sample's counts from Hostile's log, refused unless they add up.
+
+    Hostile counts reads; a pair is two of them.
+    """
+    [report] = json.loads(path.read_text())
+    reads = [report[key] for key in ("reads_in", "reads_out", "reads_removed")]
+    if not all(type(n) is int and n >= 0 and n % 2 == 0 for n in reads) or (
+        reads[0] != reads[1] + reads[2]
     ):
-        raise ValueError(f"{path.name} has inconsistent read counts: {counts}")
-    return counts | {"tool": str(data["tool"]), "tool_version": str(data["tool_version"])}
+        raise ValueError(f"{path.name} has inconsistent read counts: {reads}")
+    counts = dict(
+        zip(
+            ("read_pairs_in", "read_pairs_out", "read_pairs_removed"),
+            (n // 2 for n in reads),
+            strict=True,
+        )
+    )
+    return counts | {
+        "tool": "hostile",
+        "tool_version": str(report["version"]),
+        "aligner": str(report["aligner"]),
+    }
 
 
 def _adopt_scrubbed_reads(run: dict, sample_pk: int, sample_id: str, db) -> None:
@@ -483,11 +494,10 @@ def _load(run_id: str, status: str, db) -> None:
         )
 
     multiqc = {} if scrubbing else parse_multiqc(root / MULTIQC_DATA)
-    reference = jackpot_refdata.CATALOG["human-chm13v2"].version
     for sample_id in samples:
         if scrubbing:
             counts = parse_scrub_counts(root / f"scrub/{sample_id}.scrub.json")
-            metrics = {"scrub": counts | {"reference": reference}}
+            metrics = {"scrub": counts | {"reference": jackpot_refdata.HOSTILE_INDEX}}
             _adopt_scrubbed_reads(run, live[sample_id], sample_id, db)
         elif sample_id in multiqc:
             metrics = {"multiqc": multiqc[sample_id]}

@@ -4351,3 +4351,15 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - The migration appends to `required_databases` rather than replacing it, so another pipeline migration for the same row composes.
 - `mlst`, AMRFinderPlus and their versions files are sample-owned in `result_reads.py`; a new per-sample output must be listed there or erasure leaves it behind.
 - Counts on NCBI's assembly of SRR7706409 (13 AMR, 2 STRESS, 19 VIRULENCE, ST 8) are asserted against canned real output. A Shovill assembly of the 150,000-pair fixture finds a different set; the opt-in real test asserts ST 8, mecA and blaZ only.
+
+## Scrubber on Hostile (human-t2t-hla-argos985) — 2026-12-30
+**What was built:** the scrubber pipeline runs `hostile clean` against a pinned index that `jackpot refdata` fetches, and the loader reads the counts from Hostile's own log.
+**Key decisions:**
+- `--very-sensitive-local` is passed to Hostile. Its default end-to-end preset left 551 of 50,000 spiked human pairs (1.1%) and lost no *E. coli*.
+- The switch did not move either number on the spike fixture: 103 human pairs left (0.21%) and 4 of 1,000 *E. coli* lost, identical read names to bowtie2 against the plain genome. None of the 103 aligns to any of the 19,184 HLA alleles in the index, and the four lost *E. coli* pairs are not in the masked regions.
+- `argos985` masks the human reference where it matches bacterial 150-mers. It does not add microbial decoys.
+- The pinned SHA-256 is the authority, not the repository's `manifest.json`: `HOSTILE_REPOSITORY_URL` changes where the bytes come from, not which bytes are accepted. A mirror needs the files, over HTTPS; `jackpot` does not read its manifest.
+- `HOSTILE_CACHE_DIR` must be set for both `jackpot refdata` and the API process. Files are moved into it one by one, so other Hostile indexes there survive.
+**Watch out for:**
+- Hostile counts reads, not pairs, and reads its counts from process substitutions it does not wait for. The process script checks both numbers against the files.
+- Hostile publishes plain `.tar`; the fake archives in tests were all gzip, and only the real fetch showed that extraction refused it.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 import tarfile
 import tempfile
@@ -28,10 +29,13 @@ def _require_https(request: httpx.Request) -> None:
         raise click.ClickException(f"Refusing a download that is not HTTPS: {request.url}")
 
 
-def _download(client: httpx.Client, download: jackpot_refdata.Download, dest: Path) -> None:
+def _download(
+    client: httpx.Client, download: jackpot_refdata.Download, dest: Path, mirror: str | None
+) -> None:
+    url = f"{mirror.rstrip('/')}/{download.filename}" if mirror else download.url
     algorithm, _, expected = download.checksum.partition(":")
     digest = hashlib.new(algorithm)
-    with client.stream("GET", download.url) as response:
+    with client.stream("GET", url) as response:
         response.raise_for_status()
         with dest.open("wb") as out:
             for chunk in response.iter_raw(1 << 20):
@@ -39,19 +43,19 @@ def _download(client: httpx.Client, download: jackpot_refdata.Download, dest: Pa
                 out.write(chunk)
     if digest.hexdigest() != expected:
         raise click.ClickException(
-            f"Checksum mismatch for {download.url}: expected {algorithm} {expected}, "
+            f"Checksum mismatch for {url}: expected {algorithm} {expected}, "
             f"got {digest.hexdigest()}. Nothing was installed."
         )
 
 
 def _extract(archive: Path, dest: Path, strip: int) -> None:
-    """Extract a .tar.gz into ``dest``.
+    """Extract a tar archive, compressed or not, into ``dest``.
 
     The whole archive is refused over one absolute or ``..`` name, or one member
     that is not a plain file or directory: the catalog's archives need no links,
     and a link is how a later member gets written somewhere else.
     """
-    with tarfile.open(archive, "r:gz") as tar:
+    with tarfile.open(archive, "r:*") as tar:
         for member in tar:
             parts = PurePosixPath(member.name).parts
             if (
@@ -78,10 +82,17 @@ def _remove(target: Path) -> None:
 def _install(name: str, entry: jackpot_refdata.Database, root: Path) -> None:
     """Download into a staging directory and rename it into place once all of it verifies.
 
+    A directory the operator named (``dir_env``) may hold other things, such as
+    Hostile's cache of other indexes, so files are moved into it one by one.
+
     ponytail: no resume; an interrupted multi-gigabyte download starts over.
     """
-    root.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=root, prefix=f".{name}-") as staging:
+    target = jackpot_refdata.directory(name, root)
+    shared = target != root / name
+    parent = target if shared else root
+    parent.mkdir(parents=True, exist_ok=True)
+    mirror = os.environ.get(entry.mirror_env) if entry.mirror_env else None
+    with tempfile.TemporaryDirectory(dir=parent, prefix=f".{name}-") as staging:
         content = Path(staging) / "content"
         content.mkdir()
         with httpx.Client(
@@ -92,7 +103,7 @@ def _install(name: str, entry: jackpot_refdata.Database, root: Path) -> None:
         ) as client:
             for download in entry.downloads:
                 dest = (Path(staging) if download.archive else content) / download.filename
-                _download(client, download, dest)
+                _download(client, download, dest, mirror)
                 if download.archive:
                     _extract(dest, content, download.strip)
                     dest.unlink()
@@ -101,8 +112,12 @@ def _install(name: str, entry: jackpot_refdata.Database, root: Path) -> None:
             raise click.ClickException(
                 f"The download for {name} lacks {', '.join(missing)}. Nothing was installed."
             )
-        _remove(root / name)
-        content.rename(root / name)
+        if shared:
+            for item in content.iterdir():
+                item.replace(target / item.name)
+        else:
+            _remove(target)
+            content.rename(target)
 
 
 def _checksum(path: Path, algorithm: str) -> str:
@@ -174,14 +189,14 @@ def fetch(root: Path, names: tuple[str, ...], force: bool) -> None:
     for name in names:
         entry = jackpot_refdata.CATALOG[name]
         if not force and jackpot_refdata.is_installed(name, root):
-            click.echo(f"{name} is already installed in {root / name}.")
+            click.echo(f"{name} is already installed in {jackpot_refdata.directory(name, root)}.")
             continue
         click.echo(f"Fetching {name} ({_size(entry.size_bytes)}) ...")
         try:
             _install(name, entry, root)
         except (httpx.HTTPError, tarfile.TarError, OSError) as exc:
             raise click.ClickException(f"Could not fetch {name}: {exc}") from exc
-        click.echo(f"Installed {name} in {root / name}.")
+        click.echo(f"Installed {name} in {jackpot_refdata.directory(name, root)}.")
 
 
 @refdata.command("verify")
@@ -197,7 +212,8 @@ def verify(root: Path, names: tuple[str, ...]) -> None:
         click.echo(f"No databases are installed in {root}.")
     failed = False
     for name in names:
-        problems = _problems(jackpot_refdata.CATALOG[name], root / name)
+        entry = jackpot_refdata.CATALOG[name]
+        problems = _problems(entry, jackpot_refdata.directory(name, root))
         click.echo(f"{name}: {'; '.join(problems) if problems else 'OK'}", err=bool(problems))
         failed = failed or bool(problems)
     if failed:
@@ -211,6 +227,9 @@ def verify(root: Path, names: tuple[str, ...]) -> None:
 def register(root: Path, name: str, path: Path) -> None:
     """Install a directory you staged yourself. Nothing is downloaded or copied."""
     _check_names((name,))
+    if jackpot_refdata.directory(name, root) != root / name:
+        dir_env = jackpot_refdata.CATALOG[name].dir_env
+        raise click.ClickException(f"{dir_env} is set, so {name} is read from there. Unset it.")
     source = path.resolve()
     problems = _problems(jackpot_refdata.CATALOG[name], source)
     if problems:
