@@ -14,6 +14,7 @@ from backend.authz.principal import load_principal
 from backend.authz.visibility import sample_list_clause
 from backend.database import execute_query, execute_write, get_db_dep
 from backend.dlp_scanner import get_scannable_fields
+from backend.file_detector import SAMPLE_ID_RULE, is_safe_sample_id
 from backend.pagination import paginate
 from backend.responses import success, success_list
 from backend.storage import StorageError, generate_presigned_url
@@ -459,16 +460,23 @@ async def update_sample(
 
     _require_sample_writable(user, sample)
     updates = await _parse_sample_update_body(request)
-    # A run's output files, result rows and their erasure are found by this name.
-    if updates.get("sample_id", sample["sample_id"]) != sample["sample_id"] and execute_query(
-        "SELECT 1 FROM pipeline_runs WHERE :id = ANY(sample_ids) LIMIT 1",
-        {"id": sample_id},
-        conn=db,
-    ):
-        raise HTTPException(
-            status_code=409,
-            detail="This sample is in a pipeline run, so its sample_id can no longer change.",
-        )
+    new_name = updates.get("sample_id", sample["sample_id"])
+    if new_name != sample["sample_id"]:
+        # Only a change is checked, so a row stored under an older rule stays editable.
+        if not is_safe_sample_id(new_name):
+            raise HTTPException(
+                status_code=422, detail=f"Unsafe sample_id {new_name!r}. {SAMPLE_ID_RULE}"
+            )
+        # A run's output files, result rows and their erasure are found by this name.
+        if execute_query(
+            "SELECT 1 FROM pipeline_runs WHERE :id = ANY(sample_ids) LIMIT 1",
+            {"id": sample_id},
+            conn=db,
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="This sample is in a pipeline run, so its sample_id can no longer change.",
+            )
 
     # Critical Rule 43's other way off PII_DETECTED: "the submitter fixes the
     # flagged fields". Editing any DLP-scanned field returns the sample to

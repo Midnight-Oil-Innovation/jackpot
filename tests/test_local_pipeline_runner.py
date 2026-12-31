@@ -302,10 +302,11 @@ async def test_parameters_are_data_and_cannot_redirect_input_or_output(
     assert "pwned" not in received["config"]
 
 
-async def test_unsafe_sample_id_fails_the_run(client, valid_human_sample, stub_nextflow):
+@pytest.mark.parametrize("unsafe", ["x;$(id) {}", "_{}", "{}" + "x" * 256])
+async def test_unsafe_sample_id_fails_the_run(client, valid_human_sample, stub_nextflow, unsafe):
     """Upload refuses such an id; a row written any other way still might carry one."""
     uploaded = await _upload(client, valid_human_sample)
-    sample_id = f"x;$(id) {uploaded}"
+    sample_id = unsafe.format(uploaded)
     execute_write(
         "UPDATE samples SET sample_id = :new WHERE sample_id = :old",
         {"new": sample_id, "old": uploaded},
@@ -315,7 +316,7 @@ async def test_unsafe_sample_id_fails_the_run(client, valid_human_sample, stub_n
     run = await _drive(client, run_id)
 
     assert run["status"] == "FAILED"
-    assert "may only contain" in run["log_tail"]
+    assert "may not start with '_' or '-'" in run["log_tail"]
 
 
 async def test_missing_nextflow_fails_the_run(client, valid_human_sample, local_dirs, monkeypatch):
