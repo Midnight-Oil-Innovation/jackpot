@@ -4415,3 +4415,15 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - Building the minimap2 index was OOM-killed in a 12 GiB Colima VM. The real long-read test passed with a `.mmi` built on the host (`mappy`, same index format) and placed in the index directory.
 - Long-read depletion is unmeasured: the real test uses reads simulated from the reference itself.
 - Single-end leaves about twice the human residual of paired (0.44% against 0.21%), because a pair is dropped if either mate aligns.
+
+## Screening is switchable at launch — 2026-12-30
+**What was built:** the isolate pipeline takes `--screening` (default true); a launch with `"parameters": {"screening": false}` skips commec, and the backend stores and audits that.
+**Key decisions:**
+- **Why a switch.** commec costs about a day per bacterial genome on this hardware (#469), so the opt-in real-Nextflow isolate test, the only end-to-end check over assembly, Kraken2/Bracken, MLST/AMR and screening, could not finish. The test now launches with `screening=false`. `test_commec_screening.py` keeps the real screen.
+- **A skipped run is an INCOMPLETE `screening_results` row**, reason "screening was switched off at launch (screening=false), so nothing was screened", zero windows, no stages. Not a new outcome (that would mean changing the CHECK on the table whose job is to refuse a false clear, and every reader already treats INCOMPLETE as not cleared). Not an absent row either: no row is what a run that never screened looks like (older runs, a loader that did not run), and the page says "has not been screened" for it. The loader reads the run's stored `parameters`, so the row does not depend on the pipeline having written anything.
+- **Strictly boolean.** The API refuses `screening` that is not `true` or `false` (422). Screening is off only for exactly false, in the backend and in `main.nf` (`!= 'false'`), so no spelling of "off" can mean different things on the two sides, and a launcher that says nothing screens.
+- **A launch with screening off does not need the commec database**: `refuse_missing_reference_data` drops `commec` from the required list then. Otherwise a machine without 7 GB of databases could not use the switch for the thing it exists for.
+- **Audit.** `SCREENING_DISABLED_AT_LAUNCH` on the `pipeline_run`, actor, before `{"screening": true}` (the default), after `{"screening": false}`, mirroring `SLURM_LAUNCH_ACCOUNT_OVERRIDE`. No permission check was added: screening is a biosecurity control that any launcher can now turn off, and who may is a decision for the authorization review that can now find every such run with one query. Not breaking: the default is the old behavior.
+**Watch out for:**
+- The audit row is written for any launch that passes `screening=false`, including pipelines that do not screen (the parameter is inert there).
+- `parameters.screening` is also in `pipeline_runs.parameters`, so a run's own record says it too.

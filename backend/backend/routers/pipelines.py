@@ -322,6 +322,15 @@ class LaunchRequest(BaseModel):
     # the actor + value (see SLURM_LAUNCH_ACCOUNT_OVERRIDE).
     launch_account: str | None = None
 
+    @field_validator("parameters")
+    @classmethod
+    def _screening_is_a_boolean(cls, parameters: dict[str, Any]) -> dict[str, Any]:
+        # Screening is on unless this is exactly false, so "false", 0 or null must
+        # not be left to be read as one or the other downstream.
+        if "screening" in parameters and not isinstance(parameters["screening"], bool):
+            raise ValueError("the screening parameter must be true or false")
+        return parameters
+
 
 def _refuse_outside_project(sample_pks: list[int], project_id: int, db: Any) -> Any:
     """422 if any sample belongs to a different project than the run, else None.
@@ -843,6 +852,24 @@ def _log_launch_audit(
             db_conn=db,
         )
 
+    # Screening is on by default; a launch that turns it off is recorded the same
+    # way as the launch_account override below, with the default as `before`.
+    if payload.parameters.get("screening") is False:
+        log_audit(
+            action=AuditActions.SCREENING_DISABLED_AT_LAUNCH,
+            actor_id=user["id"],
+            resource_type="pipeline_run",
+            resource_id=run_id,
+            before={"screening": True},
+            after={"screening": False},
+            metadata={
+                "lab_id": lab_id,
+                "project_id": payload.project_id,
+                "pipeline_name": catalog["pipeline_name"],
+            },
+            db_conn=db,
+        )
+
     # P0h H-3: separate audit row for launch_account overrides so a
     # security review can grep for SLURM_LAUNCH_ACCOUNT_OVERRIDE rows
     # without joining audit_log against pipeline_runs.metadata. The row
@@ -895,7 +922,7 @@ def launch_pipeline(
     # stay None on the legacy (no-profile) launch path — only report is
     # guaranteed non-None here.
     assert report is not None
-    if refusal := refuse_missing_reference_data(catalog):
+    if refusal := refuse_missing_reference_data(catalog, payload.parameters):
         return refusal
 
     lab_slug = _resolve_lab_slug(lab_id, db)
