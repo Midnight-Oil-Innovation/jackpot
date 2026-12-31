@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -154,3 +155,44 @@ def test_shared_kraken2_parser_used():
     from shared.parsers import kraken2 as shared_kraken2
 
     assert taxp_kraken2.shared_kraken2 is shared_kraken2
+
+
+class TestMetagenomicsPipelineOutput:
+    """The names ``pipelines/nextflow/metagenomics`` publishes are the ones these read.
+
+    The backend's loader (``backend/backend/result_loading.py``) cannot import
+    these parsers, so it reads the same real Kraken2 and Bracken output with its
+    own code; ``tests/test_metagenomics_pipeline.py`` asserts the same values.
+    """
+
+    SAMPLE = "ERR3562861"  # a name with no underscore; the database token follows the last
+
+    def _published(self, tmp_path):
+        mock = Path(__file__).parent / "fixtures" / "metagenomics"
+        stem = f"{self.SAMPLE}_kraken2-standard-8gb"
+        (tmp_path / "kraken2").mkdir()
+        (tmp_path / "bracken").mkdir()
+        shutil.copy(
+            mock / "mock.kraken2.report.txt", tmp_path / "kraken2" / f"{stem}.kraken2.report.txt"
+        )
+        shutil.copy(mock / "mock.bracken.tsv", tmp_path / "bracken" / f"{stem}.bracken.tsv")
+        return tmp_path
+
+    def test_bracken_reads_the_published_table(self, tmp_path):
+        out = self._published(tmp_path)
+
+        results = bracken.parse(out / "bracken", METADATA)
+
+        assert len(results) == 25
+        [salmonella] = [r.payload for r in results if r.payload["taxon_id"] == "28901"]
+        assert salmonella["sample_id"] == self.SAMPLE
+        assert salmonella["reference_database"] == "kraken2-standard-8gb"
+        assert (salmonella["read_count"], salmonella["abundance_percent"]) == (40722, 18.836)
+
+    def test_kraken2_reads_the_published_report(self, tmp_path):
+        out = self._published(tmp_path)
+
+        results = kraken2.parse(out / "kraken2", METADATA)
+
+        assert {r.payload["sample_id"] for r in results} == {self.SAMPLE}
+        assert {r.payload["reference_database"] for r in results} == {"kraken2-standard-8gb"}

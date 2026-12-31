@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -21,3 +23,7 @@ class TaxonomicProfile(BaseModel):
     )
     tool_name: str = Field(..., description="Classifier (kraken2, bracken, sendsketch, gtdbtk).")
     tool_version: str | None = None
+    collection_site_key: str | None = Field(
+        None, description="The collection site of the sample (samples.wwtp_name)."
+    )
+    collection_date: date | None = None

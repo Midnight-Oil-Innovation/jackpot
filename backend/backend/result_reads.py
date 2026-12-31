@@ -32,6 +32,15 @@ _ASSEMBLY_OUTPUTS = (
     "amrfinderplus/{0}.versions.json",
 )
 _SPECIES_OUTPUTS = ("kraken2/{0}_report.txt", "bracken/{0}_report.txt")
+# The Kraken2 database the metagenomics pipeline classifies against, which is
+# part of the file names. No underscore: the taxprofiler parsers cut at the last.
+KRAKEN2_DATABASE = "kraken2-standard-8gb"
+_COMPOSITION_OUTPUTS = (
+    f"kraken2/{{0}}_{KRAKEN2_DATABASE}.kraken2.report.txt",
+    "kraken2/{0}.kraken2.version",
+    f"bracken/{{0}}_{KRAKEN2_DATABASE}.bracken.tsv",
+    "bracken/{0}.bracken.version",
+)
 _SCRUB_OUTPUTS = (
     "scrub/{0}.scrub.json",
     "scrub/{0}_R1.clean.fastq.gz",
@@ -41,6 +50,7 @@ _SCRUB_OUTPUTS = (
 # just the reads.
 _PUBLISHED = {
     "isolate": _READ_OUTPUTS + _ASSEMBLY_OUTPUTS + _SPECIES_OUTPUTS,
+    "metagenomics": _READ_OUTPUTS + _COMPOSITION_OUTPUTS,
     "scrubber": _SCRUB_OUTPUTS,
 }
 
@@ -54,7 +64,7 @@ def output_owners(samples, pipeline: str | None = None) -> dict[str, str]:
     only the files that pipeline writes.
     """
     names = (
-        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS + _SPECIES_OUTPUTS + _SCRUB_OUTPUTS
+        _READ_OUTPUTS + _ASSEMBLY_OUTPUTS + _SPECIES_OUTPUTS + _COMPOSITION_OUTPUTS + _SCRUB_OUTPUTS
         if pipeline is None
         else _PUBLISHED.get(pipeline, _READ_OUTPUTS)
     )
