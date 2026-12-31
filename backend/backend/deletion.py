@@ -35,7 +35,7 @@ from backend.federation.deletion_propagation import enqueue_deletion_events
 from backend.file_fingerprint import object_of
 from backend.notifications import create_notification
 from backend.pipeline_schemas import RESULT_SCHEMAS
-from backend.result_reads import output_dir, output_owners
+from backend.result_reads import output_dir, output_owners, outputs_missing
 from backend.storage import StorageError, delete_file
 
 logger = logging.getLogger(__name__)
@@ -500,9 +500,12 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str]]:
             started = published or run["input_scrub_status"] is not None
             gone = not (root and root.is_dir() and Path(run["work_dir"]).parent.is_dir())
             pipeline = local_runner.pipeline_of(run["pipeline_catalog_id"], conn) or ""
-            written = output_owners([sample["sample_id"]], pipeline)
-            expected = [root / name for name in written] if root else []
-            missing = started and (gone or published and not all(f.is_file() for f in expected))
+            missing = started and (
+                root is None  # implies gone; spelled out for the type checker
+                or gone
+                or published
+                and outputs_missing(root, sample["sample_id"], pipeline)
+            )
             (unaccounted if missing else cleared).append(run["run_id"])
             for file in files:
                 file.unlink(missing_ok=True)

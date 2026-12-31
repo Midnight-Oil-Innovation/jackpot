@@ -2,15 +2,22 @@
 // in-repo pipelines. The including pipeline sets params.input, params.outdir and
 // params.min_length.
 
-// One (sample, R1, R2) tuple per row of a sample,fastq_1,fastq_2 CSV.
-def samplesheet(path) {
+// The rows of a sample,fastq_1,fastq_2 CSV, as maps.
+def samplesheetRows(path) {
     channel.fromPath(path, checkIfExists: true)
         .splitCsv(header: true)
         .map { row ->
             // The sample name reaches shell text, so it is restricted here too.
             assert row.sample ==~ /[A-Za-z0-9][A-Za-z0-9._-]*/
-            tuple(row.sample, file(row.fastq_1, checkIfExists: true), file(row.fastq_2, checkIfExists: true))
+            row
         }
+}
+
+// One (sample, R1, R2) tuple per row, for pipelines that take pairs.
+def samplesheet(path) {
+    samplesheetRows(path).map { row ->
+        tuple(row.sample, file(row.fastq_1, checkIfExists: true), file(row.fastq_2, checkIfExists: true))
+    }
 }
 
 process FASTP {

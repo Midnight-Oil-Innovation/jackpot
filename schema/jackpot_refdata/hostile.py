@@ -1,14 +1,18 @@
 """Checksums of Hostile's ``human-t2t-hla-argos985`` index.
 
-``BOWTIE2_ARCHIVE`` is the digest the repository's ``manifest.json`` lists for
-the tarball. ``FILES`` are the SHA-256 digests of what it unpacks to, computed
-from a download verified against it.
+``BOWTIE2_ARCHIVE`` and ``MINIMAP2_FASTA`` are the digests the repository's
+``manifest.json`` lists for the two downloads of this index: the Bowtie2 tarball
+for short reads, and the FASTA minimap2 indexes for long ones. ``FILES`` are the
+SHA-256 digests of what the tarball unpacks to, computed from a download
+verified against it.
 """
 
 # ruff: noqa: E501
 
 INDEX = "human-t2t-hla-argos985"
 BOWTIE2_ARCHIVE = "sha256:625b65517e5519968eaf0d9d8b19449276a4fac5bf097151ba737d1cdd6954bb"  # pragma: allowlist secret
+
+MINIMAP2_FASTA = "sha256:398d1088e2d3274f294ac6f0b7cbc1e9d3a4cc64209b5543b630dbfd89eca7a7"  # pragma: allowlist secret
 
 FILES = {
     "human-t2t-hla-argos985.1.bt2": "sha256:396a48d6410fdf6052fdf607a6ad1f68849ef8e87777c9b11af5eebb0ab970d5",  # pragma: allowlist secret

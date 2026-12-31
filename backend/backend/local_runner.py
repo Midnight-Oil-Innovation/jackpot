@@ -270,7 +270,9 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         raise ValueError("the catalog entry no longer names a pipeline in this repo")
 
     samplesheet = run_dir / "samplesheet.csv"
-    scrubbed = _write_samplesheet(samplesheet, run["sample_ids"])
+    scrubbed = _write_samplesheet(
+        samplesheet, run["sample_ids"], single_ok=pipeline.name == "scrubber"
+    )
     # Access to the outputs is decided on what the pipeline read, not on what the
     # sample says later.
     execute_write(
@@ -319,14 +321,28 @@ def _start(run: dict, lock_fd: int) -> subprocess.Popen:
         )
 
 
-def _write_samplesheet(path: Path, sample_pks: list[int]) -> dict[str, str]:
-    """One ``sample,fastq_1,fastq_2`` row per sample, from its file references.
+# What the sequencing platform says about read length. "Other" says nothing.
+_READ_TYPES = {
+    "Illumina": "short_read",
+    "Ion_Torrent": "short_read",
+    "Oxford_Nanopore": "long_read",
+    "PacBio": "long_read",
+}
+
+
+def _write_samplesheet(path: Path, sample_pks: list[int], single_ok: bool) -> dict[str, str]:
+    """One ``sample,fastq_1,fastq_2,read_type`` row per sample, from its file references.
+
+    A sample is one R1/R2 pair. With ``single_ok`` it may instead be one FASTQ of
+    any direction, written with an empty ``fastq_2``; its platform must then say
+    whether the reads are long, and no file may be left out of the row.
 
     Returns ``{sample pk: scrub_status}`` as the reads were taken.
     """
     rows = execute_query(
         """
-        SELECT s.id, s.sample_id, s.scrub_status, f.uri, f.read_direction
+        SELECT s.id, s.sample_id, s.scrub_status, s.sequencing_platform,
+               f.uri, f.read_direction, f.file_type
         FROM samples s
         LEFT JOIN sample_files f
           ON f.sample_id_fk = s.id
@@ -345,10 +361,24 @@ def _write_samplesheet(path: Path, sample_pks: list[int]) -> dict[str, str]:
 
     with path.open("w", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["sample", "fastq_1", "fastq_2"])
+        writer.writerow(["sample", "fastq_1", "fastq_2", "read_type"])
         for sample_id, files in samples.items():
             if not is_safe_sample_id(sample_id):
                 raise ValueError(f"unsafe sample id {sample_id!r}. {SAMPLE_ID_RULE}")
+            read_type = _READ_TYPES.get(files[0]["sequencing_platform"], "")
+            if single_ok and len(files) == 1 and files[0]["file_type"] == "FASTQ":
+                if not read_type:
+                    raise ValueError(
+                        f"sample {sample_id} has one read file and its sequencing_platform "
+                        "does not say whether the reads are long or short"
+                    )
+                writer.writerow([sample_id, _local_path(files[0]["uri"]), "", read_type])
+                continue
+            if single_ok and len(files) > 2:
+                raise ValueError(
+                    f"sample {sample_id} has {len(files)} read files; the scrubber takes "
+                    "one R1/R2 pair or one file"
+                )
             reads = []
             for direction in ("R1", "R2"):
                 uris = [f["uri"] for f in files if f["read_direction"] == direction]
@@ -358,7 +388,7 @@ def _write_samplesheet(path: Path, sample_pks: list[int]) -> dict[str, str]:
                         f"sample {sample_id} needs exactly one {direction} file, found {len(uris)}"
                     )
                 reads.append(_local_path(uris[0]))
-            writer.writerow([sample_id, *reads])
+            writer.writerow([sample_id, *reads, read_type])
     return {str(row["id"]): row["scrub_status"] for row in rows}
 
 

@@ -146,13 +146,14 @@ CATALOG: dict[str, Database] = {
     HOSTILE_INDEX: Database(
         title="Hostile human index (T2T-CHM13v2.0 + HLA, masked against 985 ARGOS bacteria)",
         version="2023-07",
-        size_bytes=4_549_089_280,
+        size_bytes=5_534_390_915,
         downloads=(
             Download(
                 f"{_HOSTILE_URL}{HOSTILE_INDEX}.tar",
                 _hostile.BOWTIE2_ARCHIVE,
                 archive=True,
             ),
+            Download(f"{_HOSTILE_URL}{HOSTILE_INDEX}.fa.gz", _hostile.MINIMAP2_FASTA),
         ),
         archive_files=_hostile.FILES,
         mirror_env="HOSTILE_REPOSITORY_URL",

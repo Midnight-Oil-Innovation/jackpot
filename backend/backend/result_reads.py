@@ -49,6 +49,7 @@ _SCRUB_OUTPUTS = (
     "scrub/{0}.scrub.json",
     "scrub/{0}_R1.clean.fastq.gz",
     "scrub/{0}_R2.clean.fastq.gz",
+    "scrub/{0}.single.clean.fastq.gz",  # a single-file sample, in place of the pair
 )
 # What an in-repo pipeline, by directory name, publishes for each sample, if not
 # just the reads.
@@ -78,6 +79,19 @@ def output_owners(samples, pipeline: str | None = None) -> dict[str, str]:
         else _PUBLISHED.get(pipeline, _READ_OUTPUTS)
     )
     return {name.format(sample): sample for sample in samples for name in names}
+
+
+def outputs_missing(root: Path, sample: str, pipeline: str) -> bool:
+    """Whether a file a finished run of ``pipeline`` published for ``sample`` is not in ``root``."""
+    written = set(output_owners([sample], pipeline))
+    # A scrubber run writes a pair of cleaned files or, for a single-file sample, one.
+    if pipeline == "scrubber":
+        single = f"scrub/{sample}.single.clean.fastq.gz"
+        if (root / single).is_file():
+            written -= {f"scrub/{sample}_R{mate}.clean.fastq.gz" for mate in (1, 2)}
+        else:
+            written.discard(single)
+    return not all((root / name).is_file() for name in written)
 
 
 @dataclass(frozen=True)

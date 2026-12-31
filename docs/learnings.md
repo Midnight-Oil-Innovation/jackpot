@@ -4402,3 +4402,16 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 **Watch out for:**
 - Hostile counts reads, not pairs, and reads its counts from process substitutions it does not wait for. The process script checks both numbers against the files.
 - Hostile publishes plain `.tar`; the fake archives in tests were all gzip, and only the real fetch showed that extraction refused it.
+
+## Long-read and single-end scrubbing — 2026-12-30
+**What was built:** the scrubber takes a one-file sample: minimap2 for Oxford Nanopore and PacBio, bowtie2 for Illumina and Ion Torrent.
+**Key decisions:**
+- The samplesheet is `sample,fastq_1,fastq_2,read_type`; a one-file sample has an empty `fastq_2`. `read_type` comes from `samples.sequencing_platform`. `Other` is refused: the wrong aligner leaves human reads behind and still says `COMPLETE`.
+- Only the scrubber admits a one-file sample. The other pipelines require a pair, as before.
+- The file is selected by count, not `read_direction`, which is NULL for an uploaded long-read file and `LONG_READ` for one registered by role.
+- For the scrubber every file of the sample must be in the row, so a hybrid sample (pair plus long reads) is refused at launch. Scrubbing it is not supported.
+- A one-file sample's counts are `reads_in`, `reads_out`, `reads_removed`; a pair's stay `read_pairs_*`. Its cleaned file is `scrub/{sample}.single.clean.fastq.gz`.
+**Watch out for:**
+- Building the minimap2 index was OOM-killed in a 12 GiB Colima VM. The real long-read test passed with a `.mmi` built on the host (`mappy`, same index format) and placed in the index directory.
+- Long-read depletion is unmeasured: the real test uses reads simulated from the reference itself.
+- Single-end leaves about twice the human residual of paired (0.44% against 0.21%), because a pair is dropped if either mate aligns.
