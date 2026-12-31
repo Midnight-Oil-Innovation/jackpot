@@ -171,7 +171,8 @@ Every bound is the baseline's own leave-one-out maximum, not a constant, and a
 baseline is fit from at least 8 approved samples. Eight is knowingly
 uncalibrated and carries a stated cost: a fresh draw from the site's own
 distribution is the largest of `n + 1` values with probability `1 / (n + 1)`,
-about 11% per signal at eight, against the 95% specificity ADR-0020 names,
+a nominal 11% per signal at eight (the rank argument assumes exchangeable,
+tie-free statistics, which is not established here), against the 95% specificity ADR-0020 names,
 which needs 19. The rate is published beside every score rather than inferred.
 Below the floor the site shows "immature" and no score, per ADR-0020.
 

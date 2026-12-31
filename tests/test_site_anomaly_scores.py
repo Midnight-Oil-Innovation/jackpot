@@ -27,7 +27,7 @@ from test_local_pipeline_runner import (  # noqa: F401 - fixtures, used by name
     local_dirs,
 )
 from test_metagenomics_pipeline import reference_data  # noqa: F401 - fixture, used by name
-from test_run_results import _as_reader_of, _pk
+from test_run_results import _as_reader_of, _grant, _pk
 from test_site_baseline import (  # noqa: F401 - fixtures, used by name
     PROFILE,
     _approve,
@@ -41,7 +41,8 @@ from test_streamlit_pages import (  # noqa: F401 - fixtures, used by name
     stubbed_streamlit,
 )
 
-from backend.database import execute_write
+from backend.authz.principal import sample_resource
+from backend.database import execute_query, execute_write
 from backend.result_reads import WITHHELD
 
 SERIES = "/api/v1/pipelines/site-series"
@@ -332,6 +333,41 @@ async def test_a_baseline_with_a_member_the_caller_cannot_read_is_withheld_whole
         assert (signal["evaluated"], signal["exceeds"]) == (False, False), signal
     # The claim limit is not a member's measurement and is still said.
     assert series["anomaly"]["limits"] == site_anomaly.CLAIM_LIMIT
+
+
+async def test_one_unreadable_member_of_eight_withholds_the_baseline(
+    client, approvable, monkeypatch
+):
+    """The boundary of the rule: seven of eight members readable is still withheld.
+
+    A check that asked whether *every* member was unreadable would pass the test
+    above and fail this one.
+    """
+    site = "anomaly-one-hidden"
+    members = await _approved_series(client, approvable, site, 8)
+    _, _, mine = await approvable(site)
+    _dated(mine, 9)
+
+    email = _as_reader_of(client, monkeypatch, mine)
+    reader = execute_query("SELECT id FROM users WHERE email = :e", {"e": email})[0]["id"]
+    for member in members[:-1]:
+        _grant(reader, "sample:read_detail", sample_resource(_pk(member)).scope)
+
+    series = await _series(client, site)
+    assert sorted(s["sample_id"] for s in series["samples"]) == sorted([*members[:-1], mine])
+    assert _baseline_of(series, 1) == {
+        "lab_id": 1,
+        "site": site,
+        "mature": False,
+        "reason": WITHHELD,
+    }
+    for sample in series["samples"]:
+        assert not any(signal["evaluated"] for signal in sample["evidence"]["novelty"])
+
+    # The eighth grant is the whole difference.
+    _grant(reader, "sample:read_detail", sample_resource(_pk(members[-1])).scope)
+    full = _baseline_of(await _series(client, site), 1)
+    assert (full["members"], full["mature"]) == (8, True)
 
 
 # ── The page ─────────────────────────────────────────────────────────────────

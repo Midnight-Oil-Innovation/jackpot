@@ -165,8 +165,9 @@ def _render_scores(series: dict) -> None:
         if baseline["mature"]:
             st.text(
                 f"Lab {baseline['lab_id']}: fit from {baseline['members']} approved samples. "
-                f"A sample from this site's own distribution exceeds any one signal "
-                f"{baseline['false_alarm_per_signal']:.1%} of the time."
+                f"Nominally, a sample from this site's own distribution exceeds any one "
+                f"signal {baseline['false_alarm_per_signal']:.1%} of the time; "
+                f"that rate is not measured."
             )
         else:
             # One branch for every reason there is no score, because ``reason`` is the

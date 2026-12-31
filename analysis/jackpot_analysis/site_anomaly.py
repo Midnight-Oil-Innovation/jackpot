@@ -31,7 +31,10 @@ sample exceeding it is a sample outside everything the site has shown.
 
 Under exchangeability that construction has a known error rate: a fresh draw from
 the same distribution is the largest of `n + 1` values with probability
-`1 / (n + 1)`, so `Baseline.false_alarm_per_signal` is exactly that. It is a
+`1 / (n + 1)`, so `Baseline.false_alarm_per_signal` is that figure. It is
+**nominal**: the rank argument needs exchangeable, tie-free statistics, and a
+member's leave-one-out score (against n - 1 others) is not exchangeable with a
+new sample's score (against all n). Nothing here has measured the real rate. It is a
 stored field rather than a comment because it is the honest reading of a thin
 baseline, and the alternative is a reader inferring a specificity the fit does
 not have.
@@ -319,7 +322,18 @@ def fit(members: Iterable[FeatureRow], site: str, *, minimum: int = MIN_MEMBERS)
     """
     if minimum < MIN_MEMBERS:
         raise ValueError(f"minimum may not go below MIN_MEMBERS ({MIN_MEMBERS}), got {minimum}")
-    rows = tuple(sorted(members, key=lambda row: (row.collection_date or date.min, row.sample_id)))
+    # Undated members last, as the series orders them, so the consecutive pairs the
+    # trend bounds are fit from are the pairs the series scores.
+    rows = tuple(
+        sorted(
+            members,
+            key=lambda row: (
+                row.collection_date is None,
+                row.collection_date or date.min,
+                row.sample_id,
+            ),
+        )
+    )
     if len(rows) < minimum:
         return Baseline(
             site=site,
@@ -343,7 +357,10 @@ def fit(members: Iterable[FeatureRow], site: str, *, minimum: int = MIN_MEMBERS)
     bounds = {
         UNCLASSIFIED: _leave_one_out_unclassified(unclassified),
         KMER_DISTANCE: _leave_one_out_kmer(vectors),
-        NOVEL_TAXON: _leave_one_out_novel(rows),
+        # A member with no species listed has no composition, not an empty one (an
+        # approval that predates the snapshot, or one whose profile was erased). It
+        # is left out, as a member with no vector is left out of the k-mer bounds.
+        NOVEL_TAXON: _leave_one_out_novel([row for row in rows if row.species_percent]),
         UNCLASSIFIED_TREND: _largest_step(unclassified),
         KMER_TREND: _largest_kmer_step(vectors),
     }
@@ -369,8 +386,9 @@ def fit(members: Iterable[FeatureRow], site: str, *, minimum: int = MIN_MEMBERS)
         mature=True,
         reason=None,
         # The largest of n + 1 exchangeable values is the new one with this
-        # probability. Reported per signal, not per sample: five signals are
-        # returned and this is the rate of each one alone.
+        # probability. Nominal, not measured (module docstring). Reported per
+        # signal, not per sample: five signals are returned and this is the rate
+        # of each one alone.
         false_alarm_per_signal=1.0 / (len(rows) + 1),
         bounds=bounds,
         mean_kmer=_mean(vectors) if vectors else None,

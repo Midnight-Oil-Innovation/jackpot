@@ -424,3 +424,25 @@ def test_every_signal_is_reported_separately_and_in_order() -> None:
         UNCLASSIFIED,
         NOVEL_TAXON,
     }
+
+
+def test_members_with_no_species_listed_leave_composition_unevaluated():
+    """An empty snapshot is a missing composition, never a measured empty one.
+
+    Read as measured, eight empty members fit a bound of 0.0 over no known species,
+    and every later sample exceeds it on whatever it lists first.
+    """
+    _, rows = _baseline()
+    baseline = fit([dataclasses.replace(row, species_percent={}) for row in rows], SITE)
+
+    assert baseline.mature is True
+    assert baseline.bounds[NOVEL_TAXON] is None
+    signal = _signals(_row("S", day=60, species={"Vibrio cholerae": 6.9}), baseline)[NOVEL_TAXON]
+    assert (signal.evaluated, signal.exceeds) == (False, False)
+
+
+def test_an_undated_member_sorts_last_as_the_series_shows_it():
+    _, rows = _baseline()
+    undated = dataclasses.replace(rows[0], collection_date=None)
+
+    assert fit([undated, *rows[1:]], SITE).members[-1] == undated

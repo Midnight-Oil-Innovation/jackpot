@@ -42,7 +42,10 @@ the control arm; composition is what carries v1.
 - **The readiness floor is 8, knowingly uncalibrated, with the rate published
   beside every score.** Under exchangeability a fresh draw from the same
   distribution is the largest of `n + 1` values with probability `1 / (n + 1)`,
-  so eight members give about 11% false alarms per signal. ADR-0020 states a 95%
+  so eight members give a nominal 11% false alarms per signal. Nominal because
+  the rank argument needs exchangeable, tie-free statistics, and a member's
+  leave-one-out score is not exchangeable with a new sample's score against the
+  full baseline; the real rate is unmeasured. ADR-0020 states a 95%
   specificity operating point, which inverts to `n >= 19`. Eight is less than
   half of that. It is the number anyway because the only real wastewater series
   available is ten samples (PRJEB34633) and the spiked fixture is built from the
