@@ -613,7 +613,9 @@ class TestPreflightReport:
         # direction — routes the map described but did not COUNT.
         #
         # 132 -> 135 (#470): approve, remove and list for site baselines.
-        assert len(rows) == 135
+        #
+        # 135 -> 136: the original reads of a scrubbed sample.
+        assert len(rows) == 136
         # Every row classifiable — parser guarantees the five classes.
         assert {r.klass for r in rows} <= {
             "require_capability",
