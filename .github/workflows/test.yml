@@ -122,7 +122,7 @@ jobs:
             grep -Eq "$1" <<< "$changed" && echo true || echo false
           }
           {
-            echo "backend=$(match '^(backend/|schema/|tests/|pyproject\.toml$|uv\.lock$|\.github/workflows/test\.yml$)')"
+            echo "backend=$(match '^(backend/|schema/|tests/|pipelines/nextflow/|pyproject\.toml$|uv\.lock$|\.github/workflows/test\.yml$)')"
             echo "cli=$(match '^(cli/|pyproject\.toml$|uv\.lock$|\.github/workflows/test\.yml$)')"
             echo "pipelines=$(match '^(pipelines/|\.github/workflows/test\.yml$)')"
           } >> "$GITHUB_OUTPUT"
