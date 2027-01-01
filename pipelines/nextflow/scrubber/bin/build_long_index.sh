@@ -10,13 +10,15 @@ set -euo pipefail
 fasta=$1 threads=$2 min_gib=$3
 index=${fasta%.fa.gz}.mmi
 
+# Nextflow stages the FASTA as a link to the reference data directory. One step only:
+# the FASTA there may be a link too, and the index belongs beside that link.
 refuse() {
     cat >&2 <<MESSAGE
 Not enough memory to build $index, which scrubbing long reads needs: $1
 Either run this with more memory (for Docker on a Mac, 16 GiB or more for its VM), or
 build the index on a larger machine with
     minimap2 -x map-ont -d $index $fasta
-and put it in $(dirname "$(readlink -f "$fasta")").
+and put it in $(dirname "$(readlink "$fasta")").
 MESSAGE
     exit 1
 }

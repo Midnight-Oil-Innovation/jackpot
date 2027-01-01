@@ -61,14 +61,14 @@ process INDEX_LONG {
 
     input:
     path fasta
-    path build
+    path build_script
 
     output:
     path 'human-t2t-hla-argos985.mmi'
 
     script:
     """
-    bash ${build} ${fasta} ${task.cpus} ${task.memory.toGiga()}
+    bash ${build_script} ${fasta} ${task.cpus} ${task.memory.toGiga()}
     """
 }
 

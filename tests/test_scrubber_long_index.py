@@ -34,7 +34,6 @@ def genome_dir() -> Iterator[Path]:
     (root / "tiny.fa.gz").write_bytes(gzip.compress(f">tiny\n{genome}\n".encode()))
     (root / "read.fa").write_text(f">read\n{genome[5_000:8_000]}\n")
     shutil.copy(SCRIPT, root)
-    root.chmod(0o777)  # the image's user is not ours
     yield root
     shutil.rmtree(root, ignore_errors=True)
 
@@ -61,12 +60,15 @@ def test_the_build_writes_an_index_that_finds_a_read(genome_dir):
 
 
 def test_too_little_memory_is_refused_with_what_to_do(genome_dir):
-    refused = _in_image(genome_dir, f"bash {SCRIPT.name} tiny.fa.gz 1 1000000")
+    # Staged as Nextflow does it, as a link to the reference data directory.
+    refused = _in_image(
+        genome_dir, f"ln -s /refdata/tiny.fa.gz x.fa.gz && bash {SCRIPT.name} x.fa.gz 1 1000000"
+    )
 
     assert refused.returncode == 1
     assert "the build needs 1000000 GiB" in refused.stderr
-    assert "minimap2 -x map-ont -d tiny.mmi tiny.fa.gz" in refused.stderr
-    assert not (genome_dir / "tiny.mmi").exists()
+    assert "minimap2 -x map-ont -d x.mmi x.fa.gz\nand put it in /refdata." in refused.stderr
+    assert not (genome_dir / "x.mmi").exists()
 
 
 def test_a_build_killed_for_memory_says_so(genome_dir):
@@ -94,15 +96,12 @@ def test_the_pipeline_builds_the_index_and_scrubs_with_it(genome_dir):
         genome_dir, f"cd refdata && gzip -dc {index}.fa.gz > h.fa && bowtie2-build -q h.fa {index}"
     )
     assert built.returncode == 0, built.stderr
-    (genome_dir / "reads.fastq.gz").write_bytes(
-        gzip.compress(
-            "".join(
-                f"@{name}_{n}\n{genome[n * 3_000 :][:3_000]}\n+\n{'5' * 3_000}\n"
-                for name, genome in (("HUMAN", human), ("OTHER", other))
-                for n in range(20)
-            ).encode()
-        )
+    reads = "".join(
+        f"@{name}_{n}\n{genome[n * 3_000 : (n + 1) * 3_000]}\n+\n{'5' * 3_000}\n"
+        for name, genome in (("HUMAN", human), ("OTHER", other))
+        for n in range(20)
     )
+    (genome_dir / "reads.fastq.gz").write_bytes(gzip.compress(reads.encode()))
     (genome_dir / "sheet.csv").write_text(
         f"sample,fastq_1,fastq_2,read_type\nS1,{genome_dir}/reads.fastq.gz,,long_read\n"
     )
