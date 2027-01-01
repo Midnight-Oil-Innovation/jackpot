@@ -903,7 +903,7 @@ async def test_a_merge_that_recorded_no_owner_could_have_taken_this_samples_row(
     assert after["content_erased"] is False
 
 
-@pytest.mark.parametrize("key", ["storage_kept_shared", "storage_skipped"])
+@pytest.mark.parametrize("key", ["storage_kept_shared", "storage_skipped", "storage_unaccounted"])
 async def test_an_erasure_that_recorded_less_than_this_is_not_attested(
     client, valid_human_sample, stub_nextflow, key
 ):
@@ -941,6 +941,102 @@ async def test_vacuum_deletes_a_staged_local_file_and_records_what_it_cannot(
 
     assert (staged.exists(), outside.exists()) == (False, True)
     assert (report["storage_skipped_count"], report["content_erased"]) == (2, False)
+
+
+@pytest.mark.parametrize("how", ["absent", "hardlinked"])
+async def test_a_managed_file_vacuum_did_not_erase_is_not_attested_erased(
+    client, valid_human_sample, stub_nextflow, tmp_path, how
+):
+    """#489. Something else moved it, or another name still holds its bytes."""
+    pk = _pk(await _upload(client, valid_human_sample))
+    uri, staged = _staged_file(f"local/{uuid.uuid4()}.fastq.gz")
+    kept = tmp_path / "kept.fastq.gz"
+    if how == "absent":
+        staged.rename(kept)
+    else:
+        os.link(staged, kept)
+    _long_read_row(pk, uri)
+
+    report = await _vacuum(client, pk)
+
+    assert (staged.exists(), kept.exists()) == (False, True)
+    assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
+    assert report["storage_delete_retry_pending"] is False
+    record = _hard_delete_record(pk)
+    assert record["storage_unaccounted"] == [uri]
+    assert uri not in record["storage_deleted"]
+
+
+async def test_a_bucket_object_already_absent_is_not_attested_erased(
+    client, valid_human_sample, stub_nextflow
+):
+    """#489. Every bucket backend calls deleting a missing object a success."""
+    pk = _pk(await _upload(client, valid_human_sample))
+    uri, _ = _stored_object(f"long/{uuid.uuid4()}.fastq.gz")
+    _long_read_row(pk, f"{uri}.never-written")
+
+    report = await _vacuum(client, pk)
+
+    assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
+
+
+async def test_one_object_under_two_spellings_is_erased_once_and_attested(
+    client, valid_human_sample, stub_nextflow
+):
+    """The second spelling is absent because this vacuum deleted the first."""
+    pk = _pk(await _upload(client, valid_human_sample))
+    uri, exists = _stored_object(f"long/{uuid.uuid4()}.fastq.gz")
+    file_uri, staged = _staged_file(f"local/{uuid.uuid4()}.fastq.gz")
+    spellings = {uri, uri.replace("gs://", "s3://"), file_uri, str(staged)}
+    for spelling in spellings:
+        _long_read_row(pk, spelling)
+
+    report = await _vacuum(client, pk)
+
+    assert (exists(), staged.exists()) == (False, False)
+    assert (report["storage_unaccounted_count"], report["content_erased"]) == (0, True)
+    assert spellings <= set(_hard_delete_record(pk)["storage_deleted"])
+
+
+async def test_a_retry_that_finds_the_object_gone_does_not_attest_it_erased(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    pk = _pk(await _upload(client, valid_human_sample))
+    uri, staged = _staged_file(f"local/{uuid.uuid4()}.fastq.gz")
+    _long_read_row(pk, uri)
+    with monkeypatch.context() as broken:
+        broken.setattr(deletion, "_delete_storage_uri", lambda _: "failed")
+        assert (await _vacuum(client, pk))["storage_delete_retry_pending"] is True
+    staged.rename(staged.with_suffix(".moved"))
+
+    with get_db() as db:
+        deletion.retry_failed_storage_deletes(db)
+    report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
+
+    assert report["storage_delete_retry_pending"] is False
+    assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
+
+
+@pytest.mark.parametrize("how", ["symlinked", "hardlinked", "moved"])
+async def test_a_cleaned_read_in_managed_storage_that_left_its_bytes_is_not_attested(
+    client, valid_human_sample, stub_nextflow, catalog, tmp_path, monkeypatch, how
+):
+    """#489. Inside managed storage, the storage delete meets the name vacuum just removed."""
+    pk, clean = await _scrubbed(client, valid_human_sample, catalog)
+    monkeypatch.setattr(get_settings(), "local_storage_root", str(tmp_path))
+    kept = tmp_path / "kept.fastq.gz"
+    if how == "hardlinked":
+        os.link(clean[0], kept)
+    else:
+        clean[0].rename(kept)
+        if how == "symlinked":
+            clean[0].symlink_to(kept)
+
+    report = await _vacuum(client, pk)
+
+    assert kept.is_file()
+    assert report["content_erased"] is False
+    assert f"file://{clean[0]}" in _hard_delete_record(pk)["storage_unaccounted"]
 
 
 async def test_vacuum_keeps_a_local_file_another_sample_names_differently(
@@ -1283,7 +1379,7 @@ async def test_only_a_removed_run_output_is_deleted_beyond_managed_storage(
     assert (report["storage_skipped_count"], report["content_erased"]) == (len(unproven), False)
     # The oracle is what decided before: the storage delete, on the same disk state.
     before = deletion._delete_storage_uri
-    widened = {u for u in record["storage_deleted"] if before(u) != "deleted"}
+    widened = {u for u in record["storage_deleted"] if before(u) == "skipped"}
     assert widened == {str(alias), *(f"file://{f}" for f in clean)}
     assert {before(u) for u in record["storage_skipped"]} == {"skipped"}
 
