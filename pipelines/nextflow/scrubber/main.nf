@@ -17,8 +17,8 @@
 // prebuilt one. The build needs up to 14 GiB and bin/build_long_index.sh refuses
 // with less. That is an estimate: 1.6, 2.6 and 4.1 GiB measured on the first 192,
 // 384 and 767 Mb, extended to 3.2 Gb, and it was killed in a 12 GiB VM. An index
-// built elsewhere and put beside the FASTA is used as it is. Hostile runs with --airplane: a missing index
-// fails the run instead of being downloaded.
+// built elsewhere and put beside the FASTA is used as it is. Hostile runs with
+// --airplane: a missing index fails the run instead of being downloaded.
 //
 // On 50,000 human pairs, 103 (0.21%) stayed and 4 of 1,000 E. coli pairs were
 // lost: the same pairs as bowtie2 against the plain genome, so neither the HLA

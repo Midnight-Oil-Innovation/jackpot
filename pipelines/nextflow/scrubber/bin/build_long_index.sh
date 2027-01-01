@@ -3,10 +3,9 @@
 #
 #     build_long_index.sh NAME.fa.gz THREADS MIN_GIB    writes NAME.mmi
 #
-# Refuses on a machine with less than MIN_GIB of memory, where the build would be
-# killed without a word. The container sees the memory of its VM, not its own limit:
-# Nextflow compares a task's memory with the host's, so on a Mac it starts tasks that
-# the Docker VM cannot hold.
+# Refuses when /proc/meminfo shows less than MIN_GIB, where the build would be killed
+# without a word. In a container that is the VM's memory, not the task's limit.
+# Nextflow checks the host's instead, so on a Mac it starts tasks the VM cannot hold.
 set -euo pipefail
 fasta=$1 threads=$2 min_gib=$3
 index=${fasta%.fa.gz}.mmi
