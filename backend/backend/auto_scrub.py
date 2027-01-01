@@ -103,7 +103,16 @@ def run_queue() -> dict[str, int]:
                 break
             detail = "The launch failed unexpectedly. The API log has the cause."
             with get_db() as db:
-                _move(sample, "REFUSED", None, detail, db, counts)
+                # The failed transaction gave up its lock on the row, so read it
+                # again: another process may have launched for it since.
+                waiting = execute_query(
+                    f"SELECT {_COLUMNS} FROM samples WHERE id = :id "  # noqa: S608
+                    "AND auto_scrub_status IN ('QUEUED', 'HELD') FOR UPDATE",
+                    {"id": sample["id"]},
+                    conn=db,
+                )
+                if waiting:
+                    _move(waiting[0], "REFUSED", None, detail, db, counts)
     return dict(counts)
 
 

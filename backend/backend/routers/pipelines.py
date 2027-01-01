@@ -988,18 +988,6 @@ def launch_run(payload: LaunchRequest, user: dict, db: Any) -> Any:
         db,
     )
 
-    # A local run is picked up from the queue by local_runner.run_local_queue.
-    if launcher_type != "local":
-        submit_to_batch(
-            run_id=run_id,
-            pipeline_uri=catalog.get("pipeline_uri") or catalog["pipeline_name"],
-            pipeline_version=catalog.get("pipeline_version"),
-            pipeline_profile=(profile.name if profile else catalog.get("default_profile")),
-            config_path=config_path,
-            work_dir=work_dir,
-            result_uri=result_uri,
-        )
-
     _log_launch_audit(
         user,
         run_id,
@@ -1012,6 +1000,20 @@ def launch_run(payload: LaunchRequest, user: dict, db: Any) -> Any:
         launch_metadata_extra,
         db,
     )
+
+    # Submitted last, after every write of the launch: a write that fails takes
+    # the run row with it, and a job already submitted would run on untracked.
+    # A local run is picked up from the queue by local_runner.run_local_queue.
+    if launcher_type != "local":
+        submit_to_batch(
+            run_id=run_id,
+            pipeline_uri=catalog.get("pipeline_uri") or catalog["pipeline_name"],
+            pipeline_version=catalog.get("pipeline_version"),
+            pipeline_profile=(profile.name if profile else catalog.get("default_profile")),
+            config_path=config_path,
+            work_dir=work_dir,
+            result_uri=result_uri,
+        )
 
     response_payload: dict[str, Any] = {
         "run_id": run_id,
