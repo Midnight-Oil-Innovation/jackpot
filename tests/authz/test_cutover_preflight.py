@@ -615,7 +615,8 @@ class TestPreflightReport:
         # 132 -> 135 (#470): approve, remove and list for site baselines.
         #
         # 135 -> 136: the original reads of a scrubbed sample.
-        assert len(rows) == 136
+        # 136 -> 138: a user reads and sets their own automatic-scrubbing setting.
+        assert len(rows) == 138
         # Every row classifiable — parser guarantees the five classes.
         assert {r.klass for r in rows} <= {
             "require_capability",

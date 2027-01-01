@@ -4,7 +4,7 @@
 
 # M2 Pre-Cutover Report
 
-Map totals: 136 endpoints — 75 already wired to `require_capability`, 40 carrying a target capability but not yet guarded (ROUTE_LOCAL), 10 AUTH-ONLY BY DESIGN (permanently ungated — authentication is the whole decision), 1 PEER-AUTHENTICATED (federated callers; the peer's agreement grants decide, not a user capability), 0 catalog gaps, 10 PUBLIC (0 pending intent verification).
+Map totals: 138 endpoints — 75 already wired to `require_capability`, 40 carrying a target capability but not yet guarded (ROUTE_LOCAL), 12 AUTH-ONLY BY DESIGN (permanently ungated — authentication is the whole decision), 1 PEER-AUTHENTICATED (federated callers; the peer's agreement grants decide, not a user capability), 0 catalog gaps, 10 PUBLIC (0 pending intent verification).
 
 ## 1. Catalog gaps
 
@@ -13,7 +13,7 @@ review and written into `docs/endpoint_capability_map.md`. Most
 took a capability, adding `pipeline:read`, `lab:read`,
 `org:read`, `import:read`, `import:manage`,
 `submission:prepare`, `access:request`, and `token:manage` to
-the §4 catalog. The remaining 10 were marked
+the §4 catalog. The remaining 12 were marked
 AUTH-ONLY BY DESIGN — self-scope routes, the stateless
 validation utility, and the sequencing-lab registry, where
 authentication is the whole decision (§4.7). Those stay ungated
@@ -40,7 +40,7 @@ authentication from authorization on them (§4.6, §9.4).
 
 40 routes carry `get_current_user` plus in-route ad-hoc
 checks and a target capability the map names but no guard enforces yet
-(a further 10 are AUTH-ONLY BY DESIGN and stay that way).
+(a further 12 are AUTH-ONLY BY DESIGN and stay that way).
 Two of them authenticate a per-run pipeline token rather than a user
 JWT — the weblog receiver and the result-registration callback — and
 take a SERVICE principal at M2 rather than a human one.

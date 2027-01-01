@@ -1,6 +1,9 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend import auto_scrub
 from backend.audit import AuditActions, log_audit
 from backend.auth.guards import get_current_user, permits, require_capability
 from backend.authz.reseed import INSTANCE_PRESETS, sync_instance_preset
@@ -80,6 +83,51 @@ def get_me(request: Request, db=Depends(get_db_dep)):  # noqa: B008
     data = _serialise(rows[0])
     data["lab_memberships"] = _get_lab_memberships(user["id"], db)
     return success(data=data)
+
+
+class AutoScrubSetting(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+    #: The last day the setting applies. Null means no end date.
+    until: date | None = None
+
+
+@router.get("/me/auto-scrub")
+def get_auto_scrub(request: Request, db=Depends(get_db_dep)):  # noqa: B008
+    """Whether the caller's own uploads are scrubbed without anyone launching a run."""
+    return success(data=auto_scrub.read(get_current_user(request)["id"], db))
+
+
+@router.put("/me/auto-scrub")
+def set_auto_scrub(
+    payload: AutoScrubSetting,
+    request: Request,
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    """Turn automatic scrubbing of the caller's own uploads on or off.
+
+    It applies to samples uploaded from now on: turning it on queues nothing
+    already uploaded, and turning it off leaves a queued sample queued. There is
+    no ``user_id`` in the path because nobody sets this for someone else.
+    """
+    user = get_current_user(request)
+    if payload.enabled and payload.until is not None and payload.until < date.today():
+        raise HTTPException(status_code=422, detail="until is in the past.")
+    before = auto_scrub.read(user["id"], db)
+    auto_scrub.write(user["id"], payload.enabled, payload.until, db)
+    after = auto_scrub.read(user["id"], db)
+    log_audit(
+        action=AuditActions.SET_AUTO_SCRUB,
+        actor_id=user["id"],
+        resource_type="user",
+        resource_id=str(user["id"]),
+        before=before,
+        after=after,
+        metadata=None,
+        db_conn=db,
+    )
+    return success(data=after)
 
 
 @router.get("/")

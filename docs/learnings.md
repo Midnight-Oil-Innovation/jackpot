@@ -4581,3 +4581,19 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - If anything other than the scrub load ever archives a `sample_files` row, it shows up in this route. `tests/test_unscrubbed_read_for_members.py` pins the filter against both kinds of clean reads.
 - The route writes no audit row, like the download route beside it.
 - Automatic scrubbing after upload is still unbuilt. Until it is, unscrubbed reads stay on disk until a person launches the scrubber.
+
+---
+
+## A user opts their own uploads into automatic scrubbing — 2026-12-31
+**What was built:** `GET` and `PUT /api/v1/users/me/auto-scrub` hold a per-user setting (off, on until a date, on with no end date), and ingest marks a new sample `auto_scrub_status = 'QUEUED'` when its uploader has the setting on (#498, first of two parts; the job that launches the runs is the second).
+**Key decisions:**
+- **Maintainer decision (2026-12-31): scrubbing is not automatic for everyone.** A user turns it on for their own uploads, temporarily or permanently. Off is the default, and there is no per-upload switch and no per-lab setting.
+- **The answer is recorded on the sample, once.** `_insert_sample` reads the uploader's setting when it creates the row. Turning the setting off later leaves a queued sample queued; turning it on queues nothing already uploaded. The queue never re-reads the setting.
+- **`scrub_status = 'PENDING'` could not be the mark.** Every FASTQ sample is already `PENDING` from the moment it is uploaded, so a queue keyed on it would scrub everyone's uploads. The mark is its own column.
+- **The mark is not request data.** `auto_scrub_status` and `auto_scrub_by_id` are absent from `_SAMPLE_COLUMNS` and set after the column filter, so a client that sends them queues nothing. Pinned by `test_a_client_cannot_queue_its_own_sample`.
+- **`auto_scrub_by_id` is not `owner_id`.** The run will be launched as the person who opted in, whoever owns the sample by then.
+- **One clock.** "On until a date" includes that date, by the API host's date. The first version compared against the database's `CURRENT_DATE` and refused "ends today" in the evening, when UTC was already tomorrow.
+**Watch out for:**
+- Until the queue job lands, a `QUEUED` sample stays `QUEUED` and nothing scrubs it.
+- The setting route has no `user_id` in its path on purpose. An administrator cannot set it for someone else, and `PATCH /users/{id}` does not accept the fields.
+- `register` sets `scrub_status = 'PENDING'` for every sample, FASTA-only ones included, so those are queued too; the scrubber's own compatibility check is what will refuse them.
