@@ -19,6 +19,10 @@ until a registry blip reddened an unrelated PR.
 
 from __future__ import annotations
 
+import platform
+import re
+from pathlib import Path
+
 from testcontainers.core.config import testcontainers_config
 
 # MinIO moved off Docker Hub (#232), then quay.io stopped serving anonymous
@@ -61,7 +65,13 @@ POSTGRES = "postgres:16"
 # retries; listed here instead.
 RYUK = testcontainers_config.ryuk_image
 
-ALL = (MINIO, FAKE_GCS, POSTGRES, RYUK)
+# The scrubber's own image, read from the pipeline so the test runs what ships.
+# One digest per architecture, arm64 first, as the pipeline picks them.
+_SCRUBBER = Path(__file__).parents[1] / "pipelines" / "nextflow" / "scrubber" / "main.nf"
+_ARM, _X86 = re.findall(r"'(\S+/hostile@sha256:[0-9a-f]{64})'", _SCRUBBER.read_text())
+HOSTILE = _ARM if platform.machine() in ("arm64", "aarch64") else _X86
+
+ALL = (MINIO, FAKE_GCS, POSTGRES, RYUK, HOSTILE)
 
 
 if __name__ == "__main__":
