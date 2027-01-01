@@ -1,0 +1,26 @@
+name	taxonomy_id	taxonomy_lvl	kraken_assigned_reads	added_reads	new_est_reads	fraction_total_reads
+Bacillus spizizenii	96241	S	15581	10157	25738	0.11905
+Bacillus subtilis	1423	S	47	569	616	0.00285
+Bacillus inaquosorum	483913	S	44	12	56	0.00026
+Bacillus tequilensis	227866	S	22	3	25	0.00012
+Bacillus vallismortis	72361	S	11	5	16	0.00007
+Bacillus cabrialesii	2487276	S	19	4	23	0.00011
+Bacillus rugosus	2715209	S	17	4	21	0.00010
+Listeria monocytogenes	1639	S	799	23764	24563	0.11362
+Listeria innocua	1642	S	57	20	77	0.00036
+Listeria swaminathanii	2713501	S	20	5	25	0.00012
+Listeria welshimeri	1643	S	15	2	17	0.00008
+Listeria seeligeri	1640	S	13	13	26	0.00012
+Staphylococcus aureus	1280	S	2970	19588	22558	0.10434
+Staphylococcus simulans	1286	S	22	1	23	0.00011
+Staphylococcus agnetis	985762	S	18	2	20	0.00009
+Staphylococcus argenteus	985002	S	13	3	16	0.00007
+Staphylococcus schweitzeri	1654388	S	11	3	14	0.00006
+Enterococcus faecalis	1351	S	1213	24509	25722	0.11898
+Limosilactobacillus fermentum	1613	S	21811	1796	23607	0.10920
+Salmonella enterica	28901	S	4132	36590	40722	0.18836
+Salmonella bongori	54736	S	10	3	13	0.00006
+Escherichia coli	562	S	1458	16035	17493	0.08091
+Pseudomonas aeruginosa	287	S	4288	30289	34577	0.15994
+Pseudomonas sp. CIP-10	2892442	S	16	162	178	0.00082
+Homo sapiens	9606	S	33	0	33	0.00015

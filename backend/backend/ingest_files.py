@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 from backend.database import execute_query, execute_write
 from backend.file_detector import get_file_type
-from backend.file_fingerprint import cheap_fingerprint
+from backend.file_fingerprint import canonical_uri, cheap_fingerprint, uri_names
 
 # User-facing storage intents accepted at registration time.
 # ``STAGED`` and ``BROKEN`` are internal lifecycle states managed by
@@ -38,6 +38,24 @@ def _filename_from_uri(uri: str) -> str:
     return name
 
 
+def rows_naming(uri: str, conn) -> list[dict]:
+    """``sample_files`` rows holding canonical ``uri``, as ``uri`` or an alias.
+
+    Rows whose primary ``uri`` it is come first.
+    """
+    return execute_query(
+        """
+        SELECT id, sample_id_fk, file_size_bytes, head64k_hash, tail64k_hash
+          FROM sample_files
+         WHERE uri = ANY(:names)
+            OR COALESCE(alternate_uris, ARRAY[]::TEXT[]) && CAST(:names AS TEXT[])
+         ORDER BY uri = ANY(:names) DESC, id
+        """,
+        {"names": uri_names(uri)},
+        conn=conn,
+    )
+
+
 def register_file(
     uri: str,
     storage_intent: str,
@@ -53,23 +71,30 @@ def register_file(
 ) -> tuple[int, bool]:
     """Register a file by URI. Returns ``(sample_files_id, was_dedup)``.
 
-    Computes the cheap fingerprint (or accepts a precomputed one when
-    the caller already has the bytes in hand — e.g. ``/upload``), checks
-    for an existing ``sample_files`` row with matching
-    ``(file_size_bytes, head64k_hash, tail64k_hash)``, and either:
+    Records the cheap fingerprint (or accepts a precomputed one when
+    the caller already has the bytes in hand) and inserts a new
+    ``sample_files`` row with the requested ``storage_state``.
 
-    - Reuses the existing row, appending ``uri`` to ``alternate_uris``
-      if not already present (returns its id with ``was_dedup=True``).
-    - Inserts a new ``sample_files`` row with the requested
-      ``storage_state`` (returns the new id with ``was_dedup=False``).
+    Nothing is linked to another URI here: a fingerprint leaves the middle
+    of the file unread, so anyone can craft a different file that matches
+    it. ``compute_full_content_hash`` merges rows whose full SHA-256 is
+    equal (Critical Rule 58).
 
-    Per Critical Rule 58 this is the dedup primitive. Per Critical Rule
-    57 the caller is responsible for choosing ``storage_intent`` —
-    ``EXTERNAL`` is the system-wide default for new ingest paths.
+    ``uri`` is stored in :func:`~backend.file_fingerprint.canonical_uri`
+    form. One that a row already holds, as its ``uri`` or in
+    ``alternate_uris``, returns that row with ``was_dedup=True`` when the
+    fingerprint is unchanged and either the row belongs to this sample or
+    the URI is an ``sra://`` accession, which names immutable content.
+    Otherwise it is refused: a path can be rewritten in the middle without
+    the fingerprint moving.
+
+    Per Critical Rule 57 the caller is responsible for choosing
+    ``storage_intent`` — ``EXTERNAL`` is the system-wide default.
 
     Raises:
-        ValueError: ``storage_intent`` not in :data:`VALID_STORAGE_INTENTS`
-            or ``role`` not in :data:`VALID_ROLES`.
+        ValueError: ``storage_intent`` not in :data:`VALID_STORAGE_INTENTS`,
+            ``role`` not in :data:`VALID_ROLES`, or ``uri`` malformed or
+            already registered.
         FileNotFoundError, PermissionError, OSError: URI unreachable
             (caller surfaces ``FILE_UNREACHABLE``).
     """
@@ -81,44 +106,23 @@ def register_file(
     if role not in VALID_ROLES:
         raise ValueError(f"Invalid role {role!r}; must be one of {sorted(VALID_ROLES)}.")
 
+    uri = canonical_uri(uri)
     if precomputed_fingerprint is not None:
         size_bytes, head_hash, tail_hash = precomputed_fingerprint
     else:
         size_bytes, head_hash, tail_hash = cheap_fingerprint(uri)
 
-    # TODO(P0c): when multi-tenancy lands, scope this lookup to the
-    # caller's tenant.
-    existing = execute_query(
-        """
-        SELECT id, uri, alternate_uris
-          FROM sample_files
-         WHERE file_size_bytes = :sz
-           AND head64k_hash = :hh
-           AND tail64k_hash = :th
-           AND is_archived = FALSE
-         ORDER BY id ASC
-         LIMIT 1
-        """,
-        {"sz": size_bytes, "hh": head_hash, "th": tail_hash},
-        conn=conn,
-    )
-
+    existing = rows_naming(uri, conn)
     if existing:
-        row = existing[0]
-        existing_id = row["id"]
-        existing_primary = row["uri"]
-        existing_alts = row["alternate_uris"] or []
-        if uri != existing_primary and uri not in existing_alts:
-            execute_write(
-                """
-                UPDATE sample_files
-                   SET alternate_uris = array_append(alternate_uris, :u)
-                 WHERE id = :id
-                """,
-                {"u": uri, "id": existing_id},
-                conn=conn,
-            )
-        return (existing_id, True)
+        fingerprint = (size_bytes, head_hash, tail_hash)
+        sra = uri.startswith("sra://")
+        if all(
+            (row["file_size_bytes"], row["head64k_hash"], row["tail64k_hash"]) == fingerprint
+            and (row["sample_id_fk"] == sample_id_fk or sra)
+            for row in existing
+        ):
+            return (existing[0]["id"], True)
+        raise ValueError(f"{uri} is already registered.")
 
     # New file: insert. file-type detection delegated to file_detector
     # per Critical Rule 20 — never reimplement extension parsing here.

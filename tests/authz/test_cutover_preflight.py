@@ -611,7 +611,11 @@ class TestPreflightReport:
         # had been prose in a "Residue — still on the legacy check" section
         # became real rows once they took capabilities. Same drift, opposite
         # direction — routes the map described but did not COUNT.
-        assert len(rows) == 132
+        #
+        # 132 -> 135 (#470): approve, remove and list for site baselines.
+        #
+        # 135 -> 136: the original reads of a scrubbed sample.
+        assert len(rows) == 136
         # Every row classifiable — parser guarantees the five classes.
         assert {r.klass for r in rows} <= {
             "require_capability",

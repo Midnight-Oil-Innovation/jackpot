@@ -10,6 +10,7 @@ resolution-markers = [
 [manifest]
 members = [
     "jackpot",
+    "jackpot-analysis",
     "jackpot-backend",
     "jackpot-schema",
 ]
@@ -1353,6 +1354,11 @@ dev = [
 ]
 
 [[package]]
+name = "jackpot-analysis"
+version = "0.1.0"
+source = { editable = "analysis" }
+
+[[package]]
 name = "jackpot-backend"
 version = "0.1.0"
 source = { editable = "backend" }
@@ -1369,6 +1375,7 @@ dependencies = [
     { name = "google-cloud-secret-manager" },
     { name = "google-cloud-storage" },
     { name = "httpx" },
+    { name = "jackpot-analysis" },
     { name = "jackpot-schema" },
     { name = "jinja2" },
     { name = "linkml" },
@@ -1427,6 +1434,7 @@ requires-dist = [
     { name = "google-cloud-secret-manager", specifier = ">=2.20,<3" },
     { name = "google-cloud-storage", specifier = ">=2.18,<3" },
     { name = "httpx", specifier = "==0.28.1" },
+    { name = "jackpot-analysis", editable = "analysis" },
     { name = "jackpot-schema", editable = "schema" },
     { name = "jinja2", specifier = ">=3.1.4,<4" },
     { name = "linkml", specifier = "==1.7.4" },

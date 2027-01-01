@@ -15,17 +15,37 @@ import pytest
 from backend.database import execute_query, execute_write
 
 
+def _sample_ex1() -> int:
+    """``samples.id`` of EX-1, the sample every payload here names."""
+    execute_write(
+        """
+        INSERT INTO samples
+            (sample_id, lab_id, project_id, owner_id, source_type, organism_name,
+             type_of_experiment, library_preparation_method, sequencing_protocol,
+             sequencing_platform, sequencing_lab, date_collected, date_sequenced,
+             collection_facility, collection_location_country)
+        VALUES
+            ('EX-1', 1, 1, 1, 'Human', 'Severe acute respiratory syndrome coronavirus 2',
+             'WGS', 'ARTIC', 'https://www.protocols.io/view/artic-v4-1',
+             'Illumina', 'Example Sequencing Lab', '2026-01-15', '2026-01-17',
+             'Example Hospital', 'United States')
+        ON CONFLICT (sample_id) DO NOTHING
+        """
+    )
+    return execute_query("SELECT id FROM samples WHERE sample_id = 'EX-1'")[0]["id"]
+
+
 def _seed_pipeline_run(token: str) -> str:
-    """Seed a pipeline_runs row and return its run_id."""
+    """Seed a pipeline_runs row over EX-1 and return its run_id."""
     run_id = f"test-run-{uuid.uuid4().hex[:8]}"
     execute_write(
         """
         INSERT INTO pipeline_runs
             (lab_id, project_id, launched_by_id, pipeline_name, pipeline_version,
-             run_id, pipeline_token, status)
-        VALUES (1, 1, 1, 'jackpot-sc2', 'v1.0.0', :run_id, :token, 'running')
+             run_id, pipeline_token, status, sample_ids)
+        VALUES (1, 1, 1, 'jackpot-sc2', 'v1.0.0', :run_id, :token, 'running', :sample_ids)
         """,
-        {"run_id": run_id, "token": token},
+        {"run_id": run_id, "token": token, "sample_ids": [_sample_ex1()]},
     )
     return run_id
 
@@ -36,6 +56,7 @@ def _cleanup(run_id: str) -> None:
     execute_write("DELETE FROM nextclade_results WHERE run_id = :r", {"r": run_id})
     execute_write("DELETE FROM pipeline_results WHERE run_id = :r", {"r": run_id})
     execute_write("DELETE FROM pipeline_runs WHERE run_id = :r", {"r": run_id})
+    execute_write("DELETE FROM samples WHERE sample_id = 'EX-1'")
     execute_write(
         "DELETE FROM audit_log WHERE resource_id LIKE :r",
         {"r": f"{run_id}:%"},

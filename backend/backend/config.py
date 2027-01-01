@@ -3,6 +3,7 @@ import os
 from functools import lru_cache
 from typing import Annotated, Literal
 
+import jackpot_refdata
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode
 
@@ -80,10 +81,31 @@ class Settings(BaseSettings):
         default="~/.jackpot/work/",
         validation_alias="JACKPOT_WORK_DIR",
     )
+    # Where `jackpot refdata` installs reference databases and the launch check
+    # looks for them. Outside the repo; the CLI reads the same env var.
+    reference_data_dir: str = Field(
+        default=jackpot_refdata.DEFAULT_DIR,
+        validation_alias=jackpot_refdata.DIR_ENV_VAR,
+    )
     gcp_region: str = "us-central1"
     rate_limit_enabled: bool = True
     rate_limit_auth: str = "5/minute"
     rate_limit_ingest: str = "60/minute"
+
+    # Upload limits. The request body cap is twice the file limit (an R1/R2
+    # pair). Raising max_upload_file_bytes also needs maxUploadSize in
+    # frontend/.streamlit/config.toml raised.
+    max_upload_file_bytes: int = 10 * 1024**3
+    # Per file. 50M reads is a deep shotgun metagenome; at 2x150 bp that is
+    # under 20 GiB of FASTQ.
+    max_upload_reads: int = 50_000_000
+    max_upload_decompressed_bytes: int = 20 * 1024**3
+    # Past the first 16 MiB of output. Illumina FASTQ compresses 3x to 8x, up
+    # to about 20x for deeply duplicated amplicon reads.
+    max_upload_compression_ratio: int = 30
+    # Content checking of all files in one request. Under the CLI's 300 s
+    # upload timeout; a slower host may need both raised.
+    upload_check_timeout_seconds: int = 240
 
     # Phase P0f F-4: full-content-hash background job
     full_hash_interval_seconds: int = 300

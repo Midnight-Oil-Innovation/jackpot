@@ -25,6 +25,8 @@ from backend.jobs import (
     vacuum_tombstoned_samples_job,
     verify_file_references,
 )
+from backend.local_runner import run_local_queue
+from backend.local_runner import shutdown as stop_local_run
 from backend.log_poller import poll_cluster_run_logs
 from backend.logging_config import configure_logging
 from backend.middleware import RequestIDMiddleware
@@ -159,6 +161,16 @@ async def lifespan(app: FastAPI):
             replace_existing=True,
             max_instances=1,
         )
+        # Runs in-repo pipelines on this machine, one at a time. A sync
+        # function, so APScheduler runs it off the event loop.
+        scheduler.add_job(
+            run_local_queue,
+            "interval",
+            seconds=5,
+            id="local_pipeline_runner",
+            replace_existing=True,
+            max_instances=1,
+        )
         # P0h H-4: weblog-fallback log poller. Tails .nextflow.log on
         # the shared filesystem so cluster runs whose compute nodes have
         # no outbound HTTP still reach a terminal state.
@@ -203,6 +215,7 @@ async def lifespan(app: FastAPI):
         # with its jobs still firing against a half-torn-down process.
         if scheduler.running:
             scheduler.shutdown()
+        stop_local_run()
 
 
 app = FastAPI(

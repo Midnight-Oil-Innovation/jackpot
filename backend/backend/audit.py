@@ -16,6 +16,10 @@ class AuditActions:
     HARD_DELETE_SAMPLE = "HARD_DELETE_SAMPLE"
     OVERRIDE_PII_FLAG = "OVERRIDE_PII_FLAG"
 
+    # Site baseline (#470): which samples a collection site's scores are measured against
+    APPROVE_BASELINE_SAMPLE = "APPROVE_BASELINE_SAMPLE"
+    REMOVE_BASELINE_SAMPLE = "REMOVE_BASELINE_SAMPLE"
+
     # Scrub override
     REQUEST_SCRUB_SKIP = "REQUEST_SCRUB_SKIP"
     APPROVE_SCRUB_SKIP = "APPROVE_SCRUB_SKIP"
@@ -81,6 +85,7 @@ class AuditActions:
     REGISTER_PIPELINE_RESULT = "REGISTER_PIPELINE_RESULT"
     CREATE_PIPELINE_RUN = "CREATE_PIPELINE_RUN"
     RESUME_PIPELINE_RUN = "RESUME_PIPELINE_RUN"
+    LOAD_PIPELINE_RESULTS = "LOAD_PIPELINE_RESULTS"
     REGISTER_CUSTOM_PIPELINE = "REGISTER_CUSTOM_PIPELINE"
     PROMOTE_PIPELINE = "PROMOTE_PIPELINE"
     # P0g G-4: launch resolved an execution_profiles row and rendered
@@ -92,6 +97,11 @@ class AuditActions:
     # the validator once it lands; today the override is accepted
     # verbatim with this audit row capturing actor + override value.
     SLURM_LAUNCH_ACCOUNT_OVERRIDE = "SLURM_LAUNCH_ACCOUNT_OVERRIDE"
+    # Launch set the ``screening`` parameter to false, so the isolate pipeline did
+    # not screen its contigs for sequences of concern. Screening is a biosecurity
+    # control and any launcher may switch it off, so this row (actor + before, the
+    # default, + after) is how a later authorization review finds every such run.
+    SCREENING_DISABLED_AT_LAUNCH = "SCREENING_DISABLED_AT_LAUNCH"
 
     # File references (Phase P0f)
     RECONCILE_SAMPLE_FILES_HASH_COLLISION = "RECONCILE_SAMPLE_FILES_HASH_COLLISION"

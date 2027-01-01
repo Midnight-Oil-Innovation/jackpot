@@ -3,6 +3,11 @@ Pipelines router — launch, monitor, resume, BYOP skeleton, promotion.
 
 Implements:
   GET    /api/v1/pipelines/                                 — paginated runs list
+  GET    /api/v1/pipelines/catalog                          — launchable pipelines
+  GET    /api/v1/pipelines/site-series                      — a site's samples over time
+  GET    /api/v1/pipelines/site-baseline                    — a site's baseline samples
+  POST   /api/v1/pipelines/site-baseline                    — approve a sample into it
+  DELETE /api/v1/pipelines/site-baseline                    — remove a sample from it
   POST   /api/v1/pipelines/launch                           — GCP Batch launch
   POST   /api/v1/pipelines/events                           — Nextflow weblog receiver
   GET    /api/v1/pipelines/{run_id}                         — run detail
@@ -19,14 +24,18 @@ from __future__ import annotations
 import hmac
 import json
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 
+from backend import detection_provenance, local_runner, screening, site_baseline
 from backend.audit import AuditActions, log_audit
 from backend.auth.guards import (
     get_current_user,
@@ -42,6 +51,7 @@ from backend.authz.principal import (
 from backend.authz.visibility import project_list_clause
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db_dep
+from backend.deletion import get_live_sample
 from backend.pagination import paginate
 from backend.pipeline_config import (
     NoProfileAvailableError,
@@ -58,13 +68,36 @@ from backend.pipeline_config import (
     write_run_config,
 )
 from backend.pipeline_config.groovy_safe import validate_groovy_safe
-from backend.pipeline_results_loader import load_pipeline_results
+from backend.pipeline_config.reference_data import refuse_missing_reference_data
+from backend.pipeline_results_loader import load_pipeline_results, sample_pk_in_run
 from backend.pipeline_schemas import RESULT_SCHEMAS
 from backend.responses import error, success, success_list
+from backend.result_loading import LOAD_FAILED, load_run
+from backend.result_reads import (
+    MULTIQC_REPORT,
+    SampleAccess,
+    inline_report,
+    output_file,
+    relative_output,
+    run_results,
+    site_series,
+)
+from backend.validator import SCRUB_CLEARED
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/pipelines", tags=["pipelines"])
+
+_NEXTFLOW_TASK_STATUSES = frozenset(
+    {"NEW", "SUBMITTED", "RUNNING", "COMPLETED", "FAILED", "ABORTED", "CACHED"}
+)
+
+# The pipeline_catalog rows a project may use: shared ones, its lab's and its
+# own. Bind :lab_id (the project's lab) and :project_id.
+_CATALOG_IN_PROJECT_SCOPE = (
+    "(scope_lab_id IS NULL OR scope_lab_id = :lab_id) "
+    "AND (scope_project_id IS NULL OR scope_project_id = :project_id)"
+)
 
 
 # ── Serialisation helpers ─────────────────────────────────────────────────────
@@ -80,6 +113,10 @@ def _serialise(row: dict | None) -> dict:
             out[key] = value.isoformat()
         else:
             out[key] = value
+    # Per-sample data behind the output access check; not part of a run's view.
+    out.pop("input_scrub_status", None)
+    # The run's callback credential. Only the generated Nextflow config carries it.
+    out.pop("pipeline_token", None)
     return out
 
 
@@ -217,13 +254,49 @@ def list_pipeline_runs(
         sort_by=sort_by,
         sort_dir=sort_dir,
     )
-    # strip the pipeline token — only the wrapper needs it
-    out = []
-    for r in rows:
-        d = _serialise(r)
-        d.pop("pipeline_token", None)
-        out.append(d)
-    return success_list(data=out, page=page, per_page=per_page, total=total)
+    return success_list(
+        data=[_serialise(r) for r in rows], page=page, per_page=per_page, total=total
+    )
+
+
+# ── GET /catalog ──────────────────────────────────────────────────────────────
+
+
+# Registered before /{run_id}, which would otherwise swallow "catalog".
+@router.get("/catalog")
+def list_pipeline_catalog(
+    request: Request,
+    project_id: int,
+    page: int = Query(1, ge=1),
+    per_page: int = Query(50, ge=1, le=200),
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    """Active pipelines a project can pick from: shared ones and its own.
+
+    ``pipeline:read`` at the project, the check the run status routes make.
+    """
+    user = get_current_user(request)
+    # Before the lookup, so a caller without access cannot probe for project ids.
+    if not permits(user, "pipeline:read", project_id=project_id):
+        return error("ACCESS_DENIED", "You do not have access to this project.", status_code=403)
+    project = execute_query(
+        "SELECT lab_id FROM projects WHERE id = :id", {"id": project_id}, conn=db
+    )
+    if not project:
+        return error("NOT_FOUND", f"Project {project_id} not found.", status_code=404)
+
+    rows, total = paginate(
+        query=(
+            "SELECT id, pipeline_name, pipeline_version, tier FROM pipeline_catalog "
+            f"WHERE is_active AND {_CATALOG_IN_PROJECT_SCOPE}"
+        ),
+        params={"lab_id": project[0]["lab_id"], "project_id": project_id},
+        page=page,
+        per_page=per_page,
+        sort_by="pipeline_name",
+        sort_dir="asc",
+    )
+    return success_list(data=rows, page=page, per_page=per_page, total=total)
 
 
 # ── POST /launch ──────────────────────────────────────────────────────────────
@@ -254,6 +327,48 @@ class LaunchRequest(BaseModel):
     # today the override is accepted verbatim with an audit row capturing
     # the actor + value (see SLURM_LAUNCH_ACCOUNT_OVERRIDE).
     launch_account: str | None = None
+
+    _screening_is_a_boolean = field_validator("parameters")(screening.validated)
+
+
+def _refuse_unreadable(user: dict, samples: list[dict]) -> Any:
+    """403 for the first of ``samples`` (``id``, ``sample_id``) the caller may not read.
+
+    ``sample:read_detail`` is the verb for "may use this as pipeline input", asked
+    per sample so a PUBLIC sample, an owned one and a per-sample grant all count.
+    Launch and resume both start work over samples, so both ask here.
+    """
+    for sample in samples:
+        if not permits(user, "sample:read_detail", sample_id=sample["id"]):
+            return error(
+                "ACCESS_DENIED",
+                f"You do not have access to sample {sample['sample_id']}.",
+                status_code=403,
+            )
+    return None
+
+
+def _refuse_outside_project(sample_pks: list[int], project_id: int, db: Any) -> Any:
+    """422 if any sample belongs to a different project than the run, else None.
+
+    Not a permission check: a caller who may read a sample through a per-sample
+    grant still may not run it under another project. Call it after the access
+    checks, so a caller without them learns nothing about where a sample lives.
+    """
+    rows = execute_query(
+        "SELECT sample_id FROM samples WHERE id = ANY(:ids) AND project_id <> :pid "
+        "ORDER BY sample_id",
+        {"ids": sample_pks, "pid": project_id},
+        conn=db,
+    )
+    if not rows:
+        return None
+    return error(
+        "SAMPLES_NOT_IN_PROJECT",
+        f"Samples do not belong to project {project_id}.",
+        detail={"sample_ids": [r["sample_id"] for r in rows]},
+        status_code=422,
+    )
 
 
 def _authorize_and_resolve_launch_inputs(
@@ -298,9 +413,12 @@ def _authorize_and_resolve_launch_inputs(
             ),
         )
 
+    # The same scope the catalog list applies, so a pipeline a project is not
+    # offered cannot be launched by id. Out of scope reads as not found.
     catalog_rows = execute_query(
-        "SELECT * FROM pipeline_catalog WHERE id = :id AND is_active = TRUE LIMIT 1",
-        {"id": payload.pipeline_id},
+        "SELECT * FROM pipeline_catalog "
+        f"WHERE id = :id AND is_active AND {_CATALOG_IN_PROJECT_SCOPE} LIMIT 1",
+        {"id": payload.pipeline_id, "lab_id": lab_id, "project_id": payload.project_id},
         conn=db,
     )
     if not catalog_rows:
@@ -339,31 +457,17 @@ def _authorize_and_resolve_launch_inputs(
             ),
         )
 
-    # Every input sample must be readable by the caller. M2-B3 converts this
-    # rather than dropping it (the backlog entry is explicit), and moves it to
-    # the sample's own scope: sample:read_detail is the verb for "may use this
-    # as pipeline input", and checking per sample rather than per lab is what
-    # picks up a PUBLIC sample, an owned one, and a per-sample access grant —
-    # paths the lab test could not see at all.
-    for sample in sample_rows:
-        if not permits(user, "sample:read_detail", sample_id=sample["id"]):
-            return (
-                None,
-                None,
-                None,
-                None,
-                error(
-                    "ACCESS_DENIED",
-                    f"You do not have access to sample {sample['sample_id']}.",
-                    status_code=403,
-                ),
-            )
+    if err := _refuse_unreadable(user, sample_rows):
+        return (None, None, None, None, err)
+
+    sample_pks = [s["id"] for s in sample_rows]
+    if err := _refuse_outside_project(sample_pks, payload.project_id, db):
+        return (None, None, None, None, err)
 
     # Phase P0f F-8: refuse the launch if any input sample_files row is
     # already known-BROKEN. The verification job (F-5) is the source of
     # truth for storage_state; this is a fast read of that state, not a
     # re-stat. See spec.md Phase P0f "Pre-launch verification" rule.
-    sample_pks = [s["id"] for s in sample_rows]
     broken_files = execute_query(
         "SELECT sf.id AS sample_files_id, s.sample_id AS sample_id, "
         "       sf.uri, sf.last_verification_status "
@@ -562,6 +666,15 @@ def _resolve_lab_slug(lab_id: int, db: Any) -> str:
     return lab_rows[0].get("project_prefix") or lab_rows[0].get("display_name") or f"lab-{lab_id}"
 
 
+def _profile_metadata(profile: Any) -> dict[str, Any]:
+    return {
+        "profile_id": str(profile.profile_id),
+        "profile_name": profile.name,
+        "executor_type": profile.executor_type,
+        "container_engine": profile.container_engine,
+    }
+
+
 def _render_launch_config(
     profile: Any,
     effective_profile: Any,
@@ -575,6 +688,10 @@ def _render_launch_config(
 ) -> tuple[str, str, str, dict[str, Any]]:
     """Legacy-vs-profile-driven Nextflow config generation. Returns
     (work_dir, result_uri, config_path, launch_metadata_extra)."""
+    if local_runner.launcher_type(catalog, effective_profile) == "local":
+        paths = local_runner.prepare_run(run_id, effective_profile)
+        return (*paths, {} if profile is None else _profile_metadata(profile))
+
     if profile is None:
         # Legacy path — single hardcoded GCP-Batch generator.
         work_dir = work_dir_for(run_id)
@@ -622,12 +739,7 @@ def _render_launch_config(
         except (OSError, ValueError) as exc:
             logger.warning("Could not write profile run config: %s", exc)
             config_path = f"/tmp/jackpot_{run_id}.config"  # noqa: S108
-        launch_metadata_extra = {
-            "profile_id": str(profile.profile_id),
-            "profile_name": profile.name,
-            "executor_type": profile.executor_type,
-            "container_engine": profile.container_engine,
-        }
+        launch_metadata_extra = _profile_metadata(profile)
 
     return work_dir, result_uri, config_path, launch_metadata_extra
 
@@ -643,6 +755,7 @@ def _persist_run_row(
     work_dir: str,
     result_uri: str,
     report: Any,
+    launcher_type: str,
     db: Any,
 ) -> dict:
     insert_rows = execute_write(
@@ -657,7 +770,7 @@ def _persist_run_row(
         VALUES
             (:lab_id, :project_id, :launched_by_id,
              :pipeline_name, :pipeline_version,
-             :sample_ids, 'QUEUED', 'native',
+             :sample_ids, 'QUEUED', :launcher_type,
              :result_uri, :work_dir, :run_id, :pipeline_token,
              CAST(:parameters AS JSONB), CAST(:soft_warnings AS JSONB),
              :catalog_id, :parser_version)
@@ -670,6 +783,7 @@ def _persist_run_row(
             "pipeline_name": catalog["pipeline_name"],
             "pipeline_version": catalog.get("pipeline_version"),
             "sample_ids": sample_pks,
+            "launcher_type": launcher_type,
             "result_uri": result_uri,
             "work_dir": work_dir,
             "run_id": run_id,
@@ -682,6 +796,35 @@ def _persist_run_row(
         conn=db,
     )
     return insert_rows[0]
+
+
+def _log_screening_disabled(
+    user: dict,
+    run_id: str,
+    lab_id: int | None,
+    project_id: int | None,
+    pipeline_name: str,
+    db: Any,
+    **metadata: Any,
+) -> None:
+    """The audit row for a run that will not screen its contigs, written by every path
+    that can start one (launch, resume). Screening is on by default, so the row records
+    that default as `before`, as SLURM_LAUNCH_ACCOUNT_OVERRIDE records the profile's."""
+    log_audit(
+        action=AuditActions.SCREENING_DISABLED_AT_LAUNCH,
+        actor_id=user["id"],
+        resource_type="pipeline_run",
+        resource_id=run_id,
+        before={"screening": True},
+        after={"screening": False},
+        metadata={
+            "lab_id": lab_id,
+            "project_id": project_id,
+            "pipeline_name": pipeline_name,
+            **metadata,
+        },
+        db_conn=db,
+    )
 
 
 def _log_launch_audit(
@@ -740,6 +883,11 @@ def _log_launch_audit(
             db_conn=db,
         )
 
+    if not screening.enabled(payload.parameters):
+        _log_screening_disabled(
+            user, run_id, lab_id, payload.project_id, catalog["pipeline_name"], db
+        )
+
     # P0h H-3: separate audit row for launch_account overrides so a
     # security review can grep for SLURM_LAUNCH_ACCOUNT_OVERRIDE rows
     # without joining audit_log against pipeline_runs.metadata. The row
@@ -792,6 +940,8 @@ def launch_pipeline(
     # stay None on the legacy (no-profile) launch path — only report is
     # guaranteed non-None here.
     assert report is not None
+    if refusal := refuse_missing_reference_data(catalog, payload.parameters):
+        return refusal
 
     lab_slug = _resolve_lab_slug(lab_id, db)
 
@@ -814,6 +964,7 @@ def launch_pipeline(
         settings,
     )
 
+    launcher_type = local_runner.launcher_type(catalog, effective_profile)
     run = _persist_run_row(
         payload,
         lab_id,
@@ -825,18 +976,21 @@ def launch_pipeline(
         work_dir,
         result_uri,
         report,
+        launcher_type,
         db,
     )
 
-    submit_to_batch(
-        run_id=run_id,
-        pipeline_uri=catalog.get("pipeline_uri") or catalog["pipeline_name"],
-        pipeline_version=catalog.get("pipeline_version"),
-        pipeline_profile=(profile.name if profile else catalog.get("default_profile")),
-        config_path=config_path,
-        work_dir=work_dir,
-        result_uri=result_uri,
-    )
+    # A local run is picked up from the queue by local_runner.run_local_queue.
+    if launcher_type != "local":
+        submit_to_batch(
+            run_id=run_id,
+            pipeline_uri=catalog.get("pipeline_uri") or catalog["pipeline_name"],
+            pipeline_version=catalog.get("pipeline_version"),
+            pipeline_profile=(profile.name if profile else catalog.get("default_profile")),
+            config_path=config_path,
+            work_dir=work_dir,
+            result_uri=result_uri,
+        )
 
     _log_launch_audit(
         user,
@@ -983,6 +1137,11 @@ def receive_pipeline_event(
     if not _authorize_run_callback(run):
         raise HTTPException(status_code=403, detail="capability 'pipeline:write_results' required")
 
+    # Only the local runner saw how a local run ended, and the launcher holds
+    # this token: an event from them must not complete a run that failed.
+    if run.get("launcher_type") == "local":
+        raise HTTPException(status_code=409, detail="The local runner owns this run's status.")
+
     # Always persist the raw event
     execute_write(
         """
@@ -1016,6 +1175,10 @@ def receive_pipeline_event(
         if trace:
             mem_bytes = trace.get("memory") or 0
             memory_mb = mem_bytes // (1024 * 1024) if mem_bytes else None
+            # Stored for the UI to show; the raw event keeps whatever was sent.
+            status = str(trace.get("status", ""))
+            if status not in _NEXTFLOW_TASK_STATUSES:
+                status = "UNKNOWN"
             execute_write(
                 """
                 INSERT INTO pipeline_tasks
@@ -1036,7 +1199,7 @@ def receive_pipeline_event(
                     "run_id": run_id,
                     "task_id": str(trace.get("taskId", "")),
                     "task_name": trace.get("name", ""),
-                    "status": trace.get("status", ""),
+                    "status": status,
                     "container": trace.get("container", ""),
                     "cpus": trace.get("cpus"),
                     "memory_mb": memory_mb,
@@ -1059,6 +1222,109 @@ def receive_pipeline_event(
 
 
 # ── GET /{run_id} ─────────────────────────────────────────────────────────────
+
+
+@router.get("/site-series")
+def get_site_series(
+    request: Request,
+    site: str = Query(..., min_length=1),
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    """A collection site's samples over time, as far as the caller may see them.
+
+    No access rule of its own: for each run that holds the site's samples it asks
+    ``_result_access``, which is what ``GET /{run_id}/results`` asks, and shows what
+    that run's results would show this caller.
+    """
+    get_current_user(request)
+    return success(data=site_series(site, _readable_samples(request, db), db))
+
+
+def _readable_samples(request: Request, db) -> Callable[[str], frozenset[str]]:
+    """Which of a run's samples this caller may see: what its ``/results`` would show."""
+    seen: dict[str, frozenset[str]] = {}
+
+    def readable_in(run_id: str) -> frozenset[str]:
+        if run_id not in seen:
+            found = _result_access(run_id, request, db)
+            seen[run_id] = frozenset() if isinstance(found, JSONResponse) else found[1].readable
+        return seen[run_id]
+
+    return readable_in
+
+
+# ── Site baseline ─────────────────────────────────────────────────────────────
+
+
+class BaselineApproval(BaseModel):
+    """What is being approved: a sample as one run read it. Nothing else is taken."""
+
+    sample_id: str
+    run_id: str
+
+
+@router.get("/site-baseline")
+def get_site_baseline(
+    request: Request,
+    site: str = Query(..., min_length=1),
+    page: int = Query(1, ge=1),
+    per_page: int = Query(50, ge=1, le=200),
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    """The samples in a site's baseline that the caller may see (as ``/site-series``).
+
+    Paged after the visibility filter, not by the query: what a caller may see is a
+    per-run ``_result_access`` decision that no SQL predicate here can express, so
+    paging in the query would hand back short pages and a total counting rows the
+    caller is not shown. A baseline is tens of samples, so reading the site's
+    standing entries and slicing is the cheaper correctness.
+    """
+    get_current_user(request)
+    readable_in = _readable_samples(request, db)
+    shown = [
+        member
+        for member in site_baseline.listing(site, db)
+        if member["sample_id"] in readable_in(member["run_id"])
+    ]
+    start = (page - 1) * per_page
+    return success_list(
+        data=jsonable_encoder(shown[start : start + per_page]),
+        page=page,
+        per_page=per_page,
+        total=len(shown),
+    )
+
+
+def _without_snapshot(entry: dict) -> dict:
+    """An approval row as a caller sees it, minus the composition it snapshotted.
+
+    The snapshot is for the fit, as the k-mer vector is, and `listing` already
+    drops both for the same reason: an echo of a write has no use for a species
+    map that grows with the sample's profile.
+    """
+    return {k: v for k, v in entry.items() if k != "species_percent"}
+
+
+@router.post("/site-baseline", status_code=201)
+def approve_baseline_sample(
+    payload: BaselineApproval,
+    request: Request,
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    user = get_current_user(request)
+    entry = site_baseline.approve(user, payload.sample_id, payload.run_id, db)
+    return success(data=jsonable_encoder(_without_snapshot(entry)), status_code=201)
+
+
+@router.delete("/site-baseline")
+def remove_baseline_sample(
+    request: Request,
+    sample_id: str = Query(..., min_length=1),
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    user = get_current_user(request)
+    entry = site_baseline.remove(user, sample_id, db)
+    return success(data=jsonable_encoder(_without_snapshot(entry)))
 
 
 @router.get("/{run_id}")
@@ -1089,10 +1355,141 @@ def get_pipeline_run(
     task_summary = {r["status"] or "UNKNOWN": r["count"] for r in task_summary_rows}
 
     run_dict = _serialise(run)
-    run_dict.pop("pipeline_token", None)
     run_dict["recent_events"] = [_serialise(e) for e in recent_events]
     run_dict["task_summary"] = task_summary
     return success(data=run_dict)
+
+
+# ── Results, report and outputs ───────────────────────────────────────────────
+
+
+def _result_access(run_id: str, request: Request, db) -> tuple[dict, SampleAccess] | JSONResponse:
+    """The run and what the caller may see of it, else the refusal to return.
+
+    Results derive from the run's samples, so reading the run is not enough.
+    Each sample must still exist and be readable (``sample:read_detail``). Its
+    sequence files also need ``sample:read_unscrubbed`` unless the reads this
+    run took in were already scrubbed.
+    """
+    user = get_current_user(request)
+    run = _fetch_run(run_id, db)
+    if not run:
+        return error("NOT_FOUND", f"Run {run_id} not found.", status_code=404)
+    refusal = error("ACCESS_DENIED", "You do not have access to this run.", status_code=403)
+    if not _may_read_run(user, run):
+        return refusal
+
+    pks = set(run.get("sample_ids") or [])
+    readable = [
+        row
+        for pk in pks
+        if (row := get_live_sample(pk, db)) and permits(user, "sample:read_detail", sample_id=pk)
+    ]
+    if not readable:
+        return refusal
+    # What the run read, recorded at launch; nothing recorded is not cleared.
+    at_run = run.get("input_scrub_status") or {}
+    reads = [
+        row
+        for row in readable
+        if at_run.get(str(row["id"])) in SCRUB_CLEARED
+        or permits(user, "sample:read_unscrubbed", sample_id=row["id"])
+    ]
+    return run, SampleAccess(
+        readable=frozenset(row["sample_id"] for row in readable),
+        reads=frozenset(row["sample_id"] for row in reads),
+        every_sample=len(readable) == len(pks),
+    )
+
+
+@router.get("/{run_id}/results")
+def get_run_results(run_id: str, request: Request, db=Depends(get_db_dep)):  # noqa: B008
+    found = _result_access(run_id, request, db)
+    if isinstance(found, JSONResponse):
+        return found
+    run, access = found
+    return success(data=run_results(run, access, db))
+
+
+@router.get("/{run_id}/multiqc")
+def get_multiqc_report(
+    run_id: str,
+    request: Request,
+    download: bool = False,
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    found = _result_access(run_id, request, db)
+    if isinstance(found, JSONResponse):
+        return found
+    run, access = found
+    if not access.every_sample:  # the report aggregates every sample in the run
+        return error("ACCESS_DENIED", "You do not have access to this run.", status_code=403)
+    report = output_file(run, MULTIQC_REPORT)
+    if report is None:
+        return error("NOT_FOUND", f"Run {run_id} has no MultiQC report.", status_code=404)
+    if download:
+        return FileResponse(report, filename=report.name)
+    # The report carries scripts and names taken from uploaded data. The
+    # sandbox denies them the API's cookies and origin.
+    return HTMLResponse(
+        inline_report(report),
+        headers={"Content-Security-Policy": "sandbox allow-scripts allow-downloads"},
+    )
+
+
+@router.get("/{run_id}/outputs/{path:path}")
+def get_run_output(run_id: str, path: str, request: Request, db=Depends(get_db_dep)):  # noqa: B008
+    found = _result_access(run_id, request, db)
+    if isinstance(found, JSONResponse):
+        return found
+    run, access = found
+    file = output_file(run, path)
+    if file is None:
+        return error("NOT_FOUND", f"Run {run_id} has no output {path!r}.", status_code=404)
+    # Ownership comes from the resolved file, not from what was asked for.
+    if not access.allows(relative_output(run, file)):
+        return error("ACCESS_DENIED", "You do not have access to this file.", status_code=403)
+    return FileResponse(
+        file,
+        filename=file.name,
+        media_type="application/octet-stream",
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.post("/{run_id}/load")
+def load_run_results(run_id: str, request: Request, db=Depends(get_db_dep)):  # noqa: B008
+    """Load a local run's kept outputs again. The pipeline does not run."""
+    user = get_current_user(request)
+    run = _fetch_run(run_id, db)
+    if not run:
+        return error("NOT_FOUND", f"Run {run_id} not found.", status_code=404)
+    # The same check as resume: it moves a run forward, so it takes pipeline:run.
+    if not permits(user, "pipeline:run", project_id=run.get("project_id")):
+        return error("ACCESS_DENIED", "You do not have access to this run.", status_code=403)
+    load_failed = run["status"] == "FAILED" and (run.get("log_tail") or "").startswith(LOAD_FAILED)
+    if run.get("launcher_type") != "local" or not (run["status"] == "COMPLETED" or load_failed):
+        return error(
+            "INVALID_STATE",
+            "Only a local run that completed, or failed while loading results, can be loaded.",
+            status_code=400,
+        )
+
+    log_audit(
+        action=AuditActions.LOAD_PIPELINE_RESULTS,
+        actor_id=user["id"],
+        resource_type="pipeline_run",
+        resource_id=run_id,
+        before={"status": run["status"]},
+        after=None,
+        metadata={"lab_id": run.get("lab_id")},
+        db_conn=db,
+    )
+    reason = load_run(run_id, status=run["status"])
+    if reason:
+        return error("LOAD_FAILED", reason, status_code=422)
+    db.commit()  # end this transaction so the loader's writes are visible to it
+    return success(data=_serialise(_fetch_run(run_id, db)))
 
 
 # ── GET /{run_id}/tasks ───────────────────────────────────────────────────────
@@ -1174,6 +1571,8 @@ def list_pipeline_events(
 class ResumeRequest(BaseModel):
     parameters: dict[str, Any] | None = None
 
+    _screening_is_a_boolean = field_validator("parameters")(screening.validated)
+
 
 @router.post("/{run_id}/resume", status_code=201)
 def resume_pipeline(
@@ -1197,6 +1596,25 @@ def resume_pipeline(
             f"Only FAILED runs can be resumed — this run is {previous.get('status')!r}.",
             status_code=400,
         )
+    if previous.get("launcher_type") == "local":
+        return error(
+            "RESUME_NOT_SUPPORTED",
+            "Local runs cannot be resumed. Launch the pipeline again.",
+            status_code=400,
+        )
+
+    # A resume is a second launch of the stored samples, so it asks what launch
+    # asks of them: the caller may still read each one, and each is in the project.
+    sample_pks = previous.get("sample_ids") or []
+    stored = execute_query(
+        "SELECT id, sample_id FROM samples WHERE id = ANY(:ids) ORDER BY sample_id",
+        {"ids": sample_pks},
+        conn=db,
+    )
+    if err := _refuse_unreadable(user, stored):
+        return err
+    if err := _refuse_outside_project(sample_pks, previous["project_id"], db):
+        return err
 
     new_id = new_run_id()
     pipeline_token = new_pipeline_token()
@@ -1289,6 +1707,19 @@ def resume_pipeline(
         result_uri=result_uri,
         resume=True,
     )
+
+    # A resume that turns screening off is a launch that does, whatever the run it
+    # resumes did. One that merely inherits "off" is not a new switch-off.
+    if screening.enabled(previous.get("parameters")) and not screening.enabled(merged_params):
+        _log_screening_disabled(
+            user,
+            new_id,
+            previous.get("lab_id"),
+            previous.get("project_id"),
+            previous["pipeline_name"],
+            db,
+            resumed_from=run_id,
+        )
 
     log_audit(
         action=AuditActions.RESUME_PIPELINE_RUN,
@@ -1578,7 +2009,8 @@ def register_pipeline_result(
 
     rows = execute_query(
         """
-        SELECT run_id, project_id, pipeline_token, pipeline_name, pipeline_version
+        SELECT run_id, project_id, pipeline_token, pipeline_name, pipeline_version,
+               input_scrub_status
         FROM pipeline_runs
         WHERE run_id = :run_id
         """,
@@ -1615,6 +2047,22 @@ def register_pipeline_result(
 
     record = validated.model_dump(exclude_unset=True)
     record["run_id"] = run_id  # URL is authoritative
+
+    # The token speaks for the run, not for whichever sample the body names.
+    sample_pk = sample_pk_in_run(run_id, validated.sample_id, db)
+    if sample_pk is None:
+        return error(
+            "SAMPLE_NOT_IN_RUN",
+            f"Sample {validated.sample_id} is not in run {run_id}.",
+            status_code=422,
+        )
+    # The sample's own site and date, and no vector from reads the run did not scrub.
+    try:
+        record = detection_provenance.vetted(
+            result_type, record, run, sample_pk, validated.sample_id, db
+        )
+    except detection_provenance.VectorRefusedError as exc:
+        return error("KMER_VECTOR_REFUSED", str(exc), status_code=422)
 
     cols, placeholders, params = _split_jsonb_fields(record)
     insert_sql = (

@@ -374,6 +374,7 @@ This plane also connects to an already-shipped piece of state: the **`Federation
 | `anomaly:review` | See anomalies the immune subsystem flagged | — |
 | `anomaly:triage` | Act on a flagged anomaly (dismiss, escalate, annotate) | `TRIAGE_ANOMALY` |
 | `anomaly:configure_detector` | Configure detector parameters/lifecycle | `CONFIGURE_DETECTOR` |
+| `anomaly:approve_baseline` | Put a sample into its collection site's baseline, or take it out. Checked at the sample's scope; Lab Lead holds it by default | `APPROVE_BASELINE_SAMPLE`, `REMOVE_BASELINE_SAMPLE` |
 
 The category-defining absence: **there is no `anomaly:emit`.** The immune subsystem *emitting* an anomaly is automation — a scheduled subsystem behavior, not a capability any principal holds (§2.2). "Reports anomalies," which felt like a single role in the APGAP framing, decomposes cleanly into one automation behavior (emission, not modeled here) plus two human capabilities (`anomaly:review`, `anomaly:triage`). This is the resolution of the Q5 design question.
 
@@ -892,7 +893,8 @@ Preset "Lab Lead":
                 pipeline:read, pipeline:register_custom, org:manage,
                 lab:read, org:read, import:read, import:manage,
                 sample:read_unscrubbed, deletion:read_report,
-                submission:retract, user:manage, sample:pii_override
+                submission:retract, user:manage, sample:pii_override,
+                anomaly:approve_baseline
   note: deletion:approve here is the ordinary intra-lab path; the §6.2 1b
         separation-of-duties DENY still forbids approving one's own request.
         The three M2-DROP-PRE verbs land here because the routes they name all
@@ -918,12 +920,17 @@ Preset "Lab Member (read-write)":
   capabilities: sample:read, sample:read_detail, sample:create, sample:update,
                 deletion:request, pipeline:run, pipeline:read,
                 submission:prepare, lab:read, org:read,
-                import:read, import:manage, deletion:read_report
+                import:read, import:manage, deletion:read_report,
+                sample:read_unscrubbed
   note: Can request deletion but not approve it; can run pipelines but not
         approve submissions or access requests. The read-write/governance
         split is the main line between this and Lab Lead — note that it runs
         between preparing a submission and approving one, not around
         submissions entirely.
+        sample:read_unscrubbed is here by maintainer decision (2026-12-31):
+        scrubbing is a pipeline a person launches, and these are the people
+        who launch it, so they work with the uploaded reads. The read-only
+        preset does not hold it.
 ```
 
 **Lab Member (read-only)** — replaces Lab Reader. Sees, does not touch.

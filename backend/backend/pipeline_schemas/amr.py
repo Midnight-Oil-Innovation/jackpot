@@ -13,6 +13,12 @@ class AMRResult(BaseModel):
     sample_id: str = Field(..., description="JACKPOT sample identifier.")
     gene_symbol: str = Field(..., description="Normalized gene or allele symbol.")
     gene_name: str | None = Field(None, description="Full gene name if available.")
+    element_type: str | None = Field(
+        None, description="AMRFinderPlus Type: AMR, STRESS or VIRULENCE."
+    )
+    method: str | None = Field(
+        None, description="How the tool matched it (EXACTX, BLASTX, PARTIALX, INTERNAL_STOP...)."
+    )
     drug_class: str | None = Field(None, description="Targeted antibiotic drug class.")
     drug: str | None = Field(None, description="Specific drug when narrower than class.")
     resistance_phenotype: str | None = Field(None, description="Predicted phenotype.")

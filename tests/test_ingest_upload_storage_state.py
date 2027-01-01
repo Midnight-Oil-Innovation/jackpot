@@ -5,11 +5,14 @@ on every staged sample_files row and (b) populates the cheap-fingerprint
 columns from the bytes in hand. These tests guard both behaviors.
 """
 
+import gzip
 import json
 
 import pytest
 
 from backend.database import execute_query, execute_write
+
+FASTQ_GZ = gzip.compress(b"@SEQ\nACGT\n+\n!!!!\n")
 
 
 def _fake_stage_file(fileobj, destination_key):
@@ -75,7 +78,7 @@ async def test_upload_records_managed_storage_state(client, mock_storage):
         files={
             "fastq_r1": (
                 f"{sid}_R1.fastq.gz",
-                b"@SEQ\nACGT\n+\n!!!!\n",
+                FASTQ_GZ,
                 "application/gzip",
             ),
         },
@@ -93,5 +96,5 @@ async def test_upload_records_managed_storage_state(client, mock_storage):
     # Phase P0f F-6: cheap fingerprint columns populated from bytes.
     assert row["head64k_hash"] is not None
     assert row["tail64k_hash"] is not None
-    assert row["file_size_bytes"] == len(b"@SEQ\nACGT\n+\n!!!!\n")
+    assert row["file_size_bytes"] == len(FASTQ_GZ)
     _cleanup_sample(sid)

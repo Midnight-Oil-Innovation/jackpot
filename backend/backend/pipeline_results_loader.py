@@ -77,6 +77,7 @@ FILE_TYPE_PATTERNS: list[tuple[str, str]] = [
     ("multiqc_data.json", "multiqc_data"),
     (".kraken2.report.txt", "taxonomy_report"),
     (".bracken.txt", "abundance_report"),
+    (".bracken.tsv", "abundance_report"),
     ("iridanext.output.json.gz", "pipeline_manifest"),
 ]
 
@@ -299,6 +300,22 @@ def load_pipeline_results(
     return result
 
 
+def sample_pk_in_run(run_id: str, sample_id: str, conn: Any) -> int | None:
+    """``samples.id`` for ``sample_id`` if that sample is in the run, else None.
+
+    Results name their sample themselves, so every write of them asks this.
+    """
+    from backend.database import execute_query
+
+    rows = execute_query(
+        "SELECT s.id FROM samples s JOIN pipeline_runs r ON s.id = ANY(r.sample_ids) "
+        "WHERE r.run_id = :rid AND s.sample_id = :sid",
+        {"rid": run_id, "sid": sample_id},
+        conn=conn,
+    )
+    return rows[0]["id"] if rows else None
+
+
 def _register_sample_output_files(
     sample_id: str,
     sample_id_fk: int,
@@ -312,11 +329,9 @@ def _register_sample_output_files(
     """Register per-sample pipeline output files and audit each.
 
     Outputs default to MANAGED (Critical Rule 57: JACKPOT owns derived
-    data). If register_file dedups against an existing row (e.g., a user
-    pre-registered this file as EXTERNAL before running it through a
-    pipeline), keep the existing storage_state — register_file does not
-    transition state on dedup. The MANAGED intent only takes effect when
-    register_file inserts a fresh row.
+    data). If this sample already holds the URI, register_file returns
+    that row and keeps its storage_state. Identical content at another
+    URI is merged later by compute_full_content_hash.
     """
     from backend.audit import AuditActions, log_audit
     from backend.database import execute_write
@@ -356,9 +371,9 @@ def _register_sample_output_files(
                 conn=conn,
                 ingest_method="pipeline_output",
             )
-        except (FileNotFoundError, PermissionError, OSError) as exc:
-            # Output URI unreachable from the API — log and continue. The
-            # pipeline_files row above still records the URI; a later
+        except (FileNotFoundError, PermissionError, OSError, ValueError) as exc:
+            # Output URI already registered, or unreachable from the API: log
+            # and continue. The pipeline_files row above records the URI; a later
             # verification pass can retry the sample_files registration.
             msg = f"sample_files registration failed for {full_uri}: {exc}"
             logger.warning(msg)
@@ -453,19 +468,13 @@ def _process_sample(
     result: LoaderResult,
 ) -> None:
     """Process one sample from the manifest — files, results row, sample update."""
-    from backend.database import execute_query, execute_write
+    from backend.database import execute_write
 
-    # Verify the sample exists in JACKPOT
-    rows = execute_query(
-        "SELECT id FROM samples WHERE sample_id = :sid",
-        {"sid": sample_id},
-        conn=conn,
-    )
-    if not rows:
-        logger.warning("Sample %s not found in JACKPOT — skipping", sample_id)
-        result.errors.append(f"Sample {sample_id} not found in database")
+    sample_id_fk = sample_pk_in_run(run_id, sample_id, conn)
+    if sample_id_fk is None:
+        logger.warning("Sample %s is not in run %s — skipping", sample_id, run_id)
+        result.errors.append(f"Sample {sample_id} not found in run {run_id}")
         return
-    sample_id_fk = rows[0]["id"]
 
     _register_sample_output_files(
         sample_id,

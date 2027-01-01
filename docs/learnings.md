@@ -4190,3 +4190,394 @@ removes it.
 - **Green CI says nothing about a workflow that CI never runs.** `mirror-objectstore` is dispatch-only and `deploy-staging` runs only on a push to `staging` or on dispatch, so the five Actions PRs had all checks passing without a single changed line executing. `mirror-objectstore` was dispatched by hand and passed on buildx v4 and build-push v7. `deploy-staging` failed at the auth step on an empty `workload_identity_provider` because no GCP variables are set in this repo, so the Google actions at v3 are still unverified end to end.
 - **deptrust `review` on a GitHub Action means a mutable major tag.** All five bumped actions returned it for that reason only. The repo has no SHA-pinned `uses:` lines, so the signal is not new, but it is not a pass under the dependency policy either.
 - **A Streamlit render check is not an interaction check.** The app and all 16 pages render under `AppTest` on 1.66.1 with the API unreachable. That covers import and render paths only; the `st.rerun` and `use_container_width` flows were not exercised against a live backend.
+
+---
+
+## Local Nextflow runner and plumbing pipeline (#454) — 2026-12-30
+
+**What was built:** `backend/local_runner.py` claims queued local runs and drives `nextflow run` on this machine; `pipelines/nextflow/plumbing` (fastp, MultiQC) is seeded in the catalog.
+
+**Key decisions:**
+
+- A run is local only if the profile executor is LOCAL and the catalog `pipeline_uri` resolves inside `pipelines/`. The API lets a user register any URI, and Nextflow executes it with the API's permissions.
+- `launcher_type = 'local'` marks ownership; the log poller and resume skip or refuse those rows.
+- The run's Nextflow config holds no interpolated value. Paths and parameters go through `-w`, `-params-file` and the samplesheet.
+
+**Watch out for:**
+
+- Colima shares only `$HOME` with containers, so the work dir and the storage root must both be under it.
+- fastp 1.4.0 is OOM-killed (exit 137) with a 1 GB limit, on 1,000 read pairs. It needs 2 GB.
+- The bioconda fastp images are amd64 only; the arm64 one is from `community.wave.seqera.io`.
+- A pipeline must coerce every launch parameter before it reaches a `script:` block.
+
+```
+POST /launch -> QUEUED (launcher_type local)
+run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
+                                                  -> else   -> FAILED + log_tail
+```
+
+---
+
+## Browser upload of a FASTQ pair (#453) — 2026-12-30
+**What was built:** the upload page sends every field the API and the `samples` table need, and `/upload` streams files from disk with names checked first.
+**Key decisions:**
+- `file_detector.is_safe_path_component` (filenames) and `is_safe_sample_id` (the same, minus a leading `_`) refuse (422) rather than rewrite; `_insert_sample` applies the second, so upload, CSV and register all get it. A samples PATCH that changes `sample_id` and the local runner's samplesheet use the same `is_safe_sample_id`.
+- The staging key carries a per-request segment: a repeat `sample_id` fails only at INSERT, after staging, and used to overwrite the first sample's files.
+- Page choices and required fields are repeated in `frontend/pages/upload.py` (the UI image ships without `backend`); `tests/test_upload_page.py` replays the page's payload against the API so drift fails.
+**Watch out for:**
+- The API streams, but `st.file_uploader` buffers each file in the UI process; `maxUploadSize` is in `frontend/.streamlit/config.toml`.
+- The validator's `sample_type` is the column `sample_type_ww`; ingest maps it, the samples PATCH path does not.
+
+## Strict FASTQ validation (#458) — 2026-12-30
+**What was built:** `/upload` reads every file to the end before staging any of them: four-line FASTQ records, equal R1/R2 read counts, and size and decompression limits.
+**Key decisions:**
+- Content checks are in `backend/sequence_content.py` and take no filename decisions; "does this name claim gzip" is `file_detector.is_gzip_name`.
+- A byte cap does not bound a per-record Python loop, so there are also a read-count cap and a per-request deadline, checked once per chunk.
+- The decompression limit is one number, the smaller of the absolute cap and the ratio times the file size, so a bomb is abandoned early.
+- The body cap is a route class on the ingest router, not an endpoint check: FastAPI spools the whole multipart body to disk before the endpoint runs.
+**Watch out for:**
+- `/register` and `/csv` reference files without reading them whole, so nothing here applies to them.
+- Validation is pure Python inside the request, at about 450,000 reads a second on a laptop; `upload_check_timeout_seconds` sits under the CLI's 300 s upload timeout.
+
+---
+
+## Queue and restart safety for local runs (#457) — 2026-12-30
+**What was built:** a local run whose process is gone is failed rather than left RUNNING, the queue claim holds across processes, and API shutdown stops the child.
+**Key decisions:**
+- Liveness is an `flock` on `<run_dir>/child.lock` inherited by the Nextflow JVM, not a PID: nothing to recycle and no column to add.
+- The lock is taken before RUNNING commits and released after the outcome is recorded, so a free lock means abandoned.
+- `NOT EXISTS` with `SKIP LOCKED` admitted two concurrent claimers; a transaction advisory lock serialises them.
+- Shutdown kills the child: only its parent sees the exit status, so an orphan could never complete.
+**Watch out for:**
+- Record a run's outcome (and commit it) before closing the lock.
+- A SIGKILLed Nextflow leaves its task processes running without the lock; the run is failed while they finish.
+- The lock is per host, and `uvicorn --reload` stops the run in progress.
+
+## Results loading and the report viewer (#456) — 2026-12-30
+**What was built:** a local run is COMPLETED only after its outputs load in one transaction; the API serves its results, MultiQC report and raw outputs.
+**Key decisions:**
+- A load failure is told from a pipeline failure by the `log_tail` prefix (`result_loading.LOAD_FAILED`); `POST /{run_id}/load` retries it with resume's `pipeline:run` check.
+- The inline report is served with `Content-Security-Policy: sandbox` (no `allow-same-origin`). MultiQC reads `localStorage` at load and draws no plots when that throws, so an in-memory stand-in is injected. Checked in headless Chrome against a real MultiQC 1.33 report.
+- Streamlit's `components.html` frame has the app's origin, so the page puts the report in a second iframe without `allow-same-origin`.
+- MultiQC's default name cleaning cuts sample ids (`A.sorted` became `A`); the pipeline removes only `.fastp.json`. File ownership uses exact publish names, not prefixes.
+- Metrics come from `multiqc_data.json`; `multiqc_general_stats.txt` holds display-scaled values (reads in millions).
+- Result reads go through `backend/result_reads.py`.
+- Run results are sample data: `pipeline:read` is not enough. Each sample needs `sample:read_detail`, its sequence files also `sample:read_unscrubbed` until scrubbed, and run-wide files (the report) need every sample. Statistics files do not need the unscrubbed verb, and scrub status is the value recorded in `pipeline_runs.input_scrub_status` when the samplesheet was written, never the sample's current one.
+- "Does this sample exist" is `deletion.get_live_sample`, the one predicate behind both the sample routes and result serving. Vacuum removes a local run's files for the sample, its MultiQC report and its work directory; it refuses while a run's `child.lock` is held, it does not stop a cancelled run's process, and it does not clear the typed result tables. The deletion report says `content_erased: false` for any run that started and whose run or output directory is missing, and for a completed or load-failed run missing any of the sample's files. A run that failed before publishing anything counts too: nothing records that it wrote nothing.
+- A sample in a run cannot have its `sample_id` changed: files, result rows and erasure are all found by that name.
+- The loader locks sample rows (`FOR SHARE`, by id) before the run row, the order a tombstone takes them.
+**Watch out for:** outputs are not registered in `sample_files`; the cluster weblog path still marks COMPLETED before it loads.
+
+---
+
+## Launch and watch in the browser (#455) — 2026-12-30
+**What was built:** `GET /api/v1/pipelines/catalog`, and a pipelines page that picks project, pipeline and samples by name and lists runs that refresh themselves.
+**Key decisions:**
+- The catalog list makes the run status routes' check, `pipeline:read` at the project, and returns shared rows plus the project's own lab and project rows.
+- Refresh is `st.fragment(run_every=5)` on the run list. It polls for as long as the page is open: one request per tick, four with a run opened.
+- `tests/test_pipelines_page.py` runs the page under `AppTest` against the real API, so a wrong response shape fails; the stub in `tests/test_streamlit_pages.py` had hidden the tasks and events crash.
+**Watch out for:**
+- `/catalog` must stay registered before `/{run_id}`.
+- Launch does not check a catalog row's scope; only the list filters by it.
+- Anything a pipeline reports (task id and name, event type, status) is rendered with `st.text` or escaped by `_pill`, never as markdown.
+
+---
+
+## Ownership checks at launch and result post (#460) — 2026-12-30
+**What was built:** launch and resume refuse samples from another project, and results are accepted only for samples in the run.
+**Key decisions:**
+- Neither check is a permission: a caller may read a sample through a per-sample grant and still not run it under another project, and a pipeline token may write results for its run but not name any sample it likes.
+- `sample_pk_in_run` is the one predicate for the result-post route and the manifest loader, which the weblog and log poller reach without that route.
+**Watch out for:**
+- Any new writer of per-sample results must call `sample_pk_in_run` first; the typed tables take `sample_id` as a string with no tie to the run.
+
+---
+
+## Human-read removal as a real run (#468) — 2026-12-30
+**What was built:** `pipelines/nextflow/scrubber` (bowtie2 against T2T-CHM13v2.0), and a loader that records the removed pair counts, swaps the sample's reads for the cleaned ones and sets `scrub_status = 'COMPLETE'`.
+**Key decisions:**
+- `COMPLETE` and the file swap happen in one transaction. Marking the sample without replacing its files would let a pipeline that requires scrubbed reads read the originals. The originals are archived `sample_files` rows, not deleted.
+- The loader decides it is a scrubber run from the directory the catalog row resolves to, never from the row's name, which the registrant chooses.
+- It refuses if the sample's files are not the ones named in the run's samplesheet.
+- The weblog receiver answers 409 for a local run: the launcher holds the run's token and could otherwise complete a run that failed.
+- `refdata` reaches the pipeline from the runner, after launch parameters, so a launch cannot point the scrub at another reference.
+- The bowtie2 index is built by the first run into the reference directory (`storeDir`). Nothing downloads. Measured: the build takes 65 minutes and 5.5 GB resident on 4 CPUs, so it needs a VM above 6 GB once; scrubbing itself peaks near 3.6 GB.
+- Alignment is local (`--very-sensitive-local`). On 50,000 real human pairs, 0.21% stayed; end-to-end left 0.64%. It also removed 4 of 1,000 *E. coli* pairs on short chance matches.
+**Watch out for:**
+- A new pipeline that publishes per-sample files adds them to `result_reads._PUBLISHED`, under its directory name, or vacuum and output access treat the files as run-wide.
+- The `jackpot-scrubber` catalog row does not require scrub itself. Requiring it is a per-row `required_scrub`; no shipped row sets it.
+- The cleaned reads live in the run's output directory. Deleting that directory deletes the sample's reads.
+
+## Isolate assembly and its metrics (#463) — 2026-12-30
+**What was built:** the `jackpot-isolate` pipeline (fastp, Shovill, QUAST, MultiQC), loading of its QUAST report into `assembly_qc`, and a size, contigs, N50 and GC table on the run's results.
+**Key decisions:**
+- No new read endpoint: `GET /api/v1/pipelines/{run_id}/results` already returns typed rows through `result_reads.run_results`, filtered to the samples the caller may read.
+- fastp, MultiQC and the samplesheet moved to `pipelines/nextflow/modules/reads.nf` so the pipelines share them.
+- Shovill is declared 8 GB, its own floor, and run unmodified. The container VM needs more than that (12 GiB with Rosetta is what this was run on).
+- `n_count` stays empty. QUAST's `# N's per 100 kbp` is a rate; the old parser key lacked the `# ` and so never matched.
+**Watch out for:**
+- A new per-sample output file needs its name in `result_reads.py`, or it belongs to no sample and erasure leaves it behind.
+- Vacuum now deletes the sample's typed result rows.
+- Shovill and QUAST are amd64 only. With Rosetta the fixture run (150,000 pairs) takes about four minutes and Shovill used about 1.5 GiB (sampled), far below the 8 GB its floor demands.
+- Fixture: `pipelines/nextflow/isolate/fixture/fetch.sh`; the reads are not committed.
+
+---
+
+## Isolate species and contamination (#464) — 2026-12-30
+
+**What was built:** Kraken2 and Bracken steps in `jackpot-isolate`, a species call and contamination estimate loaded and shown, and a launch refused when `kraken2-standard-8gb` is not installed.
+
+**Key decisions:**
+- Contamination is the share of Bracken's reads outside the top genus, and the species is the largest one inside that genus. `100 - top species` on the raw Kraken2 report calls the pure S. aureus fixture about 90% contaminated: most reads stop above species. Kraken2's own genus share (87%) still leaves reads that stopped above genus looking foreign; Bracken redistributes them.
+- Species and genus go in `taxonomic_profile`; `contamination_percent` and `unclassified_percent` go in the sample's metrics. No schema change, only a data migration adding the required database.
+- The database directory comes from the runner's `refdata` parameter (#468), written after the launch parameters, so a parameter cannot make a container mount another directory.
+- Kraken2 runs after the assemblies, because its 7.5 GiB table and Shovill do not fit a 12 GiB VM together. `--kraken2_memory_mapping true` is for a smaller one.
+
+**Watch out for:**
+- Close genera (Escherichia and Shigella) count as contamination of each other.
+- A dominant organism with no genus in the NCBI taxonomy is passed over.
+- Bracken exits nonzero when no read can be placed at species level, which fails the whole run.
+
+---
+
+## Isolate MLST, AMR and virulence (#465) — 2026-12-30
+**What was built:** `jackpot-isolate` runs `mlst` and `amrfinder --plus` on the assembly, the loader writes `typing_results` and `amr_results`, and the run page shows the sequence type and the genes with the tool and database versions.
+**Key decisions:**
+- The raw AMRFinderPlus table is parsed, not hAMRonization's. hAMRonization drops all virulence rows and the `INTERNAL_STOP` row, and its `AMRResult` has no element type, so stress genes read as resistance. `amr_results` gained `element_type` (AMR, STRESS, VIRULENCE) and `method`.
+- The pipeline writes `<sample>.versions.json` beside each tool's table, because only the process that ran the tool knows its version and its database's. The loader stamps those, never the pipeline version.
+- The unindexed AMRFinderPlus database `jackpot refdata` installs (#480) is handled in the process: an indexed database is used as it is, otherwise `amrfinder_index` runs on a copy (the staged directory is read-only, and `refdata verify` would flag a changed one). Once #480 indexes at fetch time the copy branch never runs.
+- The runner passes `refdata` to Nextflow after the launch parameters, so a parameter cannot point the pipeline at another directory. The catalog row now requires `mlst` and `amrfinderplus`, so the pre-launch check refuses a launch without them.
+**Watch out for:**
+- The migration appends to `required_databases` rather than replacing it, so another pipeline migration for the same row composes.
+- `mlst`, AMRFinderPlus and their versions files are sample-owned in `result_reads.py`; a new per-sample output must be listed there or erasure leaves it behind.
+- Counts on NCBI's assembly of SRR7706409 (13 AMR, 2 STRESS, 19 VIRULENCE, ST 8) are asserted against canned real output. A Shovill assembly of the 150,000-pair fixture finds a different set; the opt-in real test asserts ST 8, mecA and blaZ only.
+
+---
+
+## Metagenomics: composition of one sample (#466) — 2026-12-30
+**What was built:** the `jackpot-metagenomics` pipeline (fastp, Kraken2, Bracken, MultiQC), loading of its Bracken table into `taxonomic_profile` and of its measurements into a new `detection_inputs` table, a composition chart with top taxa and the unclassified fraction on the run's results, and fetch scripts for three fixture series.
+**Key decisions:**
+- One migration (`5693ba6ca836`, off `d5aaf1a7fde9`): the catalog row, `collection_site_key` and `collection_date` on `taxonomic_profile` (one row per sample per taxon, with site and date), and `detection_inputs` with one row per run and sample. The columns a later ticket owns (contig N50, fraction assembled, host-depleted counts, k-mer vector) exist and stay NULL.
+- The site key is `samples.wwtp_name`; the date is `date_collected`. Both are copied when the run loads, so a series reads without a join. They are what the sample said at load time.
+- `unclassified_fraction` is the Kraken2 `U` line over `U` plus root, in read pairs. Nothing is defined as `100 - top species`: the standard-8 database calls a pure isolate at 10% species and 87% genus.
+- Batch (instrument:run:flowcell) and library index come from the first read name of the trimmed R1. ENA's FASTQ keeps the instrument and flowcell but not the index, so the index is NULL for the fixtures.
+- The runner now passes `refdata` (the reference data directory) to every pipeline, after the launch parameters like `input` and `outdir`, so a launch cannot point a pipeline at another directory. The catalog row's `required_databases` makes the launch refuse until `jackpot refdata fetch kraken2-standard-8gb` has run.
+- Kraken2 and Bracken reports are not "statistics" to `SampleAccess`: they need read access to the sample, like its FASTQ. The tables the page shows are served by the typed rows. This adds no permission check.
+**Watch out for:**
+- `bracken -v` prints `v3.0.1` from the image tagged 3.1. The recorded version is what the tool says.
+- The Kraken2 index is 7.45 GiB and is read into memory: the process is declared 10 GB, one at a time. `--memory_mapping true` is the way to run in a smaller VM.
+- The Bracken image is arm64-only on Wave and amd64-only on biocontainers, so the pipeline picks by `os.arch`.
+- The Los Angeles series is RNA-seq (a metatranscriptome) and carries unmasked human reads (0.7 to 2.2% of pairs). Host-deplete before keeping anything derived from them.
+- Fixtures: `pipelines/nextflow/metagenomics/fixture/` (`fetch.sh`, `series.tsv`, `README.md`); the reads are not committed.
+
+---
+
+## Screening flags on contigs (#469) — 2026-12-30
+**What was built:** commec runs on every isolate assembly, its result is stored per sample in `screening_results`, and the results page shows the flags and which stages ran.
+**Key decisions:**
+- **The premise that commec needs nr or core_nt is wrong.** commec 2.1.0 searches custom UniRef clusters (BLASTX) and curated viral genomes (BLASTN), plus biorisk and low-concern HMM, covariance and BLAST sets. `commec setup` is four `.tar.zst` downloads. Measured: 7,116,098,984 B (7.1 GB) to download, 39 GB extracted (best_match 36 GB, biorisk 2.3 GB, low_concern 341 MB, control_lists 52 MB). A real `jackpot refdata fetch commec` took 334 s and `verify` 32 s. There is no reduced set: a screen against part of the database is the false "no flags" this ticket exists to prevent, so the one catalog entry is the whole of it.
+- **No post-download index step** (unlike AMRFinderPlus, #480): the BLAST and HMMER indexes ship prebuilt. `is_installed` still asserts the index files (`biorisk.hmm.h3i`, `prot.pal`/`prot.pjs`, `nucl.nal`/`nucl.njs`, the low-concern `.h3i`, `.nin` and `.i1i`, `region_definitions.json`) and every component's `manifest.json`, which commec reads as the revision record and the catalog writes itself.
+- **commec skips any query over 100,000 bp, silently, and exits 0.** On the real S. aureus assembly (41 contigs, 2.88 Mb) six contigs exceed it and hold 91.6% of the genome: a plain run screened 35 of 41 contigs, 8.3% of the bases. The module cuts contigs into 90 kb windows with 5 kb overlap first (`pipelines/nextflow/modules/split_contigs.py`, stdlib only so it runs in the commec image), and the loader checks that finished windows cover every base of every contig in the published assembly.
+- **NO_FLAGS is only stored when it is true.** A row is `NO_FLAGS` only if every window finished all four stages (`Pass`, `Flag`, `Warning` or their `(Cleared)` forms) and the windows cover every contig base. Anything else (skipped, too short or long, `Pass (Skipped Taxonomy)`, an error, a missing contig, a missing or unreadable result file) is `INCOMPLETE` with the reason; flags found by an incomplete screen are still `FLAGGED` with `complete = false`. The database enforces it: `CHECK (outcome <> 'NO_FLAGS' OR complete)`. `--skip-tx` is never passed, and the real `--skip-tx` result is a committed fixture: it exits 0, flags two windows, and its clean window reads "Pass (Skipped Taxonomy)".
+- **Flags inform, they never gate.** The row rides the existing readable-sample filter and the existing erasure loop over `RESULT_SCHEMAS`; no permission check was added or moved. A missing or unreadable screening result stores an INCOMPLETE row and the run still completes with its assembly and QC.
+- Flags are stored only when the run completes, because commec's last stage clears earlier flags.
+- The `jackpot-isolate` launch now requires the `commec` database through the catalog's `required_databases`; an older run shows "has not been screened".
+- Licence: commec is MIT, compatible with AGPL-3.0. It is a container (bioconda image `quay.io/biocontainers/commec:2.1.0--pyhdfd78af_0`, amd64 only), not a PyPI dependency, so `scripts/verify_licenses.py` and deptrust never see it; this line is the record. The database archives are served from `databases.commec.io` with a published SHA-256, pinned in `schema/jackpot_refdata/commec.py`.
+**Watch out for:**
+- Speed. BLASTX over the 36 GB protein set is the cost: three windows (60,643 bp) took 2,639 s end to end on a 4-CPU, 12 GiB Colima VM shared with other sessions' containers, 28 of those minutes in BLASTX. A single 675 bp contig through real Nextflow took 419 s, so a launch pays several minutes before any compute scales with the genome. Both figures are contended and not benchmarks, and a 2.9 Mb genome was not run to completion; scaling it linearly gives roughly a day on that VM, so treat an isolate launch as hours until measured on a dedicated host.
+- `fetch` needs the `zstd` program on the host (`brew install zstd`); the CLI says so rather than failing inside tar.
+- The process is `errorStrategy 'ignore'` and `maxForks 1`: a failed screen leaves no file and the row says so, and screens do not run in parallel because each one holds up to 8 GB.
+- The 90 kb window can split a hit across a boundary; the 5 kb overlap is there so a gene shorter than that is whole in one window.
+
+---
+
+## Scrubber on Hostile (human-t2t-hla-argos985) — 2026-12-30
+**What was built:** the scrubber pipeline runs `hostile clean` against a pinned index that `jackpot refdata` fetches, and the loader reads the counts from Hostile's own log.
+**Key decisions:**
+- `--very-sensitive-local` is passed to Hostile. Its default end-to-end preset left 551 of 50,000 spiked human pairs (1.1%) and lost no *E. coli*.
+- The switch did not move either number on the spike fixture: 103 human pairs left (0.21%) and 4 of 1,000 *E. coli* lost, identical read names to bowtie2 against the plain genome. None of the 103 aligns to any of the 19,184 HLA alleles in the index, and the four lost *E. coli* pairs are not in the masked regions.
+- `argos985` masks the human reference where it matches bacterial 150-mers. It does not add microbial decoys.
+- The pinned SHA-256 is the authority, not the repository's `manifest.json`: `HOSTILE_REPOSITORY_URL` changes where the bytes come from, not which bytes are accepted. A mirror needs the files, over HTTPS; `jackpot` does not read its manifest.
+- `HOSTILE_CACHE_DIR` must be set for both `jackpot refdata` and the API process. Files are moved into it one by one, so other Hostile indexes there survive.
+**Watch out for:**
+- Hostile counts reads, not pairs, and reads its counts from process substitutions it does not wait for. The process script checks both numbers against the files.
+- Hostile publishes plain `.tar`; the fake archives in tests were all gzip, and only the real fetch showed that extraction refused it.
+
+## Long-read and single-end scrubbing — 2026-12-30
+**What was built:** the scrubber takes a one-file sample: minimap2 then bowtie2 for Oxford Nanopore and PacBio, bowtie2 for Illumina and Ion Torrent.
+**Key decisions:**
+- The samplesheet is `sample,fastq_1,fastq_2,read_type`; a one-file sample has an empty `fastq_2`. `read_type` comes from `samples.sequencing_platform`. `Other` is refused as a single file: the wrong aligner leaves human reads behind and still says `COMPLETE`.
+- Long reads get both aligners over every read, not a length or proportion threshold. minimap2 alone left 6.7% of 150 bp human reads at 1% error; bowtie2 local left 0.0%. The table is in `pipelines/nextflow/scrubber/main.nf`. The loader refuses a long-read log that does not show both.
+- The platform is the submitter's claim, so the runner reads every file first, with the upload's own bounded parser (`check_sequence_file`): a short-read platform (or a pair) with a read over 1000 bases is refused, as is a long-read platform with no read over 301, or a pair of long reads. 1000 is where bowtie2 local still left no more than at 301 bases.
+- Reading holds no `_mutex`; a run whose start overlaps API shutdown is stopped and failed.
+- Only the scrubber admits a one-file sample. The file is selected by count, not `read_direction`, which is NULL for an uploaded long-read file.
+- A one-file sample's counts are `reads_in`, `reads_out`, `reads_removed`; a pair's stay `read_pairs_*`.
+- The loader refuses to mark a sample scrubbed if `fastq_r1_uri` or `fastq_r2_uri` names a file no file row records. Vacuum deletes what a file row records as the sample's own (`uri`, `raw_uri`, `original_uri`, `alternate_uris`); before, it read only the first two. The content-hash merge moves another sample's locations into the survivor's `alternate_uris`, so the aliases of a row that was ever a merge survivor (by its audit entry) are kept and reported as `storage_not_proven` in the deletion report. Recording the sample per location needs a migration.
+- A `samples` URI column is no proof of ownership: vacuum keeps a column that names an unproven object, and ingest no longer takes `raw_fastq_uri` or `consensus_fasta_uri` from the client. The deletion report gives counts (`storage_not_proven_count`, `storage_kept_shared_count`, `storage_merged_away_count`), never the locations, and `content_erased` is false while any is non-zero or a delete is pending. A merge that recorded no owner counts against every sample that existed then, and a hard-delete row without the newer keys is unverified: unrecorded is not none. Vacuum now deletes a `file://` object inside `local_storage_root` once symlinks are resolved (the #482 case); anything else is listed as skipped and also blocks the attestation, except a run output the same vacuum saw itself unlink (a single-named regular file, under `results/`): the cleaned reads live there, so every locally scrubbed sample used to report `content_erased: false`. A file already gone when vacuum looks, a link, or a hardlink is not counted this way, so outside managed storage a vacuum retried after a partial removal stays `false`. With `results/` inside `local_storage_root`, the storage delete still reports a missing path as deleted, as it did before, so a symlink target or second hardlink can outlive the attestation there. `/register` no longer takes either column from the metadata.
+**Watch out for:**
+- Building the minimap2 index was OOM-killed in a 12 GiB Colima VM. The real long-read test passed with a `.mmi` built on the host (`mappy`, same index format).
+- bowtie2 on long reads is slow (about 0.1 Mbp/s on 4 threads for bacterial reads). Splitting by length (bowtie2 only under about 2000 bases) would cut it, at up to 0.3% of 10%-error human reads of 2000 bases.
+- The removal table is from reads simulated from the reference itself; real long reads are not measured.
+- A scrub reads each file under the upload limits (`max_upload_reads`, `max_upload_decompressed_bytes`, `upload_check_timeout_seconds`), so a registered file beyond them is refused.
+- Vacuum still skips `file://` URIs (#482), so originals on local disk survive erasure.
+
+## Screening is switchable at launch — 2026-12-30
+**What was built:** the isolate pipeline takes `--screening` (default true); a launch with `"parameters": {"screening": false}` skips commec, and the backend stores and audits that.
+**Key decisions:**
+- **Why a switch.** commec costs about a day per bacterial genome on this hardware (#469), so the opt-in real-Nextflow isolate test, the only end-to-end check over assembly, Kraken2/Bracken, MLST/AMR and screening, could not finish. The test now launches with `screening=false`. `test_commec_screening.py` keeps the real screen.
+- **A skipped run is an INCOMPLETE `screening_results` row**, reason "screening was switched off at launch (screening=false), so nothing was screened", zero windows, no stages. Not a new outcome (that would mean changing the CHECK on the table whose job is to refuse a false clear, and every reader already treats INCOMPLETE as not cleared). Not an absent row either: no row is what a run that never screened looks like (older runs, a loader that did not run), and the page says "has not been screened" for it. The loader reads the run's stored `parameters`, so the row does not depend on the pipeline having written anything.
+- **Strictly boolean.** The API refuses `screening` that is not `true` or `false` (422). Screening is off only for exactly false, in the backend and in `main.nf` (`!= 'false'`), so no spelling of "off" can mean different things on the two sides, and a launcher that says nothing screens.
+- **A launch with screening off does not need the commec database**: `refuse_missing_reference_data` drops `commec` from the required list then. Otherwise a machine without 7 GB of databases could not use the switch for the thing it exists for.
+- **Audit.** `SCREENING_DISABLED_AT_LAUNCH` on the `pipeline_run`, actor, before `{"screening": true}` (the default), after `{"screening": false}`, mirroring `SLURM_LAUNCH_ACCOUNT_OVERRIDE`. No permission check was added: screening is a biosecurity control that any launcher can now turn off, and who may is a decision for the authorization review that can now find every such run with one query. Not breaking: the default is the old behavior.
+**Watch out for:**
+- The audit row is written for any launch that passes `screening=false`, including pipelines that do not screen (the parameter is inert there).
+- `parameters.screening` is also in `pipeline_runs.parameters`, so a run's own record says it too.
+
+---
+
+## Wastewater site over time (#467) — 2026-12-30
+**What was built:** a k-mer vector per scrubbed sample, host counts, optional MEGAHIT assembly (`assemble`, default off), `GET /api/v1/pipelines/site-series`, a "Wastewater site over time" page, and the spiked Copenhagen sample.
+**Key decisions:**
+- The vector is k=6, canonical, 2,080 dimensions, relative frequencies (sum 1, N windows skipped), from the trimmed reads of a sample whose `scrub_status` is COMPLETE. The runner marks those rows `scrubbed`; the loader keeps a vector only if `pipeline_runs.input_scrub_status` says COMPLETE for that sample. Nothing names the aligner.
+- Two writers can store a vector: the local loader and `POST /{run_id}/results/detection_inputs`. Both go through `backend/detection_provenance.py`, and a missing scrub record counts as not scrubbed. A source-reading test fails on a third writer (a security review found the route unguarded).
+- The site view reads site and date from `samples`, never from the result row, and only from `jackpot-metagenomics` runs; the registration route overwrites the body's site and date on every table that has them. #470 and #471 build baselines on this series, so the provenance of the key matters more than the page.
+- The site view adds no permission check: it asks `_result_access` per run, as `/results` does.
+**Watch out for:**
+- The 6-mer vector does not separate the 2% *V. cholerae* spike from the baseline samples (Hellinger 0.015 against a baseline spread of 0.009 to 0.055). Bracken composition does. See the fixture README's measurements.
+- `kmer/`, `megahit/` outputs are optional: they are in `output_owners(None)` for erasure but not in `_PUBLISHED`.
+- The spike is not independent of ERR3562870.
+- `detection_inputs.collection_site_key` and `collection_date` are snapshots from load time. A baseline or scorer (#470, #471) must read the site from `samples` (as `site_series` does), not from that column.
+- A vector is accepted only from `jackpot-metagenomics` runs that recorded the sample as scrubbed; any other run, or no record, is refused.
+
+---
+
+## Screening parameter: one reading, every writer (review of the switch) — 2026-12-31
+**What was built:** `screening.validated` and `screening.enabled` are the only reading of the `screening` launch parameter; launch, resume, the reference-data gate and the result loader all use them.
+**Key decisions:**
+- **Resume was a second writer.** `POST /{run_id}/resume` merges `parameters` into the new run and reached neither the 422 on a non-boolean nor the `SCREENING_DISABLED_AT_LAUNCH` audit row, so the control that exists to find every run that skipped screening could be bypassed. Both request models now validate; a resume that turns screening off when the run it resumes had it on writes the row (before true, after false, `resumed_from` in metadata). A resume that only inherits "off" does not, since that launch has its own row. A test lists every `INSERT INTO pipeline_runs` and fails on a third.
+- **The loader trusts the disk before the parameter.** The first version replaced a real commec result with "not screened" whenever the stored parameter said off, so a FLAGGED run reloaded after a flip lost its finding. Now the stored result is always read; "switched off" is the row only when there is no result and the parameter says off. Forbidding a change to `screening` on resume was the alternative; it would not have covered `POST /load` on a changed row, and this does.
+- **Rule 73.** The three readings (`is False` in three places) and Nextflow's `toString() != 'false'` are the oracles. The shared form is asserted never more permissive than any, and where a value is accepted the backend and Nextflow must read it the same way. The differential found what the old code hid: the string `"false"` was on to every backend reading and off to Nextflow, so a run could be recorded as screened that never was. It is refused now.
+**Watch out for:**
+- Native (non-local) isolate runs complete through `pipeline_results_loader`, which has no screening step at all: they get no `screening_results` row, and the page says "has not been screened". Not changed here.
+
+---
+
+## Site baseline with approval (#470) — 2026-12-30
+**What was built:** `site_baseline_entries`, the `anomaly:approve_baseline` capability (Lab Lead preset), and `GET`/`POST`/`DELETE /api/v1/pipelines/site-baseline`.
+**Key decisions:**
+- An approval ends when what was approved changes: the sample's `sample_id`, `lab_id`, `wwtp_name` or `date_collected`, its archiving or deletion, or the run's `kmer_vector` or `unclassified_fraction`. Database triggers do it, with a `REMOVE_BASELINE_SAMPLE` audit row and no actor, because several things write those rows. A first version compared at read time, and review showed that a `sample:update` holder could PATCH the site away and back to take a sample out and re-admit it, unaudited.
+- A baseline belongs to a lab and a site. `wwtp_name` is free text, so two labs can write the same one.
+- `site_baseline.py` is the only module that writes entries and both writes call `_require_approver`; a source-reading test fails otherwise. The triggers only end approvals.
+**Watch out for:**
+- #471 reads the baseline through `site_baseline.members(site, db, lab_id=<the scored sample's lab>)` and nowhere else (`listing` is every lab's, for display). A feature it starts reading from a baseline row has to join `site_baseline_features_changed`, or a reload can change it under an approval.
+- A holder of `sample:update` can still end an approval by editing the sample. It cannot undo that.
+- A trigger ends only the approvals it can see, so `approve` share-locks the sample and then the run's row (the order a reload takes them). Without the locks, an approval racing an uncommitted change left an entry nothing would ever end.
+
+---
+
+## Anomaly scores on the site time series (#471) — 2026-12-31
+**What was built:** `GET /api/v1/pipelines/site-series` gained an `anomaly` block — one fitted baseline per lab holding a visible sample, plus a per-sample `evidence` in gate order — and the wastewater site page gained a scores table under its charts. `backend` took `jackpot-analysis` as a workspace dependency; the re-lock moved no other package version.
+**Key decisions:**
+- **No new route and no new capability.** The scoring rides #467's read, which asks `_result_access` per run and adds no access of its own. `site_baseline.members(site, db, lab_id=<the scored sample's lab>)` is the only read of the baseline, so two labs writing one `wwtp_name` never score each other's samples — the second lab's sample comes back immature rather than scored against the first lab's history.
+- **A baseline is shown whole or not at all (security review finding).** The first version fit from every standing approval while only `/site-baseline` filtered membership by readability, so a caller who could read one sample at a site learned the member count, every leave-one-out bound, the false-alarm rate and — through the composition signal — which species the baseline lacks, for members they could not read. Each of those is a statistic *of* the members. Now a baseline with any unreadable member is withheld entirely (`lab_id`, `site`, `mature: false`, a reason) and its samples' signals are all unevaluated. Fitting from the readable subset was rejected: it makes "is this sample unusual" a question with a different answer per viewer. ADR-0033.
+- **The withheld lab still gets a `Baseline`, fit from nothing.** An immature baseline already makes every signal unevaluated, so there is no second code path deciding what a withheld sample's evidence looks like and the pure package needed no new parameter.
+- **`CLAIM_LIMIT` lives in the pure module and every surface echoes it.** The API reads it, the page captions it from the payload. A claim limit the display holds its own copy of can outlive the scoring it describes.
+- **`evaluated` is on the wire and on the page.** A signal nobody computed and a signal computed and inside its bound both read `exceeds: false`; the page renders the first as "not evaluated", never blank and never as if it had passed.
+**Watch out for:**
+- **Two readers of `taxonomic_profile` disagreed on what a taxon is.** `taxon_name` is nullable; the baseline snapshot drops nameless rows (it would be a null JSON key) and the series read did not. A scored sample therefore carried a species the snapshot provably could not, so `novel_taxon` fired on every sample of every site. The series read now carries the same `taxon_name IS NOT NULL`. Found only because `test_site_baseline._store_profile` writes one nameless row per sample; that is now this file's canary for the filter.
+- **`tests/test_site_anomaly.py` is not an available name.** `analysis/tests/test_site_anomaly.py` already owns the basename, pytest's default import mode makes a basename the module name across the whole run, and both directories are in `testpaths` — so the duplicate fails collection of the canonical run outright. The platform-side file is `tests/test_site_anomaly_scores.py`.
+- **`result_reads` cannot import `site_baseline` at module level.** `site_baseline` reaches `deletion`, which imports this module's output helpers. The import is inside `_fit_per_lab` with that reason on it.
+- A sample that is itself an approved member of the baseline it is scored against is compared with a mean and a species set that include it, so it scores low by construction. The bounds stay leave-one-out either way; scoring a baseline member simply says little.
+- The real-fixture demonstration (criterion 5 on the Copenhagen series) is still only the opt-in `-m real_nextflow` test. What ships is the synthetic equivalent: a spike-shaped profile exceeds the composition bound and the approved series does not.
+
+---
+
+## Ingest refuses a project of another lab — 2026-12-31
+**What was built:** `_insert_sample` in `routers/ingest.py` now answers 422 when `project_id` is not a project of the sample's `lab_id`, on upload, register and CSV alike.
+**Key decisions:**
+- **Root cause.** `sample:create` is checked at `lab_id`, and `project_id` arrives in the same body with nothing tying the two together. #460's launch check trusts `samples.project_id` to say whose sample it is, so a writer to one lab could file a sample under another lab's project and have it count as theirs.
+- **The check sits at the INSERT, not beside the capability check.** `_require_sample_create` has three call sites; `_insert_sample` is the one function every sample-creating path goes through, the same reason the path-escape check lives there. The cost is that an upload is refused after its bytes are staged, as any validator refusal already is.
+- **A data-state check, not a permission check.** No `permit()` call was added or moved. An unknown project and another lab's project get the same 422, so the answer does not say which project ids exist.
+**Watch out for:**
+- Nothing in the schema enforces the pair. A composite foreign key `samples(project_id, lab_id)` to `projects(id, lab_id)` would hold for every writer, including `backend/scripts/seed_wastewater_demo.py` and test fixtures that INSERT directly; it was left out because it fails on any existing mismatched row.
+- Rows written before this fix are not audited. `SELECT s.id FROM samples s JOIN projects p ON p.id = s.project_id WHERE p.lab_id <> s.lab_id` finds them.
+
+---
+
+## Ingest authorizes the lab it writes — 2026-12-31
+**What was built:** `_require_sample_create` in `routers/ingest.py` now answers 422 for a `lab_id` that is missing or not an integer, and replaces the caller's spelling with the integer it authorized.
+**Key decisions:**
+- **Root cause: two parsers read one value.** The check parsed `lab_id` with Python's `int()` and skipped itself when that failed; the INSERT then handed the caller's raw value to PostgreSQL. `int("0x2")` raises, and PostgreSQL 16 reads `'0x2'` as 2, so a collaborator on one lab wrote a sample into another with no capability check run. `1.9` went the other way: `int()` truncates to 1, PostgreSQL rounds to 2.
+- **Unreadable is refused, not passed over.** The old fall-through assumed the validator or the NOT NULL constraint would reject a missing `lab_id`. The validator never looked at it, and "the check could not read it" was treated the same as "it is absent".
+- **The authorized integer is written back into the metadata.** The check and the INSERT can no longer disagree about a value, because the INSERT no longer sees the caller's spelling.
+- **Only an int or a string of ASCII digits is a lab id.** `int()` also accepts full-width digits, underscores and surrounding signs; none of those is something a form or a CSV cell needs.
+**Watch out for:**
+- This is the shape Rule 73 describes, with PostgreSQL as the second implementation: a value is checked in one language and interpreted in another. Any id taken from a request body and bound raw into SQL after a Python-side check has it. `project_id` is bound raw too, but both of its readers are PostgreSQL, so they agree.
+- A missing `lab_id` is now a 422 on every ingest path where it was an unhandled NOT NULL error.
+
+---
+
+## Launch applies the catalog's scope — 2026-12-31
+**What was built:** `POST /api/v1/pipelines/launch` now looks a pipeline up with the same scope predicate `GET /api/v1/pipelines/catalog` lists by, so a pipeline scoped to another lab or another project answers 404 instead of launching.
+**Key decisions:**
+- **Root cause.** Launch selected the catalog row by `id` and `is_active` only. `scope_lab_id` and `scope_project_id` were read by the list endpoint (#455) and nowhere on the path that acts on a choice, so the list hid a lab's private pipeline and launch ran it for anyone who sent its id.
+- **One predicate, two readers.** Both use `_CATALOG_IN_PROJECT_SCOPE`. No second expression of the rule exists to drift.
+- **Out of scope reads as not found**, the answer an inactive or unknown id already gets, so the response does not confirm that another lab's pipeline exists.
+- **The test uses the list as its oracle** (Rule 73): for rows of every visibility it asserts launch refuses exactly the ids the list leaves out. It runs as the instance admin so nothing but scope can be what refuses.
+**Watch out for:**
+- Resume does not re-read the catalog. It reuses the previous run's `pipeline_catalog_id`, so a pipeline retired or re-scoped after a run can still be resumed in the project that ran it. Left as is: the run was in scope when launched.
+- `pipeline:run` is still checked at the project and was not touched. This is a data-scope filter, not a permission check.
+
+---
+
+## No response carries a run's callback token — 2026-12-31
+**What was built:** `_serialise` in `routers/pipelines.py` drops `pipeline_token`, so launch and resume no longer return it. The three reads that stripped it by hand now rely on the same line.
+**Key decisions:**
+- **Root cause.** The token is the credential a run's Nextflow process presents to post results and events. Launch and resume returned the whole `pipeline_runs` row, token included, while the list, the detail read and the reload each remembered to pop it. Five responses, three pops: the guard lived at the call sites, so a new response had to remember it.
+- **Stripped where every run row is serialized.** One line, and a response added later cannot forget it. The Nextflow config is rendered from the token value directly, never from a serialized row, so nothing that needs it lost it.
+- **Nothing read it from a response.** Not the frontend, not the CLI. The tests that need a token read it from the database.
+**Watch out for:**
+- A response built from a `pipeline_runs` row that does not pass through `_serialise` would carry the token again. `test_no_response_carries_a_runs_callback_token` covers launch, resume, detail and list, and checks for the stored token's value as well as the key.
+- Whoever launched a run before this fix may still hold that run's token. Tokens are per run and are not rotated.
+
+---
+
+## Resume asks what launch asks of a run's samples — 2026-12-31
+**What was built:** `POST /api/v1/pipelines/{run_id}/resume` now requires `sample:read_detail` on every sample the run holds, through `_refuse_unreadable`, the check launch already made inline.
+**Key decisions:**
+- **Root cause.** Launch checked `pipeline:run` at the project and `sample:read_detail` on each input. Resume checked only `pipeline:run`, then started the same work over the stored samples. A caller who lost read access to a sample, or never had it, could resume a run over it and receive a new run of their own.
+- **One function, two callers.** The loop moved out of the launch resolver unchanged; launch and resume both call it. The capability, the scope and the message are the ones launch used. Nothing under `authz/` or `auth/guards.py` changed.
+- **Read access is asked before project membership**, the order launch uses, so a caller without access learns nothing about where a sample lives.
+**Watch out for:**
+- This is the fourth time a check on one writer was missing on its sibling (`PATCH /samples/{id}`, `register_pipeline_result`, resume's screening switch, and this). When a route starts work that another route also starts, grep for what the other one asks first.
+- A sample deleted since the run was launched has no row left to check and is passed over, as it was before.
+- The test's caller holds `pipeline:run` at the project by a hand-issued grant and nothing else. No preset produces that today; it is the smallest principal that separates the two checks.
+
+---
+
+## Download treats unscrubbed reads as pre-scrub reads — 2026-12-31
+**What was built:** `GET /api/v1/samples/{id}/download` now requires `sample:read_unscrubbed` for `fastq_r1` and `fastq_r2` unless the sample's `scrub_status` is `COMPLETE` or `SKIPPED`. `raw_fastq` still requires it always.
+**Key decisions:**
+- **Root cause.** The narrower check was attached to a file type, `raw_fastq`, not to what the file contains. `fastq_r1_uri` and `fastq_r2_uri` hold the uploaded reads until a scrubber run replaces them (`result_loading.py` rewrites both when it sets `COMPLETE`), so before that they are the same pre-scrub content under a different name, and `sample:read_detail` alone served them.
+- **Maintainer decision (2026-12-31):** download requires `sample:read_unscrubbed` for these two file types on samples not yet scrubbed. The cost was named and accepted: a Lab Member or Lab Reader cannot download a sample's FASTQ until it is scrubbed or excused.
+- **The same rule the run-outputs route applies, from one constant.** `SCRUB_CLEARED` moved to `validator.py`, beside `compute_scrub_status`, and both routes read it. Anything not in it counts as not cleared, including a status nobody has thought of.
+- **Download reads the sample's current status; run outputs read the status recorded at launch.** Both are right: download serves the sample's current files, a run's outputs derive from what the run took in.
+**Watch out for:**
+- `SKIPPED` clears the gate. For a Lab Director override that is the point of the override; for the validator's auto-skips it rests on those reads holding no human sequence.
+- `consensus_fasta` and `assembly` are untouched. They are derived, but from whatever reads existed at the time.
+- `sample:read_unscrubbed` is in the Lab Lead preset only. The instance administrator does not hold it.
+
+---
+
+## Read-write lab members read pre-scrub reads, and the originals have a route — 2026-12-31
+**What was built:** `sample:read_unscrubbed` is in the `lab_member_rw` preset (Lab Collaborator, Bioinformatics User), issued to existing members by migration `e4b19a6c2d08`. `GET /api/v1/samples/{id}/original-reads` lists the read files a scrubber run archived, with a URL for each, to holders of that verb.
+**Key decisions:**
+- **Maintainer decision (2026-12-31).** Lab Lead, Lab Collaborator and Bioinformatics User may download a sample's reads before anyone has scrubbed them, and may reach the originals after a scrub. Lab Reader and the instance presets are unchanged. This loosens the earlier design, in which an unscrubbed release needed a Lab Director's approval; the loosening was stated and approved.
+- **No skip action.** The design in Rule 18 (an automatic scrubber queue, and an override a Lab Director approves) was never built: `run_scrubber_queue_job` logs "not yet implemented" and nothing calls `privacy/scrubber.py`. Scrubbing is a pipeline a person launches. `SKIPPED` clears the download gate for every reader of the sample, so marking a sample `SKIPPED` to let three roles download it would have handed the same reads to Lab Readers. The capability does it without changing any status.
+- **What counts as an original.** Only the scrub load archives a sample's files (`result_loading.py`), and the clean reads it registers carry `scrub_status = 'COMPLETE'`. So an archived file that is not `COMPLETE` is one a scrub replaced and never cleaned. A second scrub archives the first one's clean reads; the filter leaves those out.
+- **The migration's downgrade removes its own rows only.** Lab Leads were issued the verb earlier, so deleting by capability name would have taken theirs. It deletes by membership in the two groups. `lab_membership` is unique on user and lab, so a Lab Director's row is never matched.
+**Watch out for:**
+- A `file://` original comes back as its path, not a signed URL: the signer handles `gs://` and `s3://` only, and on a single node the path is the way to the file. The existing download route still returns 500 for a `file://` URI; that was not changed here.
+- If anything other than the scrub load ever archives a `sample_files` row, it shows up in this route. `tests/test_unscrubbed_read_for_members.py` pins the filter against both kinds of clean reads.
+- The route writes no audit row, like the download route beside it.
+- Automatic scrubbing after upload is still unbuilt. Until it is, unscrubbed reads stay on disk until a person launches the scrubber.

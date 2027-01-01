@@ -35,8 +35,10 @@ import re as _re
 from pathlib import Path
 
 import click
+import jackpot_refdata
 from jackpot_scenarios.scenarios import SCENARIO_REGISTRY, retired_code_hint
 
+from jackpot.cli.refdata import refdata
 from jackpot.init.backend_submission import prompt_for_backend_submission
 from jackpot.init.detector import prompt_for_scenario
 from jackpot.init.github_vars import (
@@ -300,6 +302,17 @@ def _gather_operator_overrides(
     return overrides
 
 
+def _choose_reference_data() -> None:
+    """Opt-in: run `jackpot refdata list` and `fetch` for the chosen entries."""
+    click.echo()
+    if not click.confirm("Choose reference databases to download now?", default=False):
+        return
+    refdata.main(["list"], standalone_mode=False)
+    names = [n for n in jackpot_refdata.CATALOG if click.confirm(f"  Fetch {n}?", default=False)]
+    if names:
+        refdata.main(["fetch", *names], standalone_mode=False)
+
+
 @init.command("configure")
 @click.option(
     "--scenario",
@@ -379,7 +392,7 @@ def configure_cmd(
     # Critical Rule 56: the committed instances/ci/ directory must NOT
     # be overwritten by jackpot init. Developers reproducing CI locally
     # use a different name (e.g. ci-local).
-    if resolved_instance_name == "ci" and scenario.code == "D":
+    if resolved_instance_name == "ci":
         raise click.UsageError(
             "Refusing to overwrite committed instances/ci/ "
             "(Critical Rule 56). Use --instance-name ci-local "
@@ -417,6 +430,9 @@ def configure_cmd(
     for filename, was_written in written.items():
         status = "wrote" if was_written else "preserved"
         click.echo(f"  [{status:9s}] {instance_dir / filename}")
+
+    if not non_interactive and scenario.code != "D":
+        _choose_reference_data()
 
     click.echo()
     click.echo(

@@ -14,10 +14,12 @@ from backend.authz.principal import load_principal
 from backend.authz.visibility import sample_list_clause
 from backend.database import execute_query, execute_write, get_db_dep
 from backend.dlp_scanner import get_scannable_fields
+from backend.file_detector import SAMPLE_ID_RULE, is_safe_sample_id
 from backend.pagination import paginate
 from backend.responses import success, success_list
 from backend.storage import StorageError, generate_presigned_url
 from backend.validator import (
+    SCRUB_CLEARED,
     compute_quality_status,
     compute_surveillance_relevant,
     validate_sample,
@@ -181,13 +183,7 @@ def _serialise(row: dict) -> dict:
 
 
 def _get_sample(sample_id: int, conn) -> dict | None:
-    rows = execute_query(
-        "SELECT * FROM samples WHERE id = :id AND is_archived = FALSE "
-        "AND deletion_status NOT IN ('TOMBSTONED', 'VACUUMED') LIMIT 1",
-        {"id": sample_id},
-        conn=conn,
-    )
-    return rows[0] if rows else None
+    return deletion.get_live_sample(sample_id, conn)
 
 
 def _get_sample_files(sample_id: int, conn) -> list[dict]:
@@ -465,6 +461,23 @@ async def update_sample(
 
     _require_sample_writable(user, sample)
     updates = await _parse_sample_update_body(request)
+    new_name = updates.get("sample_id", sample["sample_id"])
+    if new_name != sample["sample_id"]:
+        # Only a change is checked, so a row stored under an older rule stays editable.
+        if not is_safe_sample_id(new_name):
+            raise HTTPException(
+                status_code=422, detail=f"Unsafe sample_id {new_name!r}. {SAMPLE_ID_RULE}"
+            )
+        # A run's output files, result rows and their erasure are found by this name.
+        if execute_query(
+            "SELECT 1 FROM pipeline_runs WHERE :id = ANY(sample_ids) LIMIT 1",
+            {"id": sample_id},
+            conn=db,
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="This sample is in a pipeline run, so its sample_id can no longer change.",
+            )
 
     # Critical Rule 43's other way off PII_DETECTED: "the submitter fixes the
     # flagged fields". Editing any DLP-scanned field returns the sample to
@@ -644,6 +657,44 @@ def list_sample_files(
     return success(data=[_serialise(f) for f in files])
 
 
+@router.get("/{sample_id}/original-reads")
+def list_original_reads(
+    sample_id: int,
+    request: Request,
+    ttl: int = Query(3600, ge=60, le=86400),
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    """The reads a scrubber run replaced, for those who may read pre-scrub reads.
+
+    The scrub load archives the files it replaces and nothing else archives a
+    sample's files, so an archived file that was never cleaned is an original.
+    Each comes with a signed URL, or its own path where the install has no
+    signer (a single node, where ``file://`` is the way to the file).
+    """
+    user = get_current_user(request)
+    sample = _require_readable(user, _get_sample(sample_id, db))
+    require_capability("sample:read_unscrubbed")(user, sample_id=sample_id)
+
+    files = execute_query(
+        "SELECT * FROM sample_files WHERE sample_id_fk = :sid AND is_archived "
+        "AND scrub_status <> 'COMPLETE' AND deleted_at IS NULL ORDER BY id",
+        {"sid": sample["id"]},
+        conn=db,
+    )
+    out = []
+    for f in files:
+        entry = _serialise(f)
+        entry["url"] = f["uri"]
+        try:
+            entry["url"] = generate_presigned_url(*_parse_uri(f["uri"]), ttl_seconds=ttl)
+        except ValueError:
+            pass  # not gs:// or s3://
+        except StorageError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        out.append(entry)
+    return success(data=out)
+
+
 def _parse_uri(uri: str) -> tuple[str, str]:
     """Split 'gs://bucket/key' or 's3://bucket/key' into (bucket, key)."""
     for prefix in ("gs://", "s3://"):
@@ -694,7 +745,14 @@ def download_sample(
     # admitting it to *pre-scrub* content while barring it from post-scrub
     # detail is incoherent. An operator who needs raw reads holds Lab Lead at
     # the lab, which is where the data actually lives.
-    if file_type == "raw_fastq":
+    #
+    # fastq_r1 and fastq_r2 hold the uploaded reads until a scrubber run
+    # replaces them, so until the sample is scrubbed or excused they are
+    # pre-scrub reads too — the rule the run-outputs route applies.
+    pre_scrub = file_type == "raw_fastq" or (
+        file_type in ("fastq_r1", "fastq_r2") and sample.get("scrub_status") not in SCRUB_CLEARED
+    )
+    if pre_scrub:
         require_capability("sample:read_unscrubbed")(user, sample_id=sample_id)
 
     uri = sample.get(column_map[file_type])

@@ -10,6 +10,7 @@ get_convenience_uris() — extracts R1/R2 URIs for the samples table.
 
 import gzip
 import re
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,6 +40,11 @@ _EXT_TO_FILE_TYPE: dict[str, str] = {
 }
 
 
+def is_gzip_name(filename: str) -> bool:
+    """Whether ``filename`` claims to be gzip-compressed."""
+    return filename.lower().endswith(".gz")
+
+
 def get_file_type(filename: str) -> str:
     """Return FASTQ, FASTA, or OTHER from a filename."""
     name = filename.lower()
@@ -62,11 +68,30 @@ _MAX_PATH_COMPONENT = 255
 
 
 def is_safe_path_component(name: object) -> bool:
-    """True when a client-supplied filename or sample_id may be put in a path."""
+    """True when a client-supplied filename may be put in a path."""
     return (
         isinstance(name, str)
         and len(name) <= _MAX_PATH_COMPONENT
         and _SAFE_PATH_COMPONENT.fullmatch(name) is not None
+    )
+
+
+SAMPLE_ID_RULE = (
+    "Use up to 255 letters, digits, '.', '_' or '-', starting with a letter or digit "
+    "(it may not start with '_' or '-')."
+)
+
+
+def is_safe_sample_id(sample_id: object) -> bool:
+    """A safe path component that also does not start with '_'.
+
+    The sample name reaches the samplesheet and from there pipeline shell text,
+    so ingest and the local runner both use this.
+    """
+    return (
+        isinstance(sample_id, str)
+        and not sample_id.startswith("_")
+        and is_safe_path_component(sample_id)
     )
 
 
@@ -173,7 +198,7 @@ def _read_first_bytes(path: Path, n: int) -> bytes:
             return fh.read(n)
     except gzip.BadGzipFile:
         pass
-    except OSError as exc:
+    except (EOFError, OSError, zlib.error) as exc:  # cut or corrupt gzip
         raise FileDetectorError(f"Could not read {path.name}: {exc}") from exc
 
     try:

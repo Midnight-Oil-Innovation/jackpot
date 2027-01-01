@@ -64,9 +64,8 @@ that mutate seed data.
   (`✓ <description>` for shell, JSON for Python).
 - Scripts are idempotent where possible: re-running
   `dev_login.sh` for an existing user just re-assigns the role;
-  re-running `register_files.py` for the same FASTQ dir hits the
-  P0f content-hash dedup path and reuses existing `sample_files`
-  rows.
+  re-running `register_files.py` for the same FASTQ dir under new
+  sample ids is refused (422, path already registered).
 - Scripts live in the dev environment (`settings.env == "local"`).
   Calling them against any other environment will surface either
   HTTP 404 (dev-login) or HTTP 400 (register with `file://`) and is

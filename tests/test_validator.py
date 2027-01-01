@@ -547,6 +547,13 @@ _SITE_CASES = [
         ["vadr_status"],
     ),
     (
+        "sample_type_invalid",
+        "error",
+        {**_BASE, "sample_type": "y"},
+        r"^Invalid sample_type\. ",
+        ["sample_type"],
+    ),
+    (
         "date_collected_future",
         "error",
         {**_BASE, "date_collected": _FUTURE},
@@ -633,7 +640,7 @@ _SITE_CASES = [
 ]
 
 # errors.append + warnings.append call sites in validator.py's validate_sample helpers.
-EXPECTED_SITES = 19
+EXPECTED_SITES = 20
 
 
 def _site_hit(kind: str, data: dict, pattern: str, fields: list[str]) -> bool:
@@ -668,8 +675,8 @@ def _assert_every_site_exercised(sites_hit: set[str], expected: int) -> None:
 def test_every_append_site_is_exercised_canary():
     """A new errors.append that skips the issue list cannot pass by matching nothing.
 
-    The expected count is checked three ways: the table reaches 19 distinct sites,
-    validator.py still holds 19 string appends, and 19 issue appends to pair them.
+    The expected count is checked three ways: the table reaches 20 distinct sites,
+    validator.py still holds 20 string appends, and 20 issue appends to pair them.
     """
     sites_hit = {
         site

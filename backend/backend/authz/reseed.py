@@ -181,6 +181,10 @@ PRESET_GRANTS: dict[str, list[str]] = {
         # reading it, which is the judgment §8.2 keeps inside the lab. It sits
         # next to sample:read_unscrubbed for the same reason.
         "sample:pii_override",
+        # #470. Which samples a site's anomaly scores are measured against. A
+        # poisoned baseline hides what it should flag, so this is a lab-scoped
+        # judgment in this preset alone, like the override above.
+        "anomaly:approve_baseline",
     ],
     "lab_member_rw": [
         # M2-B4. §8.2's note on this preset says a member "can run pipelines
@@ -206,6 +210,10 @@ PRESET_GRANTS: dict[str, list[str]] = {
         # M2-DROP-PRE slice 2. _require_lab_tie admitted any lab member, and
         # the report writes nothing — see lab_member_ro.
         "deletion:read_report",
+        # Maintainer decision, 2026-12-31. Scrubbing is a pipeline a person
+        # launches, and these are the people who launch it: they work with the
+        # uploaded reads before anyone has scrubbed them. Not in lab_member_ro.
+        "sample:read_unscrubbed",
     ],
     "lab_member_ro": [
         # M2-B3-PRE. §4 defines pipeline:read as "read the pipeline zoo, the
