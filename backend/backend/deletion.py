@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import logging
 import shutil
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -37,7 +38,7 @@ from backend.file_fingerprint import local_path_of, object_of
 from backend.notifications import create_notification
 from backend.pipeline_schemas import RESULT_SCHEMAS
 from backend.result_reads import output_dir, output_owners, outputs_missing
-from backend.storage import StorageError, delete_file
+from backend.storage import StorageError, delete_file, file_exists
 
 logger = logging.getLogger(__name__)
 
@@ -382,28 +383,59 @@ def _restore_dataset_memberships(sample: dict, conn) -> None:
 
 
 def _delete_storage_uri(uri: str) -> str:
-    """Delete what ``uri`` names; ``"deleted"``, ``"failed"`` or ``"skipped"``.
+    """Delete what ``uri`` names and say what that proves about its bytes.
 
-    Bucket objects, and files inside managed local storage once symlinks are
-    resolved. Anything else is not ours to delete, and is never reported as gone.
+    ``"deleted"``: they were here and this call erased them. ``"unaccounted"``:
+    nothing was seen here, or another hardlink still holds them. ``"failed"``: try
+    again. ``"skipped"``: neither a bucket object nor a file inside managed local
+    storage once symlinks are resolved, so not ours to delete.
     """
     target = object_of(uri)
     try:
         if not isinstance(target, str):
+            # Backends call deleting a missing object a success, so look first. A
+            # look that fails must not stop the delete; it only proves nothing.
+            try:
+                existed = file_exists(*target)
+            except StorageError:
+                logger.warning("vacuum: could not check %s before deleting it", uri)
+                existed = False
             delete_file(*target)
-            return "deleted"
+            return "deleted" if existed else "unaccounted"
         path, root = local_path_of(uri), get_settings().local_storage_root
         if path and root:
-            managed = Path(root).expanduser().resolve()
-            if Path(path) != managed and Path(path).is_relative_to(managed):
-                Path(path).unlink(missing_ok=True)
+            file, managed = Path(path), Path(root).expanduser().resolve()
+            if file != managed and file.is_relative_to(managed):
+                try:
+                    only_name = file.lstat().st_nlink == 1
+                    file.unlink()
+                except FileNotFoundError:
+                    only_name = False
                 Path(f"{path}.jackpot-meta").unlink(missing_ok=True)
-                return "deleted"
+                return "deleted" if only_name else "unaccounted"
     except (StorageError, OSError):
         logger.exception("vacuum: storage delete failed for %s", uri)
         return "failed"
     logger.warning("vacuum: not deleted, outside managed storage: %s", uri)
     return "skipped"
+
+
+def _delete_storage_uris(uris: Iterable[str]) -> dict[str, str]:
+    """The outcome for each of ``uris``, deleting each object once.
+
+    Spellings of one object share its outcome: the second would find it absent
+    only because the first erased it.
+    """
+    outcomes: dict[str, str] = {}
+    by_object: dict[tuple[str, str] | str, str] = {}
+    for uri in sorted(uris):
+        # Not object_of for a local file: it folds case, and two files that
+        # differ only in case each need their own delete.
+        target = local_path_of(uri) or object_of(uri)
+        if target not in by_object:
+            by_object[target] = _delete_storage_uri(uri)
+        outcomes[uri] = by_object[target]
+    return outcomes
 
 
 # Every column of a file row that names bytes. Any of them keeps an object that
@@ -516,7 +548,7 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str], set[s
     Returns ``(run ids cleared, run ids whose files are unaccounted for, paths
     of the files this call erased)``. The second must not be reported as erased:
     a run that started, whatever became of it, may have written files that now
-    live elsewhere when its directories are missing. A run whose nextflow
+    live elsewhere when its directories are missing or an output is a link. A run whose nextflow
     finished cleanly (completed, or failed only at loading) also published every
     file of this sample, so each one is expected.
     """
@@ -561,13 +593,15 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str], set[s
                 or published
                 and outputs_missing(root, sample["sample_id"], pipeline)
             )
-            (unaccounted if missing else cleared).append(run["run_id"])
             for file in files:
                 # Only a file's one name takes its bytes with it: not a link, and
                 # not a file already gone, which may only have been moved.
-                if file.is_file() and not file.is_symlink() and file.stat().st_nlink == 1:
+                if file.is_symlink() or (file.is_file() and file.stat().st_nlink > 1):
+                    missing = True
+                elif file.is_file():
                     erased.add(str(file.resolve()))
                 file.unlink(missing_ok=True)
+            (unaccounted if missing else cleared).append(run["run_id"])
             for directory in ([root / "multiqc"] if root else []) + [Path(run["work_dir"])]:
                 if directory.exists():
                     shutil.rmtree(directory)
@@ -671,13 +705,11 @@ def vacuum_sample(
     )
 
     # A sample's cleaned reads are a run's outputs, outside managed storage.
-    outcomes = {
-        uri: "deleted" if local_path_of(uri) in erased else _delete_storage_uri(uri)
-        for uri in sorted(uris)
-    }
-    deleted, failed, skipped = (
-        [u for u, o in outcomes.items() if o == outcome]
-        for outcome in ("deleted", "failed", "skipped")
+    with_run = {uri for uri in uris if local_path_of(uri) in erased}
+    outcomes = _delete_storage_uris(uris - with_run) | dict.fromkeys(with_run, "deleted")
+    deleted, failed, skipped, unaccounted = (
+        sorted(u for u, o in outcomes.items() if o == outcome)
+        for outcome in ("deleted", "failed", "skipped", "unaccounted")
     )
     if failed:
         execute_write(
@@ -696,6 +728,7 @@ def vacuum_sample(
             "storage_deleted": deleted,
             "storage_failed": failed,
             "storage_skipped": skipped,
+            "storage_unaccounted": unaccounted,
             "storage_not_proven": unproven,
             "storage_kept_shared": kept_shared,
             "run_outputs_removed": outputs_removed,
@@ -728,7 +761,7 @@ def retry_failed_storage_deletes(conn) -> int:
         # Another sample may have registered the object since the failure.
         kept = _named_elsewhere(set(pending), r["id"], conn)
         pending = [u for u in pending if u not in kept]
-        outcomes = {u: _delete_storage_uri(u) for u in pending}
+        outcomes = _delete_storage_uris(pending)
         still_failed = [u for u in pending if outcomes[u] == "failed"]
         if not still_failed:
             execute_write(
@@ -748,6 +781,7 @@ def retry_failed_storage_deletes(conn) -> int:
                 "storage_deleted": [u for u in pending if outcomes[u] == "deleted"],
                 "storage_failed": still_failed,
                 "storage_skipped": [u for u in pending if outcomes[u] == "skipped"],
+                "storage_unaccounted": [u for u in pending if outcomes[u] == "unaccounted"],
                 "storage_kept_shared": sorted(kept),
             },
             conn,
@@ -788,13 +822,19 @@ def deletion_report(sample: dict, conn) -> dict:
     ]
     not_found = [run_id for m in hard_deletes for run_id in m.get("run_outputs_not_found", [])]
     # Counts only: these may be other samples' locations. The audit rows name them.
-    not_proven, kept_shared, skipped = (
+    not_proven, kept_shared, skipped, unaccounted = (
         len({uri for m in hard_deletes for uri in m.get(key, [])})
-        for key in ("storage_not_proven", "storage_kept_shared", "storage_skipped")
+        for key in (
+            "storage_not_proven",
+            "storage_kept_shared",
+            "storage_skipped",
+            "storage_unaccounted",
+        )
     )
     # A row without the key did not look, which is not the same as finding none.
     unverified = sum(
-        not {"storage_kept_shared", "storage_skipped"} <= m.keys() for m in hard_deletes
+        not {"storage_kept_shared", "storage_skipped", "storage_unaccounted"} <= m.keys()
+        for m in hard_deletes
     )
     merges = execute_query(
         "SELECT metadata->>'merged_sample_id' AS owner FROM audit_log WHERE action = :a "
@@ -828,7 +868,8 @@ def deletion_report(sample: dict, conn) -> dict:
             and file_count == 0
             and bool(hard_deletes)
             and not (not_found or retry_pending or unverified)
-            and not (not_proven or kept_shared or skipped or merged_away or unattributed)
+            and not (not_proven or kept_shared or skipped or unaccounted)
+            and not (merged_away or unattributed)
         ),
         "run_outputs_not_found": not_found,
         "storage_not_proven_count": not_proven,
@@ -836,6 +877,7 @@ def deletion_report(sample: dict, conn) -> dict:
         "storage_merged_away_count": merged_away,
         "storage_merged_unattributed_count": unattributed,
         "storage_skipped_count": skipped,
+        "storage_unaccounted_count": unaccounted,
         "storage_unverified_delete_count": unverified,
         "registered_file_count": file_count,
         "storage_delete_retry_pending": retry_pending,
