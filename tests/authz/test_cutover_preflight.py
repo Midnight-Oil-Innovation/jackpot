@@ -615,7 +615,8 @@ class TestPreflightReport:
         # 132 -> 135 (#470): approve, remove and list for site baselines.
         #
         # 135 -> 136: the original reads of a scrubbed sample.
-        assert len(rows) == 136
+        # 136 -> 138: a user reads and sets their own automatic-scrubbing setting.
+        assert len(rows) == 138
         # Every row classifiable — parser guarantees the five classes.
         assert {r.klass for r in rows} <= {
             "require_capability",
@@ -663,8 +664,13 @@ class TestPreflightReport:
         # the sequencing-lab registry this list already admits: every
         # bioinformatician needs it and a pipeline definition is not tenant
         # data. BYOP *mutations* stay tenancy-guarded.
+        #
+        # 10 -> 12 on 2026-12-31 (#498): a user reads and sets their own
+        # automatic-scrubbing setting. Self-scope, the same shape as
+        # `users/me`: the path carries no user id, so no other principal's
+        # setting is reachable and there is nothing for a capability to gate.
         by_design = [r for r in rows if r.klass == "auth_only_by_design"]
-        assert len(by_design) == 10
+        assert len(by_design) == 12
         # Every by-design row must justify itself in the notes, not just carry
         # the marker — the marker is a decision, and decisions carry reasons.
         for r in by_design:

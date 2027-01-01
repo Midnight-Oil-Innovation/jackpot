@@ -18,6 +18,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
+from backend import auto_scrub
 from backend.audit import AuditActions, log_audit
 from backend.auth.guards import get_current_user, require_capability
 from backend.config import get_settings
@@ -298,6 +299,13 @@ def _insert_sample(payload: dict, conn) -> dict:
     # Every path that creates a sample comes through here (upload, csv, register).
     _require_safe_sample_id(filtered["sample_id"])
     _require_project_in_lab(filtered.get("project_id"), filtered.get("lab_id"), conn)
+    # The uploader's automatic-scrubbing setting, read now and recorded on the
+    # sample (#498). Set here, after the column filter, so it is never taken from
+    # the request: the two columns are deliberately absent from _SAMPLE_COLUMNS.
+    owner_id = filtered.get("owner_id")
+    if filtered.get("scrub_status") == "PENDING" and owner_id and auto_scrub.is_on(owner_id, conn):
+        filtered |= {"auto_scrub_status": "QUEUED", "auto_scrub_by_id": owner_id}
+        cols = sorted(filtered.keys())
     placeholders = [f":{c}" for c in cols]
     query = (
         f"INSERT INTO samples ({', '.join(cols)}) VALUES ({', '.join(placeholders)}) RETURNING *"
