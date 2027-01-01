@@ -13,9 +13,11 @@
 // with local alignment, so a short human stretch is enough; it also costs the
 // odd non-human read. A pair is kept only if neither mate aligns. Long reads go
 // to minimap2 and what it leaves goes to bowtie2. The minimap2 index is built
-// from the FASTA on the first long read and kept beside it. That build ran out
-// of memory in a 12 GiB container VM; an index built elsewhere and put beside
-// the FASTA is used as it is. Hostile runs with --airplane: a missing index
+// from the FASTA on the first long read and kept beside it; Hostile publishes no
+// prebuilt one. The build needs up to 14 GiB and bin/build_long_index.sh refuses
+// with less. That is an estimate: 1.6, 2.6 and 4.1 GiB measured on the first 192,
+// 384 and 767 Mb, extended to 3.2 Gb, and it was killed in a 12 GiB VM. An index
+// built elsewhere and put beside the FASTA is used as it is. Hostile runs with --airplane: a missing index
 // fails the run instead of being downloaded.
 //
 // On 50,000 human pairs, 103 (0.21%) stayed and 4 of 1,000 E. coli pairs were
@@ -59,14 +61,14 @@ process INDEX_LONG {
 
     input:
     path fasta
+    path build
 
     output:
     path 'human-t2t-hla-argos985.mmi'
 
     script:
-    // The name Hostile looks for beside the FASTA.
     """
-    minimap2 -x map-ont -t ${task.cpus} -d human-t2t-hla-argos985.mmi ${fasta}
+    bash ${build} ${fasta} ${task.cpus} ${task.memory.toGiga()}
     """
 }
 
@@ -152,7 +154,10 @@ workflow {
     }
 
     // Built only if the run has a long read.
-    INDEX_LONG(rows.long_read.take(1).map { file("${index}.fa.gz", checkIfExists: true) })
+    INDEX_LONG(
+        rows.long_read.take(1).map { file("${index}.fa.gz", checkIfExists: true) },
+        file("${projectDir}/bin/build_long_index.sh", checkIfExists: true)
+    )
     long_reads = rows.long_read.combine(INDEX_LONG.out).map { row, mmi ->
         tuple(row.sample, 'long_read', [file(row.fastq_1, checkIfExists: true)],
             bt2 + [file("${index}.fa.gz"), mmi])
