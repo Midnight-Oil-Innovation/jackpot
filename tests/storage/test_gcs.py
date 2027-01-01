@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import io
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 import requests
+from google.api_core.exceptions import BadRequest, Forbidden
 from google.auth.exceptions import RefreshError
 from google.resumable_media import DataCorruption
 
@@ -146,3 +148,50 @@ def test_credential_failure_surfaces_as_storage_error(
     # will not refresh is not a reachability problem, and pytest.raises accepts
     # any subclass, so nothing above pins which mapping ran.
     assert type(excinfo.value) is StorageError
+
+
+def _listing(versions: list[str], soft_deleted: list[str] | Exception) -> Mock:
+    """A client whose two listings answer as GCS documents them."""
+
+    def list_blobs(bucket, *, prefix, versions=False, soft_deleted=False):
+        assert versions != soft_deleted  # GCS refuses both at once
+        answer = names["soft_deleted" if soft_deleted else "versions"]
+        if isinstance(answer, Exception):
+            raise answer
+        return iter([SimpleNamespace(name=n) for n in answer if n.startswith(prefix)])
+
+    names = {"versions": versions, "soft_deleted": soft_deleted}
+    return Mock(list_blobs=list_blobs)
+
+
+NO_SOFT_DELETE_POLICY = BadRequest("The bucket has no soft delete policy")
+
+
+@pytest.mark.parametrize(
+    ("versions", "soft_deleted", "recoverable"),
+    [
+        (["a.fastq"], NO_SOFT_DELETE_POLICY, True),
+        ([], ["a.fastq"], True),
+        ([], NO_SOFT_DELETE_POLICY, False),
+        ([], [], False),
+        (["a.fastq.gz"], ["a.fastq.gz"], False),  # another object
+    ],
+)
+def test_noncurrent_and_soft_deleted_objects_are_recoverable(
+    versions, soft_deleted, recoverable
+) -> None:
+    """#503. New buckets soft-delete for seven days unless told otherwise."""
+    backend = _offline_backend()
+    backend._client = _listing(versions, soft_deleted)
+    assert backend.is_recoverable("a.fastq") is recoverable
+
+
+@pytest.mark.parametrize(
+    ("versions", "soft_deleted"),
+    [(BadRequest("malformed"), []), (Forbidden("no list"), []), ([], Forbidden("no list"))],
+)
+def test_a_listing_that_fails_is_not_an_answer(versions, soft_deleted) -> None:
+    backend = _offline_backend()
+    backend._client = _listing(versions, soft_deleted)
+    with pytest.raises(StorageError):
+        backend.is_recoverable("a.fastq")

@@ -298,6 +298,7 @@ def test_vacuum_keeps_an_object_another_sample_names(two_samples, monkeypatch, h
     _reference(staying, other_spelling, how)
     deleted = []
     monkeypatch.setattr(deletion, "file_exists", lambda bucket, key: True)
+    monkeypatch.setattr(deletion, "file_recoverable", lambda bucket, key: False)
     monkeypatch.setattr(deletion, "delete_file", lambda b, k: deleted.append(f"gs://{b}/{k}"))
     row = execute_query("SELECT * FROM samples WHERE id = :id", {"id": leaving["id"]})[0]
 
@@ -321,6 +322,7 @@ def test_vacuum_retry_keeps_an_object_registered_since_the_failure(two_samples, 
         raise deletion.StorageError("down")
 
     monkeypatch.setattr(deletion, "file_exists", lambda bucket, key: True)
+    monkeypatch.setattr(deletion, "file_recoverable", lambda bucket, key: False)
     monkeypatch.setattr(deletion, "delete_file", fail)
     row = execute_query("SELECT * FROM samples WHERE id = :id", {"id": leaving["id"]})[0]
     deletion.vacuum_sample(row, None, None, trigger="scheduled")

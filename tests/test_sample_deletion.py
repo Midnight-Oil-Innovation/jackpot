@@ -90,6 +90,7 @@ async def _request(client, pk, reason="consent withdrawn"):
 async def test_full_lifecycle_request_approve_vacuum(client, as_admin, monkeypatch):
     # No bucket is reachable here, and a delete that fails is not attested erased.
     monkeypatch.setattr(deletion, "file_exists", lambda bucket, key: True)
+    monkeypatch.setattr(deletion, "file_recoverable", lambda bucket, key: False)
     monkeypatch.setattr(deletion, "delete_file", lambda bucket, key: None)
     sid = "BCARE3-LIFE-01"
     _cleanup(sid)

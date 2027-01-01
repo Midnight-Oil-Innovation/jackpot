@@ -172,6 +172,21 @@ class S3StorageBackend(StorageBackend):
         except Exception as e:
             raise StorageError(str(e), key=key, backend=self.backend_name) from e
 
+    def is_recoverable(self, key: str) -> bool:
+        """Needs ``s3:ListBucketVersions``. Delete markers hold no bytes."""
+        _validate_key(key)
+        try:
+            pages = self._client.get_paginator("list_object_versions").paginate(
+                Bucket=self.bucket_name, Prefix=key
+            )
+            return any(v["Key"] == key for page in pages for v in page.get("Versions", []))
+        except EndpointConnectionError as e:
+            raise StorageBackendUnavailableError(str(e), key=key, backend=self.backend_name) from e
+        except ClientError as e:
+            raise self._classify_client_error(e, key) from e
+        except Exception as e:
+            raise StorageError(str(e), key=key, backend=self.backend_name) from e
+
     def stat(self, key: str) -> StorageObject:
         _validate_key(key)
         try:

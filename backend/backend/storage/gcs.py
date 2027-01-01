@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import BinaryIO
 
-from google.api_core.exceptions import Forbidden, GoogleAPIError, NotFound
+from google.api_core.exceptions import BadRequest, Forbidden, GoogleAPIError, NotFound
 from google.cloud import storage as gcs_module
 from requests.exceptions import RequestException
 
@@ -181,6 +181,32 @@ class GCSStorageBackend(StorageBackend):
         # caught above. Not fixed by passing retry=DEFAULT_RETRY: a DELETE with
         # no generation precondition is not idempotent, so the library gates it.
         except RequestException as e:
+            raise StorageBackendUnavailableError(str(e), key=key, backend=self.backend_name) from e
+        except Exception as e:
+            raise StorageError(str(e), key=key, backend=self.backend_name) from e
+
+    def is_recoverable(self, key: str) -> bool:
+        """Needs ``storage.objects.list``."""
+        _validate_key(key)
+
+        def listed(*, versions: bool | None = None, soft_deleted: bool | None = None) -> bool:
+            blobs = self._client.list_blobs(
+                self._bucket, prefix=key, versions=versions, soft_deleted=soft_deleted
+            )
+            return any(blob.name == key for blob in blobs)
+
+        try:
+            if listed(versions=True):
+                return True
+            try:
+                return listed(soft_deleted=True)
+            except BadRequest:
+                # How GCS answers for a bucket with no soft delete policy. The
+                # listing above differs only in that flag, and it was accepted.
+                return False
+        except Forbidden as e:
+            raise StoragePermissionError(str(e), key=key, backend=self.backend_name) from e
+        except GoogleAPIError as e:
             raise StorageBackendUnavailableError(str(e), key=key, backend=self.backend_name) from e
         except Exception as e:
             raise StorageError(str(e), key=key, backend=self.backend_name) from e

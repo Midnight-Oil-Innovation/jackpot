@@ -138,6 +138,21 @@ class StorageBackend(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    def is_recoverable(self, key: str) -> bool:
+        """Return True if any copy of the object can still be read or restored.
+
+        Covers the live object and what a delete leaves behind: noncurrent
+        versions, and soft-deleted objects. A backup outside the store is not
+        seen. Reads the object's own copies and not the bucket's settings, which
+        object-level credentials may not read and which say nothing about copies
+        made before the settings changed.
+
+        Raises:
+            StorageError: If the copies cannot be listed. That is no answer.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
     def stat(self, key: str) -> StorageObject:
         """Return metadata for an object.
 
