@@ -67,6 +67,8 @@ class AuditActions:
     CHANGE_MEMBER_ROLE = "CHANGE_MEMBER_ROLE"
     UPDATE_USER = "UPDATE_USER"
     SET_AUTO_SCRUB = "SET_AUTO_SCRUB"
+    # The scrubber queue moved a sample: launched its run, held it, or gave up (#498)
+    AUTO_SCRUB = "AUTO_SCRUB"
 
     # Domain whitelist
     ADD_WHITELIST_DOMAIN = "ADD_WHITELIST_DOMAIN"

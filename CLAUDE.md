@@ -568,12 +568,14 @@ they never write quality_status strings directly.
 - host_age and host_sex are conditional on source_type == "Human".
   Non-human source types can reach SUBMITTABLE without them.
 
-**18. `scrub_status = 'SKIPPED'` is only set in two places:**
-(1) `validator.py` — FASTA-only auto-skip (no raw reads, approved_by=SYSTEM).
-(2) The scrub override approval workflow — after Lab Director approval.
-Ingest endpoints must not set scrub_status = SKIPPED directly under any
-other circumstance. SRA-imported samples are also auto-SKIPPED by the
-validator with skip_reason = 'sra_imported'.
+**18. `scrub_status = 'SKIPPED'` is set in one place: `compute_scrub_status()`
+in `validator.py`, for a sample with no FASTQ among its files.**
+Ingest endpoints must not set `scrub_status = 'SKIPPED'` under any other
+circumstance, and there is no action that excuses a sample with reads from
+scrubbing: the override workflow this rule used to describe (a request a Lab
+Director approves, auto-denied after 48 hours) was never built, and its unused
+state machine was removed in #498. `scrub_status = 'COMPLETE'` is likewise set
+in one place, the scrubber run's result load in `result_loading.py`.
 
 **19. One CSV row = one sample. Files are associated via `file_detector.py`
 pairing logic, never by requiring per-file rows from the user.**
@@ -672,12 +674,18 @@ Never submit Nextflow tasks as GKE pod workloads. GKE runs only the
 Nextflow controller process (~2CPU/4GB) in the api-pool. All task compute
 is submitted to GCP Batch by Nextflow directly.
 
-**31. Bulk scrubber submissions use the queue — never submit all jobs at once.**
-When multiple samples arrive simultaneously (Globus batch, CSV upload),
-add all to the scrubber queue (scrub_status=PENDING). The
-`run_scrubber_queue_job()` background job controls concurrency via
-SCRUBBER_MAX_CONCURRENT. Never submit more than SCRUBBER_MAX_CONCURRENT
-scrubber GKE Jobs simultaneously.
+**31. Automatic scrubbing is opt-in per uploader and goes through the queue —
+never launch scrubber runs from an ingest endpoint.**
+Scrubbing is a pipeline. A person launches it, or the uploader turns on
+`PUT /api/v1/users/me/auto-scrub` and ingest marks each of their new samples
+`auto_scrub_status = 'QUEUED'` (`_insert_sample`, never from request data).
+`scrub_status = 'PENDING'` is not the queue: every sample with reads is
+`PENDING` until someone scrubs it. `run_scrubber_queue_job()` calls
+`auto_scrub.run_queue()`, which launches one run per queued sample through
+`launch_run()` as the uploader, so `pipeline:run` and `sample:read_detail` are
+asked again at launch time, and keeps at most `SCRUBBER_MAX_CONCURRENT`
+(`settings.scrubber_max_concurrent`, default 10) of its runs in flight. A
+failed run is not retried by the queue.
 
 **32. Scrubber GKE Jobs run on the scrubber-pool using spot nodes.**
 The scrubber Job manifest must include nodeSelector for scrubber-pool and

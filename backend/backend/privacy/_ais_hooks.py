@@ -23,8 +23,7 @@ class AISPrivacyHooks(Protocol):
 
     All hooks are optional; the Null default below provides safe behavior for
     Track 1 deployments. Concrete impls are wired via dependency injection on
-    the Track 1 primitive classes (Coarsener, DLPScanner, ScrubberOrchestrator,
-    DPBudgetLedger).
+    the Track 1 primitive classes (Coarsener, DLPScanner, DPBudgetLedger).
     """
 
     def dp_noise(

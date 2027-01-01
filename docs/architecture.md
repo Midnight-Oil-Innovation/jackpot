@@ -880,7 +880,7 @@ JACKPOT implements two PII protection gates at ingest, applied before any sample
 
 This implements WHO Principle 3's directive that *"human genomic data that may inadvertently be included in raw reads should be removed before submission to or release of the sequence on public databases."* No other pathogen genomic data-sharing platform in the surveyed landscape ships an integrated human read removal step.
 
-**Skip governance.** When the scrubber would take longer than 48 hours, governance review is required. The 48-hour threshold protects against the case where a single very-large sample blocks the entire ingest queue.
+**Who starts a scrub.** Scrubbing is a pipeline a person launches. A user may instead turn on automatic scrubbing for their own uploads (`PUT /api/v1/users/me/auto-scrub`: off by default, on until a date, or on with no end date); ingest then queues each of their new samples and a scheduled job launches the scrubber for it as that uploader, re-checking their permissions at launch time (#498). There is no action that excuses a sample with reads from scrubbing; the 48-hour skip-approval workflow this section used to describe was never built.
 
 **Metadata PII gate.** The GCP Cloud DLP scanner (`backend/backend/dlp_scanner.py`) runs on free-text metadata fields and blocks samples containing PII/PHI before storage. Standard `FIELD_EXCEPTIONS` allow known-good PII (e.g., `pi_name` is a researcher name, not patient PII). The scanner is disabled (`DLP_ENABLED=false`) for local development to avoid the GCP Cloud DLP API dependency. In production deployments, DLP is on by default.
 

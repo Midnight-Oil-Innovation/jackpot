@@ -51,11 +51,14 @@ When a Globus deposit brings in 100 samples simultaneously, submitting 100
 GKE Jobs at once would spike cost unpredictably. Instead, a scrubber job
 queue in the database controls concurrency:
 
-- All pending scrubber jobs enter the queue as scrub_status=PENDING
+- A sample enters the queue only if its uploader turned automatic scrubbing
+  on: ingest marks it `auto_scrub_status = 'QUEUED'` (#498). `scrub_status =
+  'PENDING'` alone queues nothing
 - `run_scrubber_queue_job()` in backend/jobs.py fires every minute
-- Checks how many scrubber jobs are currently IN_PROGRESS
-- If below the concurrency limit (default=10, configurable), promotes
-  the next PENDING samples to IN_PROGRESS and submits their GKE Jobs
+- Counts the samples whose queued run is still in flight (`RUNNING`)
+- If below the concurrency limit (default=10, configurable), launches the
+  scrubber pipeline for the next queued samples, one run each, as the
+  uploader and on the execution profile a launch by hand would resolve
 - Runs via APScheduler locally, Cloud Scheduler in production
 - Concurrency limit configurable via SCRUBBER_MAX_CONCURRENT env var
 

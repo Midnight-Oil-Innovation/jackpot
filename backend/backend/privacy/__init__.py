@@ -2,7 +2,6 @@
 
 Track 1 — operational privacy primitives:
 - Coarsening at output boundary (k-anonymity-style generalization)
-- HRRT scrubber orchestration at ingest
 - GCP DLP scanning at metadata write
 - DP budget ledger placeholder
 
@@ -29,13 +28,6 @@ from backend.privacy.dlp import (
     DLPFinding,
     DLPScanner,
 )
-from backend.privacy.scrubber import (
-    SCRUBBER_MAX_CONCURRENT,
-    SCRUBBER_SKIP_TTL_HOURS,
-    ScrubberOrchestrator,
-    ScrubberRunRecord,
-    ScrubberState,
-)
 
 __all__ = [
     # Track 2 hook surface
@@ -47,12 +39,6 @@ __all__ = [
     # Track 1 - DLP
     "DLPFinding",
     "DLPScanner",
-    # Track 1 - scrubber
-    "SCRUBBER_MAX_CONCURRENT",
-    "SCRUBBER_SKIP_TTL_HOURS",
-    "ScrubberOrchestrator",
-    "ScrubberRunRecord",
-    "ScrubberState",
     # Track 1 - budget
     "DPBudgetLedger",
     "DPBudgetLedgerEntry",

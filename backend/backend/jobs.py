@@ -19,6 +19,7 @@ from pathlib import Path
 from time import monotonic
 from urllib.parse import urlparse
 
+from backend import auto_scrub
 from backend.audit import AuditActions, log_audit
 from backend.authz.reseed import sync_sample_access_grants
 from backend.config import get_settings
@@ -70,12 +71,10 @@ PROMOTE_CHUNK_SIZE = 8 * 1024 * 1024
 
 
 async def run_scrubber_queue_job() -> None:
-    """
-    Auto-deny scrub override requests pending for > 48 hours.
-    Conservative default: if Lab Director doesn't decide, scrubber runs.
-    Implement fully when scrub override workflow is built (Month 2).
-    """
-    logger.info("run_scrubber_queue_job: not yet implemented")
+    """Launch scrubber runs for samples whose uploader opted in (#498)."""
+    counts = await asyncio.to_thread(auto_scrub.run_queue)
+    if counts:
+        logger.info("run_scrubber_queue_job: %s", counts)
 
 
 async def run_access_request_job() -> None:

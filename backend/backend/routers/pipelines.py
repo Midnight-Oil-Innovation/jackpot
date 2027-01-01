@@ -917,8 +917,16 @@ def launch_pipeline(
     request: Request,
     db=Depends(get_db_dep),  # noqa: B008
 ):
-    user = get_current_user(request)
+    return launch_run(payload, get_current_user(request), db)
 
+
+def launch_run(payload: LaunchRequest, user: dict, db: Any) -> Any:
+    """Launch ``payload`` as ``user``: every check and every write of a launch.
+
+    The route calls it with the caller. The automatic-scrubbing queue calls it
+    with the uploader, outside a request, so that a queued run is refused for
+    exactly the reasons the same launch made by hand would be.
+    """
     lab_id, catalog, sample_rows, sample_pks, err = _authorize_and_resolve_launch_inputs(
         payload, user, db
     )

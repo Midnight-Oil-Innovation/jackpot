@@ -6,6 +6,9 @@ logger = logging.getLogger(__name__)
 
 
 class NotificationEvents:
+    # Automatic scrubbing (#498): a queued sample was held, refused or failed
+    AUTO_SCRUB_NOT_RUN = "AUTO_SCRUB_NOT_RUN"
+
     # Scrub override
     SCRUB_SKIP_REQUESTED = "SCRUB_SKIP_REQUESTED"
     SCRUB_SKIP_APPROVED = "SCRUB_SKIP_APPROVED"

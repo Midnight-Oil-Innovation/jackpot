@@ -22,10 +22,6 @@ Wraps the existing `host_age_range`, location, and date generalization helpers. 
 
 The `synthetic_substitute` hook activates when a result set falls below the configured k threshold and the tenant policy enables synthetic padding — Track 1 default returns the records unchanged; Track 2 pads with synthetic surrogates preserving distributional properties.
 
-### `scrubber.py` — HRRT scrubber orchestration interface
-
-Python-side orchestrator for `ingest_scrubber.nf`. Submission, state polling, the 6-state lifecycle (PENDING / IN_PROGRESS / COMPLETE / FAILED / SKIPPED / PENDING_APPROVAL), 48h skip governance, `SCRUBBER_MAX_CONCURRENT=10` concurrency control. Delegates Nextflow invocation to the existing pipeline launcher.
-
 ### `dlp.py` — GCP Cloud DLP scanner
 
 Wraps the existing `dlp_scanner.py` — dynamic free-text field discovery, `FIELD_EXCEPTIONS` for fields where PII is expected by schema design, LIKELY threshold for findings, `DLP_ENABLED=false` bypass for local dev and laptop deployment.
@@ -103,7 +99,6 @@ No changes to the Track 1 modules. The hooks are the seam.
 `tests/privacy/` mirrors this layout:
 
 - `test_coarsening.py` — wrap-and-delegate, k-threshold synthetic-substitute hook invocation, default policy, age/location/date helpers
-- `test_scrubber.py` — 6-state lifecycle transitions, 48h skip TTL, concurrency cap, `expire_stale_skip_requests` reaper
 - `test_dlp.py` — wrap-and-delegate, `DLP_ENABLED=false` bypass, `FIELD_EXCEPTIONS` handling, runtime field-exception registration
 - `test_budget.py` — ledger append, per-requester filtering, hook invocation order (`dp_noise` then `track_dp_budget` then append)
 - `test_ais_hooks.py` — `NullAISPrivacyHooks` satisfies the `AISPrivacyHooks` Protocol, raise/passthrough/identity behaviors

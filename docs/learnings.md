@@ -4597,3 +4597,39 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - Until the queue job lands, a `QUEUED` sample stays `QUEUED` and nothing scrubs it.
 - The setting route has no `user_id` in its path on purpose. An administrator cannot set it for someone else, and `PATCH /users/{id}` does not accept the fields.
 - `register` sets `scrub_status = 'PENDING'` for every sample, FASTA-only ones included, so those are queued too; the scrubber's own compatibility check is what will refuse them.
+
+---
+
+## The scrubber queue launches as the uploader — 2026-12-31
+**What was built:** `run_scrubber_queue_job` now calls `auto_scrub.run_queue()`, which launches one scrubber run for each sample its uploader opted in, as that uploader, with at most `SCRUBBER_MAX_CONCURRENT` of its runs in flight (#498, second part). The unused skip state machine in `privacy/scrubber.py` is gone and Critical Rules 18 and 31 describe the code.
+**Key decisions:**
+- **The job does not decide who may launch. It calls the launch.** `POST /pipelines/launch` became a two-line route over `launch_run(payload, user, db)`, and the queue calls the same function with the uploader's user row. So `pipeline:run` at the project, `sample:read_detail` on the sample, the catalog scope, the compatibility gate and the reference-data check are the ones a launch by hand gets, asked when the job runs and not when the sample was uploaded. A second implementation of those checks in the job would have been a second predicate to keep in step (Rule 73); there is none.
+- **A permission check outside a request has no caller, so the job names one.** The user row is loaded by `auto_scrub_by_id`, and only if the account is still active. `test_an_uploader_who_lost_their_access_gets_no_run_and_the_sample_says_why` fails if the job launches as anyone else (checked by making it launch as user 1).
+- **"Not yet" and "no" are different answers.** A missing reference database, an unreachable cluster, or no scrubber offered to the project holds the sample (`HELD`) and the next tick asks again. Anything else a launch refuses is final (`REFUSED`). A run that ends without scrubbing the sample is `FAILED` and is not launched again: one attempt, then a person decides.
+- **The sample says why, once.** `auto_scrub_detail` carries the reason, the uploader gets one notification per change of answer, and an audit row (`AUTO_SCRUB`, no actor, `on_behalf_of` the uploader) records each move. A held sample asked again with the same answer writes nothing, which is what makes a second tick a no-op.
+- **The held reason is not the launch message.** The launch's reference-data error includes the host's reference directory, which is right for the person at the terminal and wrong on a field everyone who can read the sample sees. The queue stores the database names only.
+- **One sample per run and per transaction.** A failure costs one sample, and an unexpected exception marks that sample `REFUSED` so it cannot block the ones behind it. An advisory lock serializes the launches of two API processes so they cannot both count the same free slot.
+- **Which scrubber.** The newest active catalog row whose pipeline is the in-repo scrubber, preferring one scoped to the project, then to its lab, then shared.
+**Watch out for:**
+- The cap counts the queue's own runs. A scrubber run launched by hand is not counted, and a sample someone scrubs by hand while it is queued becomes `DONE` without a queued run.
+- `override_soft_warnings` is true for a queued launch: nobody is there to answer a soft warning. The warnings are still recorded on the run.
+- On a local profile the runner starts one run at a time, so "in flight" mostly means queued behind it.
+- `REQUEST_SCRUB_SKIP` and its sibling audit and notification constants are still defined and still unused.
+- `docs/platform_landscape.md` and parts of `docs/architecture.md` still describe a six-state scrubber lifecycle and `ingest_scrubber.nf`. Neither exists; the scrubber is `pipelines/nextflow/scrubber`.
+**ASCII diagram:**
+
+    PUT /users/me/auto-scrub ──▶ users.auto_scrub (+ _until)
+                                       │ read once, at ingest
+    upload / register / csv ──▶ _insert_sample ──▶ samples.auto_scrub_status = QUEUED
+                                                   samples.auto_scrub_by_id  = uploader
+                                       │ every minute
+    run_scrubber_queue_job ──▶ auto_scrub.run_queue
+                                 │  load uploader (active?)
+                                 ▼
+                          launch_run(payload, uploader, db)   ◀── POST /pipelines/launch (caller)
+                                 │ 201            │ not yet        │ no
+                                 ▼                ▼                ▼
+                              RUNNING           HELD            REFUSED
+                                 │ run ends
+                        scrubbed ▼ not scrubbed
+                           DONE     FAILED

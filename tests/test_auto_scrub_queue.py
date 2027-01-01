@@ -1,0 +1,240 @@
+"""Ticket #498 — the queue scrubs what its uploader opted in, as that uploader.
+
+Seam: the HTTP API for the setting and the upload, then the scheduler jobs
+(``auto_scrub.run_queue`` and ``run_local_queue``) with a stub ``nextflow``.
+The job launches through the same code a person's launch does, so the uploader's
+``pipeline:run`` and ``sample:read_detail`` are asked again when it runs.
+"""
+
+# ruff: noqa: F811 — the fixtures imported below are used as arguments
+from __future__ import annotations
+
+import pytest
+from test_local_pipeline_runner import (  # noqa: F401
+    _clean_local_runs,
+    _drive,
+    _upload,
+    local_dirs,
+)
+from test_scrubber_run import INDEX, _sample, catalog, stub_nextflow  # noqa: F401
+from test_unscrubbed_read_for_members import member  # noqa: F401
+
+from backend import auto_scrub, jobs
+from backend.config import get_settings
+from backend.database import execute_query, execute_write
+
+SETTING = "/api/v1/users/me/auto-scrub"
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch, local_dirs):
+    # The seeded scrubber needs a reference nobody installed here.
+    monkeypatch.setenv("JACKPOT_REFERENCE_DATA_DIR", str(local_dirs / "refdata"))
+    get_settings.cache_clear()
+    yield
+    execute_write("UPDATE users SET auto_scrub = FALSE, auto_scrub_until = NULL RETURNING id")
+    execute_write("DELETE FROM notifications WHERE event_type = 'AUTO_SCRUB_NOT_RUN'")
+    execute_write(
+        "UPDATE samples SET auto_scrub_status = NULL, auto_scrub_by_id = NULL "
+        "WHERE auto_scrub_status IS NOT NULL RETURNING id"
+    )
+
+
+async def _opted_in_upload(client, valid_human_sample) -> str:
+    resp = await client.put(SETTING, json={"enabled": True, "until": None})
+    assert resp.status_code == 200, resp.text
+    return await _upload(client, valid_human_sample)
+
+
+def _runs(sample_id: str) -> list[dict]:
+    return execute_query(
+        "SELECT r.run_id, r.status, r.launched_by_id FROM pipeline_runs r "
+        "JOIN samples s ON s.id = ANY(r.sample_ids) WHERE s.sample_id = :s ORDER BY r.id",
+        {"s": sample_id},
+    )
+
+
+def _notices(user_id: int) -> list[str]:
+    rows = execute_query(
+        "SELECT body FROM notifications WHERE recipient_id = :u "
+        "AND event_type = 'AUTO_SCRUB_NOT_RUN' ORDER BY id",
+        {"u": user_id},
+    )
+    return [r["body"] for r in rows]
+
+
+async def test_an_opted_in_upload_is_scrubbed_with_nobody_launching_a_run(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    catalog("scrubber")
+    sample_id = await _opted_in_upload(client, valid_human_sample)
+
+    auto_scrub.run_queue()
+
+    [run] = _runs(sample_id)
+    me = (await client.get("/api/v1/users/me")).json()["data"]["id"]
+    assert run["launched_by_id"] == me
+    sample = await _sample(client, sample_id)
+    assert (sample["auto_scrub_status"], sample["auto_scrub_run_id"]) == ("RUNNING", run["run_id"])
+
+    assert (await _drive(client, run["run_id"]))["status"] == "COMPLETED"
+    auto_scrub.run_queue()
+
+    sample = await _sample(client, sample_id)
+    assert (sample["scrub_status"], sample["auto_scrub_status"]) == ("COMPLETE", "DONE")
+    assert len(_runs(sample_id)) == 1
+
+
+async def test_an_upload_with_the_setting_off_is_left_alone(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    catalog("scrubber")
+    sample_id = await _upload(client, valid_human_sample)
+
+    auto_scrub.run_queue()
+
+    assert _runs(sample_id) == []
+
+
+async def test_a_queued_sample_is_scrubbed_after_the_setting_is_turned_off(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    catalog("scrubber")
+    sample_id = await _opted_in_upload(client, valid_human_sample)
+    await client.put(SETTING, json={"enabled": False, "until": None})
+
+    auto_scrub.run_queue()
+
+    assert len(_runs(sample_id)) == 1
+
+
+async def test_running_the_job_twice_changes_nothing_the_second_time(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    catalog("scrubber")
+    sample_id = await _opted_in_upload(client, valid_human_sample)
+    auto_scrub.run_queue()
+    before = (
+        await _sample(client, sample_id),
+        _runs(sample_id),
+        execute_query("SELECT count(*) AS n FROM audit_log WHERE action = 'AUTO_SCRUB'"),
+    )
+
+    auto_scrub.run_queue()
+
+    assert before == (
+        await _sample(client, sample_id),
+        _runs(sample_id),
+        execute_query("SELECT count(*) AS n FROM audit_log WHERE action = 'AUTO_SCRUB'"),
+    )
+
+
+async def test_no_more_than_the_configured_number_of_runs_are_in_flight(
+    client, valid_human_sample, stub_nextflow, catalog, monkeypatch
+):
+    catalog("scrubber")
+    monkeypatch.setenv("SCRUBBER_MAX_CONCURRENT", "1")
+    get_settings.cache_clear()
+    first = await _opted_in_upload(client, valid_human_sample)
+    second = await _upload(client, valid_human_sample)
+
+    auto_scrub.run_queue()
+    auto_scrub.run_queue()
+
+    assert [len(_runs(first)), len(_runs(second))] == [1, 0]
+    assert (await _sample(client, second))["auto_scrub_status"] == "QUEUED"
+
+    await _drive(client, _runs(first)[0]["run_id"])
+    auto_scrub.run_queue()
+
+    assert len(_runs(second)) == 1
+
+
+@pytest.mark.parametrize("lost", ["grants", "account"])
+async def test_an_uploader_who_lost_their_access_gets_no_run_and_the_sample_says_why(
+    client, valid_human_sample, stub_nextflow, catalog, member, lost
+):
+    catalog("scrubber")
+    uploader = member("Lab Collaborator")
+    sample_id = await _opted_in_upload(client, valid_human_sample)
+    if lost == "grants":
+        execute_write(
+            "DELETE FROM authz_capability_grants WHERE principal_id = :p", {"p": str(uploader)}
+        )
+    else:
+        execute_write(
+            "UPDATE users SET is_active = FALSE WHERE id = :u RETURNING id", {"u": uploader}
+        )
+
+    auto_scrub.run_queue()
+    auto_scrub.run_queue()
+
+    assert _runs(sample_id) == []
+    row = execute_query(
+        "SELECT auto_scrub_status, auto_scrub_detail, scrub_status FROM samples "
+        "WHERE sample_id = :s",
+        {"s": sample_id},
+    )[0]
+    assert (row["auto_scrub_status"], row["scrub_status"]) == ("REFUSED", "PENDING")
+    assert row["auto_scrub_detail"]
+    assert _notices(uploader) == [row["auto_scrub_detail"]]
+    execute_write("DELETE FROM notifications WHERE recipient_id = :u", {"u": uploader})
+    execute_write(
+        "DELETE FROM sample_files WHERE sample_id_fk IN "
+        "(SELECT id FROM samples WHERE sample_id = :s)",
+        {"s": sample_id},
+    )
+    execute_write("DELETE FROM samples WHERE sample_id = :s", {"s": sample_id})
+
+
+async def test_with_the_reference_missing_the_sample_is_held_until_it_can_run(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    """Only the seeded scrubber is offered, and its human reference is not installed."""
+    sample_id = await _opted_in_upload(client, valid_human_sample)
+    me = (await client.get("/api/v1/users/me")).json()["data"]["id"]
+
+    auto_scrub.run_queue()
+    auto_scrub.run_queue()
+
+    sample = await _sample(client, sample_id)
+    assert sample["auto_scrub_status"] == "HELD"
+    assert sample["auto_scrub_detail"] == f"Reference database not installed: {INDEX}."
+    assert _runs(sample_id) == []
+    assert _notices(me) == [sample["auto_scrub_detail"]]  # told once, not every minute
+
+    catalog("scrubber")  # a scrubber that can run is now offered
+    auto_scrub.run_queue()
+
+    sample = await _sample(client, sample_id)
+    assert (sample["auto_scrub_status"], sample["auto_scrub_detail"]) == ("RUNNING", None)
+    assert len(_runs(sample_id)) == 1
+
+
+async def test_a_failed_scrub_is_surfaced_and_not_tried_again(
+    client, valid_human_sample, local_dirs, catalog, monkeypatch
+):
+    catalog("scrubber")
+    monkeypatch.setenv("PATH", str(local_dirs))  # no nextflow: the run fails
+    sample_id = await _opted_in_upload(client, valid_human_sample)
+    me = (await client.get("/api/v1/users/me")).json()["data"]["id"]
+    auto_scrub.run_queue()
+    [run] = _runs(sample_id)
+    assert (await _drive(client, run["run_id"]))["status"] == "FAILED"
+
+    auto_scrub.run_queue()
+    auto_scrub.run_queue()
+
+    sample = await _sample(client, sample_id)
+    assert (sample["scrub_status"], sample["auto_scrub_status"]) == ("PENDING", "FAILED")
+    assert run["run_id"] in sample["auto_scrub_detail"]
+    assert len(_runs(sample_id)) == 1
+    assert _notices(me) == [sample["auto_scrub_detail"]]
+
+
+async def test_the_scheduled_job_runs_the_queue(monkeypatch):
+    """Canary: the other tests call ``run_queue`` themselves."""
+    calls = []
+    monkeypatch.setattr(auto_scrub, "run_queue", lambda: calls.append(1))
+    await jobs.run_scrubber_queue_job()
+    assert calls == [1]
