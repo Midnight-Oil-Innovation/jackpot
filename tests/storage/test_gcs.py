@@ -164,15 +164,11 @@ def _listing(versions: list[str], soft_deleted: list[str] | Exception) -> Mock:
     return Mock(list_blobs=list_blobs)
 
 
-NO_SOFT_DELETE_POLICY = BadRequest("The bucket has no soft delete policy")
-
-
 @pytest.mark.parametrize(
     ("versions", "soft_deleted", "recoverable"),
     [
-        (["a.fastq"], NO_SOFT_DELETE_POLICY, True),
+        (["a.fastq"], [], True),
         ([], ["a.fastq"], True),
-        ([], NO_SOFT_DELETE_POLICY, False),
         ([], [], False),
         (["a.fastq.gz"], ["a.fastq.gz"], False),  # another object
     ],
@@ -188,7 +184,13 @@ def test_noncurrent_and_soft_deleted_objects_are_recoverable(
 
 @pytest.mark.parametrize(
     ("versions", "soft_deleted"),
-    [(BadRequest("malformed"), []), (Forbidden("no list"), []), ([], Forbidden("no list"))],
+    [
+        (Forbidden("no list"), []),
+        ([], Forbidden("no list")),
+        # The bucket has no soft delete policy now. Objects soft-deleted while it
+        # had one are kept until their retention ends, so this is not "none".
+        ([], BadRequest("no soft delete policy")),
+    ],
 )
 def test_a_listing_that_fails_is_not_an_answer(versions, soft_deleted) -> None:
     backend = _offline_backend()

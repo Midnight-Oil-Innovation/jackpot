@@ -148,9 +148,12 @@ def test_a_versioned_bucket_keeps_a_deleted_object_recoverable(
 
     assert backend.exists("a.fastq") is False
     assert backend.is_recoverable("a.fastq") is True
-    for version in s3.list_object_versions(Bucket=minio_bucket)["Versions"]:
+    left = s3.list_object_versions(Bucket=minio_bucket)
+    for version in left["Versions"]:
         s3.delete_object(Bucket=minio_bucket, Key="a.fastq", VersionId=version["VersionId"])
-    assert backend.is_recoverable("a.fastq") is False
+    assert backend.is_recoverable("a.fastq") is False  # with the delete marker still there
+    for marker in left["DeleteMarkers"]:  # or the fixture cannot delete the bucket
+        s3.delete_object(Bucket=minio_bucket, Key="a.fastq", VersionId=marker["VersionId"])
 
 
 def test_a_denied_version_listing_surfaces_as_storage_error() -> None:

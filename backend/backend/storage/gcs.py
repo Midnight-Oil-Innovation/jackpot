@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import BinaryIO
 
-from google.api_core.exceptions import BadRequest, Forbidden, GoogleAPIError, NotFound
+from google.api_core.exceptions import Forbidden, GoogleAPIError, NotFound
 from google.cloud import storage as gcs_module
 from requests.exceptions import RequestException
 
@@ -196,14 +196,10 @@ class GCSStorageBackend(StorageBackend):
             return any(blob.name == key for blob in blobs)
 
         try:
-            if listed(versions=True):
-                return True
-            try:
-                return listed(soft_deleted=True)
-            except BadRequest:
-                # How GCS answers for a bucket with no soft delete policy. The
-                # listing above differs only in that flag, and it was accepted.
-                return False
+            # A bucket with no soft delete policy answers the second with 400.
+            # That is no answer: what was soft-deleted under an earlier policy
+            # is kept until its retention ends.
+            return listed(versions=True) or listed(soft_deleted=True)
         except Forbidden as e:
             raise StoragePermissionError(str(e), key=key, backend=self.backend_name) from e
         except GoogleAPIError as e:
