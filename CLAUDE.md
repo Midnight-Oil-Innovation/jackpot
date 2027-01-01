@@ -57,14 +57,16 @@ the Current Baseline section documents for the test count.
 
 ### Before Starting Any Work
 
-1. Read `docs/pipeline_spec.md` — the working spec. It defines what is being
-   built, in what order, and what is frozen. For architecture read
+1. Read issue #505 — the active spec, file ownership and provable erasure. It
+   defines what is being built and in what order. `docs/pipeline_spec.md`
+   (issue #451, closed) still records the pipeline, screening and detection
+   decisions, the merge rules and what is frozen. For architecture read
    `docs/architecture.md`; for why a decision was made read `docs/adr/`; for
    what a term means read `CONTEXT.md`. (`spec.md` was demoted to a redirect
    stub on 2026-08-28 — it is no longer the specification.)
-2. Find the next task in GitHub Issues. The spec is issue #451 and its
-   sub-issues are the tickets, labelled `ready-for-agent` and numbered `01`
-   to `20` in their titles. Take the lowest-numbered open one with no open
+2. Find the next task in GitHub Issues. The spec is issue #505 and its
+   sub-issues are the tickets, numbered `01` to `12b` in their titles. Take
+   the lowest-numbered open one labelled `ready-for-agent` with no open
    blocker and no assignee, and assign it to yourself as your first write (`docs/agents/issue-tracker.md`, frontier query) and read its
    **Merge** section first: it says whether you merge it or it is a security
    stop the maintainer approves. Since 2026-12-29 `todo.md` and
