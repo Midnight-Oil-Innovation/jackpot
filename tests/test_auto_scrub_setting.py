@@ -74,13 +74,20 @@ async def test_a_setting_whose_end_date_has_passed_reads_as_off(client):
 @pytest.mark.asyncio
 async def test_the_change_is_audited(client):
     me = await _me(client)
-    await client.put(SETTING, json={"enabled": True, "until": None})
+    last = execute_query("SELECT COALESCE(max(id), 0) AS id FROM audit_log")[0]["id"]
+    resp = await client.put(SETTING, json={"enabled": True, "until": None})
+    assert resp.status_code == 200, resp.text
     rows = execute_query(
-        "SELECT after_state FROM audit_log WHERE action = 'SET_AUTO_SCRUB' AND actor_id = :id "
-        "ORDER BY id DESC LIMIT 1",
-        {"id": me},
+        "SELECT before_state, after_state FROM audit_log "
+        "WHERE action = 'SET_AUTO_SCRUB' AND actor_id = :me AND id > :last",
+        {"me": me, "last": last},
     )
-    assert rows and rows[0]["after_state"] == {"enabled": True, "until": None}
+    assert rows == [
+        {
+            "before_state": {"enabled": False, "until": None},
+            "after_state": {"enabled": True, "until": None},
+        }
+    ]
 
 
 # ── the mark an upload leaves on its sample ──────────────────────────────────
