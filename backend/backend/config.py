@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     ncbi_api_key: str = ""
     jackpot_api_token: str = ""
     scheduler_enabled: bool = True
+    # The most scrubber runs the automatic-scrubbing queue keeps in flight (#498).
+    scrubber_max_concurrent: int = 10
     cors_origins: Annotated[list[str], NoDecode] = [
         "http://localhost:8501",
         "http://localhost:4200",

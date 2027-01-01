@@ -284,10 +284,7 @@ running them twice produces the same result as running them once.
 
 ```python
 async def run_scrubber_queue_job() -> None:
-    """
-    Auto-deny scrub override requests that have been pending for > 48 hours.
-    Conservative default: if Lab Director doesn't decide, scrubber runs.
-    """
+    """Launch scrubber runs for samples whose uploader opted in (#498)."""
 
 async def run_access_request_job() -> None:
     """

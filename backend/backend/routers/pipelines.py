@@ -917,8 +917,16 @@ def launch_pipeline(
     request: Request,
     db=Depends(get_db_dep),  # noqa: B008
 ):
-    user = get_current_user(request)
+    return launch_run(payload, get_current_user(request), db)
 
+
+def launch_run(payload: LaunchRequest, user: dict, db: Any) -> Any:
+    """Launch ``payload`` as ``user``: every check and every write of a launch.
+
+    The route calls it with the caller. The automatic-scrubbing queue calls it
+    with the uploader, outside a request, so that a queued run is refused for
+    exactly the reasons the same launch made by hand would be.
+    """
     lab_id, catalog, sample_rows, sample_pks, err = _authorize_and_resolve_launch_inputs(
         payload, user, db
     )
@@ -980,18 +988,6 @@ def launch_pipeline(
         db,
     )
 
-    # A local run is picked up from the queue by local_runner.run_local_queue.
-    if launcher_type != "local":
-        submit_to_batch(
-            run_id=run_id,
-            pipeline_uri=catalog.get("pipeline_uri") or catalog["pipeline_name"],
-            pipeline_version=catalog.get("pipeline_version"),
-            pipeline_profile=(profile.name if profile else catalog.get("default_profile")),
-            config_path=config_path,
-            work_dir=work_dir,
-            result_uri=result_uri,
-        )
-
     _log_launch_audit(
         user,
         run_id,
@@ -1004,6 +1000,20 @@ def launch_pipeline(
         launch_metadata_extra,
         db,
     )
+
+    # Submitted last, after every write of the launch: a write that fails takes
+    # the run row with it, and a job already submitted would run on untracked.
+    # A local run is picked up from the queue by local_runner.run_local_queue.
+    if launcher_type != "local":
+        submit_to_batch(
+            run_id=run_id,
+            pipeline_uri=catalog.get("pipeline_uri") or catalog["pipeline_name"],
+            pipeline_version=catalog.get("pipeline_version"),
+            pipeline_profile=(profile.name if profile else catalog.get("default_profile")),
+            config_path=config_path,
+            work_dir=work_dir,
+            result_uri=result_uri,
+        )
 
     response_payload: dict[str, Any] = {
         "run_id": run_id,
