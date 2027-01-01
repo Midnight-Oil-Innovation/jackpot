@@ -1017,6 +1017,49 @@ async def test_a_retry_that_finds_the_object_gone_does_not_attest_it_erased(
     assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
 
 
+async def test_a_failed_existence_check_does_not_stop_the_delete(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    """Credentials may allow the delete and not the look. Erase, and claim nothing."""
+    pk = _pk(await _upload(client, valid_human_sample))
+    uri, exists = _stored_object(f"long/{uuid.uuid4()}.fastq.gz")
+    _long_read_row(pk, uri)
+
+    def refuse(bucket, key):
+        raise StorageError("forbidden")
+
+    monkeypatch.setattr(deletion, "file_exists", refuse)
+
+    report = await _vacuum(client, pk)
+
+    assert not exists()
+    assert report["storage_delete_retry_pending"] is False
+    assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
+
+
+@pytest.mark.parametrize("how", ["symlinked", "hardlinked"])
+async def test_a_linked_run_output_no_row_names_is_not_attested_erased(
+    client, valid_human_sample, stub_nextflow, catalog, tmp_path, how
+):
+    """#489. Only the run knows this file, so only the run can report it."""
+    sample_id = await _upload(client, valid_human_sample)
+    run = await _drive(client, await _launch(client, sample_id, pipeline_id=catalog("scrubber")))
+    assert run["status"] == "COMPLETED", run["log_tail"]
+    output = Path(run["result_uri"]) / "scrub" / f"{sample_id}.scrub.json"
+    kept = tmp_path / "kept.json"
+    if how == "hardlinked":
+        os.link(output, kept)
+    else:
+        output.rename(kept)
+        output.symlink_to(kept)
+
+    report = await _vacuum(client, _pk(sample_id))
+
+    assert (output.is_symlink() or output.exists(), kept.is_file()) == (False, True)
+    assert report["run_outputs_not_found"] == [run["run_id"]]
+    assert report["content_erased"] is False
+
+
 @pytest.mark.parametrize("how", ["symlinked", "hardlinked", "moved"])
 async def test_a_cleaned_read_in_managed_storage_that_left_its_bytes_is_not_attested(
     client, valid_human_sample, stub_nextflow, catalog, tmp_path, monkeypatch, how

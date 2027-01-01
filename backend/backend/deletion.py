@@ -386,24 +386,29 @@ def _delete_storage_uri(uri: str) -> str:
     """Delete what ``uri`` names and say what that proves about its bytes.
 
     ``"deleted"``: they were here and this call erased them. ``"unaccounted"``:
-    nothing was here, or another hardlink still holds them. ``"failed"``: try
+    nothing was seen here, or another hardlink still holds them. ``"failed"``: try
     again. ``"skipped"``: neither a bucket object nor a file inside managed local
     storage once symlinks are resolved, so not ours to delete.
     """
     target = object_of(uri)
     try:
         if not isinstance(target, str):
-            # Backends call deleting a missing object a success, so look first.
-            existed = file_exists(*target)
+            # Backends call deleting a missing object a success, so look first. A
+            # look that fails must not stop the delete; it only proves nothing.
+            try:
+                existed = file_exists(*target)
+            except StorageError:
+                logger.warning("vacuum: could not check %s before deleting it", uri)
+                existed = False
             delete_file(*target)
             return "deleted" if existed else "unaccounted"
         path, root = local_path_of(uri), get_settings().local_storage_root
         if path and root:
-            managed = Path(root).expanduser().resolve()
-            if Path(path) != managed and Path(path).is_relative_to(managed):
+            file, managed = Path(path), Path(root).expanduser().resolve()
+            if file != managed and file.is_relative_to(managed):
                 try:
-                    only_name = Path(path).lstat().st_nlink == 1
-                    Path(path).unlink()
+                    only_name = file.lstat().st_nlink == 1
+                    file.unlink()
                 except FileNotFoundError:
                     only_name = False
                 Path(f"{path}.jackpot-meta").unlink(missing_ok=True)
@@ -543,7 +548,7 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str], set[s
     Returns ``(run ids cleared, run ids whose files are unaccounted for, paths
     of the files this call erased)``. The second must not be reported as erased:
     a run that started, whatever became of it, may have written files that now
-    live elsewhere when its directories are missing. A run whose nextflow
+    live elsewhere when its directories are missing or an output is a link. A run whose nextflow
     finished cleanly (completed, or failed only at loading) also published every
     file of this sample, so each one is expected.
     """
@@ -588,13 +593,15 @@ def _remove_run_outputs(sample: dict, conn) -> tuple[list[str], list[str], set[s
                 or published
                 and outputs_missing(root, sample["sample_id"], pipeline)
             )
-            (unaccounted if missing else cleared).append(run["run_id"])
             for file in files:
                 # Only a file's one name takes its bytes with it: not a link, and
                 # not a file already gone, which may only have been moved.
-                if file.is_file() and not file.is_symlink() and file.stat().st_nlink == 1:
+                if file.is_symlink() or (file.is_file() and file.stat().st_nlink > 1):
+                    missing = True
+                elif file.is_file():
                     erased.add(str(file.resolve()))
                 file.unlink(missing_ok=True)
+            (unaccounted if missing else cleared).append(run["run_id"])
             for directory in ([root / "multiqc"] if root else []) + [Path(run["work_dir"])]:
                 if directory.exists():
                     shutil.rmtree(directory)
