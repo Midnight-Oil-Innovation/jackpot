@@ -10,15 +10,28 @@ set -euo pipefail
 fasta=$1 threads=$2 min_gib=$3
 index=${fasta%.fa.gz}.mmi
 
-total_kib=$(awk '$1 == "MemTotal:" {print $2}' /proc/meminfo)
-if ((total_kib < min_gib * 1024 * 1024)); then
+refuse() {
     cat >&2 <<MESSAGE
-Not enough memory to build $index, which scrubbing long reads needs: containers here
-have $((total_kib / 1024)) MiB and the build needs $min_gib GiB. Either give Docker more
-memory (16 GiB or more for its VM), or build the index on a larger machine with
+Not enough memory to build $index, which scrubbing long reads needs: $1
+Either run this with more memory (for Docker on a Mac, 16 GiB or more for its VM), or
+build the index on a larger machine with
     minimap2 -x map-ont -d $index $fasta
-and put it beside $fasta in the reference data directory.
+and put it in $(dirname "$(readlink -f "$fasta")").
 MESSAGE
     exit 1
+}
+
+# No /proc/meminfo: macOS without a container, where Nextflow's own check is right.
+if [[ -r /proc/meminfo ]]; then
+    total_kib=$(awk '$1 == "MemTotal:" {print $2}' /proc/meminfo)
+    if ((total_kib < min_gib * 1024 * 1024)); then
+        refuse "there are $((total_kib / 1024)) MiB here and the build needs $min_gib GiB."
+    fi
 fi
-minimap2 -x map-ont -t "$threads" -d "$index" "$fasta"
+
+status=0
+minimap2 -x map-ont -t "$threads" -d "$index" "$fasta" || status=$?
+if ((status == 137)); then  # SIGKILL: other processes had the memory, or the limit is too low
+    refuse "the build was killed, most likely for using more than it was allowed."
+fi
+exit "$status"

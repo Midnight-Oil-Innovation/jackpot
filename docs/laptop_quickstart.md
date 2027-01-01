@@ -63,6 +63,12 @@ They live in `~/.jackpot/refdata`. To move them, set
 that runs `jackpot refdata`, or pass `jackpot refdata --dir`. A launch that
 needs a missing database is refused with the fetch command to run.
 
+Scrubbing long reads (Oxford Nanopore, PacBio) also needs a minimap2 index, which
+the first such run builds from `human-t2t-hla-argos985`. That build needs about
+14 GB of memory, an estimate; give Docker's VM 16 GB or more on a Mac. With less,
+the run fails and prints the command to build the 7.7 GB index on a larger machine.
+Short reads do not need it.
+
 An interactive `jackpot init configure` (scenarios A to C) also offers to fetch
 them. The default is no.
 
