@@ -57,6 +57,7 @@ from backend.storage import StorageError
 from backend.storage.base import StorageBackend
 from backend.storage.factory import clear_cache, get_storage_backend
 from backend.storage.gcs import GCSStorageBackend
+from backend.storage.local import LocalFSStorageBackend
 from backend.storage.s3 import S3StorageBackend
 from backend.storage.settings import JackpotBucket, get_bucket_name
 
@@ -909,7 +910,9 @@ async def test_a_merge_that_recorded_no_owner_could_have_taken_this_samples_row(
     assert after["content_erased"] is False
 
 
-@pytest.mark.parametrize("key", ["storage_kept_shared", "storage_skipped", "storage_unaccounted"])
+@pytest.mark.parametrize(
+    "key", ["storage_kept_shared", "storage_skipped", "storage_unaccounted", "storage_retained"]
+)
 async def test_an_erasure_that_recorded_less_than_this_is_not_attested(
     client, valid_human_sample, stub_nextflow, key
 ):
@@ -1032,6 +1035,7 @@ def _backend_that_may_delete_but_not_look(kind: str) -> tuple[StorageBackend, Ma
         return s3, s3._client.delete_object
     gcs = GCSStorageBackend("jackpot-sequences", "project", api_endpoint="http://127.0.0.1:1")
     gcs._bucket = MagicMock()
+    gcs._client = MagicMock()
     blob = gcs._bucket.blob.return_value
     blob.exists.side_effect = Forbidden("no storage.objects.get")
     return gcs, blob.delete
@@ -1052,6 +1056,65 @@ async def test_a_denied_existence_check_does_not_stop_the_delete(
     delete.assert_called_once()
     assert report["storage_delete_retry_pending"] is False
     assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
+
+
+@pytest.mark.parametrize("found", ["present", "already absent"])
+async def test_an_object_its_bucket_still_keeps_is_not_attested_erased(
+    client, valid_human_sample, stub_nextflow, monkeypatch, found
+):
+    """#503. Versioning and soft delete keep the bytes of a deleted object."""
+    pk = _pk(await _upload(client, valid_human_sample))
+    uri, exists = _stored_object(f"long/{uuid.uuid4()}.fastq.gz")
+    if found == "already absent":
+        uri += ".deleted-earlier"
+    _long_read_row(pk, uri)
+    monkeypatch.setattr(LocalFSStorageBackend, "is_recoverable", lambda self, key: True)
+
+    report = await _vacuum(client, pk)
+
+    assert exists() is (found == "already absent")
+    assert report["content_erased"] is False
+    assert (report["storage_retained_count"], report["storage_unaccounted_count"]) == (1, 0)
+    assert report["storage_delete_retry_pending"] is False
+    assert uri not in json.dumps(report)
+    assert _hard_delete_record(pk)["storage_retained"] == [uri]
+
+
+async def test_an_object_whose_versions_cannot_be_listed_is_not_attested_erased(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    pk = _pk(await _upload(client, valid_human_sample))
+    uri, exists = _stored_object(f"long/{uuid.uuid4()}.fastq.gz")
+    _long_read_row(pk, uri)
+
+    def refuse(self, key):
+        raise StorageError("no permission to list versions")
+
+    monkeypatch.setattr(LocalFSStorageBackend, "is_recoverable", refuse)
+
+    report = await _vacuum(client, pk)
+
+    assert not exists()
+    assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
+
+
+async def test_a_retry_reports_an_object_its_bucket_still_keeps(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    pk = _pk(await _upload(client, valid_human_sample))
+    uri, _ = _stored_object(f"long/{uuid.uuid4()}.fastq.gz")
+    _long_read_row(pk, uri)
+    with monkeypatch.context() as broken:
+        broken.setattr(deletion, "_delete_storage_uri", lambda _: "failed")
+        await _vacuum(client, pk)
+    monkeypatch.setattr(LocalFSStorageBackend, "is_recoverable", lambda self, key: True)
+
+    with get_db() as db:
+        deletion.retry_failed_storage_deletes(db)
+    report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
+
+    assert report["content_erased"] is False
+    assert report["storage_retained_count"] == 1
 
 
 @pytest.mark.parametrize("how", ["symlinked", "hardlinked"])

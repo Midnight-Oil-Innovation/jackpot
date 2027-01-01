@@ -143,3 +143,14 @@ class TestStorageBackendContract:
         backend.upload("presign/test.txt", io.BytesIO(b"data"))
         url = backend.presign_url("presign/test.txt", timedelta(minutes=5), PresignMethod.GET)
         assert url.startswith("http")
+
+    def test_a_deleted_object_is_not_recoverable(self, request, backend_fixture: str) -> None:
+        backend = self._backend(request, backend_fixture)
+        key = f"samples/{secrets.token_hex(4)}.fastq"
+        backend.upload(key, io.BytesIO(b"reads"))
+        backend.upload(f"{key}.gz", io.BytesIO(b"another object"))  # shares the prefix
+        assert backend.is_recoverable(key) is True
+
+        backend.delete(key)
+
+        assert backend.is_recoverable(key) is False

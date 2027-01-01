@@ -185,6 +185,28 @@ class GCSStorageBackend(StorageBackend):
         except Exception as e:
             raise StorageError(str(e), key=key, backend=self.backend_name) from e
 
+    def is_recoverable(self, key: str) -> bool:
+        """Needs ``storage.objects.list``."""
+        _validate_key(key)
+
+        def listed(*, versions: bool | None = None, soft_deleted: bool | None = None) -> bool:
+            blobs = self._client.list_blobs(
+                self._bucket, prefix=key, versions=versions, soft_deleted=soft_deleted
+            )
+            return any(blob.name == key for blob in blobs)
+
+        try:
+            # A bucket with no soft delete policy answers the second with 400.
+            # That is no answer: what was soft-deleted under an earlier policy
+            # is kept until its retention ends.
+            return listed(versions=True) or listed(soft_deleted=True)
+        except Forbidden as e:
+            raise StoragePermissionError(str(e), key=key, backend=self.backend_name) from e
+        except GoogleAPIError as e:
+            raise StorageBackendUnavailableError(str(e), key=key, backend=self.backend_name) from e
+        except Exception as e:
+            raise StorageError(str(e), key=key, backend=self.backend_name) from e
+
     def stat(self, key: str) -> StorageObject:
         _validate_key(key)
         try:

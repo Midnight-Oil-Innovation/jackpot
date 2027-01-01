@@ -136,6 +136,9 @@ class LocalFSStorageBackend(StorageBackend):
         if sidecar.is_file():
             sidecar.unlink()
 
+    def is_recoverable(self, key: str) -> bool:
+        return self.exists(key)
+
     def stat(self, key: str) -> StorageObject:
         path = self._resolve_key(key)
         if not path.is_file():

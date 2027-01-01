@@ -38,7 +38,7 @@ from backend.file_fingerprint import local_path_of, object_of
 from backend.notifications import create_notification
 from backend.pipeline_schemas import RESULT_SCHEMAS
 from backend.result_reads import output_dir, output_owners, outputs_missing
-from backend.storage import StorageError, delete_file, file_exists
+from backend.storage import StorageError, delete_file, file_exists, file_recoverable
 
 logger = logging.getLogger(__name__)
 
@@ -386,7 +386,8 @@ def _delete_storage_uri(uri: str) -> str:
     """Delete what ``uri`` names and say what that proves about its bytes.
 
     ``"deleted"``: they were here and this call erased them. ``"unaccounted"``:
-    nothing was seen here, or another hardlink still holds them. ``"failed"``: try
+    nothing was seen here, or another hardlink still holds them. ``"retained"``: the
+    bucket keeps a noncurrent or soft-deleted copy of them. ``"failed"``: try
     again. ``"skipped"``: neither a bucket object nor a file inside managed local
     storage once symlinks are resolved, so not ours to delete.
     """
@@ -401,6 +402,12 @@ def _delete_storage_uri(uri: str) -> str:
                 logger.warning("vacuum: could not check %s before deleting it", uri)
                 existed = False
             delete_file(*target)
+            try:
+                if file_recoverable(*target):
+                    return "retained"
+            except StorageError:
+                logger.warning("vacuum: could not list what is left of %s", uri)
+                existed = False
             return "deleted" if existed else "unaccounted"
         path, root = local_path_of(uri), get_settings().local_storage_root
         if path and root:
@@ -707,9 +714,9 @@ def vacuum_sample(
     # A sample's cleaned reads are a run's outputs, outside managed storage.
     with_run = {uri for uri in uris if local_path_of(uri) in erased}
     outcomes = _delete_storage_uris(uris - with_run) | dict.fromkeys(with_run, "deleted")
-    deleted, failed, skipped, unaccounted = (
+    deleted, failed, skipped, unaccounted, retained = (
         sorted(u for u, o in outcomes.items() if o == outcome)
-        for outcome in ("deleted", "failed", "skipped", "unaccounted")
+        for outcome in ("deleted", "failed", "skipped", "unaccounted", "retained")
     )
     if failed:
         execute_write(
@@ -729,6 +736,7 @@ def vacuum_sample(
             "storage_failed": failed,
             "storage_skipped": skipped,
             "storage_unaccounted": unaccounted,
+            "storage_retained": retained,
             "storage_not_proven": unproven,
             "storage_kept_shared": kept_shared,
             "run_outputs_removed": outputs_removed,
@@ -782,6 +790,7 @@ def retry_failed_storage_deletes(conn) -> int:
                 "storage_failed": still_failed,
                 "storage_skipped": [u for u in pending if outcomes[u] == "skipped"],
                 "storage_unaccounted": [u for u in pending if outcomes[u] == "unaccounted"],
+                "storage_retained": [u for u in pending if outcomes[u] == "retained"],
                 "storage_kept_shared": sorted(kept),
             },
             conn,
@@ -822,18 +831,20 @@ def deletion_report(sample: dict, conn) -> dict:
     ]
     not_found = [run_id for m in hard_deletes for run_id in m.get("run_outputs_not_found", [])]
     # Counts only: these may be other samples' locations. The audit rows name them.
-    not_proven, kept_shared, skipped, unaccounted = (
+    not_proven, kept_shared, skipped, unaccounted, retained = (
         len({uri for m in hard_deletes for uri in m.get(key, [])})
         for key in (
             "storage_not_proven",
             "storage_kept_shared",
             "storage_skipped",
             "storage_unaccounted",
+            "storage_retained",
         )
     )
     # A row without the key did not look, which is not the same as finding none.
     unverified = sum(
-        not {"storage_kept_shared", "storage_skipped", "storage_unaccounted"} <= m.keys()
+        not {"storage_kept_shared", "storage_skipped", "storage_unaccounted", "storage_retained"}
+        <= m.keys()
         for m in hard_deletes
     )
     merges = execute_query(
@@ -868,7 +879,7 @@ def deletion_report(sample: dict, conn) -> dict:
             and file_count == 0
             and bool(hard_deletes)
             and not (not_found or retry_pending or unverified)
-            and not (not_proven or kept_shared or skipped or unaccounted)
+            and not (not_proven or kept_shared or skipped or unaccounted or retained)
             and not (merged_away or unattributed)
         ),
         "run_outputs_not_found": not_found,
@@ -878,6 +889,7 @@ def deletion_report(sample: dict, conn) -> dict:
         "storage_merged_unattributed_count": unattributed,
         "storage_skipped_count": skipped,
         "storage_unaccounted_count": unaccounted,
+        "storage_retained_count": retained,
         "storage_unverified_delete_count": unverified,
         "registered_file_count": file_count,
         "storage_delete_retry_pending": retry_pending,

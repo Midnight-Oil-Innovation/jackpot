@@ -10,10 +10,14 @@ from unittest.mock import Mock
 import boto3.exceptions
 import pytest
 import s3transfer.exceptions
-from botocore.exceptions import NoCredentialsError
+from botocore.exceptions import ClientError, NoCredentialsError
 
+from backend.config import get_settings
+from backend.storage.base import StorageBackend
 from backend.storage.exceptions import StorageError
+from backend.storage.factory import clear_cache, get_storage_backend
 from backend.storage.s3 import S3StorageBackend
+from backend.storage.settings import JackpotBucket
 
 
 def test_s3_uri_format(minio_endpoint: str, minio_bucket: str) -> None:
@@ -122,3 +126,74 @@ def test_credential_failure_surfaces_as_storage_error(
     # will not refresh is not a reachability problem, and pytest.raises accepts
     # any subclass, so nothing above pins which mapping ran.
     assert type(excinfo.value) is StorageError
+
+
+def test_a_versioned_bucket_keeps_a_deleted_object_recoverable(
+    minio_endpoint: str, minio_bucket: str
+) -> None:
+    """#503. Until the version itself is deleted; the delete marker holds no bytes."""
+    backend = S3StorageBackend(
+        bucket_name=minio_bucket,
+        region="us-east-1",
+        endpoint_url=minio_endpoint,
+        access_key="minioadmin",
+        secret_key="minioadmin",
+        use_path_style=True,
+    )
+    s3 = backend._client
+    s3.put_bucket_versioning(Bucket=minio_bucket, VersioningConfiguration={"Status": "Enabled"})
+    backend.upload("a.fastq", io.BytesIO(b"reads"))
+
+    backend.delete("a.fastq")
+
+    assert backend.exists("a.fastq") is False
+    assert backend.is_recoverable("a.fastq") is True
+    left = s3.list_object_versions(Bucket=minio_bucket)
+    for version in left["Versions"]:
+        s3.delete_object(Bucket=minio_bucket, Key="a.fastq", VersionId=version["VersionId"])
+    assert backend.is_recoverable("a.fastq") is False  # with the delete marker still there
+    for marker in left["DeleteMarkers"]:  # or the fixture cannot delete the bucket
+        s3.delete_object(Bucket=minio_bucket, Key="a.fastq", VersionId=marker["VersionId"])
+
+
+def test_a_denied_version_listing_surfaces_as_storage_error() -> None:
+    backend = _offline_backend()
+    backend._client = Mock()
+    backend._client.get_paginator.return_value.paginate.side_effect = ClientError(
+        {"Error": {"Code": "AccessDenied"}}, "ListObjectVersions"
+    )
+    with pytest.raises(StorageError):
+        backend.is_recoverable("a.fastq")
+
+
+def _gcs_over_s3(monkeypatch: pytest.MonkeyPatch, versions: list[str]) -> StorageBackend:
+    """What ``STORAGE_BACKEND=gcs`` selects, with a version listing that answers ``versions``."""
+    monkeypatch.setenv("STORAGE_BACKEND", "gcs")
+    monkeypatch.setenv("JACKPOT_CRED_GCS_HMAC_ACCESS_KEY", "k")
+    monkeypatch.setenv("JACKPOT_CRED_GCS_HMAC_SECRET", "s")
+    get_settings.cache_clear()
+    clear_cache()
+    backend = get_storage_backend(JackpotBucket.SEQUENCES)
+    assert isinstance(backend, S3StorageBackend)
+    monkeypatch.setattr(backend, "_client", Mock())
+    backend._client.get_paginator.return_value.paginate.return_value = [
+        {"Versions": [{"Key": key} for key in versions]}
+    ]
+    return backend
+
+
+@pytest.fixture
+def _fresh_backends():
+    yield
+    get_settings.cache_clear()
+    clear_cache()
+
+
+def test_gcs_over_the_s3_api_reports_a_version_it_finds(monkeypatch, _fresh_backends) -> None:
+    assert _gcs_over_s3(monkeypatch, ["a.fastq"]).is_recoverable("a.fastq") is True
+
+
+def test_gcs_over_the_s3_api_cannot_say_an_object_is_gone(monkeypatch, _fresh_backends) -> None:
+    """#503. The S3 API does not list what GCS soft-deletes, which it does by default."""
+    with pytest.raises(StorageError, match="soft-deleted"):
+        _gcs_over_s3(monkeypatch, []).is_recoverable("a.fastq")

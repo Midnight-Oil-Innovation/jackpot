@@ -10,6 +10,7 @@ Public API (preserved from pre-abstraction backend/storage.py):
     generate_signed_upload_url(bucket, key, ttl_seconds=14400) -> str
     delete_file(bucket, key) -> None
     file_exists(bucket, key) -> bool
+    file_recoverable(bucket, key) -> bool
 
 New API (recommended for new code):
     get_storage_backend(bucket=JackpotBucket.STAGING) -> StorageBackend
@@ -193,6 +194,11 @@ def file_exists(bucket: str, key: str) -> bool:
         ) from exc
 
 
+def file_recoverable(bucket: str, key: str) -> bool:
+    """Whether any copy of a file, deleted versions included, can still be read or restored."""
+    return _backend_for_bucket(bucket).is_recoverable(key)
+
+
 __all__ = [
     # Legacy public API (preserved)
     "StorageError",
@@ -203,6 +209,7 @@ __all__ = [
     "generate_signed_upload_url",
     "delete_file",
     "file_exists",
+    "file_recoverable",
     # New abstraction interface
     "StorageBackend",
     "PresignMethod",
