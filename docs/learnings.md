@@ -4667,10 +4667,12 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - **Ask about the object, not the bucket.** `StorageBackend.is_recoverable` lists the object's own versions. Reading the bucket's versioning setting needs `storage.buckets.get`, which the API's `roles/storage.objectAdmin` does not have, and a setting says nothing about versions made before it changed.
 - **GCS has two places to look.** Noncurrent versions and soft-deleted objects are separate listings, and the API refuses both flags at once. A bucket with no soft delete policy answers the second with 400, which is read as "none".
 - **Retained is not unaccounted.** One is a copy the operator's bucket keeps on purpose and can name; the other is a location nobody can explain. Whoever purges versions later needs the first list on its own.
+- **GCS through the S3 API cannot answer "gone".** `STORAGE_BACKEND=gcs`, which the Helm chart sets, builds `S3StorageBackend`, and that API has no listing of soft-deleted objects. There `is_recoverable` is true when a version is found and an error otherwise, so a deleted object is `retained` or `unaccounted` and never attested. Only `gcs_native` can show an object is gone. The first version checked soft delete in `gcs.py` alone and missed the deployed path; the security review caught it.
 - **A listing that fails proves nothing.** The object is still deleted, and the location is unaccounted.
 
 **Watch out for:**
-- **GCS soft-deletes by default for seven days on new buckets, and the Terraform module does not set a policy.** So on a default GCS install no vacuum of a bucket object is attested erased, versioned bucket or not, and the report does not turn true by itself when the seven days pass: it reads what was recorded at the time.
+- **GCS soft-deletes by default for seven days on new buckets, and the Terraform module does not set a policy.** So with the bucket defaults no vacuum of a GCS object is attested erased, versioned bucket or not. Turning soft delete off does not change that under `STORAGE_BACKEND=gcs`, only under `gcs_native`, and the report does not turn true by itself when the seven days pass: it reads what was recorded at the time.
 - Whether vacuum should purge versions, or a lifecycle rule should expire them, is the open half of #503 and a maintainer decision.
+- Not checked against a live GCS bucket: how the S3 API lists noncurrent versions there, and whether a bucket whose soft delete policy was just removed still answers 400 while it holds soft-deleted objects.
 - On S3 the credentials need `s3:ListBucketVersions`. Without it every bucket delete is unaccounted.
 - Samples vacuumed before this change lack the `storage_retained` key and read as unverified.
