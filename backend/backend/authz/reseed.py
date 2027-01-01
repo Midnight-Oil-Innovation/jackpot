@@ -210,6 +210,10 @@ PRESET_GRANTS: dict[str, list[str]] = {
         # M2-DROP-PRE slice 2. _require_lab_tie admitted any lab member, and
         # the report writes nothing — see lab_member_ro.
         "deletion:read_report",
+        # Maintainer decision, 2026-12-31. Scrubbing is a pipeline a person
+        # launches, and these are the people who launch it: they work with the
+        # uploaded reads before anyone has scrubbed them. Not in lab_member_ro.
+        "sample:read_unscrubbed",
     ],
     "lab_member_ro": [
         # M2-B3-PRE. §4 defines pipeline:read as "read the pipeline zoo, the

@@ -657,6 +657,44 @@ def list_sample_files(
     return success(data=[_serialise(f) for f in files])
 
 
+@router.get("/{sample_id}/original-reads")
+def list_original_reads(
+    sample_id: int,
+    request: Request,
+    ttl: int = Query(3600, ge=60, le=86400),
+    db=Depends(get_db_dep),  # noqa: B008
+):
+    """The reads a scrubber run replaced, for those who may read pre-scrub reads.
+
+    The scrub load archives the files it replaces and nothing else archives a
+    sample's files, so an archived file that was never cleaned is an original.
+    Each comes with a signed URL, or its own path where the install has no
+    signer (a single node, where ``file://`` is the way to the file).
+    """
+    user = get_current_user(request)
+    sample = _require_readable(user, _get_sample(sample_id, db))
+    require_capability("sample:read_unscrubbed")(user, sample_id=sample_id)
+
+    files = execute_query(
+        "SELECT * FROM sample_files WHERE sample_id_fk = :sid AND is_archived "
+        "AND scrub_status <> 'COMPLETE' AND deleted_at IS NULL ORDER BY id",
+        {"sid": sample["id"]},
+        conn=db,
+    )
+    out = []
+    for f in files:
+        entry = _serialise(f)
+        entry["url"] = f["uri"]
+        try:
+            entry["url"] = generate_presigned_url(*_parse_uri(f["uri"]), ttl_seconds=ttl)
+        except ValueError:
+            pass  # not gs:// or s3://
+        except StorageError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        out.append(entry)
+    return success(data=out)
+
+
 def _parse_uri(uri: str) -> tuple[str, str]:
     """Split 'gs://bucket/key' or 's3://bucket/key' into (bucket, key)."""
     for prefix in ("gs://", "s3://"):

@@ -4566,3 +4566,18 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - `SKIPPED` clears the gate. For a Lab Director override that is the point of the override; for the validator's auto-skips it rests on those reads holding no human sequence.
 - `consensus_fasta` and `assembly` are untouched. They are derived, but from whatever reads existed at the time.
 - `sample:read_unscrubbed` is in the Lab Lead preset only. The instance administrator does not hold it.
+
+---
+
+## Read-write lab members read pre-scrub reads, and the originals have a route — 2026-12-31
+**What was built:** `sample:read_unscrubbed` is in the `lab_member_rw` preset (Lab Collaborator, Bioinformatics User), issued to existing members by migration `e4b19a6c2d08`. `GET /api/v1/samples/{id}/original-reads` lists the read files a scrubber run archived, with a URL for each, to holders of that verb.
+**Key decisions:**
+- **Maintainer decision (2026-12-31).** Lab Lead, Lab Collaborator and Bioinformatics User may download a sample's reads before anyone has scrubbed them, and may reach the originals after a scrub. Lab Reader and the instance presets are unchanged. This loosens the earlier design, in which an unscrubbed release needed a Lab Director's approval; the loosening was stated and approved.
+- **No skip action.** The design in Rule 18 (an automatic scrubber queue, and an override a Lab Director approves) was never built: `run_scrubber_queue_job` logs "not yet implemented" and nothing calls `privacy/scrubber.py`. Scrubbing is a pipeline a person launches. `SKIPPED` clears the download gate for every reader of the sample, so marking a sample `SKIPPED` to let three roles download it would have handed the same reads to Lab Readers. The capability does it without changing any status.
+- **What counts as an original.** Only the scrub load archives a sample's files (`result_loading.py`), and the clean reads it registers carry `scrub_status = 'COMPLETE'`. So an archived file that is not `COMPLETE` is one a scrub replaced and never cleaned. A second scrub archives the first one's clean reads; the filter leaves those out.
+- **The migration's downgrade removes its own rows only.** Lab Leads were issued the verb earlier, so deleting by capability name would have taken theirs. It deletes by membership in the two groups. `lab_membership` is unique on user and lab, so a Lab Director's row is never matched.
+**Watch out for:**
+- A `file://` original comes back as its path, not a signed URL: the signer handles `gs://` and `s3://` only, and on a single node the path is the way to the file. The existing download route still returns 500 for a `file://` URI; that was not changed here.
+- If anything other than the scrub load ever archives a `sample_files` row, it shows up in this route. `tests/test_unscrubbed_read_for_members.py` pins the filter against both kinds of clean reads.
+- The route writes no audit row, like the download route beside it.
+- Automatic scrubbing after upload is still unbuilt. Until it is, unscrubbed reads stay on disk until a person launches the scrubber.

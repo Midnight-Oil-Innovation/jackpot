@@ -920,12 +920,17 @@ Preset "Lab Member (read-write)":
   capabilities: sample:read, sample:read_detail, sample:create, sample:update,
                 deletion:request, pipeline:run, pipeline:read,
                 submission:prepare, lab:read, org:read,
-                import:read, import:manage, deletion:read_report
+                import:read, import:manage, deletion:read_report,
+                sample:read_unscrubbed
   note: Can request deletion but not approve it; can run pipelines but not
         approve submissions or access requests. The read-write/governance
         split is the main line between this and Lab Lead — note that it runs
         between preparing a submission and approving one, not around
         submissions entirely.
+        sample:read_unscrubbed is here by maintainer decision (2026-12-31):
+        scrubbing is a pipeline a person launches, and these are the people
+        who launch it, so they work with the uploaded reads. The read-only
+        preset does not hold it.
 ```
 
 **Lab Member (read-only)** — replaces Lab Reader. Sees, does not touch.
