@@ -28,9 +28,12 @@ import urllib.request
 import uuid
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import jackpot_refdata
 import pytest
+from botocore.exceptions import ClientError
+from google.api_core.exceptions import Forbidden
 from test_local_pipeline_runner import (  # noqa: F401
     FIXTURE,
     R1,
@@ -51,7 +54,10 @@ from backend import deletion, jobs, local_runner
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db
 from backend.storage import StorageError
+from backend.storage.base import StorageBackend
 from backend.storage.factory import clear_cache, get_storage_backend
+from backend.storage.gcs import GCSStorageBackend
+from backend.storage.s3 import S3StorageBackend
 from backend.storage.settings import JackpotBucket, get_bucket_name
 
 # The human spike: the first 50,000 read pairs of public run ERR4279204 (Coriell
@@ -1017,22 +1023,33 @@ async def test_a_retry_that_finds_the_object_gone_does_not_attest_it_erased(
     assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
 
 
-async def test_a_failed_existence_check_does_not_stop_the_delete(
-    client, valid_human_sample, stub_nextflow, monkeypatch
+def _backend_that_may_delete_but_not_look(kind: str) -> tuple[StorageBackend, MagicMock]:
+    """A real bucket backend whose service answers 403 to the look: ``(backend, its delete)``."""
+    if kind == "s3":
+        s3 = S3StorageBackend("jackpot-sequences", "us-east-1", "key", "secret")
+        s3._client = MagicMock()
+        s3._client.head_object.side_effect = ClientError({"Error": {"Code": "403"}}, "HeadObject")
+        return s3, s3._client.delete_object
+    gcs = GCSStorageBackend("jackpot-sequences", "project", api_endpoint="http://127.0.0.1:1")
+    gcs._bucket = MagicMock()
+    blob = gcs._bucket.blob.return_value
+    blob.exists.side_effect = Forbidden("no storage.objects.get")
+    return gcs, blob.delete
+
+
+@pytest.mark.parametrize("kind", ["s3", "gcs"])
+async def test_a_denied_existence_check_does_not_stop_the_delete(
+    client, valid_human_sample, stub_nextflow, monkeypatch, kind
 ):
     """Credentials may allow the delete and not the look. Erase, and claim nothing."""
     pk = _pk(await _upload(client, valid_human_sample))
-    uri, exists = _stored_object(f"long/{uuid.uuid4()}.fastq.gz")
-    _long_read_row(pk, uri)
-
-    def refuse(bucket, key):
-        raise StorageError("forbidden")
-
-    monkeypatch.setattr(deletion, "file_exists", refuse)
+    _long_read_row(pk, "gs://jackpot-sequences/long/denied.fastq.gz")
+    backend, delete = _backend_that_may_delete_but_not_look(kind)
+    monkeypatch.setattr("backend.storage._backend_for_bucket", lambda bucket: backend)
 
     report = await _vacuum(client, pk)
 
-    assert not exists()
+    delete.assert_called_once()
     assert report["storage_delete_retry_pending"] is False
     assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
 
