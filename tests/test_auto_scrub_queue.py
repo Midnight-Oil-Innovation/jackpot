@@ -261,11 +261,17 @@ async def test_two_api_processes_do_not_both_take_the_last_free_slot(
     get_settings.cache_clear()
     first = await _opted_in_upload(client, valid_human_sample)
     second = await _upload(client, valid_human_sample)
-    launch_run, other, waited = pipelines.launch_run, [], []
+    launch_run, other, waited, errors = pipelines.launch_run, [], [], []
+
+    def second_tick():
+        try:
+            auto_scrub.run_queue()
+        except Exception as exc:  # noqa: BLE001 — re-raised below, in the test's thread
+            errors.append(exc)
 
     def launch_while_another_tick_starts(*args):
         if not other:
-            other.append(threading.Thread(target=auto_scrub.run_queue))
+            other.append(threading.Thread(target=second_tick))
             other[0].start()
             other[0].join(timeout=2)
             waited.append(other[0].is_alive())
@@ -276,6 +282,8 @@ async def test_two_api_processes_do_not_both_take_the_last_free_slot(
     auto_scrub.run_queue()
     other[0].join(timeout=30)
 
+    assert not other[0].is_alive()
+    assert not errors, errors
     assert waited == [True]
     assert [len(_runs(first)), len(_runs(second))] == [1, 0]
 
@@ -355,9 +363,14 @@ async def test_a_launch_whose_audit_fails_submits_nothing(
     execute_write("DELETE FROM pipeline_runs WHERE launcher_type = 'batch'")
 
 
-async def test_the_scheduled_job_runs_the_queue(monkeypatch):
-    """Canary: the other tests call ``run_queue`` themselves."""
-    calls = []
-    monkeypatch.setattr(auto_scrub, "run_queue", lambda: calls.append(1))
+async def test_the_scheduled_job_launches_from_its_worker_thread(
+    client, valid_human_sample, stub_nextflow, catalog
+):
+    """The scheduler awaits the job, which runs the queue in a thread with no event loop."""
+    catalog("scrubber")
+    sample_id = await _opted_in_upload(client, valid_human_sample)
+
     await jobs.run_scrubber_queue_job()
-    assert calls == [1]
+
+    [run] = _runs(sample_id)
+    assert (await _drive(client, run["run_id"]))["status"] == "COMPLETED"

@@ -4616,6 +4616,7 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
 - The cap counts the queue's own runs. A scrubber run launched by hand is not counted, and a sample someone scrubs by hand while it is queued becomes `DONE` without a queued run.
 - `override_soft_warnings` is true for a queued launch: nobody is there to answer a soft warning. The warnings are still recorded on the run.
 - On a local profile the runner starts one run at a time, so "in flight" mostly means queued behind it.
+- `submit_to_batch` logs and returns; it submits nothing. So a run launched on a non-local profile is recorded `QUEUED` and never executes, by hand or from the queue. From the queue that sample stays `RUNNING` and holds one of the `SCRUBBER_MAX_CONCURRENT` slots. Automatic scrubbing works end to end on the local runner only, like every other launch today.
 - `REQUEST_SCRUB_SKIP` and its sibling audit and notification constants are still defined and still unused.
 - `docs/platform_landscape.md` and parts of `docs/architecture.md` still describe a six-state scrubber lifecycle and `ingest_scrubber.nf`. Neither exists; the scrubber is `pipelines/nextflow/scrubber`.
 **ASCII diagram:**
