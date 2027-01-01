@@ -4636,3 +4636,23 @@ run_local_queue (5s) -> RUNNING -> nextflow child -> exit 0 -> COMPLETED
                                  │ run ends
                         scrubbed ▼ not scrubbed
                            DONE     FAILED
+
+---
+
+## A delete that succeeded is not proof that anything was erased — 2026-12-31
+
+**What was built:** vacuum tells "this call erased the bytes" apart from "the location was already empty, or another hardlink still holds the bytes". Only the first counts toward `content_erased` (#489).
+
+**Key decisions:**
+- **Idempotent deletes answer a different question.** `unlink(missing_ok=True)`, S3, GCS and the local backend all call deleting a missing object a success. That is right for a delete and wrong as evidence. The storage interface is unchanged; `deletion._delete_storage_uri` looks before it deletes and returns `unaccounted` when it cannot show that the bytes went.
+- **Hardlinks count as unaccounted too.** The name is still removed, but a link count above one means the bytes survive under another name. `_remove_run_outputs` applies the same test to every output, so a linked trimmed read that no file row names puts its run in `run_outputs_not_found`.
+- **The look must not block the delete.** A failed existence check (credentials that may delete and not read) still deletes, and reports the location unaccounted. The first version returned `failed` and never sent the delete; the security review caught it.
+- **One object, one delete.** A sample can name one object under several spellings. The second delete would find it absent because of the first, so `_delete_storage_uris` deletes each object once and its spellings share the outcome.
+- **Unaccounted is not retried.** There is nothing left at that location to delete. The audit row names it and the report carries `storage_unaccounted_count`.
+
+**Watch out for:**
+- A sample vacuumed before this change has no `storage_unaccounted` key in its audit row, so its report now reads `content_erased: false` with `storage_unverified_delete_count` above zero. Nobody recorded whether its files were there, and unrecorded is not none.
+- A delete that reached the disk before its transaction failed can never be attested by the next attempt, which finds the file gone. That errs in the safe direction.
+- On a bucket with object versioning, a delete leaves a recoverable noncurrent version, and vacuum still reports the object deleted. The Terraform module enables versioning on the sequences bucket. Not changed here.
+- Some network and FUSE mounts report a link count of 1 for a hardlinked file, so the check is weaker there.
+- A test that stubs `deletion.delete_file` for a bucket that does not exist must stub `deletion.file_exists` as well.

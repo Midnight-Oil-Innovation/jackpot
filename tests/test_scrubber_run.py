@@ -28,9 +28,12 @@ import urllib.request
 import uuid
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import jackpot_refdata
 import pytest
+from botocore.exceptions import ClientError
+from google.api_core.exceptions import Forbidden
 from test_local_pipeline_runner import (  # noqa: F401
     FIXTURE,
     R1,
@@ -51,7 +54,10 @@ from backend import deletion, jobs, local_runner
 from backend.config import get_settings
 from backend.database import execute_query, execute_write, get_db
 from backend.storage import StorageError
+from backend.storage.base import StorageBackend
 from backend.storage.factory import clear_cache, get_storage_backend
+from backend.storage.gcs import GCSStorageBackend
+from backend.storage.s3 import S3StorageBackend
 from backend.storage.settings import JackpotBucket, get_bucket_name
 
 # The human spike: the first 50,000 read pairs of public run ERR4279204 (Coriell
@@ -903,7 +909,7 @@ async def test_a_merge_that_recorded_no_owner_could_have_taken_this_samples_row(
     assert after["content_erased"] is False
 
 
-@pytest.mark.parametrize("key", ["storage_kept_shared", "storage_skipped"])
+@pytest.mark.parametrize("key", ["storage_kept_shared", "storage_skipped", "storage_unaccounted"])
 async def test_an_erasure_that_recorded_less_than_this_is_not_attested(
     client, valid_human_sample, stub_nextflow, key
 ):
@@ -941,6 +947,156 @@ async def test_vacuum_deletes_a_staged_local_file_and_records_what_it_cannot(
 
     assert (staged.exists(), outside.exists()) == (False, True)
     assert (report["storage_skipped_count"], report["content_erased"]) == (2, False)
+
+
+@pytest.mark.parametrize("how", ["absent", "hardlinked"])
+async def test_a_managed_file_vacuum_did_not_erase_is_not_attested_erased(
+    client, valid_human_sample, stub_nextflow, tmp_path, how
+):
+    """#489. Something else moved it, or another name still holds its bytes."""
+    pk = _pk(await _upload(client, valid_human_sample))
+    uri, staged = _staged_file(f"local/{uuid.uuid4()}.fastq.gz")
+    kept = tmp_path / "kept.fastq.gz"
+    if how == "absent":
+        staged.rename(kept)
+    else:
+        os.link(staged, kept)
+    _long_read_row(pk, uri)
+
+    report = await _vacuum(client, pk)
+
+    assert (staged.exists(), kept.exists()) == (False, True)
+    assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
+    assert report["storage_delete_retry_pending"] is False
+    record = _hard_delete_record(pk)
+    assert record["storage_unaccounted"] == [uri]
+    assert uri not in record["storage_deleted"]
+
+
+async def test_a_bucket_object_already_absent_is_not_attested_erased(
+    client, valid_human_sample, stub_nextflow
+):
+    """#489. Every bucket backend calls deleting a missing object a success."""
+    pk = _pk(await _upload(client, valid_human_sample))
+    uri, _ = _stored_object(f"long/{uuid.uuid4()}.fastq.gz")
+    _long_read_row(pk, f"{uri}.never-written")
+
+    report = await _vacuum(client, pk)
+
+    assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
+
+
+async def test_one_object_under_two_spellings_is_erased_once_and_attested(
+    client, valid_human_sample, stub_nextflow
+):
+    """The second spelling is absent because this vacuum deleted the first."""
+    pk = _pk(await _upload(client, valid_human_sample))
+    uri, exists = _stored_object(f"long/{uuid.uuid4()}.fastq.gz")
+    file_uri, staged = _staged_file(f"local/{uuid.uuid4()}.fastq.gz")
+    spellings = {uri, uri.replace("gs://", "s3://"), file_uri, str(staged)}
+    for spelling in spellings:
+        _long_read_row(pk, spelling)
+
+    report = await _vacuum(client, pk)
+
+    assert (exists(), staged.exists()) == (False, False)
+    assert (report["storage_unaccounted_count"], report["content_erased"]) == (0, True)
+    assert spellings <= set(_hard_delete_record(pk)["storage_deleted"])
+
+
+async def test_a_retry_that_finds_the_object_gone_does_not_attest_it_erased(
+    client, valid_human_sample, stub_nextflow, monkeypatch
+):
+    pk = _pk(await _upload(client, valid_human_sample))
+    uri, staged = _staged_file(f"local/{uuid.uuid4()}.fastq.gz")
+    _long_read_row(pk, uri)
+    with monkeypatch.context() as broken:
+        broken.setattr(deletion, "_delete_storage_uri", lambda _: "failed")
+        assert (await _vacuum(client, pk))["storage_delete_retry_pending"] is True
+    staged.rename(staged.with_suffix(".moved"))
+
+    with get_db() as db:
+        deletion.retry_failed_storage_deletes(db)
+    report = (await client.get(f"/api/v1/samples/{pk}/deletion-report")).json()["data"]
+
+    assert report["storage_delete_retry_pending"] is False
+    assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
+
+
+def _backend_that_may_delete_but_not_look(kind: str) -> tuple[StorageBackend, MagicMock]:
+    """A real bucket backend whose service answers 403 to the look: ``(backend, its delete)``."""
+    if kind == "s3":
+        s3 = S3StorageBackend("jackpot-sequences", "us-east-1", "key", "secret")
+        s3._client = MagicMock()
+        s3._client.head_object.side_effect = ClientError({"Error": {"Code": "403"}}, "HeadObject")
+        return s3, s3._client.delete_object
+    gcs = GCSStorageBackend("jackpot-sequences", "project", api_endpoint="http://127.0.0.1:1")
+    gcs._bucket = MagicMock()
+    blob = gcs._bucket.blob.return_value
+    blob.exists.side_effect = Forbidden("no storage.objects.get")
+    return gcs, blob.delete
+
+
+@pytest.mark.parametrize("kind", ["s3", "gcs"])
+async def test_a_denied_existence_check_does_not_stop_the_delete(
+    client, valid_human_sample, stub_nextflow, monkeypatch, kind
+):
+    """Credentials may allow the delete and not the look. Erase, and claim nothing."""
+    pk = _pk(await _upload(client, valid_human_sample))
+    _long_read_row(pk, "gs://jackpot-sequences/long/denied.fastq.gz")
+    backend, delete = _backend_that_may_delete_but_not_look(kind)
+    monkeypatch.setattr("backend.storage._backend_for_bucket", lambda bucket: backend)
+
+    report = await _vacuum(client, pk)
+
+    delete.assert_called_once()
+    assert report["storage_delete_retry_pending"] is False
+    assert (report["storage_unaccounted_count"], report["content_erased"]) == (1, False)
+
+
+@pytest.mark.parametrize("how", ["symlinked", "hardlinked"])
+async def test_a_linked_run_output_no_row_names_is_not_attested_erased(
+    client, valid_human_sample, stub_nextflow, catalog, tmp_path, how
+):
+    """#489. Only the run knows this file, so only the run can report it."""
+    sample_id = await _upload(client, valid_human_sample)
+    run = await _drive(client, await _launch(client, sample_id, pipeline_id=catalog("scrubber")))
+    assert run["status"] == "COMPLETED", run["log_tail"]
+    output = Path(run["result_uri"]) / "scrub" / f"{sample_id}.scrub.json"
+    kept = tmp_path / "kept.json"
+    if how == "hardlinked":
+        os.link(output, kept)
+    else:
+        output.rename(kept)
+        output.symlink_to(kept)
+
+    report = await _vacuum(client, _pk(sample_id))
+
+    assert (output.is_symlink() or output.exists(), kept.is_file()) == (False, True)
+    assert report["run_outputs_not_found"] == [run["run_id"]]
+    assert report["content_erased"] is False
+
+
+@pytest.mark.parametrize("how", ["symlinked", "hardlinked", "moved"])
+async def test_a_cleaned_read_in_managed_storage_that_left_its_bytes_is_not_attested(
+    client, valid_human_sample, stub_nextflow, catalog, tmp_path, monkeypatch, how
+):
+    """#489. Inside managed storage, the storage delete meets the name vacuum just removed."""
+    pk, clean = await _scrubbed(client, valid_human_sample, catalog)
+    monkeypatch.setattr(get_settings(), "local_storage_root", str(tmp_path))
+    kept = tmp_path / "kept.fastq.gz"
+    if how == "hardlinked":
+        os.link(clean[0], kept)
+    else:
+        clean[0].rename(kept)
+        if how == "symlinked":
+            clean[0].symlink_to(kept)
+
+    report = await _vacuum(client, pk)
+
+    assert kept.is_file()
+    assert report["content_erased"] is False
+    assert f"file://{clean[0]}" in _hard_delete_record(pk)["storage_unaccounted"]
 
 
 async def test_vacuum_keeps_a_local_file_another_sample_names_differently(
@@ -1283,7 +1439,7 @@ async def test_only_a_removed_run_output_is_deleted_beyond_managed_storage(
     assert (report["storage_skipped_count"], report["content_erased"]) == (len(unproven), False)
     # The oracle is what decided before: the storage delete, on the same disk state.
     before = deletion._delete_storage_uri
-    widened = {u for u in record["storage_deleted"] if before(u) != "deleted"}
+    widened = {u for u in record["storage_deleted"] if before(u) == "skipped"}
     assert widened == {str(alias), *(f"file://{f}" for f in clean)}
     assert {before(u) for u in record["storage_skipped"]} == {"skipped"}
 
